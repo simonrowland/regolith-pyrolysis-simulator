@@ -189,6 +189,9 @@ from simulator.battery.migrate import (
     with_oxide_reference,
     FERRIC_FRACTION_RELATION,
     canonicalize_rail,
+    collect_printed_oxygen,
+    locator_from_mapping,
+    iter_extract_observations,
     iter_observation_store_paths,
     load_migrated_benches,
     load_migrated_context,
@@ -244,7 +247,6 @@ from simulator.battery.records import (
     Located,
     Locator,
     Notice,
-    StatedDefault,
     Observation,
     Residual,
     ResidualExclusion,
@@ -284,6 +286,7 @@ from simulator.battery.score_report import (
     store_stamp_has_known_revision,
 )
 from simulator.battery.score_report_data import (
+    counts_as_constraint,
     AssumedBandReport,
     eligibility_failure_census,
     element_retention_report_data,
@@ -503,6 +506,8 @@ COMPILATION_SOURCE_MARKERS: frozenset[str] = frozenset(
 CIRCULARITY_WARNING = "Do not validate an engine against a compilation it consumes."
 
 STORE_STAMP_KIND = "battery_store_stamp"
+# Earlier ledgers can omit same_constraint even on dependent refusals.
+_RESIDUAL_FORMAT = 2
 STORE_REVISION_PATHS: tuple[str, ...] = (
     "data/literature/observations-v2",
     "data/literature/extracts-v2",
@@ -11107,6 +11112,16 @@ def _comparison_identity(
     if melt_identity is not identity:
         updates["species"] = melt_identity.species
     if redox and isinstance(prediction.identity, Identity):
+        # A separately printed addition completes the host for comparison
+        # only. Keep the reference as printed and check the candidate against
+        # the actual request, including the addition.
+        if (
+            prediction.engine is Engine.OPENIMCC
+            and quantity_token(identity) is Quantity.VALENCE_RATIO
+            and prediction.requested_composition is not None
+            and identity.composition == reference.identity.composition
+        ):
+            updates["composition"] = prediction.requested_composition
         # Redox predictions consume the row's printed composition and oxygen
         # condition; compare both sides at those exact point conditions.
         # fO2_Pa on both identities is log10_fo2_to_pa of that printed log.
@@ -11264,6 +11279,16 @@ class _FeRedoxMaterial:
     composition_wt: dict[str, float]
     notices: tuple[Notice, ...] = ()
 
+    def with_weights(self, weights: dict[str, float]) -> _FeRedoxMaterial:
+        """Keep the candidate identity aligned with the oxide inventory."""
+        composition = replace(
+            self.composition_state.value,
+            basis="oxide_mass_percent",
+            amount_basis=AmountBasis.MASS_PERCENT,
+            components=tuple((k, Decimal(str(v))) for k, v in weights.items()),
+        )
+        return replace(self, composition_wt=weights, composition_state=State.of(composition))
+
 
 def _input_composition_echo_detail(identity: Identity) -> dict[str, object] | None:
     """SC-458 guard. The owner is input_provenance; this is the score name."""
@@ -11400,6 +11425,35 @@ def _scored_valence_basis_shape(basis: ValenceBasis) -> tuple[int, str] | None:
     ):
         return numerator[0], "ratio"
     return None
+
+
+_IRON_FREE_REDOX_PACKS = {
+    "Cr": ("openimcc-redox-v6.json", "Simulator default"),
+    "Ti": ("openimcc-redox-cr-ti-candidate-v4.json", "Opt-in"),
+}
+
+# A pack can cover several couples. Only the active row's anchors matter.
+# The two 2021 studies have no extract in the current store.
+_OPENIMCC_REDOX_ANCHORS = {
+    "Berry & O’Neill (2004)": ("Cr", "berry-oneill-2004-chromium-xanes"),
+    "Berry et al. (2006)": ("Cr", "berry-2006-chromium-composition"),
+    "Berry, O’Neill & Foran (2021)": ("Cr", None),
+    "O’Neill & Berry (2021)": ("Cr", None),
+    "Berry et al. (2024)": ("Ti", "gca-366-210-berry-2024"),
+}
+
+
+@lru_cache(maxsize=None)
+def _openimcc_redox_metadata(path: Path, element: str) -> tuple[str, tuple[str, ...]]:
+    from openimcc.redox_pack import load_redox_pack
+
+    pack = load_redox_pack(path)
+    citations = tuple(
+        anchor["citation"]
+        for anchor in pack.content.get("dataset_provenance", {}).get("anchors", ())
+        if _OPENIMCC_REDOX_ANCHORS.get(anchor["citation"], (None, None))[0] == element
+    )
+    return f"{path.stem}@{pack.version}", citations
 
 
 def _openimcc_candidate_valence_fields(
@@ -12123,11 +12177,43 @@ def _predict_redox(
     if circular is not None:
         return refused(circular[0], circular[1])
 
+    candidate_fields = (
+        _openimcc_candidate_valence_fields(identity) if engine is Engine.OPENIMCC else None
+    )
+    if (
+        candidate_fields is not None
+        and (identity.composition is None or not identity.composition.is_value)
+        and "composition" not in (observation.point_conditions or {})
+    ):
+        # Separate melt columns are one analysis. Never take a calculated
+        # oxygen value from a fit to the measured valence.
+        columns = {
+            key[5:-7]: _printed_condition_decimal(observation, key)
+            for key in observation.point_conditions or {}
+            if key.startswith("melt_") and key.endswith("_wt_pct")
+        }
+        nominal = _printed_condition_decimal(observation, "log_fO2_nominal")
+        if columns and all(v is not None for v in columns.values()) and nominal is not None:
+            composition = Composition(
+                basis="printed_oxides", components=tuple(columns.items()),
+                amount_basis=AmountBasis.MASS_PERCENT,
+            )
+            identity = replace(identity, composition=State.of(composition))
+            if identity.fO2_Pa is None or not identity.fO2_Pa.is_value:
+                identity = replace(identity, fO2_Pa=State.of(log10_fo2_to_pa(nominal)))
+                material_notices.append(Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason=f"Nominal log10(fO2/bar)={nominal}, using the default log pressure reference.",
+                    origin=observation.observation_id,
+                ))
+
     material = _fe_redox_material(observation, identity, experiment)
     if isinstance(material, _FeRedoxRefusal):
         return refused(material.reason, material.detail)
     material_notices.extend(material.notices)
-    composition_notices = _consumed_composition_notices(observation, material.composition_state)
+    host_composition = material.composition_state
+    composition_notices = _consumed_composition_notices(observation, host_composition)
 
     # Offer 20 checks printed fO2 and Fe atoms before any Kress projection.
     # Internal-analytical and MELTS keep the stack's FeOt gate here.
@@ -12139,8 +12225,17 @@ def _predict_redox(
 
     oxygen = _printed_fe_redox_oxygen(observation, identity)
     fo2_log, fo2_pa = oxygen if oxygen is not None else (None, None)
+    derived_bar = None
     if quantity_token(identity) is Quantity.VALENCE_RATIO:
-        from simulator.battery.fo2_ladder import fo2_tier_notice
+        from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
+
+        if fo2_log is None and (observation.provenance or {}).get("derived_oxygen"):
+            resolved = resolve_row_fo2(experiment, bench, observation, quantity=Quantity.VALENCE_RATIO)
+            if resolved is not None and resolved.route == "source_derived_oxygen":
+                derived_bar = resolved.po2_bar
+                fo2_log = Decimal(str(resolved.log10_fO2_bar))
+                fo2_pa = Decimal(str(derived_bar)) * PA_PER_BAR_DEC
+                material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, resolved))
 
         identity, air = _valence_pressure_input(
             identity, observation, experiment, bench, material_notices
@@ -12149,6 +12244,39 @@ def _predict_redox(
             fo2_log = Decimal(str(air.log10_fO2_bar))
             fo2_pa = log10_fo2_to_pa(fo2_log)
             material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, air))
+    if (
+        candidate_fields is not None
+        and identity.species.formula == "Ti"
+        and identity.valence_basis.value.mass_fraction_basis == ("element", "element")
+        and identity.valence_basis.value.denominator_kind is ValenceDenominatorKind.TOTAL_ELEMENT
+        and observation.derivation is not None
+    ):
+        # The printed total is independent of the titrated numerator.
+        total = dict(observation.derivation.parameters).get("printed_denominator_wt_pct")
+        if total is not None and total.state.is_value:
+            if fo2_log is None:
+                from simulator.battery import oxygen_identity
+
+                atmosphere = oxygen_identity.resolve_printed_redox_atmospheres(
+                    oxygen_identity.valence_printed_atmosphere_labels(observation.point_conditions)
+                )
+                gas = _fo2_bar_from_printed_redox_atmosphere(atmosphere, material.temperature)
+                if gas is not None:
+                    pressure_bar, notice = gas
+                    fo2_log = pressure_bar.log10()
+                    fo2_pa = pressure_bar * PA_PER_BAR_DEC
+                    material_notices.append(notice)
+            if "TiO2" not in material.composition_wt:
+                wt = as_decimal(total.state.value) * oxide_molar_mass("TiO2") / oxide_molar_mass("Ti")
+                weights = {k: v * (1 - float(wt) / 100) for k, v in material.composition_wt.items()}
+                weights["TiO2"] = float(wt)
+                material = material.with_weights(weights)
+                material_notices.append(Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason=f"Nominal total Ti {total.state.value} wt% as TiO2 equivalent, balance host.",
+                    origin=observation.observation_id,
+                ))
     handle: object | None = None
     if fo2_log is None and melts:
         # Missing printed fO2 is a refusal unless this engine computes its own.
@@ -12198,16 +12326,38 @@ def _predict_redox(
                 RefusalReason.INVALID_IDENTITY,
                 {"reason": "invalid_redox_composition", "detail": str(exc)},
             )
-        candidate_fields = _openimcc_candidate_valence_fields(identity)
         redox_element = (
             identity.species.formula
             if candidate_fields is not None and identity.species is not None
             else "Fe"
         )
-        # The scored element is the missing input for this row. Iron is a
-        # solver requirement (openimcc refuses a zero Fe inventory), checked
-        # after the scored element so a Cr or Ti row that also lacks iron is
-        # not reported as total_iron.
+        # Imposed oxygen supports Fe-free chromium. Use the activity request's
+        # total-Cr inventory and default pack, never the analysed valence split.
+        trace_cr = derived_bar is not None and redox_element == "Cr" and not inventory.get("Fe")
+        if trace_cr:
+            from simulator.battery.generators.bench import _openimcc_parent_moles
+            from simulator.battery.waypoints import identity_composition_waypoint
+
+            waypoint = identity_composition_waypoint(observation)
+            if waypoint is None:
+                return refused(RefusalReason.IDENTITY_INCOMPLETE, {"reason": "missing_mole_map"})
+            parents = _openimcc_parent_moles(
+                {k: float(v) for k, v in waypoint.value.items()}, chromium_trace=True,
+            )
+            inventory = _oxide_element_inventory(parents, amount_basis=AmountBasis.MOL_INVENTORY)
+        if redox_element == "Cr" and not inventory.get("Cr"):
+            # Host analyses exclude the separately weighed chromium addition.
+            added = _printed_condition_decimal(observation, "Cr2O3_added_wt_percent")
+            if added is not None and added > 0:
+                weights = dict(material.composition_wt, Cr2O3=float(added))
+                inventory = _oxide_element_inventory(weights, amount_basis=AmountBasis.MASS_PERCENT)
+                material = material.with_weights(weights)
+                material_notices.append(Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason=f"Host plus nominal Cr2O3 addition of {added} wt%, retention assumed.",
+                    origin=observation.observation_id,
+                ))
         if (
             redox_element != "Fe"
             and inventory.get(redox_element, 0.0) <= 0.0
@@ -12219,7 +12369,7 @@ def _predict_redox(
                     "input": f"total_{redox_element.lower()}",
                 },
             )
-        if inventory.get("Fe", 0.0) <= 0.0:
+        if redox_element == "Fe" and inventory.get("Fe", 0.0) <= 0.0:
             return refused(
                 RefusalReason.IDENTITY_INCOMPLETE,
                 {
@@ -12240,24 +12390,29 @@ def _predict_redox(
         redox_kwargs: dict[str, object] = {
             "lambda_imposed": float(fo2_log) * math.log(10.0)
         }
-        if candidate_fields is not None:
-            redox_kwargs["redox_pack_path"] = (
-                Path(openimcc.__file__).resolve().parent
-                / "data"
-                / "packs"
-                / "openimcc-redox-cr-ti-candidate.json"
-            )
+        iron_free = not inventory.get("Fe") and not trace_cr
+        if candidate_fields is not None and not trace_cr:
+            if iron_free:
+                filename, pack_role = _IRON_FREE_REDOX_PACKS[redox_element]
+            else:
+                filename = "openimcc-redox-cr-ti-candidate.json"
+            pack_path = Path(openimcc.__file__).resolve().parent / "data" / "packs" / filename
+            redox_kwargs["redox_pack_path"] = pack_path
         try:
-            from simulator.melt_backend.openimcc_bridge import evaluate_redox
-
             temperature = float(material.temperature)
-            result = evaluate_redox(
-                inventory,
-                temperature,
-                "imposed",
-                entry="openimcc.evaluate_redox",
-                **redox_kwargs,
-            )
+            if trace_cr:
+                # Like resolve_trace_activity, keep the default pack's full
+                # valence ledger. The Fe-only cache record omits chromium.
+                result = openimcc.evaluate_redox(
+                    inventory, temperature, "imposed", lambda_imposed=math.log(derived_bar),
+                )
+            else:
+                from simulator.melt_backend.openimcc_bridge import evaluate_redox
+
+                result = evaluate_redox(
+                    inventory, temperature, "imposed", entry="openimcc.evaluate_redox",
+                    **redox_kwargs,
+                )
         except openimcc.ImccRefusal as exc:
             return refused(
                 RefusalReason.METRIC_DOMAIN,
@@ -12293,6 +12448,48 @@ def _predict_redox(
             if candidate_fields is not None
             else Quantity.FE3_FE2_RATIO,
         )
+        version = "openimcc-redox"
+        anchors = ()
+        if candidate_fields is not None and not trace_cr:
+            version, anchors = _openimcc_redox_metadata(pack_path, redox_element)
+        if iron_free:
+            pressure = (observation.point_conditions or {}).get("fO2_Pa")
+            note = pressure.locator.note if pressure and pressure.locator else None
+            if note and "measured in two samples" in note and "approximated" in note:
+                notices += (Notice(
+                    kind=NoticeKind.APPROXIMATE_PRESSURE,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason="Pressure measured in two unidentified samples and assigned to the others.",
+                    origin=observation.observation_id,
+                ),)
+            authority = Authority.EXTRAPOLATED
+            oxide = "Cr2O3" if redox_element == "Cr" else "TiO2"
+            from simulator.battery.migrate import _mole_fraction_from_wt_percent_components
+
+            # The dilute envelope is in oxide formula units, including additions.
+            composition = _mole_fraction_from_wt_percent_components(
+                {k: Decimal(str(v)) for k, v in material.composition_wt.items()}
+            )
+            content = dict(composition.components).get(oxide)
+            trace = (
+                f"{oxide} {100 * content:.5g} mol% "
+                f"{'exceeds' if content > Decimal('0.01') else 'within'} 1% trace limit"
+                if content is not None else "1% trace limit per component, content unknown"
+            )
+            notices += (Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                authority=authority,
+                band="melt T >= 1700 K, trace <= 1 mol% per component, calibrated compositions",
+                affected_quantities=(Quantity.VALENCE_RATIO,),
+                reason=(
+                    f"{pack_role} {version}. Imposed oxygen, Fe-free {redox_element}. Melt T={temperature:g} K "
+                    f"({'below' if temperature < 1700 else 'at or above'} 1700 K lower limit). "
+                    f"{trace}. Composition extrapolation and quench effects are uncertified. "
+                    "Melt prediction excludes water "
+                    "and does not model changes during quench."
+                ),
+                origin="openimcc.evaluate_redox",
+            ),)
         prediction_identity = replace(
             identity,
             composition=material.composition_state,
@@ -12311,15 +12508,15 @@ def _predict_redox(
             notices=tuple(material_notices) + notices + composition_notices,
             coefficient_sources=(
                 f"openimcc-redox-pack:sha256:{result.redox_pack_digest}",
+                *anchors,
             ),
             lineage_complete=False,
             certified_band={"temperature_K": band},
             identity=prediction_identity,
-            version=(
-                "openimcc-redox-cr-ti-candidate"
-                if candidate_fields is not None
-                else "openimcc-redox"
+            requested_composition=(
+                material.composition_state if material.composition_state is not host_composition else None
             ),
+            version=version,
         )
 
     pressure = _fe_redox_pressure(observation, identity)
@@ -16425,7 +16622,7 @@ def _engine_prediction_or_unparseable_component(
     from simulator.accounting.exceptions import UnparseableCompositionComponent
 
     try:
-        return _predict_with_engine(
+        prediction = _predict_with_engine(
             engine,
             observation,
             handles=handles,
@@ -16436,6 +16633,9 @@ def _engine_prediction_or_unparseable_component(
             phase_siblings=phase_siblings,
             phase_sibling_refusal=phase_sibling_refusal,
         )
+        if prediction.authority is Authority.CERTIFIED and (observation.provenance or {}).get("derived_oxygen"):
+            return replace(prediction, authority=Authority.EXTRAPOLATED)
+        return prediction
     except UnparseableCompositionComponent as exc:
         identity = (
             observation.identity
@@ -18359,6 +18559,11 @@ def _predict_with_engine(
             return prediction
         return replace(prediction, notices=disclosure + prediction.notices)
 
+    constraint = (
+        (observation.provenance or {}).get("same_constraint")
+        if engine is Engine.OPENIMCC and formula == "CrO" and quantity is Quantity.ACTIVITY
+        else None
+    )
     if quantity in MELT_ACTIVITY_QUANTITIES and experiment is not None:
         # Activity rows use the melt-activity contract. A gap is a typed
         # refusal. No engine fO2 default is an input on this path.
@@ -20019,7 +20224,7 @@ def _predict_with_engine(
         magnitude = value
     else:
         matched, activity_repair_warnings = _match_reported_species_with_notices(
-            compared,
+            "Cr2O3" if constraint else compared,
             reported,
             oxide_activity=quantity in MELT_ACTIVITY_QUANTITIES,
             species=identity.species,
@@ -20028,7 +20233,8 @@ def _predict_with_engine(
             _name, magnitude = matched
     if (
         engine is Engine.OPENIMCC and quantity is Quantity.ACTIVITY
-        and formula == "Cr2O3" and magnitude is not None
+        and (formula == "Cr2O3" or constraint)
+        and magnitude is not None
         and activity_payload is not None and "Cr2O3" in moles
     ):
         magnitude, chromium_notice = _openimcc_chromium_activity(
@@ -20036,6 +20242,16 @@ def _predict_with_engine(
             None if activity_payload.get("fO2_defaulted") else activity_fo2_bar,
             magnitude,
         )
+        if constraint:
+            # OpenIMCC's effective CrO has no pure liquid standard. Convert
+            # a(Cr2O3,l) to solid before halving the chemical potential.
+            # CrO(l) + 1/4 O2 = CrO1.5(s), so a2 = sqrt(a_s) exp(ΔG°/RT) / p^0.25.
+            fusion = janaf_owner.janaf_fusion_energy("Cr2O3", T)
+            shift = _liquid_activity_from_solid(Decimal(1), fusion.delta_g_fus_kJ_per_mol * 1000, T)
+            pressure_atm = activity_fo2_bar * float(BAR_PA_DECIMAL / ATM_PA_DECIMAL)
+            magnitude = math.sqrt(magnitude / float(shift)) * math.exp(
+                float(constraint["delta_g_J_mol"]) / (8.314 * float(T))
+            ) / pressure_atm ** 0.25
         if chromium_notice is not None:
             # The bulk cell owns the dilute limits. Apply its warning only
             # to iron-free chromium, never to other activities in this melt.
@@ -23335,6 +23551,8 @@ def _refused_residual(
     all_notices = union_notices(notices, extra_notices)
     result_mode = fo2_mode or _fo2_mode_from_notices(all_notices)
     excl = exclusions or ("status_match_or_mismatch",)
+    if not counts_as_constraint(reference):
+        excl = (*excl, "same_constraint")
     if (
         not _reference_has_measured_evidence(reference)
         and "reference_measured_evidence" not in excl
@@ -23384,6 +23602,8 @@ def _excluded_residual(
 ) -> tuple[Residual, None]:
     result_mode = fo2_mode or _fo2_mode_from_notices(notices)
     exclusions = ("status_match_or_mismatch",)
+    if not counts_as_constraint(reference):
+        exclusions += ("same_constraint",)
     if not _reference_has_measured_evidence(reference):
         exclusions += ("reference_measured_evidence",)
     return (
@@ -23876,6 +24096,14 @@ def _compile_residual_with_lineage(
             source_relation=source_relation,
             exclusions=exclusions,
             fo2_mode=fo2_mode,
+        )
+
+    circular = (reference.provenance or {}).get("oxygen_inferred_from_predicted_quantity")
+    if circular:
+        return _refused(
+            RefusalReason.CYCLIC_DERIVATION,
+            {"reason": "oxygen_inferred_from_predicted_quantity", "detail": circular},
+            execution=Execution(state=ExecutionState.NOT_PROBED),
         )
 
     duplicate_detail = _duplicate_observation_refusal_detail(context, reference)
@@ -24564,6 +24792,20 @@ def _compile_residual_with_lineage(
         _complete, source_relation = _source_relation_resolver.for_reference(
             relation_reference, prediction_sources
         )
+    if rail is Rail.REDOX and engine is Engine.OPENIMCC and quantity is Quantity.VALENCE_RATIO:
+        anchors = tuple(c for c in prediction_sources if c in _OPENIMCC_REDOX_ANCHORS)
+        if reference.source_id and any(
+            _OPENIMCC_REDOX_ANCHORS[c][1] == reference.source_id for c in anchors
+        ):
+            # A known anchor proves overlap even with incomplete remaining lineage.
+            source_relation = SourceRelation.TRAINING
+            notices = union_notices(notices, (Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason="calibration_source_overlap_fit_fidelity",
+                source=", ".join(anchors),
+                origin=prediction.version,
+            ),))
     if (
         rail is Rail.REDOX
         and engine is Engine.INTERNAL_ANALYTICAL
@@ -25482,7 +25724,8 @@ def _compile_residual_with_lineage(
         conjuncts = replace(conjuncts, identity_equal=equal.kind is IdentityEqualKind.EQUAL)
     if is_sf04_workbook(reference):
         conjuncts = replace(conjuncts, reference_measured_evidence=False)
-    eligible = conjuncts.eligible()
+    dependent = not counts_as_constraint(reference)
+    eligible = conjuncts.eligible() and not dependent
     assumed_details = None
     # d-443 controller clarification: keep NO_BAND, eligibility and all old
     # headline contributions intact. A literature band is additive metadata.
@@ -25525,7 +25768,7 @@ def _compile_residual_with_lineage(
             score_eligible=eligible,
             assumed_band=True if assumed_details is not None and "band" in assumed_details else None,
             assumed_band_details=assumed_details,
-            exclusions=conjuncts.exclusions(),
+            exclusions=conjuncts.exclusions() + (("same_constraint",) if dependent else ()),
             notices=notices,
             candidate=candidate.observation_id,
             candidate_request=None,
@@ -25739,7 +25982,8 @@ def load_score_context(
     )
     origins: dict[str, str] = {}
     extract_review: dict[str, str | None] = {}
-    oxide_references = {}
+    source_provenance = {}
+    unit_pressures = {}
     literature = root / "data" / "literature"
     for directory in (literature / "extracts-v2", literature / "observations-v2"):
         if not directory.is_dir():
@@ -25779,11 +26023,50 @@ def load_score_context(
             )
             provenance = doc.get("provenance")
             if isinstance(provenance, Mapping):
-                oxide_references[source_id] = provenance
+                source_provenance[source_id] = provenance
+            extraction = doc.get("extraction")
+            if not isinstance(extraction, Mapping) or not extraction.get("oxygen_unit_ruling"):
+                continue
+            for _, raw in iter_extract_observations(doc):
+                values = raw.get("values")
+                if not isinstance(values, Mapping):
+                    continue
+                node = values.get("oxygen_partial_pressure")
+                if isinstance(node, Mapping) and node.get("unit_inference"):
+                    unit_pressures[f"{source_id}::{raw['observation_id']}"] = values
     # Persisted observations may predate the extract declaration.
     for key, row in observations.items():
-        if row.source_id in oxide_references:
-            observations[key] = with_oxide_reference(row, oxide_references[row.source_id])
+        if row.source_id in source_provenance:
+            declarations = source_provenance[row.source_id]
+            row = with_oxide_reference(row, declarations)
+            table = row.locator.table if row.locator else None
+            oxygen = declarations.get("oxygen_by_table", {}).get(table)
+            if oxygen and quantity_token(row.identity) in (Quantity.ACTIVITY, Quantity.VALENCE_RATIO):
+                facts = oxygen.get(row.identity.species.formula)
+                if facts:
+                    row = replace(row, provenance={**facts, **(row.provenance or {})})
+            observations[key] = row
+        if key in unit_pressures:
+            values = unit_pressures[key]
+            facts = collect_printed_oxygen([values], row.locator)
+            pressure = facts.oxygen_partial_pressure_Pa
+            if pressure is not None:
+                conditions = {**(row.point_conditions or {}), "fO2_Pa": pressure}
+                gas = values.get("point_conditions", {}).get("gas_mix")
+                if gas and "gas_mix" in conditions:
+                    conditions["gas_mix"] = replace(
+                        conditions["gas_mix"], locator=locator_from_mapping(gas["locator"]),
+                    )
+                observations[key] = replace(
+                    row, identity=replace(row.identity, fO2_Pa=State.of(pressure.state.value.point)),
+                    point_conditions=conditions,
+                    notices=union_notices(row.notices, (Notice(
+                        kind=NoticeKind.SOURCE_DISAGREEMENT,
+                        affected_quantities=(quantity_token(row.identity),),
+                        reason=values["oxygen_partial_pressure"]["unit_inference"],
+                        origin="oxygen_partial_pressure",
+                    ),)),
+                )
     preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
         root, works=works, experiments=experiments, tokens=tokens
     )
@@ -26085,6 +26368,8 @@ def score_proprietary_aggregate(
             raise ValueError(
                 f"observation_id {observation_id!r} is not admitted"
             )
+        if not counts_as_constraint(observation):
+            continue
         identity = observation.identity
         if not isinstance(identity, Identity):
             raise ValueError(f"observation_id {observation_id!r} has no typed identity")
@@ -26242,6 +26527,7 @@ def derive_store_stamp(root: Path | None = None) -> dict[str, object]:
 def dumps_store_stamp(stamp: Mapping[str, object]) -> str:
     payload = {
         "kind": STORE_STAMP_KIND,
+        "residual_format": _RESIDUAL_FORMAT,
         "revision": str(stamp["revision"]),
         "rows_in": int(stamp["rows_in"]),
         "observations": int(stamp["observations"]),
@@ -26298,16 +26584,38 @@ def is_store_stamp_payload(payload: object) -> bool:
     return isinstance(payload, Mapping) and payload.get("kind") == STORE_STAMP_KIND
 
 
+class ResidualLedgerFormatError(ValueError):
+    """A ledger cannot be replayed with the current constraint rules."""
+
+
+def _read_residual_header(
+    path: Path, stream: Iterable[str | bytes],
+) -> tuple[int, dict[str, object]]:
+    """Consume the stamp before exposing any rows, including in archived ledgers."""
+    found = "missing"
+    for number, line in enumerate(stream, start=1):
+        if not line.strip():
+            continue
+        try:
+            stamp = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{number}: invalid JSON") from exc
+        if is_store_stamp_payload(stamp):
+            found = stamp.get("residual_format", "missing")
+            if type(found) is int and found == _RESIDUAL_FORMAT:
+                return number, stamp
+        break
+    raise ResidualLedgerFormatError(
+        f"{path}: old or incompatible residual format (found {found}, "
+        f"need {_RESIDUAL_FORMAT}). Supply a refreshed ledger."
+    )
+
+
 def load_residuals_stamp(path: Path) -> dict[str, object] | None:
     if not path.is_file():
         return None
     with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if not line.strip():
-                continue
-            payload = json.loads(line)
-            return dict(payload) if is_store_stamp_payload(payload) else None
-    return None
+        return _read_residual_header(path, stream)[1]
 
 
 def store_stamp_mismatch_warning(
@@ -26398,12 +26706,46 @@ def write_residuals_jsonl(
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
+def _read_residual_ledger(
+    path: Path, stream: Iterable[str | bytes], *, strict: bool = False,
+) -> tuple[dict[str, object], Iterator[tuple[int, dict[str, object]]]]:
+    """Read one stamp and stream numbered rows, even across gzip members."""
+    stream = iter(stream)
+    header, stamp = _read_residual_header(path, stream)
+
+    def rows() -> Iterator[tuple[int, dict[str, object]]]:
+        for number, line in enumerate(stream, start=header + 1):
+            if not line.strip():
+                continue
+            try:
+                payload = json.loads(line)
+            except json.JSONDecodeError as exc:
+                if strict:
+                    raise ValueError(f"{path}:{number}: {exc.msg}") from exc
+                if isinstance(line, bytes):
+                    raise ValueError(f"{path}:{number}: invalid JSON") from exc
+                raise
+            if not isinstance(payload, dict):
+                if strict:
+                    raise ValueError(f"{path}:{number}: residual row is not an object")
+                continue
+            if is_store_stamp_payload(payload):
+                raise ResidualLedgerFormatError(
+                    f"{path}:{number}: second battery_store_stamp "
+                    f"(found {payload.get('residual_format', 'missing')}, "
+                    f"need one format {_RESIDUAL_FORMAT} ledger). Supply a refreshed ledger."
+                )
+            yield number, payload
+
+    return stamp, rows()
+
+
 def iter_residual_payloads(
     path: Path, *, strict: bool = False
 ) -> Iterator[tuple[int, dict[str, object]]]:
     """Yield ``(line_number, object)`` for one residual ledger.
 
-    Blank lines and the store-stamp line are skipped. A missing file yields
+    Blank lines are skipped. A second stamp is an error. A missing file yields
     nothing. ``strict`` raises ``ValueError`` naming ``path:line`` when a
     line is not JSON or not an object. Otherwise a non-object line is
     skipped and invalid JSON propagates as ``JSONDecodeError``.
@@ -26412,22 +26754,8 @@ def iter_residual_payloads(
     if not path.is_file():
         return
     with path.open(encoding="utf-8") as stream:
-        for number, line in enumerate(stream, start=1):
-            if not line.strip():
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError as exc:
-                if strict:
-                    raise ValueError(f"{path}:{number}: {exc.msg}") from exc
-                raise
-            if not isinstance(payload, dict):
-                if strict:
-                    raise ValueError(f"{path}:{number}: residual row is not an object")
-                continue
-            if is_store_stamp_payload(payload):
-                continue
-            yield number, payload
+        _, rows = _read_residual_ledger(path, stream, strict=strict)
+        yield from rows
 
 
 def load_residuals_jsonl(path: Path) -> tuple[dict[str, object], ...]:
@@ -26599,6 +26927,44 @@ def _iqr(values: Sequence[Decimal]) -> Decimal | None:
     return q3 - q1
 
 
+def counts_for_accuracy(row: Residual | Mapping[str, object]) -> bool:
+    """Exclude repeated constraints and OpenIMCC calibration diagnostics."""
+    if not counts_as_constraint(row):
+        return False
+    if isinstance(row, Residual):
+        return not (
+            row.source_relation is SourceRelation.TRAINING
+            and row.rail is Rail.REDOX
+            and _engine_of(row) == Engine.OPENIMCC.value
+        )
+    return not (
+        row.get("source_relation") == SourceRelation.TRAINING.value
+        and row.get("rail") == Rail.REDOX.value
+        and _engine_from_payload(row) == Engine.OPENIMCC.value
+    )
+
+
+def _is_fit_fidelity_residual(row: Mapping[str, object]) -> bool:
+    return (
+        isinstance(row.get("numeric"), Mapping)
+        and counts_as_constraint(row)
+        and not counts_for_accuracy(row)
+    )
+
+
+def _extrapolated_prediction(row: Residual | Mapping[str, object]) -> bool:
+    # Typed residuals retain the engine's authority on their notices.
+    if isinstance(row, Residual):
+        return any(n.authority is Authority.EXTRAPOLATED for n in row.notices)
+    candidate = row.get("candidate_observation")
+    return (
+        isinstance(candidate, Mapping) and candidate.get("authority") == Authority.EXTRAPOLATED.value
+    ) or any(
+        isinstance(n, Mapping) and n.get("authority") == Authority.EXTRAPOLATED.value
+        for n in row.get("notices") or ()
+    )
+
+
 def _measured_residuals(
     residuals: Sequence[Residual],
     context: ScoreContext | None,
@@ -26611,6 +26977,8 @@ def _measured_residuals(
     """
 
     def unflagged(residual: Residual) -> bool:
+        if not counts_for_accuracy(residual) or _extrapolated_prediction(residual):
+            return False
         notices = (
             _score_eligibility_notices(residual.notices)
             if include_engine_out_of_band
@@ -26655,7 +27023,7 @@ def _compilation_residuals(
     return [
         residual
         for residual in residuals
-        if not _residual_flagged_strata(residual)
+        if counts_for_accuracy(residual) and not _residual_flagged_strata(residual)
         if compilation_row_observation(
             residual.reference, context.observations, context.origins
         )
@@ -27495,7 +27863,7 @@ def measured_engine_rail_records(
     groups: dict[tuple[str, str, str], list[Mapping[str, object]]] = defaultdict(list)
     certified: set[int] = set()
     flagged: dict[int, bool] = {}
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         rail = str(residual.get("rail") or "")
         if not rail:
             continue
@@ -27601,7 +27969,17 @@ def measured_engine_rail_records(
                 relation_key = _source_relation_headline_key(
                     rail.value, engine.value, relation.value
                 )
-                if relation_key:
+                if bucket and not counts_for_accuracy(bucket[0]):
+                    # This diagnostic is already grouped by source relation.
+                    citations = sorted({
+                        n["source"] for row in bucket for n in row.get("notices") or ()
+                        if n.get("reason") == "calibration_source_overlap_fit_fidelity"
+                        and n.get("source")
+                    })
+                    record.update(_redox_source_relation_fields(
+                        relation.value, calibration_sources=" / ".join(citations),
+                    ))
+                elif relation_key:
                     record.update(_redox_source_relation_fields(relation_key))
                 else:
                     record["source_relation"] = relation.value
@@ -27627,7 +28005,7 @@ def _paired_engine_rail_comparisons(
     values: dict[tuple[str, str], dict[str, list[Decimal]]] = defaultdict(
         lambda: defaultdict(list)
     )
-    for row in residuals:
+    for row in filter(counts_for_accuracy, residuals):
         rail = str(row.get("rail") or "")
         reference = str(row.get("reference") or "")
         numeric = row.get("numeric")
@@ -28655,7 +29033,7 @@ def _battery_hero_deck_records(
         points.append(point)
         comparison_rows[chart].append({**row, "rail": chart})
 
-    for row in rows:
+    for row in filter(counts_for_accuracy, rows):
         rail = str(row.get("rail") or "")
         if rail not in _BATTERY_HERO_DECK_SOURCE_RAILS:
             continue
@@ -29512,7 +29890,7 @@ def flagged_stratum_rows(
     """Summarize numeric flagged diagnostics without a decision band."""
 
     groups = defaultdict(_FlaggedStats)
-    for residual in residuals:
+    for residual in filter(counts_for_accuracy, residuals):
         if residual.rail is None or residual.numeric is None:
             continue
         engine = _engine_of(residual)
@@ -29636,6 +30014,7 @@ def _all_numeric_fact(
         not rail
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
+        or not counts_for_accuracy(row)
         or (
             point_error_eligible(row.get("status"))
             and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
@@ -29972,7 +30351,7 @@ def _assumed_band_summary(
     observations: Mapping[str, Observation] | None = None,
 ) -> dict[str, object]:
     report = AssumedBandReport()
-    for row in rows:
+    for row in filter(counts_for_accuracy, rows):
         observation = (observations or {}).get(str(row.get("reference") or ""))
         quantity = None if observation is None else quantity_token(observation.identity)
         report.add(
@@ -30075,7 +30454,7 @@ def _short_refusal_token(detail_reason: object) -> str | None:
 
 def refusal_census(residuals: Sequence[Residual]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         if residual.status is not ResidualStatus.REFUSED or residual.refusal is None:
             continue
         reason = residual.refusal.reason.value
@@ -30098,7 +30477,7 @@ def admission_census(
     pending_candidates = 0
     admitted_candidates = 0
     if context is not None:
-        for obs in comparison_candidates(context):
+        for obs in filter(counts_as_constraint, comparison_candidates(context)):
             if obs.admission.status is AdmissionStatus.PENDING:
                 pending_candidates += 1
             elif obs.admission.status is AdmissionStatus.ADMITTED:
@@ -30107,7 +30486,7 @@ def admission_census(
     admission_alone = 0
     admission_alone_refs: set[str] = set()
     with_admission_refs: set[str] = set()
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         if "admission_admitted" not in residual.exclusions:
             continue
         with_admission += 1
@@ -30129,7 +30508,7 @@ def admission_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str,
     with_admission = 0
     admission_alone = 0
     admission_alone_refs: set[str] = set()
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         exclusions = tuple(row.get("exclusions") or ())
         if "admission_admitted" not in exclusions:
             continue
@@ -30146,7 +30525,7 @@ def admission_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str,
 
 def notice_backlog(residuals: Sequence[Residual]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         for notice in residual.notices:
             counts[notice.kind.value] = counts.get(notice.kind.value, 0) + 1
     return dict(sorted(counts.items()))
@@ -30283,7 +30662,7 @@ def candidate_rail_census(
         for rail in Rail
     }
     unassigned: dict[str, dict[str, object]] = {}
-    for obs in comparison_candidates(context):
+    for obs in filter(counts_as_constraint, comparison_candidates(context)):
         identity = obs.identity
         quantity = quantity_token(identity) if isinstance(identity, Identity) else None
         formula = (
@@ -30331,7 +30710,7 @@ class _ResidualRowsPayloadView:
             compilation_row_observation,
         )
 
-        for residual in residuals:
+        for residual in filter(counts_for_accuracy, residuals):
             numeric = residual.numeric
             if (
                 numeric is None
@@ -30523,6 +30902,15 @@ def render_score_report(
     )
 
 
+def _circularity_warning(fit_count: int) -> str:
+    if not fit_count:
+        return CIRCULARITY_WARNING
+    return (
+        f"{CIRCULARITY_WARNING} Calibration overlap accounts for {fit_count} "
+        "fit-fidelity residuals in the diagnostic total. Accuracy excludes them."
+    )
+
+
 def _render_score_report_from_payloads_legacy(
     rows: Iterable[Mapping[str, object]],
     *,
@@ -30619,14 +31007,14 @@ def _render_score_report_from_payloads_legacy(
         report_engine_names = {engine.value for engine in SCORE_ENGINE_SET}
     report_engines = tuple(Engine(name) for name in sorted(report_engine_names))
     eligibility_census = eligibility_failure_census(
-        rows,
+        filter(counts_for_accuracy, rows),
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
         observations=context.observations,
         engine_for_row=_engine_from_payload,
     )
     pending = 0
     admitted = 0
-    for observation in comparison_candidates(context):
+    for observation in filter(counts_as_constraint, comparison_candidates(context)):
         if observation.admission.status is AdmissionStatus.PENDING:
             pending += 1
         elif observation.admission.status is AdmissionStatus.ADMITTED:
@@ -30660,7 +31048,7 @@ def _render_score_report_from_payloads_legacy(
         pin_failures=pin_failures,
         status_diff=status_diff,
         unmapped_legacy_keys=unmapped_legacy_keys,
-        circularity_warning=CIRCULARITY_WARNING,
+        circularity_warning=_circularity_warning(aggregate.fit_count),
     )
     if shard_failures:
         report = (
@@ -30674,7 +31062,7 @@ def _render_score_report_from_payloads_legacy(
 
 def refusal_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         if row.get("status") != ResidualStatus.REFUSED.value:
             continue
         refusal = row.get("refusal") or {}
@@ -31060,7 +31448,9 @@ def _headline_payload_admits(row: Mapping[str, object], *, tier: str) -> bool:
     The all-numeric headline consumes this as the payload B decision.
     """
 
-    if _flagged_payload_strata(row):
+    if not counts_for_accuracy(row) or _flagged_payload_strata(row):
+        return False
+    if tier == "measured" and _extrapolated_prediction(row):
         return False
     if tier == "measured" and not _reference_has_measured_evidence(
         None, exclusions=row.get("exclusions")
@@ -31306,7 +31696,8 @@ class _ResidualJsonlStream:
             ):
                 self.panel_rows.append(payload)
         if static_key is not None:
-            self.static_refusal_counts[static_key] += 1
+            if counts_as_constraint(payload):
+                self.static_refusal_counts[static_key] += 1
             return
         numeric = payload.get("numeric")
         band = numeric.get("decision_band") if isinstance(numeric, Mapping) else None
@@ -31511,7 +31902,7 @@ class _ResidualJsonlStream:
                             report_payload = dict(payload)
                             report_payload["numeric"] = report_numeric
                         row_metadata = report_aggregate.add(report_payload)
-                        if band_value is not None:
+                        if band_value is not None and counts_for_accuracy(payload):
                             self._collect_report_band_values(
                                 payload,
                                 typed_value=str(band_value),
@@ -31629,7 +32020,7 @@ def flagged_stratum_payloads(
 ) -> list[dict[str, object]]:
     groups = defaultdict(_FlaggedStats)
     engine_names = {engine.value for engine in engines}
-    for row in rows:
+    for row in filter(counts_for_accuracy, rows):
         numeric = row.get("numeric")
         if not isinstance(numeric, Mapping):
             continue
@@ -31662,7 +32053,9 @@ def flagged_stratum_payloads(
     return [groups[key].record(*key) for key in sorted(groups)]
 
 
-def _redox_source_relation_fields(relation: str) -> dict[str, str]:
+def _redox_source_relation_fields(
+    relation: str, *, calibration_sources: str | None = None,
+) -> dict[str, str]:
     population = {
         SourceRelation.TRAINING.value: "calibration_source_overlap_fit_fidelity",
         SourceRelation.INDEPENDENT.value: "independent_source_accuracy",
@@ -31672,9 +32065,13 @@ def _redox_source_relation_fields(relation: str) -> dict[str, str]:
         fields["population"] = population
     if relation == SourceRelation.TRAINING.value:
         fields["attribution_basis"] = (
-            "Observation.evidence.attribution via Residual.reference"
+            "OpenIMCC active redox pack anchors" if calibration_sources is not None
+            else "Observation.evidence.attribution via Residual.reference"
         )
-        fields["calibration_source_citation"] = KC91_CALIBRATION_SOURCES["citation"]
+        fields["calibration_source_citation"] = (
+            calibration_sources if calibration_sources is not None
+            else KC91_CALIBRATION_SOURCES["citation"]
+        )
     return fields
 
 
@@ -31687,7 +32084,7 @@ def headline_payload_records(
 ) -> list[dict[str, object]]:
     """Machine-readable headline records from residual payloads."""
 
-    rows = tuple(rows)
+    rows = tuple(filter(counts_for_accuracy, rows))
 
     compilation_rows: Iterable[Mapping[str, object]] = ()
     is_measured = _payload_measured_reference(observations, origins)
@@ -31932,6 +32329,7 @@ class _ScorePayloadAccumulator:
         # Only the stream has already seen the pre-compaction population.
         self.incomplete_fallbacks: Counter[str] | None = None
         self.diagnostic_count = 0
+        self.fit_count = 0
         self.tier_accumulator = _TierMarkdownAccumulator(self.typed_tier_band_values)
 
         for tier in self.headline_groups:
@@ -32197,6 +32595,11 @@ class _ScorePayloadAccumulator:
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
         metadata = row_metadata or self._row_metadata(row)
+        if not counts_for_accuracy(row):
+            if _is_fit_fidelity_residual(row):
+                self.fit_count += 1
+                self.diagnostic_count += 1
+            return metadata
         assumed_quantity = (
             None if metadata.observation is None
             else quantity_token(metadata.observation.identity)
@@ -32230,6 +32633,7 @@ class _ScorePayloadAccumulator:
         # consumed by the all-numeric (A) owner rather than re-derived there.
         in_measured_headline = bool(
             measured
+            and not _extrapolated_prediction(row)
             and _reference_has_measured_evidence(None, exclusions=exclusions)
             and rail
         )
@@ -32656,7 +33060,7 @@ def _count_row_notices(row: Mapping[str, object], counts: dict[str, int]) -> Non
 
 def notice_backlog_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         _count_row_notices(row, counts)
     return dict(sorted(counts.items()))
 
@@ -32787,6 +33191,18 @@ def _render_score_report_from_public_payloads(
 ) -> str:
     if iter(rows) is rows:
         rows = tuple(rows)
+    diagnostic_count = fit_count = 0
+    for row in filter(counts_as_constraint, rows):
+        if _is_fit_fidelity_residual(row):
+            fit_count += 1
+            diagnostic_count += 1
+        elif "reference_measured_evidence" in (row.get("exclusions") or ()) or (
+            isinstance(row.get("refusal"), Mapping)
+            and ((row.get("refusal") or {}).get("detail") or {}).get("reason")
+            == "diagnostic_population"
+        ):
+            diagnostic_count += 1
+    rows = _FilteredPayloadRows(rows, counts_for_accuracy)
     eligibility_census = eligibility_failure_census(
         rows,
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
@@ -32867,16 +33283,6 @@ def _render_score_report_from_public_payloads(
     refusal_counts = refusal_census_payloads(measured_rows)
     admit = admission_census_payloads(rows)
     notice_counts = notice_backlog_payloads(rows)
-    diagnostic_count = sum(
-        1
-        for r in rows
-        if "reference_measured_evidence" in (r.get("exclusions") or ())
-        or (
-            isinstance(r.get("refusal"), Mapping)
-            and ((r.get("refusal") or {}).get("detail") or {}).get("reason")
-            == "diagnostic_population"
-        )
-    )
     report = render_payload_score_report_markdown(
         hostname=hostname,
         studio_hostname=studio_hostname,
@@ -32899,7 +33305,7 @@ def _render_score_report_from_public_payloads(
         pin_failures=pin_failures,
         status_diff=status_diff,
         unmapped_legacy_keys=unmapped_legacy_keys,
-        circularity_warning=CIRCULARITY_WARNING,
+        circularity_warning=_circularity_warning(fit_count),
     )
     report = format_assumed_band_report(
         report, _assumed_band_summary(rows, observations)

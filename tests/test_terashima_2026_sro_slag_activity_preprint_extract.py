@@ -152,11 +152,9 @@ def test_render_transcription_matches_independent_table_grids(document):
                     oxygen = observation["values"]["oxygen_partial_pressure"]
                     assert printed_decimal(oxygen["value"]) == printed_decimal(p_o2)
                     assert oxygen["units"] == "atm"
-                    assert oxygen["inferred"] is True
-                    assert (
-                        "A-0 abstract 4.70e-11 Pa / Table 4 4.64e-16 = "
-                        "1.013e5 Pa per unit = 1 atm"
-                    ) in oxygen["derivation"]
+                    assert "inferred" not in oxygen
+                    assert oxygen["unit_inference"] == document["extraction"]["oxygen_unit_ruling"]
+                    assert "4.70e-11 Pa / Table 4 A-0 4.64e-16" in oxygen["unit_inference"]
 
     for sample, components in TABLE6.items():
         for formula, printed in components.items():
@@ -203,12 +201,19 @@ def test_every_typed_row_migrates_as_its_printed_point_with_identity_and_conditi
         assert temperature.state.value == Decimal(str(raw["values"]["T_K"]))
         assert temperature.locator.page == raw["locator"]["page"]
         if raw["locator"].get("table") == "4" and raw["values"]["sample_id_as_printed"] != "A-0":
-            assert observation.identity.fO2_Pa.is_unknown
-            assert "fO2_Pa" not in observation.point_conditions
+            printed = raw["values"]["oxygen_partial_pressure"]["value"]
+            expected = printed_decimal(printed) * 101325
+            assert observation.identity.fO2_Pa.value == expected
+            oxygen = observation.point_conditions["fO2_Pa"]
+            assert oxygen.state.value.point == expected
+            assert oxygen.locator.page == 13
+            gas = observation.point_conditions["gas_mix"].locator
+            assert "Ueda" in gas.note and "100 mL/min" in gas.note and "1 atm" in gas.note
         else:
             oxygen = observation.point_conditions["fO2_Pa"]
             assert oxygen.state.value.point == Decimal("4.70e-11")
             assert oxygen.locator.page == 2
+            assert "30 mL/min" in observation.point_conditions["gas_mix"].locator.note
         if raw["values"]["quantity"] == "equilibrium_phase_composition":
             assert observation.identity.phase_role.value.value == raw["values"]["phase_label"]
             assert observation.identity.subtype.value == raw["values"]["basis"]

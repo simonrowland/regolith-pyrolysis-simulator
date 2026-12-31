@@ -27,6 +27,8 @@ from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus,
 from simulator.battery.identity import PA_PER_BAR_DEC
 from simulator.config import load_config_bundle
 from simulator.battery.score import (
+    _read_residual_ledger,
+    counts_for_accuracy,
     _engine_from_payload,
     _flagged_payload_strata,
     _median_rms_from_float64,
@@ -299,7 +301,7 @@ def _is_refused_row(row: Mapping[str, Any]) -> bool:
     status = str(row.get("status") or "").casefold()
     if status == ResidualStatus.EXCLUDED.value:
         return False
-    return status == ResidualStatus.REFUSED.value
+    return status == ResidualStatus.REFUSED.value and counts_for_accuracy(row)
 
 
 def _with_refusal_attribution(
@@ -822,15 +824,9 @@ def _scored_leaderboard_row(
 def _iter_residual_jsonl_rows(
     source: BinaryIO, source_path: Path
 ) -> Iterator[Mapping[str, Any]]:
-    for line_number, line in enumerate(source, start=1):
-        if not line.strip():
-            continue
-        try:
-            payload = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise ValueError(f"{source_path}:{line_number}: invalid JSON") from exc
-        if isinstance(payload, Mapping) and not is_store_stamp_payload(payload):
-            yield payload
+    _, rows = _read_residual_ledger(source_path, source)
+    for _, row in rows:
+        yield row
 
 
 def _feedstock_oxide_elements(feedstock: Mapping[str, Any]) -> tuple[set[str], set[str]]:
@@ -1090,7 +1086,7 @@ def _leaderboard_with_panel_report(
                 catalog=catalog,
             )
         )
-    rows = public_rows
+    rows = tuple(filter(counts_for_accuracy, public_rows))
 
     config = load_config_bundle(ROOT / "data")
     feedstock_id = str(feedstock).strip()

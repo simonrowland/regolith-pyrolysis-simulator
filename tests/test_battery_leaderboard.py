@@ -98,7 +98,7 @@ def _write_archive(
         "".join(
             json.dumps(row) + "\n"
             for row in [
-                {"kind": "battery_store_stamp", "revision": "synthetic"},
+                {"kind": "battery_store_stamp", "residual_format": 2, "revision": "synthetic"},
                 *rows,
             ]
         ),
@@ -255,7 +255,7 @@ def test_main_keeps_public_non_panel_row_in_plain_and_tgz_ledgers(
     rows = [_residual("synthetic-public-non-panel-row")]
     _patch_archive_catalog(monkeypatch, rows)
     plain = tmp_path / "residuals.jsonl"
-    plain.write_text(json.dumps(rows[0]) + "\n", encoding="utf-8")
+    plain.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + json.dumps(rows[0]) + "\n", encoding="utf-8")
     archive = tmp_path / "residuals.tgz"
     _write_archive(archive, rows)
 
@@ -473,7 +473,7 @@ def test_main_keeps_production_store_public_non_panel_row_without_resolver_stub(
     row = _residual(public_id, source=public_source)
     row["candidate_observation"]["experiment_id"] = public_experiment.experiment_id
     plain = tmp_path / "production-store-residuals.jsonl"
-    plain.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    plain.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + json.dumps(row) + "\n", encoding="utf-8")
     archive = tmp_path / "production-store-residuals.tgz"
     _write_archive(archive, [row])
 

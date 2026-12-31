@@ -27,6 +27,8 @@ from simulator.battery.migrate import (  # noqa: E402
     write_outputs,
 )
 from simulator.battery.score import (  # noqa: E402
+    counts_as_constraint,
+    counts_for_accuracy,
     SCORE_ENGINE_SET,
     _observation_matches_run_filters,
     _short_refusal_token,
@@ -186,6 +188,7 @@ def _score_source(
         row
         for row in comparison_candidates(context)
         if row.observation_id in source_observation_ids
+        and counts_as_constraint(row)
         and _observation_matches_run_filters(context, row, work_id=source_id)
     )
     residuals, _scored_candidates = score_store(
@@ -219,6 +222,7 @@ def _hard_issue_rows(validation: Any) -> tuple[int, list[dict[str, object]]]:
 
 
 def _score_rows(residuals: Sequence[Any]) -> dict[str, object]:
+    residuals = tuple(filter(counts_for_accuracy, residuals))
     by_rail: dict[str, list[Any]] = defaultdict(list)
     refusal_examples: dict[tuple[str, str | None], set[str]] = defaultdict(set)
     for residual in residuals:

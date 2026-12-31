@@ -110,7 +110,7 @@ def _score_file(path: Path) -> None:
         }
     ]
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "test-store"},
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"},
         _record(engine="openimcc", experiment="e1", formula="SiO2", temperature_K=1001, residual=0.1),
         _record(engine="openimcc", experiment="e1", formula="SiO2", temperature_K=1001, residual=0.3),
         _record(engine="openimcc", experiment="e2", formula="SiO2", temperature_K=1040, residual=0.4),
@@ -267,7 +267,7 @@ def test_hero_element_pooling_float_hex_pin_preserves_leading_dot_formula(
 def test_refusal_status_legacy_spellings_are_counted(tmp_path: Path) -> None:
     residuals = tmp_path / "residuals.jsonl"
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "test-store"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"}
     ]
     for index, status in enumerate(("refused", "typed-refusal", "typed_refusal")):
         row = _record(
@@ -309,7 +309,7 @@ def test_diagnostic_gap_detail_is_listed_in_refusal_summary(tmp_path: Path) -> N
         "detail": {"reason": "diagnostic_gap"},
     }
     residuals.write_text(
-        json.dumps({"kind": "battery_store_stamp", "revision": "test-store"})
+        json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"})
         + "\n"
         + json.dumps(row)
         + "\n",
@@ -809,7 +809,7 @@ def test_deck_refusal_strip_includes_missing_scorer_axis(tmp_path: Path) -> None
         "".join(
             json.dumps(item) + "\n"
             for item in (
-                {"kind": "battery_store_stamp", "revision": "test-store"},
+                {"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"},
                 row,
             )
         ),
@@ -865,7 +865,7 @@ def test_deck_refusal_strip_height_scales_with_reason_count(
 def test_clipped_flagged_points_keep_a_hollow_marker(tmp_path: Path, view: str) -> None:
     residuals = tmp_path / "residuals.jsonl"
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "test-store"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"}
     ]
     for index, (authority, residual) in enumerate(
         (
@@ -963,7 +963,7 @@ def test_hero_hollow_encoding_uses_only_scorer_flags(tmp_path: Path) -> None:
         }
     ]
     rows = [
-        {"kind": "battery_store_stamp", "revision": "flag-sources"},
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "flag-sources"},
         ordinary,
         bridge,
         flagged,
@@ -1077,7 +1077,7 @@ def test_preserved_uapp_rows_are_excluded_from_hero_with_mutation(
         "".join(
             json.dumps(row) + "\n"
             for row in (
-                {"kind": "battery_store_stamp", "revision": "preserved-uapp"},
+                {"kind": "battery_store_stamp", "residual_format": 2, "revision": "preserved-uapp"},
                 ordinary,
                 preserved,
             )
@@ -1106,7 +1106,7 @@ def test_preserved_uapp_rows_are_excluded_from_hero_with_mutation(
 def test_bound_consistency_has_its_own_scorecard_count(tmp_path: Path) -> None:
     path = tmp_path / "bounds.jsonl"
     rows = [
-        {"kind": "battery_store_stamp", "revision": "bounds"},
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "bounds"},
         _record(engine="openimcc", experiment="point", formula="Na",
                 temperature_K=1800, residual=-1, status="mismatch"),
         _record(engine="openimcc", experiment="bound", formula="Na",
@@ -1127,7 +1127,7 @@ def test_species_view_labels_major_curves_and_element_view_labels_elements(
 ) -> None:
     residuals = tmp_path / "residuals.jsonl"
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "test-store"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"}
     ]
     for index, (formula, rail, residual) in enumerate(
         (
@@ -1201,7 +1201,7 @@ def test_d139_rows_are_flagged_in_panels_and_reported_in_footer(
 ) -> None:
     residuals = tmp_path / "residuals.jsonl"
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "test-store"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"}
     ]
     rows.append(
         _record(
@@ -1334,7 +1334,7 @@ def test_d139_rows_are_flagged_in_panels_and_reported_in_footer(
         },
     }
     redox_rows = [
-        {"kind": "battery_store_stamp", "revision": "test-store"},
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "test-store"},
         _record(
             engine="openimcc",
             experiment="redox-1",
@@ -1491,7 +1491,7 @@ def test_hero_series_keep_composition_and_count_refusals_by_reason(
         "".join(
             json.dumps(row) + "\n"
             for row in (
-                {"kind": "battery_store_stamp", "revision": "hero-test"},
+                {"kind": "battery_store_stamp", "residual_format": 2, "revision": "hero-test"},
                 first,
                 second,
                 refused,
@@ -1578,7 +1578,7 @@ def test_non_observable_rows_are_separate_from_refusals_and_history(
         "".join(
             json.dumps(row) + "\n"
             for row in (
-                {"kind": "battery_store_stamp", "revision": "non-observable-test"},
+                {"kind": "battery_store_stamp", "residual_format": 2, "revision": "non-observable-test"},
                 not_observable,
                 refused,
             )
@@ -1667,7 +1667,7 @@ def test_melt_activity_refusals_and_diagnostics_are_collected(
         "".join(
             json.dumps(row) + "\n"
             for row in (
-                {"kind": "battery_store_stamp", "revision": "melt-activity-test"},
+                {"kind": "battery_store_stamp", "residual_format": 2, "revision": "melt-activity-test"},
                 scored,
                 metric_domain,
                 not_observable,
@@ -1702,7 +1702,7 @@ def test_fingerprint_panels_leave_sparse_cells_blank(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "sweet-spot-test"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "sweet-spot-test"}
     ]
     for engine, experiment, residual, temperature in (
         ("internal-analytical", "ia-1", 0.2, 1200),
@@ -1879,7 +1879,7 @@ def test_refusal_ticks_do_not_overlap_the_next_facet_title(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "strip-spacing-test"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "strip-spacing-test"}
     ]
     for facet_index, formula in enumerate(
         ("Al2O3", "CaO", "FeO", "K2O", "MgO", "SiO2")
@@ -1953,7 +1953,7 @@ def test_temperature_tick_labels_are_unique_at_three_significant_figures(
 ) -> None:
     residuals = tmp_path / "temperature-ticks.jsonl"
     rows = [
-        {"kind": "battery_store_stamp", "revision": "temperature-ticks-test"},
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "temperature-ticks-test"},
         _record(
             engine="openimcc",
             experiment="t1935",
@@ -2000,7 +2000,7 @@ def test_hero_flagged_points_are_hollow_and_comparisons_use_shared_rows(
 ) -> None:
     residuals = tmp_path / "residuals.jsonl"
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "hero-test"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "hero-test"}
     ]
     for engine, experiment, value, authority in (
         ("internal-analytical", "shared", 3.0, "extrapolated"),
@@ -2406,7 +2406,7 @@ def test_source_disagreement_flag_uses_notice_kind_for_other_reason_strings() ->
 
 def _write_hero_layout_score_file(path: Path) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "green-shaped-layout"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "green-shaped-layout"}
     ]
     for index in range(6):
         for engine, residual in (("openimcc", index / 10), ("vaporock", index / 8)):
@@ -2524,7 +2524,7 @@ def test_current_hero_summary_uses_input_metrics_when_history_is_stale(
         "".join(
             json.dumps(item) + "\n"
             for item in (
-                {"kind": "battery_store_stamp", "revision": "new-store"},
+                {"kind": "battery_store_stamp", "residual_format": 2, "revision": "new-store"},
                 row,
             )
         ),
@@ -2963,7 +2963,7 @@ def test_cli_requires_explicit_history_path() -> None:
 def test_missing_comparison_engine_is_reported_as_unavailable(tmp_path: Path) -> None:
     residuals = tmp_path / "residuals.jsonl"
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "unavailable-test"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "unavailable-test"}
     ]
     for engine, value in (("openimcc", 0.2), ("internal-analytical", 0.3)):
         row = _record(
@@ -3034,7 +3034,7 @@ def test_read_scores_streams_residuals_from_archive_member(tmp_path: Path) -> No
         "detail": {"reason": "quantity_not_predicted"},
     }
     rows = [
-        {"kind": "battery_store_stamp", "revision": "archive-test"},
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "archive-test"},
         _record(
             engine="internal-analytical",
             experiment="archive-row",
@@ -3125,7 +3125,7 @@ def test_hero_svg_and_png_are_byte_identical_for_the_same_input(tmp_path: Path) 
         },
     }
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "hero-test"},
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "hero-test"},
         row,
     ]
     residuals.write_text(
@@ -3171,7 +3171,7 @@ def test_hero_legend_is_bounded_and_numeric_labels_use_three_significant_figures
 ) -> None:
     residuals = tmp_path / "formatted-residuals.jsonl"
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "formatted-store"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "formatted-store"}
     ]
     for engine, value in (
         ("internal-analytical", 0.3333333333333333),

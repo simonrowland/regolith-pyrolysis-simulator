@@ -57,7 +57,7 @@ def _residual(engine: str, rail: str, experiment: str, temperature: int, dex: fl
 
 
 def _fixture_archive(path: Path) -> None:
-    rows = [{"kind": "battery_store_stamp", "revision": "redesign-fixture"}]
+    rows = [{"kind": "battery_store_stamp", "residual_format": 2, "revision": "redesign-fixture"}]
     for engine, offset in (("openimcc", 0.0), ("vaporock", 0.2)):
         for rail in ("vapour", "melt_activity"):
             for index, temperature in enumerate((1600, 1800)):
@@ -89,7 +89,7 @@ def _fixture_archive(path: Path) -> None:
 
 
 def _many_row_archive(path: Path, count: int, *, refused_count: int = 0) -> None:
-    rows = [{"kind": "battery_store_stamp", "revision": "memory-fixture"}]
+    rows = [{"kind": "battery_store_stamp", "residual_format": 2, "revision": "memory-fixture"}]
     rows.extend(
         _residual(
             "openimcc",
@@ -132,7 +132,7 @@ def _scorecard_pair_archive(
     path: Path, count: int = 25
 ) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "scorecard-pair"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "scorecard-pair"}
     ]
     for engine, residual in (("openimcc", 0.1), ("internal-analytical", 0.3)):
         rows.extend(
@@ -151,7 +151,7 @@ def _scorecard_pair_archive(
 
 def _scorecard_layout_archive(path: Path) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "scorecard-layout"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "scorecard-layout"}
     ]
     for rail, _label in hero_plot.COLLECTION_OBSERVABLES:
         for engine_index, engine in enumerate(ENGINE_ORDER):
@@ -176,7 +176,7 @@ def _scorecard_empty_rail_archive(path: Path) -> None:
     refused["execution"] = {"call_evidence": True}
     _write_archive(
         path,
-        [{"kind": "battery_store_stamp", "revision": "scorecard-empty"}, refused],
+        [{"kind": "battery_store_stamp", "residual_format": 2, "revision": "scorecard-empty"}, refused],
     )
 
 
@@ -448,7 +448,7 @@ def test_d139_rows_are_kept_flagged_in_temperature_panels(
     _write_archive(
         archive,
         [
-            {"kind": "battery_store_stamp", "revision": "d139-fixture"},
+            {"kind": "battery_store_stamp", "residual_format": 2, "revision": "d139-fixture"},
             ordinary,
             uncalibrated,
         ],
@@ -1018,7 +1018,7 @@ def test_collection_cli_flags_are_applied_or_rejected(tmp_path: Path) -> None:
 def test_full_silica_window_keeps_exact_totals_for_unknown_compositions(
     tmp_path: Path,
 ) -> None:
-    rows = [{"kind": "battery_store_stamp", "revision": "unknown-sio2-fixture"}]
+    rows = [{"kind": "battery_store_stamp", "residual_format": 2, "revision": "unknown-sio2-fixture"}]
     for index, residual in enumerate((0.3, -0.4)):
         row = _residual("openimcc", "vapour", f"unknown-{index}", 1500, residual)
         row["candidate_observation"]["identity"]["composition"] = {"tag": "unknown"}
@@ -1054,7 +1054,7 @@ def test_collection_mode_does_not_retain_composition_keyed_series(
     tmp_path: Path,
 ) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "many-compositions"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "many-compositions"}
     ]
     for index in range(1000):
         sio2 = 0.3 + index / 10000
@@ -1078,7 +1078,7 @@ def test_r2_metric_pins_and_decimal_temperature_quantile_values(
     tmp_path: Path,
 ) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "numeric-pin"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "numeric-pin"}
     ]
     for index, residual in enumerate((0.1, 0.2, 0.5, 1.1)):
         rows.append(_residual("openimcc", "vapour", f"pin-{index}", 1500, residual))
@@ -1240,7 +1240,7 @@ def test_clipped_hexbin_rows_keep_temperature_and_count_all_rows(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "clipped-temperature"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "clipped-temperature"}
     ]
     rows.extend(
         _residual("openimcc", "vapour", f"clipped-{index}", 1500 + index % 100, 4.0)
@@ -1409,7 +1409,7 @@ def test_collection_sample_uses_scorer_temperature_bin_at_custom_chart_width(
     _write_archive(
         archive,
         [
-            {"kind": "battery_store_stamp", "revision": "custom-bin-width"},
+            {"kind": "battery_store_stamp", "residual_format": 2, "revision": "custom-bin-width"},
             _residual("openimcc", "vapour", "1550-K", 1550, 0.1),
         ],
     )
@@ -1506,7 +1506,7 @@ def test_fingerprint_drawability_flag_is_shared_by_png_csv_and_html(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "fingerprint-drawability"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "fingerprint-drawability"}
     ]
     rows.extend(
         _residual("openimcc", "vapour", f"sparse-{index}", 1500, residual)
@@ -2007,7 +2007,7 @@ def test_temperature_panel_with_scores_but_no_temperature_shows_coverage(
     archive = tmp_path / "missing-temperature.tgz"
     _write_archive(
         archive,
-        [{"kind": "battery_store_stamp", "revision": "missing-temperature"}, row],
+        [{"kind": "battery_store_stamp", "residual_format": 2, "revision": "missing-temperature"}, row],
     )
     data = hero_plot.read_scores(
         archive, rails=("vapour",), _collection_mode=True
@@ -2153,7 +2153,7 @@ def test_temperature_hexagons_are_regular_in_display_space(
     from matplotlib.collections import PolyCollection
 
     rows: list[dict[str, object]] = [
-        {"kind": "battery_store_stamp", "revision": "hex-aspect"}
+        {"kind": "battery_store_stamp", "residual_format": 2, "revision": "hex-aspect"}
     ]
     rows.extend(
         _residual(
