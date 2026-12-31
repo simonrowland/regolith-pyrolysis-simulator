@@ -7,7 +7,7 @@ from simulator.battery.enums import NoticeKind
 
 @pytest.mark.parametrize("details, kind", [
     ({}, NoticeKind.ENGINE_MODEL_CAVEAT),
-    ({"reference": "required redox rows extrapolated: CrO"}, NoticeKind.OUT_OF_GAMMA_DOMAIN),
+    ({"violated_axes": ("temperature_K",)}, NoticeKind.OUT_OF_GAMMA_DOMAIN),
     ({"violated_axes": ("redox_chemistry",)}, NoticeKind.OUT_OF_GAMMA_DOMAIN),
 ])
 def test_split_uses_total_chromium_and_returns_parent_activity_once(monkeypatch, details, kind):
@@ -33,6 +33,18 @@ def test_split_uses_total_chromium_and_returns_parent_activity_once(monkeypatch,
     assert notice.kind is kind
     assert "Cr(II)/Cr(III) split" in notice.reason
     assert "redox_composition_model" in notice.reason
+
+
+def test_package_marks_an_extrapolated_redox_row_by_its_typed_axis():
+    """The scorer relies on this axis; the reference text only explains it."""
+    trace = pytest.importorskip("openimcc.trace_components")
+
+    estimate = trace.resolve_trace_activity(
+        "Cr2O3", 0.005, {"CaO": 40.0, "SiO2": 59.5, "Cr2O3": 0.5}, 2600.0,
+        fO2_bar=1e-8,
+    )
+    assert "rows extrapolated" in (estimate.reference or "")
+    assert "temperature_K" in estimate.violated_axes
 
 
 def test_missing_oxygen_keeps_flagged_bulk_activity():

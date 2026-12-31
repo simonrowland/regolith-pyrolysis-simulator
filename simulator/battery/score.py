@@ -17529,12 +17529,9 @@ def _openimcc_chromium_activity(
                 estimate.code.endswith("_associate_activity")
                 and estimate.activity is not None
             ):
-                # OpenIMCC records extrapolated redox rows in the reference
-                # even when it reports no violated axes.
-                outside_domain = (
-                    estimate.violated_axes
-                    or "required redox rows extrapolated:" in (estimate.reference or "")
-                )
+                # An extrapolated redox row also sets temperature_K here, so the
+                # typed axes are enough; the reference text only explains them.
+                outside_domain = bool(estimate.violated_axes)
                 return estimate.activity, Notice(
                     kind=(
                         NoticeKind.OUT_OF_GAMMA_DOMAIN if outside_domain
