@@ -148,7 +148,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: &ref_FeO {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: value, value: l}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: true, inference: "Infer the stable pure phase at 1600 C from Step 1 (pure oxide at unit activity equilibrated with Pt and gas) and the pure-oxide standard state captions. The phase is not printed."}
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.04, base_slag_id: 1}
       point_conditions:
@@ -166,7 +166,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.014, FeO_mass_percent: 1.04, base_slag_id: 2}
       point_conditions:
@@ -184,7 +184,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.02, base_slag_id: 3}
       point_conditions:
@@ -202,7 +202,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 4}
       point_conditions:
@@ -220,7 +220,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.063, FeO_mass_percent: 3.66, base_slag_id: 4}
       point_conditions:
@@ -238,7 +238,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 5}
       point_conditions:
@@ -256,7 +256,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.122, FeO_mass_percent: 2.24, base_slag_id: 5}
       point_conditions:
@@ -274,7 +274,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.019, FeO_mass_percent: 0.98, base_slag_id: 6}
       point_conditions:
@@ -292,7 +292,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.067, FeO_mass_percent: 3.70, base_slag_id: 6}
       point_conditions:
@@ -310,7 +310,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.020, FeO_mass_percent: 1.10, base_slag_id: 7}
       point_conditions:
@@ -328,7 +328,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.029, FeO_mass_percent: 1.07, base_slag_id: 8}
       point_conditions:
@@ -346,7 +346,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.010, FeO_mass_percent: 0.9, base_slag_id: 3}
       point_conditions:
@@ -364,7 +364,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.011, FeO_mass_percent: 1.0, base_slag_id: 3}
       point_conditions:
@@ -382,7 +382,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.0, base_slag_id: 3}
       point_conditions:
@@ -400,7 +400,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.012, FeO_mass_percent: 1.1, base_slag_id: 3}
       point_conditions:
@@ -418,7 +418,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.3, base_slag_id: 3}
       point_conditions:
@@ -436,7 +436,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 2.1, base_slag_id: 3}
       point_conditions:
@@ -454,7 +454,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.022, FeO_mass_percent: 2.2, base_slag_id: 3}
       point_conditions:
@@ -472,7 +472,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.024, FeO_mass_percent: 3.0, base_slag_id: 3}
       point_conditions:
@@ -490,7 +490,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.025, FeO_mass_percent: 3.7, base_slag_id: 3}
       point_conditions:
@@ -508,7 +508,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.030, FeO_mass_percent: 4.0, base_slag_id: 3}
       point_conditions:
@@ -526,7 +526,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 4.1, base_slag_id: 3}
       point_conditions:
@@ -544,7 +544,7 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: false}
+      standard_state: *ref_FeO
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.027, FeO_mass_percent: 4.5, base_slag_id: 3}
       point_conditions:
@@ -1261,7 +1261,16 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: &ref_Cr2O3 {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: value, value: cr}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: true, inference: "Infer the stable pure phase at 1600 C from Step 1 (pure oxide at unit activity equilibrated with Pt and gas) and the pure-oxide standard state captions. The phase is not printed."}
+      notices: &chromium
+      - kind: engine_model_caveat
+        affected_quantities: [activity]
+        origin: di-donato-granati-2000 Table 5
+        reason: >-
+          stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Cr(II) is likely
+          under CO2/H2. Oxygen activity varied between experiments and is
+          not printed per row. This limits the composition input. The measured
+          activity follows from a(Cr in Pt), pO2 and the equilibrium constant.
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.69e-4, Cr2O3_mass_percent: 1.41, base_slag_id: 1}
       point_conditions:
@@ -1279,7 +1288,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.56e-2, Cr2O3_mass_percent: 4.64, base_slag_id: 1}
       point_conditions:
@@ -1297,7 +1307,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 7.11e-2, Cr2O3_mass_percent: 7.81, base_slag_id: 1}
       point_conditions:
@@ -1315,7 +1326,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.92e-1, Cr2O3_mass_percent: 12.99, base_slag_id: 1}
       point_conditions:
@@ -1333,7 +1345,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.20e-1, Cr2O3_mass_percent: 17.68, base_slag_id: 1}
       point_conditions:
@@ -1351,7 +1364,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.81e-4, Cr2O3_mass_percent: 1.41, base_slag_id: 2}
       point_conditions:
@@ -1369,7 +1383,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.65e-2, Cr2O3_mass_percent: 5.21, base_slag_id: 2}
       point_conditions:
@@ -1387,7 +1402,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.66e-1, Cr2O3_mass_percent: 9.87, base_slag_id: 2}
       point_conditions:
@@ -1405,7 +1421,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.38e-1, Cr2O3_mass_percent: 15.54, base_slag_id: 2}
       point_conditions:
@@ -1423,7 +1440,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.99e-4, Cr2O3_mass_percent: 1.01, base_slag_id: 3}
       point_conditions:
@@ -1441,7 +1459,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.39e-2, Cr2O3_mass_percent: 5.02, base_slag_id: 3}
       point_conditions:
@@ -1459,7 +1478,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.22e-1, Cr2O3_mass_percent: 8.92, base_slag_id: 3}
       point_conditions:
@@ -1477,7 +1497,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.99e-1, Cr2O3_mass_percent: 12.59, base_slag_id: 3}
       point_conditions:
@@ -1495,7 +1516,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.70e-1, Cr2O3_mass_percent: 17.95, base_slag_id: 3}
       point_conditions:
@@ -1513,7 +1535,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 9.65e-1, Cr2O3_mass_percent: 21.00, base_slag_id: 3}
       point_conditions:
@@ -1531,7 +1554,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 22.11, base_slag_id: 3}
       point_conditions:
@@ -1549,7 +1573,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.07e-4, Cr2O3_mass_percent: 0.85, base_slag_id: 4}
       point_conditions:
@@ -1567,7 +1592,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.33e-3, Cr2O3_mass_percent: 1.39, base_slag_id: 4}
       point_conditions:
@@ -1585,7 +1611,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.08e-1, Cr2O3_mass_percent: 6.46, base_slag_id: 4}
       point_conditions:
@@ -1603,7 +1630,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.46e-1, Cr2O3_mass_percent: 8.79, base_slag_id: 4}
       point_conditions:
@@ -1621,7 +1649,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 8.05e-1, Cr2O3_mass_percent: 14.60, base_slag_id: 4}
       point_conditions:
@@ -1639,7 +1668,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.27e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 5}
       point_conditions:
@@ -1657,7 +1687,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.50e-2, Cr2O3_mass_percent: 3.78, base_slag_id: 5}
       point_conditions:
@@ -1675,7 +1706,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.34e-1, Cr2O3_mass_percent: 6.96, base_slag_id: 5}
       point_conditions:
@@ -1693,7 +1725,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.53e-1, Cr2O3_mass_percent: 11.49, base_slag_id: 5}
       point_conditions:
@@ -1711,7 +1744,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 8.47e-1, Cr2O3_mass_percent: 15.67, base_slag_id: 5}
       point_conditions:
@@ -1729,7 +1763,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.88e-4, Cr2O3_mass_percent: 1.00, base_slag_id: 6}
       point_conditions:
@@ -1747,7 +1782,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.60e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 6}
       point_conditions:
@@ -1765,7 +1801,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.23e-2, Cr2O3_mass_percent: 3.37, base_slag_id: 6}
       point_conditions:
@@ -1783,7 +1820,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 9.94e-2, Cr2O3_mass_percent: 5.78, base_slag_id: 6}
       point_conditions:
@@ -1801,7 +1839,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 7.19e-1, Cr2O3_mass_percent: 13.29, base_slag_id: 6}
       point_conditions:
@@ -1819,7 +1858,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 8.69e-1, Cr2O3_mass_percent: 14.68, base_slag_id: 6}
       point_conditions:
@@ -1837,7 +1877,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 15.87, base_slag_id: 6}
       point_conditions:
@@ -1855,7 +1896,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.53e-4, Cr2O3_mass_percent: 0.84, base_slag_id: 7}
       point_conditions:
@@ -1873,7 +1915,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.02e-3, Cr2O3_mass_percent: 1.38, base_slag_id: 7}
       point_conditions:
@@ -1891,7 +1934,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.12e-1, Cr2O3_mass_percent: 5.62, base_slag_id: 7}
       point_conditions:
@@ -1909,7 +1953,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.15e-1, Cr2O3_mass_percent: 9.51, base_slag_id: 7}
       point_conditions:
@@ -1927,7 +1972,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 7.40e-1, Cr2O3_mass_percent: 12.45, base_slag_id: 7}
       point_conditions:
@@ -1945,7 +1991,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.62e-3, Cr2O3_mass_percent: 0.81, base_slag_id: 8}
       point_conditions:
@@ -1963,7 +2010,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 7.15e-3, Cr2O3_mass_percent: 1.33, base_slag_id: 8}
       point_conditions:
@@ -1981,7 +2029,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 7.84e-2, Cr2O3_mass_percent: 3.15, base_slag_id: 8}
       point_conditions:
@@ -1999,7 +2048,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.60e-1, Cr2O3_mass_percent: 7.15, base_slag_id: 8}
       point_conditions:
@@ -2017,7 +2067,8 @@ species:
       T_range_K: [1873.15, 1873.15]
       experiment: sta409-equilibrium-1600c
       phase: l
-      standard_state: {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: unknown, reason: phase_not_printed_in_caption}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: false}
+      standard_state: *ref_Cr2O3
+      notices: *chromium
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 9.72e-1, Cr2O3_mass_percent: 9.47, base_slag_id: 8}
       point_conditions:

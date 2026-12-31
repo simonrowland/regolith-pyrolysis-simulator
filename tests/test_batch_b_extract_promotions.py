@@ -64,7 +64,6 @@ def test_di_donato_granati_2000_migrates_printed_activity_cells() -> None:
         standard_state = observation.identity.reference_state.value
         assert standard_state.convention.value == "raoultian_pure_endmember"
         assert standard_state.endmember.formula == formula
-        assert standard_state.endmember.phase.is_unknown
         assert standard_state.endmember.polymorph.is_unknown
     assert all(
         observation.identity.temperature_K.is_value
@@ -610,3 +609,22 @@ def test_di_donato_derived_slag_compositions() -> None:
         "CaO": Decimal("46.61"), "SiO2": Decimal("0.79"),
         "Al2O3": Decimal("31.6"), "Cr2O3": Decimal("21.00"),
     }
+
+
+def test_di_donato_pure_phases_and_chromium_input_caveat() -> None:
+    rows = _migrate("di-donato-granati-2000.yaml").observations.values()
+    chromium = 0
+    for row in rows:
+        oxide = row.identity.reference_state.value.endmember
+        if oxide.formula == "MnO":
+            assert oxide.phase.is_unknown
+            continue
+        assert oxide.phase.value.value == {"FeO": "l", "Cr2O3": "cr"}[oxide.formula]
+        if oxide.formula == "Cr2O3":
+            chromium += 1
+            assert any(
+                notice.reason.startswith("stated_default_activity_model:")
+                and "total chromium" in notice.reason
+                for notice in row.notices
+            )
+    assert chromium == 43

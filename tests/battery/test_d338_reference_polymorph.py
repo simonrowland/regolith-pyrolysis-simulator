@@ -158,6 +158,15 @@ def _printed_activity(filename: str, marker: str, point: str):
     return rows[0]
 
 
+def _without_reference_phase(filename: str, marker: str, point: str):
+    """Exercise scorer inference even after the extract supplies the phase."""
+    row = _printed_activity(filename, marker, point)
+    state = row.identity.reference_state.value
+    oxide = replace(state.endmember, phase=State.unknown("phase not printed"))
+    reference = State.of(replace(state, endmember=oxide))
+    return replace(row, identity=replace(row.identity, reference_state=reference))
+
+
 def _at_temperature(observation, temperature: Decimal):
     return replace(
         observation,
@@ -649,7 +658,7 @@ def test_unprinted_pure_oxide_infers_solid_or_liquid_at_T() -> None:
         f"{REFERENCE_POLYMORPH_INFERRED_REASON}:"
     )
 
-    feo = _printed_activity(
+    feo = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t2_slag1_r1",
         "0.015",
