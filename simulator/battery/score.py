@@ -30275,9 +30275,9 @@ def _render_score_report_from_payloads_legacy(
     if _aggregate is not None:
         _incomplete = _aggregate.incomplete_fallbacks
     if _incomplete is None:
-        _incomplete = Counter()
-        for row in input_rows:
-            _count_incomplete_fallbacks(row, _incomplete, resolver=resolver, catalog=catalog)
+        _incomplete = _incomplete_fallback_counts(
+            input_rows, resolver=resolver, catalog=catalog
+        )
     if _rows_are_public:
         reality_panel = _reality_panel
         if reality_panel is None and _aggregate is not None:
@@ -32351,6 +32351,17 @@ def _count_incomplete_fallbacks(
             incomplete[reason] += 1
 
 
+def _incomplete_fallback_counts(
+    rows: Iterable[Mapping[str, object]], *, resolver, catalog
+) -> Counter[str]:
+    """Incomplete fallbacks by reason over all rows, before any is withheld."""
+
+    incomplete: Counter[str] = Counter()
+    for row in rows:
+        _count_incomplete_fallbacks(row, incomplete, resolver=resolver, catalog=catalog)
+    return incomplete
+
+
 def _count_row_notices(row: Mapping[str, object], counts: dict[str, int]) -> None:
     for notice in row.get("notices") or ():
         if isinstance(notice, Mapping) and notice.get("kind"):
@@ -32427,9 +32438,9 @@ def render_score_report_from_payloads(
         catalog=catalog,
     )
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
-    incomplete: Counter[str] = Counter()
-    for row in source_rows:
-        _count_incomplete_fallbacks(row, incomplete, resolver=resolver, catalog=catalog)
+    incomplete = _incomplete_fallback_counts(
+        source_rows, resolver=resolver, catalog=catalog
+    )
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
     public_inputs, held_out_inputs = partition_panel_rows(
         combined, resolver=resolver, catalog=catalog
