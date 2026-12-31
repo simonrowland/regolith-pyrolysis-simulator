@@ -1,5 +1,6 @@
 """Imposed-oxygen valence in iron-free melts."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -109,7 +110,9 @@ def test_imposed_request_and_membership(
     assert float(candidate.value.point) == pytest.approx(ratio, rel=5e-5)
     assert candidate.engine.version == "openimcc-redox-cr-ti-candidate-v4@1.9.0-cr-ti-candidate"
     assert candidate.authority is score.Authority.EXTRAPOLATED
-    assert any(n.kind is score.NoticeKind.OUT_OF_CERTIFIED_BAND for n in residual.notices)
+    trace = "mol% within 1%" if anchor else "mol% exceeds 1%"
+    assert any(n.kind is score.NoticeKind.OUT_OF_CERTIFIED_BAND and trace in n.reason
+               for n in residual.notices)
     assert not any(n.kind is score.NoticeKind.APPROXIMATE_PRESSURE for n in residual.notices)
     payload = score.residual_to_plain(residual, candidate)
     assert not score._headline_payload_admits(payload, tier="measured")
@@ -147,3 +150,24 @@ def test_titanium_anchor_and_assigned_pressure(valence_context):
         assert "Berry et al. (2006)" not in candidate.engine.coefficient_sources
         assert score.counts_for_accuracy(residual) != anchor
         assert any(n.kind is score.NoticeKind.APPROXIMATE_PRESSURE for n in residual.notices) != anchor
+
+
+def test_extrapolated_authority_alone_blocks_certified_membership(valence_context):
+    row, = (o for key, o in valence_context.observations.items()
+            if "tranell_2000_table_ii_ti3_ti4_ratio::T=1873:row=slag-10:" in key)
+    engine = score.Engine.OPENIMCC
+    residual, candidate = score.compile_residual(row, engine, context=valence_context)
+    band = next(n for n in residual.notices if n.origin == "openimcc.evaluate_redox"
+                and n.authority is score.Authority.EXTRAPOLATED)
+    # Isolate authority from the separate out-of-band stratum.
+    clean = replace(residual, notices=())
+    assert score._measured_residuals([clean], valence_context)
+    typed = replace(clean, notices=(replace(band, kind=score.NoticeKind.ENGINE_MODEL_CAVEAT),))
+    assert not score._measured_residuals([typed], valence_context)
+    payload = score.residual_to_plain(clean, candidate)
+    assert not score._headline_payload_admits(payload, tier="measured")
+    stream = score._ScorePayloadAccumulator(valence_context, [engine])
+    stream.add(payload)
+    fact, = (r for r in stream.headline_records()
+             if r["tier"] == score.ALL_NUMERIC_TIER and r["rail"] == score.Rail.REDOX.value)
+    assert fact["n"] == 1 and fact["n_certified"] == 0

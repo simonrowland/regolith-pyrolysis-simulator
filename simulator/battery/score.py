@@ -12430,15 +12430,22 @@ def _predict_redox(
                 ),)
             authority = Authority.EXTRAPOLATED
             oxide = "Cr2O3" if redox_element == "Cr" else "TiO2"
-            content = material.composition_wt.get(oxide)
+            from simulator.battery.migrate import _mole_fraction_from_wt_percent_components
+
+            # The dilute envelope is in oxide formula units, including additions.
+            composition = _mole_fraction_from_wt_percent_components(
+                {k: Decimal(str(v)) for k, v in material.composition_wt.items()}
+            )
+            content = dict(composition.components).get(oxide)
             trace = (
-                f"{oxide} {content:g} wt% {'exceeds' if content > 1 else 'within'} 1% trace limit"
+                f"{oxide} {100 * content:.5g} mol% "
+                f"{'exceeds' if content > Decimal('0.01') else 'within'} 1% trace limit"
                 if content is not None else "1% trace limit per component, content unknown"
             )
             notices += (Notice(
                 kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
                 authority=authority,
-                band="melt T >= 1700 K, trace <= 1 wt% per component, calibrated compositions",
+                band="melt T >= 1700 K, trace <= 1 mol% per component, calibrated compositions",
                 affected_quantities=(Quantity.VALENCE_RATIO,),
                 reason=(
                     f"Opt-in {version}. Imposed oxygen, Fe-free {redox_element}. Melt T={temperature:g} K "
@@ -26744,7 +26751,8 @@ def _extrapolated_prediction(row: Residual | Mapping[str, object]) -> bool:
     return (
         isinstance(candidate, Mapping) and candidate.get("authority") == Authority.EXTRAPOLATED.value
     ) or any(
-        n.get("authority") == Authority.EXTRAPOLATED.value for n in row.get("notices") or ()
+        isinstance(n, Mapping) and n.get("authority") == Authority.EXTRAPOLATED.value
+        for n in row.get("notices") or ()
     )
 
 
