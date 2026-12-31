@@ -9,12 +9,14 @@ import pytest
 
 from simulator.accounting import resolve_species_formula
 from simulator.chemistry.kernel import ProviderUnavailableError
+from simulator.condensation import _chapman_enskog_d_ab_m2_s
 from simulator.core import FE_REDOX_OXYGEN_SOURCE_OVERHEAD
 from simulator.optimize import sso_r_owner_surface
 from simulator.reduced_real_determinism import (
     GateCurveProviderOutcome,
     _gate_curve_provider_role,
 )
+from simulator.state import GAS_CONSTANT
 from scripts import sso_r_validation_map as validation_map
 
 
@@ -261,11 +263,27 @@ def _surface_dilution_closure(captured):
     # One-hour fluxes all share mol/hour units. The mole fraction multiplies
     # total cover pressure in bar to recover the reported surface pO2.
     total_pressure_bar = sum(float(value) for value in cover.values()) / 1.0e5
-    predicted_pO2_bar = (
+    bulk_pO2_bar = (
         outlet_o2_mol_hr
         / total_mol_hr
         * total_pressure_bar
     )
+    # The melt sees the bulk plus the drop of its own O2 across the gas film.
+    # Molar flux J = Sh D (p_s - p_b)/(R T L) [mol/(m2 s)], so the drop is
+    # q R T L/(Sh D A) [Pa]; laminar Sh = 3.66 and L = 0.12 m pipe bore.
+    # Sweep inlet O2 never crosses the film. D ~ 1/P, so the drop doubles
+    # from 10 to 20 mbar. At 1923 K, 10 mbar N2, D = 0.0476 m2/s and
+    # 0.41006 m2, 0.2075 mol/h gives 1.548 Pa on a 5.302 Pa bulk.
+    temperature_K = float(sim.melt.temperature_C) + 273.15
+    diffusivity_m2_s = _chapman_enskog_d_ab_m2_s(
+        "O2", temperature_K, total_pressure_bar * 1.0e5, carrier=carrier
+    )
+    film_Pa = (
+        reported_o2_mol_hr / 3600.0
+        * GAS_CONSTANT * temperature_K * 0.12
+        / (3.66 * diffusivity_m2_s * sim.melt.melt_surface_area_m2)
+    )
+    predicted_pO2_bar = bulk_pO2_bar + film_Pa / 1.0e5
     return {
         "predicted_pO2_bar": predicted_pO2_bar,
         "inlet_o2_mol_hr": inlet_o2_mol_hr,
