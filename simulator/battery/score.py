@@ -26981,7 +26981,9 @@ def _measured_residuals(
     """
 
     def unflagged(residual: Residual) -> bool:
-        if not counts_for_accuracy(residual) or _extrapolated_prediction(residual):
+        if not counts_for_accuracy(residual):
+            return False
+        if not include_engine_out_of_band and _extrapolated_prediction(residual):
             return False
         notices = (
             _score_eligibility_notices(residual.notices)
