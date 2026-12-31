@@ -48,7 +48,7 @@ from simulator.core import (
     MeltState,
     PyrolysisSimulator,
 )
-from simulator.state import MOLAR_MASS
+from simulator.state import GAS_CONSTANT, MOLAR_MASS
 from simulator.vapour_rail.nasa_cea import WallSaturationLawRefusal
 from simulator.vapour_rail.wall_saturation import (
     ranked_wall_saturations,
@@ -777,6 +777,21 @@ def test_supplied_oxygen_partial_survives_segment_depletion() -> None:
     assert partials == pytest.approx({"SiO": 100.0 / 9.0, "O2": 100.0 / 3.0})
 
 
+def _set_wall_oxygen_stock(model, melt, mol, pressure_pa):
+    # Size a finite headspace for the test parcel. V = nRT/p in m³
+    # makes the committed stock and inlet agree. Halving n at fixed
+    # volume would halve the wall pressure, leaving the command alone.
+    host = object.__new__(PyrolysisSimulator)
+    host.melt = melt
+    host._overhead_headspace_config = {
+        "enabled": True,
+        "temperature_offset_K": 0.0,
+        "volume_m3": mol * GAS_CONSTANT * (melt.temperature_C + 273.15) / pressure_pa,
+    }
+    model._wall_oxygen_host = host
+    model.retained_vapor_mol["O2"] = mol
+
+
 @pytest.mark.usefixtures("production_configured_condensation_route")
 def test_stage_wall_law_uses_supplied_stream_oxygen(formula_registry) -> None:
     model = CondensationModel(CondensationTrain.create_default())
@@ -786,10 +801,10 @@ def test_stage_wall_law_uses_supplied_stream_oxygen(formula_registry) -> None:
         gas_temperature_C=1600.0, carrier_gas="Kr",
         species_partial_pressures_mbar={"SiO": 1.0, "O2": 1.0},
     )
-    # A finite, existing parcel budget; pO2 comes from the supplied composition.
-    model.retained_vapor_mol["O2"] = 100.0
+    melt = MeltState(temperature_C=1600.0)
+    _set_wall_oxygen_stock(model, melt, 100.0, 1.0 * 100.0)
     route = model.route(
-        EvaporationFlux(species_kg_hr={"SiO": 1.0}, total_kg_hr=1.0), MeltState(),
+        EvaporationFlux(species_kg_hr={"SiO": 1.0}, total_kg_hr=1.0), melt,
     )
     booking = route.wall_reaction_booking_by_species["SiO"]
     assert booking["reaction_legs"]
@@ -841,7 +856,7 @@ def test_flagged_chromium_carriers_capture_at_stage2_with_lineage(
             "O2": model.overhead_pressure_mbar * 0.1,
         },
     )
-    model.retained_vapor_mol["O2"] = 100.0
+    _set_wall_oxygen_stock(model, melt, 100.0, model.overhead_pressure_mbar * 0.1 * 100.0)
     route = model.route(flux, melt)
     capture = route.condensed_by_stage_species.get(STAGE_KEY_BY_NUMBER[2], {}).get(species, 0.0)
     assert capture > 0.0, str(route.condensation_refusals_by_species)
@@ -933,10 +948,11 @@ def test_complete_mixture_does_not_invent_roundoff_carrier_after_capture() -> No
 def test_wall_capture_spends_only_committed_oxygen(formula_registry) -> None:
     model = CondensationModel(CondensationTrain.create_default())
     model.train.collection_route["stage3_route"] = "divert"
-    model.retained_vapor_mol["O2"] = 0.01
+    melt = MeltState(temperature_C=1600.0)
+    _set_wall_oxygen_stock(model, melt, 0.01, _PO2_PA)
     route = model.route(
         EvaporationFlux(species_kg_hr={"SiO": 1.0}, total_kg_hr=1.0),
-        MeltState(temperature_C=1600.0),
+        melt,
     )
     booking = route.wall_reaction_booking_by_species["SiO"]
     debit = booking["baffle_oxygen_debit_mol"] + booking["wall_oxygen_debit_mol"]

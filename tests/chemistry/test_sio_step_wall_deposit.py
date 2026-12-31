@@ -478,7 +478,7 @@ def test_hot_wall_na_physisorber_reevaporates_against_own_psat():
 
 def test_flowing_species_partial_pressure_limits() -> None:
     one_mol_per_hour = {
-        species: condensation_module.MOLAR_MASS[species] / 1000.0
+        species: resolve_species_formula(species).molar_mass_kg_per_mol()
         for species in ("Na", "Fe")
     }
     equal_mix = _flowing_species_partial_pressures_pa(

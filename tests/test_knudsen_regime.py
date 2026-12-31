@@ -656,7 +656,7 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
 
     def low_pressure_transport(evap_flux, melt, **kwargs):
         state = dict(original_estimate(evap_flux, melt, **kwargs))
-        # Chamber total for Kn. Distinct from the surface partial below.
+        # Deliberately lower than the C2A command to separate the readers.
         state["pressure_mbar"] = 1.0
         state["vapor_pressure_mbar"] = min(
             float(state["vapor_pressure_mbar"]),
@@ -668,8 +668,7 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     monkeypatch.setattr(
         sim.overhead_model, "estimate_transport_state", low_pressure_transport
     )
-    # Species inlet only. Kn and the condenser operating pressure read
-    # the chamber total (the transport pressure above), not this vector.
+    # A trace inlet leaves the C2A command in control of the chamber.
     monkeypatch.setattr(
         sim,
         "_surface_backpressure_vector_for_committed_flux",
@@ -685,14 +684,13 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     diagnostic = document["run_metadata"]["knudsen_regime_diagnostic"]
 
     assert document["status"] in {"ok", "partial"}
-    # Green and 5bda published the 1e-6 mbar surface partial as the
-    # operating pressure, so this diagnostic was a free-molecular
-    # warning. The chamber total is the transport pressure, 1.0 mbar,
-    # which is inside the viscous gate. The species inlet stays 1e-6 mbar.
+    # In an outflow hour P = max(command, sum of gas partials).
+    # The C2A command is 10 mbar and SiO contributes 1e-6 mbar, so
+    # the chamber stays viscous even as the trace tends to zero.
     assert diagnostic["status"] == "ok"
     assert transport_reader_pressures
     assert transport_reader_pressures[-1] == pytest.approx(1.0)
-    assert diagnostic["overhead_pressure_mbar"] == pytest.approx(1.0)
+    assert diagnostic["overhead_pressure_mbar"] == pytest.approx(sim.melt.p_total_mbar)
     assert sim.condensation_model.species_partial_pressures_mbar["SiO"] == (
         pytest.approx(1.0e-6)
     )

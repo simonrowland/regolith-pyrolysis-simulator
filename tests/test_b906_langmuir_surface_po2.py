@@ -66,8 +66,8 @@ A closed gate keeps every published pressure. A metal rail
 (``gas_fugacity`` or ``condensed_raoult_psat``) with no recorded
 ``pO2_bar`` does not borrow the source fO2. An open gate omits that
 carrier with ``missing pO2 reference``; the persisted pressure is not
-returned. The conductance mass is the publisher's catalog mass. The
-emitted Ca flux residual uses that mass, not the CIAAW formula mass.
+returned. The conductance and emitted Ca flux residual both use the
+registry formula mass. Rounded catalog metadata is a negative control.
 
 Persisted headspace. The partial vector the film sums is every
 positive finite entry of the persisted composition. The vapor map is
@@ -226,37 +226,39 @@ def _ca_flux_kg_m2_h(pressure_Pa: float) -> float:
 
 
 def _publisher_molar_mass_kg(legacy, species: str) -> float:
-    """The mass ``_build_evaporation_aux_maps`` would hand the publisher."""
+    """Check the publisher against an independent formula parse."""
 
     from simulator.evaporation import production_vapor_molar_mass_g_per_mol
 
     raw = production_vapor_molar_mass_g_per_mol(legacy, species)
     assert raw is not None, species
-    return float(raw) / 1000.0
+    # HKL molar conductance scales as 1/sqrt(M). Convert registry
+    # g/mol to kg/mol once. For Ca, 40.078/1000 must differ from
+    # the rounded catalog row, otherwise the two roots coincide.
+    expected = parse_formula(species).molar_mass_kg_per_mol()
+    assert float(raw) / 1000.0 == expected
+    return expected
+
+
+def _rounded_ca_kg(legacy):
+    return float(legacy["metals"]["Ca"]["molar_mass_g_mol"]) / 1000.0
 
 
 def _congruent_cao_surface(
     pressure_ca_pa: float,
     p_ref_bar: float,
-    legacy=None,
+    molar_ca: float = _M_CA,
 ) -> tuple[float, float, float]:
     """Independent Ca+O2 root. Does not call the oxygen-balance solver.
 
     Algebra is the module comment above. Alpha is 1 for Ca and for the
     synthetic O2 channel. Unit check: p in bar, P in Pa, flux in
     kg m^-2 h^-1. Limiting check: the same P_pub * sqrt(p_ref) from the
-    floor publication and from 1e-9 bar yields one p. With ``legacy``,
-    the mass is the publisher's catalog operand (Ca 0.04008 kg/mol).
-    Without it, the mass is the formula-derived CIAAW value. Those two
-    roots are not the same number.
+    floor publication and from 1e-9 bar yields one p. The rounded
+    catalog mass gives the counterexample to the registry root.
     """
 
-    if legacy is None:
-        molar_ca = _M_CA
-        molar_o2 = _M_O2
-    else:
-        molar_ca = _publisher_molar_mass_kg(legacy, "Ca")
-        molar_o2 = _publisher_molar_mass_kg(legacy, "O2")
+    molar_o2 = _M_O2
     p_pow = (
         pressure_ca_pa
         * math.sqrt(p_ref_bar)
@@ -456,18 +458,18 @@ def test_pure_cao_fO2_minus9_has_no_buffer_so_congruent() -> None:
     assert _ca_flux_kg_m2_h(published_ca) == pytest.approx(
         1654.8360177642212, rel=1.0e-9
     )
-    _formula_surface, formula_pa, formula_flux = _congruent_cao_surface(
+    surface_pO2_bar, pressure_pa, flux = _congruent_cao_surface(
         published_ca, p_ref_bar
     )
-    surface_pO2_bar, pressure_pa, flux = _congruent_cao_surface(
-        published_ca, p_ref_bar, legacy=legacy
+
+    assert surface_pO2_bar == pytest.approx(2.386748965e-5, rel=1.0e-6)
+    assert pressure_pa == pytest.approx(5.34230068, rel=1.0e-6)
+    assert flux == pytest.approx(10.71153209, rel=1.0e-6)
+    _, rounded_pa, _ = _congruent_cao_surface(
+        published_ca, p_ref_bar, molar_ca=_rounded_ca_kg(legacy)
     )
-    # CIAAW Ca, 0.040078 kg/mol. The emitted flux uses catalog 0.04008.
-    assert _formula_surface == pytest.approx(2.386748965e-5, rel=1.0e-6)
-    assert formula_pa == pytest.approx(5.34230068, rel=1.0e-6)
-    assert formula_flux == pytest.approx(10.71153209, rel=1.0e-6)
-    assert pressure_pa != pytest.approx(formula_pa, rel=1.0e-7)
-    assert _publisher_molar_mass_kg(legacy, "Ca") == pytest.approx(0.04008)
+    assert pressure_pa != pytest.approx(rounded_pa, rel=1.0e-7)
+    assert _publisher_molar_mass_kg(legacy, "Ca") == _M_CA
     assert _M_CA == pytest.approx(0.040078)
 
     host, equilibrium = _host(
@@ -520,16 +522,15 @@ def test_subfloor_cao_closes_at_5_3423_pa_even_with_buffer() -> None:
     assert _ca_flux_kg_m2_h(published_ca) == pytest.approx(
         52330509702177.99, rel=1.0e-9
     )
-    _formula_surface, formula_pa, formula_flux = _congruent_cao_surface(
+    surface_pO2_bar, pressure_pa, flux = _congruent_cao_surface(
         published_ca, p_ref_bar
     )
-    surface_pO2_bar, pressure_pa, flux = _congruent_cao_surface(
-        published_ca, p_ref_bar, legacy=legacy
+    assert pressure_pa == pytest.approx(5.34230068, rel=1.0e-6)
+    assert flux == pytest.approx(10.71153209, rel=1.0e-6)
+    _, rounded_pa, _ = _congruent_cao_surface(
+        published_ca, p_ref_bar, molar_ca=_rounded_ca_kg(legacy)
     )
-    assert formula_pa == pytest.approx(5.34230068, rel=1.0e-6)
-    assert formula_flux == pytest.approx(10.71153209, rel=1.0e-6)
-    assert pressure_pa != pytest.approx(formula_pa, rel=1.0e-7)
-    del _formula_surface
+    assert pressure_pa != pytest.approx(rounded_pa, rel=1.0e-7)
     # Green's identity is the high side of the pin.
     assert published_ca > pressure_pa
 
@@ -542,15 +543,15 @@ def test_subfloor_cao_closes_at_5_3423_pa_even_with_buffer() -> None:
     )
     resolved = _resolve(host, equilibrium)
     assert resolved["Ca"] == pytest.approx(pressure_pa, rel=1.0e-6)
-    assert resolved["Ca"] != pytest.approx(formula_pa, rel=1.0e-7)
-    catalog_flux = (
+    assert resolved["Ca"] != pytest.approx(rounded_pa, rel=1.0e-7)
+    registry_flux = (
         resolved["Ca"]
         * hertz_knudsen_k_kg_s_m2_pa(
             _T_K, _publisher_molar_mass_kg(legacy, "Ca")
         )
         * 3600.0
     )
-    assert catalog_flux == pytest.approx(flux, rel=1.0e-6)
+    assert registry_flux == pytest.approx(flux, rel=1.0e-6)
     assert equilibrium.vapor_pressures_Pa["Ca"] == published_ca
     notice = host._last_langmuir_surface_oxygen
     assert notice["applied"] is True
@@ -599,7 +600,7 @@ def test_buffered_melt_keeps_green_in_band_pressure() -> None:
         diagnostic["source_reaction_fO2_bar"]
     )
     _surface, congruent_pa, _flux = _congruent_cao_surface(
-        published_ca, p_ref_bar, legacy=legacy
+        published_ca, p_ref_bar
     )
     assert published_ca != pytest.approx(congruent_pa, rel=1.0e-3)
 
@@ -641,7 +642,7 @@ def test_overhead_po2_above_congruent_resolves_net_flux() -> None:
     diagnostic = answer.diagnostic
     published, published_ca, p_ref_bar = _published_ca(diagnostic)
     surface_pO2_bar, congruent_pa, _flux = _congruent_cao_surface(
-        published_ca, p_ref_bar, legacy=legacy
+        published_ca, p_ref_bar
     )
     assert _OVERHEAD_O2_BAR > surface_pO2_bar
     # The rejected clamp: surface fixed at the overhead, Ca on the power law.
@@ -862,9 +863,7 @@ def _gen_oxygen_parts(
     the signed weight is ``-1``. O2 has ``nO = 2``, ``dO = 0``. Forcing
     ``fe_demand`` false is the capped-rail bug: the local slope is 0,
     and using that slope as stoichiometry drops Fe's parent oxygen.
-    ``molar_*`` are the publisher operands (catalog grams / 1000, else
-    ``MOLAR_MASS``). CIAAW Ca (0.040078) is not the catalog operand
-    (0.04008) and is not this root.
+    ``molar_*`` are registry formula masses in kg/mol.
     """
 
     oxygen = 2.0 * (surface_pO2_bar * PA_PER_BAR) / math.sqrt(molar_o2)
@@ -962,24 +961,13 @@ def _assert_langmuir_invariant(
         has_melt_surface_carrier=include_ca or include_fe,
     )
     compiled, legacy = _catalog()
-    # Publisher operands from the legacy view the host solves with.
-    # Not the closure helper, and not CIAAW formula mass. Catalog Ca
-    # is 40.08 g/mol; formula Ca is 40.078. Fe's catalog row matches
-    # the formula mass, so a Ca-free cell does not move.
-    from simulator.evaporation import production_vapor_molar_mass_g_per_mol
-
-    molar_ca = float(legacy["metals"]["Ca"]["molar_mass_g_mol"]) / 1000.0
-    molar_fe = float(legacy["metals"]["Fe"]["molar_mass_g_mol"]) / 1000.0
-    molar_o2 = float(MOLAR_MASS["O2"]) / 1000.0
-    assert molar_ca == pytest.approx(0.04008)
-    assert molar_ca != pytest.approx(_M_CA, rel=1.0e-7)
-    assert production_vapor_molar_mass_g_per_mol(legacy, "Ca") == (
-        legacy["metals"]["Ca"]["molar_mass_g_mol"]
-    )
-    assert production_vapor_molar_mass_g_per_mol(legacy, "Fe") == (
-        legacy["metals"]["Fe"]["molar_mass_g_mol"]
-    )
-    assert production_vapor_molar_mass_g_per_mol(legacy, "O2") == MOLAR_MASS["O2"]
+    molar_ca = _publisher_molar_mass_kg(legacy, "Ca")
+    molar_fe = _publisher_molar_mass_kg(legacy, "Fe")
+    molar_o2 = _publisher_molar_mass_kg(legacy, "O2")
+    assert _rounded_ca_kg(legacy) == pytest.approx(0.04008)
+    assert molar_ca != pytest.approx(_rounded_ca_kg(legacy), rel=1.0e-7)
+    assert molar_fe == _M_FE
+    assert molar_o2 == _M_O2
     host, equilibrium = _host(
         compiled,
         legacy,
@@ -1012,17 +1000,17 @@ def _assert_langmuir_invariant(
         molar_o2=molar_o2,
     )
     if include_ca:
-        formula_surface = _gen_surface_pO2_bar(
+        rounded_surface = _gen_surface_pO2_bar(
             p_ref,
             include_ca=True,
             include_fe=include_fe,
-            molar_ca=_M_CA,
+            molar_ca=_rounded_ca_kg(legacy),
             molar_fe=_M_FE,
             molar_o2=_M_O2,
         )
         # abs=0: pytest's default absolute tolerance is 1e-12, which
         # hides this 1e-5 relative move when the floor root is ~1e-10.
-        assert surface != pytest.approx(formula_surface, rel=1.0e-7, abs=0.0)
+        assert surface != pytest.approx(rounded_surface, rel=1.0e-7, abs=0.0)
     notice = host._last_langmuir_surface_oxygen
     assert notice["applied"] is True
     assert notice["refused_species"] == {}
@@ -1369,7 +1357,7 @@ def test_failed_open_gate_refuses_every_melt_surface_carrier(case: str) -> None:
 
     if expect == "closed":
         surface_pO2_bar, pressure_pa, _flux = _congruent_cao_surface(
-            published_ca, p_ref_bar, legacy=legacy
+            published_ca, p_ref_bar
         )
         assert resolved["Ca"] == pytest.approx(pressure_pa, rel=1.0e-6)
         assert resolved["Ca"] != pytest.approx(published_ca, rel=1.0e-3)
@@ -1499,8 +1487,7 @@ def _series_cao_signed(
 
     Ca weight is ``nO - dO = -1``. O2 weight is ``+2``. The common
     temperature factor does not cancel once the film resistances differ.
-    The default masses are CIAAW. Callers that check the emitted flux
-    pass the publisher's catalog masses.
+    Both defaults and publisher masses use the registry.
     """
 
     if pressure_ca_pa is None:
@@ -1622,7 +1609,7 @@ def test_viscous_total_pressure_uses_publisher_film() -> None:
     answer = _cao_answer(-9.0)
     diagnostic = answer.diagnostic
     published, published_ca, p_ref_bar = _published_ca(diagnostic)
-    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar, legacy=legacy)
+    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar)
     overhead_pa = 10.0 * 100.0
     _assert_viscous_film(overhead_pa, _T_K)
     host, equilibrium = _host(
@@ -1677,9 +1664,6 @@ def test_viscous_total_pressure_uses_publisher_film() -> None:
     assert abs(ideal_signed) / ideal_scale > 1.0e-3
     # d-376 round 5. Diffusive k_O2/k_Ca at 10 mbar, not the effusion
     # weight, is the +8.4% Ca-pressure move. p_total = 0 is the other ratio.
-    # The ratio used is the publisher mass (catalog Ca 0.04008 kg/mol).
-    # 1.42427779844656 is the CIAAW Ca probe (0.040078) and is not the
-    # conductance the root emits.
     k_ca_film = _series_molar_flux(
         species="Ca",
         pressure_pa=1.0,
@@ -1716,16 +1700,16 @@ def test_viscous_total_pressure_uses_publisher_film() -> None:
         temperature_K=_T_K,
         overhead_pa=0.0,
     )
-    k_ca_ciaaw = _series_molar_flux(
+    k_ca_rounded = _series_molar_flux(
         species="Ca",
         pressure_pa=1.0,
         bulk_pa=0.0,
-        molar_mass=_M_CA,
+        molar_mass=_rounded_ca_kg(legacy),
         alpha=alpha_ca,
         temperature_K=_T_K,
         overhead_pa=overhead_pa,
     )
-    k_o2_ciaaw = _series_molar_flux(
+    k_o2_rounded = _series_molar_flux(
         species="O2",
         pressure_pa=1.0,
         bulk_pa=0.0,
@@ -1735,13 +1719,15 @@ def test_viscous_total_pressure_uses_publisher_film() -> None:
         overhead_pa=overhead_pa,
     )
     used_ratio = k_o2_film / k_ca_film
-    ciaaw_ratio = k_o2_ciaaw / k_ca_ciaaw
-    # Gas-film resistance dominates, so catalog Ca (0.04008) moves this
+    rounded_ratio = k_o2_rounded / k_ca_rounded
+    # At unit pressure drive, divide each kg/(s m²) flux by its own
+    # kg/mol before taking the dimensionless O2/Ca ratio. In vacuum
+    # this reduces to sqrt(M_Ca/M_O2). Catalog Ca (0.04008) moves this
     # ratio by ~1e-7 against the CIAAW probe. 1e-6 does not separate
     # them. Both still round to 1.424.
-    assert ciaaw_ratio == pytest.approx(1.42427779844656, rel=1.0e-9)
-    assert used_ratio == pytest.approx(1.4242779893571864, rel=1.0e-9)
-    assert used_ratio != pytest.approx(ciaaw_ratio, rel=1.0e-8)
+    assert used_ratio == pytest.approx(1.42427779844656, rel=1.0e-9)
+    assert rounded_ratio == pytest.approx(1.4242779893571864, rel=1.0e-9)
+    assert used_ratio != pytest.approx(rounded_ratio, rel=1.0e-8)
     assert used_ratio == pytest.approx(1.424, rel=1.0e-3)
     assert k_o2_free / k_ca_free == pytest.approx(
         math.sqrt(molar_ca / molar_o2), rel=1.0e-12
@@ -1763,7 +1749,7 @@ def test_live_override_and_reclose_use_that_partial_vector() -> None:
     answer = _cao_answer(-9.0)
     diagnostic = answer.diagnostic
     published, published_ca, p_ref_bar = _published_ca(diagnostic)
-    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar, legacy=legacy)
+    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar)
     host, equilibrium = _host(
         compiled,
         legacy,
@@ -1840,7 +1826,7 @@ def test_metal_backpressure_is_inside_the_host_balance() -> None:
     answer = _cao_answer(-9.0)
     diagnostic = answer.diagnostic
     published, published_ca, p_ref_bar = _published_ca(diagnostic)
-    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar, legacy=legacy)
+    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar)
     # 0.5 mbar = 50 Pa. Above the 5.34 Pa free-molecular root, and viscous.
     bulk_ca_pa = 0.5 * 100.0
     _assert_viscous_film(bulk_ca_pa, _T_K)
@@ -2378,7 +2364,7 @@ def _positive_partials(partials: Mapping) -> dict[str, float]:
 def _dispatch_real_flux_provider(host, captured: dict):
     """Run the production flux provider on the controls the live path built.
 
-    Stoich and molar mass are filled only so the provider can emit Ca.
+    Stoichiometry is filled only so the provider can emit Ca.
     Partials and ``overhead_pressure_pa`` are the live path's values.
     The return to ``_calculate_evaporation`` is an empty success so the
     rest of that method does not need a full simulator. The assertions
@@ -2401,16 +2387,6 @@ def _dispatch_real_flux_provider(host, captured: dict):
             {"oxide_per_product_kg": 1.4, "parent_oxide": "CaO"},
         )
         enriched["stoich_by_species"] = stoich
-        masses = dict(enriched.get("molar_mass_kg_mol") or {})
-        # Catalog mass, the operand ``_build_evaporation_aux_maps``
-        # publishes. Formula CIAAW Ca (0.040078) is a different conductance.
-        masses.setdefault(
-            "Ca",
-            _publisher_molar_mass_kg(
-                getattr(host, "vapor_pressures", None), "Ca"
-            ),
-        )
-        enriched["molar_mass_kg_mol"] = masses
         try:
             captured["provider"] = provider.dispatch(
                 IntentRequest(
@@ -2941,7 +2917,7 @@ def test_publisher_film_is_greens_on_every_placement(
     answer = _cao_answer(-9.0)
     diagnostic = answer.diagnostic
     published, published_ca, p_ref_bar = _published_ca(diagnostic)
-    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar, legacy=legacy)
+    _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar)
     overhead_pa = 10.0 * 100.0
     _root_bar, film_pa = _series_cao_root(
         published_ca,
@@ -3508,7 +3484,7 @@ def _assert_host_bound(entry: str, film_on: bool) -> None:
     )
     if entry == "reclose":
         vacuum = _resolve(host, equilibrium)
-        _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar, legacy=legacy)
+        _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar)
         assert vacuum["Ca"] == pytest.approx(ideal_pa, rel=1.0e-4)
         reclosed = EvaporationMixin._reclose_langmuir_pressures(host, partials)
         assert reclosed is not None
@@ -4025,7 +4001,7 @@ def _assert_persisted_headspace(pairs: tuple[tuple[str, float], ...], entry: str
 
     if entry == "reclose":
         vacuum = _resolve(host, equilibrium)
-        _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar, legacy=legacy)
+        _surface, ideal_pa, _flux = _congruent_cao_surface(published_ca, p_ref_bar)
         assert vacuum["Ca"] == pytest.approx(ideal_pa, rel=1.0e-4)
         reclosed = EvaporationMixin._reclose_langmuir_pressures(host, expected_pa)
         assert reclosed is not None
@@ -4588,12 +4564,7 @@ def _dispatch_alpha_map(
 ):
     from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
 
-    masses = {
-        species: parse_formula(
-            "TiO2" if species == "TiO2_gas" else species
-        ).molar_mass_kg_per_mol()
-        for species in pressures
-    }
+    _, legacy = _catalog()
     stoich = {
         species: {"oxide_per_product_kg": 1.0, "parent_oxide": "CaO"}
         for species in pressures
@@ -4614,7 +4585,7 @@ def _dispatch_alpha_map(
                 "overhead_partials_Pa": {},
                 "overhead_pressure_pa": 0.0,
                 "commanded_pressure_pa": 0.0,
-                "molar_mass_kg_mol": masses,
+                "species_formula_catalog": legacy,
                 "stoich_by_species": stoich,
                 "available_oxide_kg": available,
                 "melt_surface_area_m2": 1.0,
@@ -5066,19 +5037,10 @@ def test_open_gate_refuses_missing_reference_on_every_class(
             assert bug == outcome
 
 
-def test_emitted_flux_residual_uses_catalog_molar_mass() -> None:
-    """The emitted Ca flux closes on the catalog mass, not CIAAW 0.040078.
-
-    The host stub of ``_build_evaporation_aux_maps`` does not supply
-    this mass. The closure and the provider both use the metals-row
-    ``molar_mass_g_mol`` (Ca 40.08 g/mol). Dividing the emitted kg/h
-    by the CIAAW mass misses the oxygen residual at 1e-6. Dividing by
-    the catalog mass meets it. The solved Ca pressure is the catalog
-    root and not the CIAAW root.
-    """
+def test_emitted_flux_residual_uses_registry_molar_mass() -> None:
+    """The registry closes 2 J_O2 = J_Ca even with a stale mass map."""
 
     from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
-    from simulator.evaporation import production_vapor_molar_mass_g_per_mol
 
     capacity = _d072_capacity_mol_per_ln_fO2({"CaO": 100.0}, 0.0, -9.0)
     assert capacity == 0.0
@@ -5089,15 +5051,14 @@ def test_emitted_flux_residual_uses_catalog_molar_mass() -> None:
     formula_surface, formula_pa, _formula_flux = _congruent_cao_surface(
         published_ca, p_ref_bar
     )
-    surface, catalog_pa, _catalog_flux = _congruent_cao_surface(
-        published_ca, p_ref_bar, legacy=legacy
+    rounded_surface, rounded_pa, _catalog_flux = _congruent_cao_surface(
+        published_ca, p_ref_bar, molar_ca=_rounded_ca_kg(legacy)
     )
-    catalog_g = legacy["metals"]["Ca"]["molar_mass_g_mol"]
-    catalog_kg = float(catalog_g) / 1000.0
+    catalog_kg = _rounded_ca_kg(legacy)
     assert catalog_kg == pytest.approx(0.04008)
     assert _M_CA == pytest.approx(0.040078)
     assert catalog_kg != pytest.approx(_M_CA, rel=1.0e-7)
-    assert production_vapor_molar_mass_g_per_mol(legacy, "Ca") == catalog_g
+    assert _publisher_molar_mass_kg(legacy, "Ca") == _M_CA
     host, equilibrium = _host(
         compiled,
         legacy,
@@ -5106,14 +5067,11 @@ def test_emitted_flux_residual_uses_catalog_molar_mass() -> None:
         redox_capacity_mol_per_ln_fO2=capacity,
     )
     resolved = _resolve(host, equilibrium)
-    # The free-molecular catalog algebra and the filmed solver agree
-    # inside the same 1e-6 band as the other Ca pins. 1e-8 is tighter
-    # than that band. The CIAAW root stays outside 1e-7.
-    assert resolved["Ca"] == pytest.approx(catalog_pa, rel=1.0e-6)
-    assert resolved["Ca"] != pytest.approx(formula_pa, rel=1.0e-7)
+    assert resolved["Ca"] == pytest.approx(formula_pa, rel=1.0e-6)
+    assert resolved["Ca"] != pytest.approx(rounded_pa, rel=1.0e-7)
     notice = host._last_langmuir_surface_oxygen
-    assert notice["surface_pO2_bar"] == pytest.approx(surface, rel=1.0e-6)
-    assert notice["surface_pO2_bar"] != pytest.approx(formula_surface, rel=1.0e-7)
+    assert notice["surface_pO2_bar"] == pytest.approx(formula_surface, rel=1.0e-6)
+    assert notice["surface_pO2_bar"] != pytest.approx(rounded_surface, rel=1.0e-7)
 
     captured: dict = {}
     provider = BuiltinEvaporationFluxProvider()
@@ -5126,7 +5084,7 @@ def test_emitted_flux_residual_uses_catalog_molar_mass() -> None:
         stoich = dict(enriched.get("stoich_by_species") or {})
         stoich["Ca"] = {"oxide_per_product_kg": 1.4, "parent_oxide": "CaO"}
         enriched["stoich_by_species"] = stoich
-        # The yaml row, not the closure helper and not the aux-map stub.
+        # A stale caller mass must leave the formula-based flux unchanged.
         masses = dict(enriched.get("molar_mass_kg_mol") or {})
         masses["Ca"] = catalog_kg
         enriched["molar_mass_kg_mol"] = masses
@@ -5159,13 +5117,13 @@ def test_emitted_flux_residual_uses_catalog_molar_mass() -> None:
     alpha_ca = _catalog_alpha(legacy, "Ca", _T_K)
     o2_kg = float(MOLAR_MASS["O2"]) / 1000.0
     assert o2_kg == pytest.approx(_M_O2)
-    emitted_mol = kg_hr / catalog_kg / 3600.0 / area
-    formula_mol = kg_hr / _M_CA / 3600.0 / area
+    rounded_mol = kg_hr / catalog_kg / 3600.0 / area
+    emitted_mol = kg_hr / _M_CA / 3600.0 / area
     j_ca = _series_molar_flux(
         species="Ca",
         pressure_pa=float(resolved["Ca"]),
         bulk_pa=0.0,
-        molar_mass=catalog_kg,
+        molar_mass=_M_CA,
         alpha=alpha_ca,
         temperature_K=_T_K,
         overhead_pa=overhead_pa,
@@ -5182,7 +5140,7 @@ def test_emitted_flux_residual_uses_catalog_molar_mass() -> None:
     assert emitted_mol == pytest.approx(j_ca, rel=1.0e-6)
     scale = max(abs(emitted_mol), abs(2.0 * j_o2), 1.0e-300)
     assert abs(2.0 * j_o2 - emitted_mol) / scale < 1.0e-6
-    assert abs(2.0 * j_o2 - formula_mol) / scale > 1.0e-6
+    assert abs(2.0 * j_o2 - rounded_mol) / scale > 1.0e-6
 
 
 def test_surface_balance_bracket_follows_melt_dissociation_floor(

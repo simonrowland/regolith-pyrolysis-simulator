@@ -126,13 +126,13 @@ def _char_reduction_with_ferric(
         },
     )
 
-    return BuiltinStage0PretreatmentProvider().dispatch(request)
+    return BuiltinStage0PretreatmentProvider().dispatch(request), sim.species_formula_registry
 
 
 def test_char_reduction_consumes_ferric_iron_before_feo_to_fe(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
-    result = _char_reduction_with_ferric(
+    result, registry = _char_reduction_with_ferric(
         vapor_pressure_data, feedstocks_data, setpoints_data, 0.5,
     )
     assert result.status == "ok"
@@ -147,7 +147,7 @@ def test_char_reduction_consumes_ferric_iron_before_feo_to_fe(
     assert result.transition.credits["terminal.offgas"]["CO"] == 0.5
     assert _atom_check(
         result.transition,
-        sim.species_formula_registry,
+        registry,
         tol=1e-12,
     ) == pytest.approx({"C": 0.0, "Fe": 0.0, "O": 0.0}, abs=1e-12)
     notice = result.diagnostic["notices"][0]
@@ -159,7 +159,7 @@ def test_char_reduction_consumes_ferric_iron_before_feo_to_fe(
 def test_char_mixed_iron_sources_follow_net_oxide_debits(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
-    result = _char_reduction_with_ferric(
+    result, _ = _char_reduction_with_ferric(
         vapor_pressure_data, feedstocks_data, setpoints_data, 4.0,
     )
     sources = result.diagnostic["_origin_credit_sources"]
@@ -798,7 +798,18 @@ def test_o2_shuttle_redox_annotation_stays_kress91_order(
         ),
         credits=(
             sim.atom_ledger.credit(
-                "process.cleaned_melt", {"Fe2O3": fe2o3_kg}),
+                "process.cleaned_melt", {"Fe2O3": fe2o3_kg},
+                # 4 FeO + O2 -> 2 Fe2O3. Per mol of oxidant the six
+                # mol of O atoms come from four feedstock and two reagent O.
+                meta={"origin_credit_sources": {"process.cleaned_melt": {
+                    "Fe2O3": {"O": [
+                        {"account": "process.cleaned_melt", "species": "FeO",
+                         "mol_atoms": 4.0 * o2_mol},
+                        {"account": "reservoir.stage0_oxidant", "species": "O2",
+                         "mol_atoms": 2.0 * o2_mol},
+                    ]},
+                }}},
+            ),
         ),
         reason="test read-only redox storage annotation",
     )
