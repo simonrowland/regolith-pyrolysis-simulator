@@ -42,7 +42,7 @@ DEFAULT_BACKEND_CAPABILITIES = {
 REDOX_MODE_NOT_AN_INPUT = 'not_an_input'
 
 ANTOINE_FALLBACK_SOURCE_PREFIX = 'antoine_fallback_from_vaporock'
-_EQUILIBRIUM_CACHE_CONSUMED_DIAGNOSTICS = frozenset({
+_EQUILIBRIUM_CACHE_CONSUMED_DIAGNOSTICS = (
     'authority',
     'authoritative_for_requested_vapor_pressure',
     'vapor_pressure_backend_status',
@@ -62,7 +62,7 @@ _EQUILIBRIUM_CACHE_CONSUMED_DIAGNOSTICS = frozenset({
     'subprocess_failure',
     'subprocess_input_guard',
     'vapor_pressure_diagnostic',
-})
+)
 
 # Append-only wire table for consumer-visible engine notices and warnings.
 # Numbers are scoped by engine and never reused. Retired entries remain here.
