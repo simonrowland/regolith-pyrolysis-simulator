@@ -1052,7 +1052,7 @@ def test_representative_migration_rows_match_literal_baseline(tmp_path: Path) ->
       ]
     }
   },
-  "kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1396.0:row=12022:h=3dd0a0a3319e": {
+  "kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1396.0:row=12022:h=d6be6d53c03c": {
     "admission_status": "admitted",
     "evidence_class": {
       "tag": "value",
@@ -1060,8 +1060,53 @@ def test_representative_migration_rows_match_literal_baseline(tmp_path: Path) ->
     },
     "identity": {
       "composition": {
-        "reason": "no composition mapped from source",
-        "tag": "unknown"
+        "tag": "value",
+        "value": {
+          "amount_basis": "mole_fraction",
+          "analysis_selection_rule": null,
+          "basis": "printed_oxides",
+          "components": [
+            [
+              "SiO2",
+              "0.4364416423202384703488073718"
+            ],
+            [
+              "Al2O3",
+              "0.04985642351192361650842570618"
+            ],
+            [
+              "FeO",
+              "0.1863805848524774459127214875"
+            ],
+            [
+              "MgO",
+              "0.1830358812192643048565019213"
+            ],
+            [
+              "CaO",
+              "0.09949360357292493974230611236"
+            ],
+            [
+              "Na2O",
+              "0.003600796622306747068492126444"
+            ],
+            [
+              "K2O",
+              "0.0004475233697091843867099921221"
+            ],
+            [
+              "TiO2",
+              "0.03803443833279585756887922934"
+            ],
+            [
+              "MnO",
+              "0.002709106198359433607156052494"
+            ]
+          ],
+          "input_provenance": "printed_starting_bulk",
+          "proxy_flag": "initial_charge_only",
+          "proxy_source": null
+        }
       },
       "exposure": {
         "tag": "not_applicable"
@@ -1156,6 +1201,62 @@ def test_representative_migration_rows_match_literal_baseline(tmp_path: Path) ->
       "table": "1"
     },
     "point_conditions": {
+      "composition": {
+        "locator": {
+          "note": "Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3. De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.",
+          "pdf_page_index": 2,
+          "published_page": 1369
+        },
+        "state": {
+          "tag": "value",
+          "value": {
+            "amount_basis": "mole_fraction",
+            "analysis_selection_rule": null,
+            "basis": "printed_oxides",
+            "components": [
+              [
+                "SiO2",
+                "0.4364416423202384703488073718"
+              ],
+              [
+                "Al2O3",
+                "0.04985642351192361650842570618"
+              ],
+              [
+                "FeO",
+                "0.1863805848524774459127214875"
+              ],
+              [
+                "MgO",
+                "0.1830358812192643048565019213"
+              ],
+              [
+                "CaO",
+                "0.09949360357292493974230611236"
+              ],
+              [
+                "Na2O",
+                "0.003600796622306747068492126444"
+              ],
+              [
+                "K2O",
+                "0.0004475233697091843867099921221"
+              ],
+              [
+                "TiO2",
+                "0.03803443833279585756887922934"
+              ],
+              [
+                "MnO",
+                "0.002709106198359433607156052494"
+              ]
+            ],
+            "input_provenance": "printed_starting_bulk",
+            "proxy_flag": "initial_charge_only",
+            "proxy_source": null
+          }
+        }
+      },
       "temperature_K": {
         "locator": {
           "line_range": "106-108",
