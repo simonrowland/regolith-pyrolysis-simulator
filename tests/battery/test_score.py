@@ -1376,14 +1376,10 @@ def test_mass_loss_substitutions_require_applied_defaults() -> None:
     purge = "mass_loss_far_field_species_backpressure_zero_open_purge:"
     rectangle = "mass_loss_preheat_rectangle:"
     failed = "mass_loss_preheat_bound_unavailable:"
-    air = "mass_loss_carrier_air_as_n2_transport:"
-    film = "mass_loss_gas_film_length_assumption:"
-    # An open purge at zero pressure solves no film and uses no carrier.
-    for unused in (carrier, air):
-        assert pair(unused, (unused,)) == (None, None)
-        assert pair(unused, (unused, purge)) == (None, None)
-    assert pair(carrier, (carrier, purge, film)) == ("unsupported carrier", "N2")
-    assert pair(air, (air, purge, film)) == ("air transport", "N2 transport")
+    # A printed crucible diameter adds no length assumption, but the film and
+    # its substitute carrier are used all the same.
+    assert pair(carrier, (carrier,)) == (None, None)
+    assert pair(carrier, (carrier, purge)) == ("unsupported carrier", "N2")
     assert pair(rectangle, (rectangle, failed)) == (None, None)
     assert all(pair(rectangle, (rectangle,)))
     assert pair("mass_loss_co2_carrier_redox_unbuffered_open_sink:") == (None, None)

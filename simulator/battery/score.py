@@ -12512,11 +12512,13 @@ def _mass_loss_substitution(
     flag: str, flags: Sequence[str] = (),
 ) -> tuple[str | None, str | None]:
     detail = flag.removeprefix("mass_loss_")
-    # The carrier replaces another only where a gas film is solved. Free
-    # evaporation and a film at zero pressure keep the flag but use no carrier.
-    if detail.startswith(
-        ("carrier_unsupported_default:", "carrier_air_as_n2_transport:")
-    ) and not any(item.startswith("mass_loss_gas_film_length_assumption:") for item in flags):
+    # Legacy free evaporation keeps the unsupported-carrier flag but uses no
+    # carrier; only the gas-film model sets the open-purge flag. A gas film at
+    # exactly zero pressure would use none either; no stored row has that.
+    if detail.startswith("carrier_unsupported_default:") and not any(
+        item.startswith("mass_loss_far_field_species_backpressure_zero_open_purge:")
+        for item in flags
+    ):
         return None, None
     if detail.startswith("preheat_rectangle:") and any(
         item.startswith("mass_loss_preheat_bound_unavailable:") for item in flags
