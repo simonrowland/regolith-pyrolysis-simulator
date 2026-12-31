@@ -29038,7 +29038,6 @@ class Migrator:
         # Reference identity stores only State, unlike Located point conditions.
         if (
             source_reference_state is not None
-            and source_reference_state.is_value
             and isinstance(source_standard_state, Mapping)
             and source_standard_state.get("inferred") is True
         ):
@@ -29052,7 +29051,7 @@ class Migrator:
                 Notice(
                     kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                     affected_quantities=(q_token,),
-                    reason=f"Reference state inferred from extract (inferred=true). {detail}",
+                    reason=f"Reference state inference (inferred=true). {detail}",
                     origin=obs_id,
                 ),
             )

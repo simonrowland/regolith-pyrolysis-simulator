@@ -13805,6 +13805,18 @@ def test_activity_standard_state_source_prose_lifts_typed_reference(tmp_path: Pa
     assert reference_state.value.reference_pressure_bar is None
 
 
+def test_inferred_reference_can_remain_unknown_in_melting_band() -> None:
+    source = "shornikova-2019-perovskite-thermodynamics"
+    rows = _migrate_extract_path(REPO_ROOT / "data/literature/extracts" / f"{source}.yaml")
+    row = rows[f"{source}::shornikova_2019_fig3b_TiO2_t2181_7"]
+    assert row.identity.reference_state.is_unknown
+    assert any(
+        "inferred=true" in notice.reason
+        and "reference phase and polymorph stay unresolved" in notice.reason
+        for notice in row.notices
+    )
+
+
 @pytest.mark.parametrize("detail_key", [None, "inference", "basis", "note", "locator"])
 def test_guo_structured_standard_state_lifts_periclase_reference(
     tmp_path: Path, detail_key: str | None
@@ -13854,7 +13866,7 @@ def test_guo_structured_standard_state_lifts_periclase_reference(
     ]
     assert len(observations) == 8
     for obs in observations:
-        inferred = [n for n in obs.notices if "Reference state inferred" in n.reason]
+        inferred = [n for n in obs.notices if "Reference state inference" in n.reason]
         assert len(inferred) == int(detail_key is not None)
         if detail_key:
             assert detail in inferred[0].reason
