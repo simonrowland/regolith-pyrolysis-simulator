@@ -46,7 +46,7 @@ import yaml
 
 from simulator.chemistry.formula_text import fold_subscript_digits
 from simulator.battery.decimal_tokens import decimal_token as _dec_token
-from simulator.battery.oxygen_identity import log10_fo2_to_pa
+from simulator.battery.oxygen_identity import _printed_oxygen_input, log10_fo2_to_pa
 import simulator.battery.migrate as _migrate
 from simulator.supervised_process_pool import (
     supervised_process_map,
@@ -11412,42 +11412,34 @@ def _fe_redox_kress_basis(
     )
 
 
-def _printed_fe_redox_fo2_log(
+def _printed_fe_redox_oxygen(
     observation: Observation, identity: Identity
-) -> Decimal | None:
-    """Printed log10(fO2/bar), or None when oxygen is missing or only derived.
-
-    The extract labels this column log10 fO2; its air rows are about -0.68,
-    i.e. log10(0.21 bar), matching the simulator's log10(bar) convention.
-    A derived fO2 is not a printed command. Callers that require a printed
-    value refuse; an engine that computes its own fO2 does not.
-    """
-
-    fo2_log = _printed_condition_decimal(observation, "fO2_log")
-    if fo2_log is None:
-        if _derived_fo2_condition(observation):
-            return None
-        oxygen_pa = identity.fO2_Pa
-        point_oxygen = (observation.point_conditions or {}).get("fO2_Pa")
-        if (
-            (oxygen_pa is None or not oxygen_pa.is_value or oxygen_pa.value is None)
-            and isinstance(point_oxygen, Located)
-            and point_oxygen.inference is None
-            and point_oxygen.state.is_value
-            and point_oxygen.state.value is not None
-        ):
-            oxygen_pa = point_oxygen.state
-        if (
-            oxygen_pa is not None
-            and oxygen_pa.is_value
-            and oxygen_pa.value is not None
-        ):
-            oxygen_value = float(oxygen_pa.value)
-            if oxygen_value > 0.0 and math.isfinite(oxygen_value):
-                fo2_log = Decimal(str(math.log10(oxygen_value / PA_PER_BAR)))
-    if fo2_log is None or not fo2_log.is_finite():
+) -> tuple[Decimal, Decimal] | None:
+    """Printed log10(bar) and exact Pa. Derived oxygen is not a command."""
+    printed = _printed_oxygen_input(observation)
+    if printed is not None:
+        return printed
+    if _derived_fo2_condition(observation):
         return None
-    return fo2_log
+    oxygen_pa = identity.fO2_Pa
+    point_oxygen = (observation.point_conditions or {}).get("fO2_Pa")
+    if (
+        (oxygen_pa is None or not oxygen_pa.is_value or oxygen_pa.value is None)
+        and isinstance(point_oxygen, Located)
+        and point_oxygen.inference is None
+        and point_oxygen.state.is_value
+        and point_oxygen.state.value is not None
+    ):
+        oxygen_pa = point_oxygen.state
+    if (
+        oxygen_pa is not None
+        and oxygen_pa.is_value
+        and oxygen_pa.value is not None
+    ):
+        oxygen_value = float(oxygen_pa.value)
+        if oxygen_value > 0.0 and math.isfinite(oxygen_value):
+            return Decimal(str(math.log10(oxygen_value / PA_PER_BAR))), oxygen_pa.value
+    return None
 
 
 def _fe_redox_pressure(
@@ -11924,7 +11916,8 @@ def _predict_redox(
         if isinstance(kress_basis, _FeRedoxRefusal):
             return refused(kress_basis.reason, kress_basis.detail)
 
-    fo2_log = _printed_fe_redox_fo2_log(observation, identity)
+    oxygen = _printed_fe_redox_oxygen(observation, identity)
+    fo2_log, fo2_pa = oxygen if oxygen is not None else (None, None)
     if quantity_token(identity) is Quantity.VALENCE_RATIO:
         from simulator.battery.fo2_ladder import fo2_tier_notice
 
@@ -11933,6 +11926,7 @@ def _predict_redox(
         )
         if fo2_log is None and air is not None:
             fo2_log = Decimal(str(air.log10_fO2_bar))
+            fo2_pa = log10_fo2_to_pa(fo2_log)
             material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, air))
     handle: object | None = None
     if fo2_log is None and melts:
@@ -12081,7 +12075,7 @@ def _predict_redox(
         prediction_identity = replace(
             identity,
             composition=material.composition_state,
-            fO2_Pa=State.of(log10_fo2_to_pa(fo2_log)),
+            fO2_Pa=State.of(fo2_pa),
         )
         return EnginePrediction(
             engine=engine,
@@ -12122,8 +12116,6 @@ def _predict_redox(
             kress91_temperature_band_case,
         )
 
-        # Identity fO2_Pa is log10_fo2_to_pa of that printed log. The predictor
-        # still receives the printed log, with no frame shift.
         assert fo2_log is not None
         band = kress91_temperature_band_case(float(material.temperature) - 273.15)
         try:
@@ -12198,7 +12190,7 @@ def _predict_redox(
         prediction_identity = replace(
             identity,
             composition=material.composition_state,
-            fO2_Pa=State.of(log10_fo2_to_pa(fo2_log)),
+            fO2_Pa=State.of(fo2_pa),
             total_pressure_Pa=pressure_pa,
         )
         return EnginePrediction(
@@ -12261,7 +12253,7 @@ def _predict_redox(
         prediction_identity = replace(
             identity,
             composition=material.composition_state,
-            fO2_Pa=State.of(log10_fo2_to_pa(fo2_log)),
+            fO2_Pa=State.of(fo2_pa),
             total_pressure_Pa=pressure_pa,
         )
     else:
@@ -12862,6 +12854,10 @@ def _phase_fo2_input(
     if resolved is None or resolved.closure:
         return None
     fo2_log = resolved.log10_fO2_bar
+    if resolved.route == "observation_fO2_log":
+        printed = _printed_oxygen_input(observation)
+        if printed is not None and "fO2_Pa" in profile_for(identity).required:
+            return fo2_log, replace(identity, fO2_Pa=State.of(printed[1])), None
     preserve_existing = resolved.route == "identity_fO2_Pa"
     same_printed_pressure = False
     if resolved.route == "observation_fO2_Pa_to_log_fO2":
@@ -20487,7 +20483,10 @@ def _sossi_residue_prediction(
                 point = row.point_conditions or {}
                 oxygen = point.get("fO2_log")
                 if oxygen is not None and oxygen.state.is_value:
-                    buffered_fO2_by_experiment[short_id] = float(oxygen.state.value)
+                    printed = _printed_oxygen_input(row)
+                    buffered_fO2_by_experiment[short_id] = float(
+                        printed[0] if printed is not None else oxygen.state.value
+                    )
                 element = row.identity.species.formula
                 if element in _SOSSI_TRACE_PARENTS:
                     trace = point.get("starting_component_ppm")
@@ -21974,6 +21973,7 @@ def _langmuir_residue_prediction(
                 "sample_row_not_stated", "locator.note row="
             )
         temperature = temperature_of(reference.identity)
+        printed_oxygen = _printed_oxygen_input(reference)
         selection = frozenset(
             {
                 "|".join(
@@ -21986,7 +21986,8 @@ def _langmuir_residue_prediction(
                         _condition_point_token(reference, "time_min"),
                         _condition_point_token(reference, "duration_min"),
                         "congruent" if congruent_vacuum_preset else "printed-method",
-                        _condition_point_token(reference, "fO2_log"),
+                        str(printed_oxygen[1]) if printed_oxygen is not None
+                        else _condition_point_token(reference, "fO2_log"),
                         _condition_point_token(reference, "fO2_Pa"),
                         _condition_point_token(reference, "oxygen_partial_pressure_Pa"),
                         _condition_point_token(reference, "total_pressure_Pa"),
@@ -22118,9 +22119,10 @@ def _langmuir_residue_prediction(
                     and not isinstance(buffered, bool)
                     and math.isfinite(float(buffered))
                 ):
-                    # Owner log is log10(pO2_Pa / bar). Pa = 10**log * 1e5 Pa/bar.
                     fo2_pa = (
-                        Decimal(str(10 ** float(buffered))) * PA_PER_BAR_DEC
+                        printed_oxygen[1]
+                        if printed_oxygen is not None and float(printed_oxygen[0]) == buffered
+                        else log10_fo2_to_pa(Decimal(str(buffered)))
                     )
                 # Premise: explicit Langmuir, a vacuum-classified defaulted
                 # Langmuir, and vacuum-chamber free_molecular leave

@@ -21566,6 +21566,8 @@ _OXYGEN_LOG_REFERENCE_PA = {
     "log10 bar": _BAR_PA,
     "log10(atm)": PA_PER_ATM_DEC,
     "log10 atm": PA_PER_ATM_DEC,
+    "log10(pa)": Decimal(1),
+    "log10 pa": Decimal(1),
     "log": _BAR_PA,
     "dex": _BAR_PA,
 }
@@ -24353,14 +24355,15 @@ def _annotate_atm_bar_offset(
     )
 
 
-def _frames_agree(log_value: Decimal, pressure_pa: Decimal) -> bool:
+def _frames_agree(
+    log_value: Decimal, pressure_pa: Decimal, reference_pa: Decimal | None
+) -> bool:
     if pressure_pa <= 0:
         return False
-    atm_log = (pressure_pa / PA_PER_ATM_DEC).log10()
-    bar_log = (pressure_pa / _BAR_PA).log10()
-    return (
-        abs(atm_log - log_value) <= _OXYGEN_FRAME_TOLERANCE
-        or abs(bar_log - log_value) <= _OXYGEN_FRAME_TOLERANCE
+    frames = (PA_PER_ATM_DEC, _BAR_PA) if reference_pa is None else (reference_pa,)
+    return any(
+        abs((pressure_pa / frame).log10() - log_value) <= _OXYGEN_FRAME_TOLERANCE
+        for frame in frames
     )
 
 
@@ -24718,9 +24721,9 @@ def collect_printed_oxygen(
 
     A bare printed log is stored as the author wrote it. It is not shifted by
     log10(1.01325). See ``_annotate_atm_bar_offset`` for the atm-versus-bar
-    algebra. Two printed forms that disagree by more than half a tenth of a
-    dex in both the atm frame and the bar frame are not a single fact: neither
-    is landed. Bounds, ranges, and ``inferred: true`` stay refusals.
+    algebra. Companion pressure must agree within half a tenth of a dex in
+    the declared frame. Only bare logs may match either atm or bar.
+    Bounds, ranges, and ``inferred: true`` stay refusals.
     """
 
     logs: list[tuple[Decimal, Located[Decimal], Decimal, bool]] = []
@@ -24749,14 +24752,12 @@ def collect_printed_oxygen(
         pa = located_pressure.state.value
         point = pa.point if isinstance(pa, Value) else None
         log_point = log_located.state.value
-        if (
-            isinstance(point, Decimal)
-            and isinstance(log_point, Decimal)
-            and not _frames_agree(log_point, point)
-        ):
-            return PrintedOxygenFacts(rejected_log_fO2=True)
         if isinstance(point, Decimal) and isinstance(log_point, Decimal):
-            log_located = _annotate_atm_bar_offset(log_located, point, units)
+            reference = None if bare_log else log_reference_pa
+            if not _frames_agree(log_point, point, reference):
+                return PrintedOxygenFacts(rejected_log_fO2=True)
+            if log_reference_pa in (_BAR_PA, PA_PER_ATM_DEC):
+                log_located = _annotate_atm_bar_offset(log_located, point, units)
     return PrintedOxygenFacts(
         log_fO2=log_located if isinstance(log_located, Located) else None,
         log_fO2_reference_Pa=log_reference_pa,
@@ -27048,8 +27049,21 @@ class Migrator:
             return point_conditions, facts, used_fallback, facts
         printed_facts = facts
         merged = dict(point_conditions or {})
-        if facts.log_fO2 is not None and "fO2_log" not in merged:
-            merged["fO2_log"] = facts.log_fO2
+        if facts.log_fO2 is not None:
+            log = merged.setdefault("fO2_log", facts.log_fO2)
+            # A retained point can come from another cell, even at the same log.
+            # A companion pressure may have added a note to the collected cell.
+            printed = facts.log_fO2
+            if (
+                facts.log_fO2_reference_Pa != _BAR_PA
+                and _oxygen_pressure_point(log) == printed.state.value
+                and log.locator is not None
+                and printed.locator is not None
+                and replace(log.locator, note=None) == replace(printed.locator, note=None)
+            ):
+                merged["fO2_log_reference_Pa"] = Located(
+                    State.of(facts.log_fO2_reference_Pa), locator=log.locator
+                )
         if (
             facts.oxygen_partial_pressure_Pa is not None
             and "fO2_Pa" not in merged
