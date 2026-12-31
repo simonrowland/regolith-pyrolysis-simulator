@@ -656,12 +656,14 @@ def test_headless_full_run_ledgers_and_product_story_web(
     # by less than 0.4 mmol Cr in every account. For one and the same melt
     # (e02ada499f at hour 100, 1775 C) the activity the vapour calculation
     # uses is a(FeO) = 0.08270 before and 0.09349 after, +0.053 dex: the
-    # liquid FeO reference gives +0.136 dex, the new pack itself -0.083 dex.
-    # From hour 88 to 106 (1685 to 1820 C) 49.6 -> 56.3 mol Fe leave the
-    # melt, its log fO2 at hour 106 is -6.390 -> -6.075, 10.5 mmol more Cr
-    # stay in it and 6.5 mmol less are in the cartridge residue. At hour 140
-    # (2075 C) stored chromia is 44.3 mmol Cr lower; the offgas is higher
-    # from hour 160 on (2200 C), at the end through CrO.
+    # liquid FeO reference gives +0.136 dex, the pack-native activity across
+    # the two versions -0.083 dex. From hour 88 to 106 (1685 to 1820 C) the
+    # melt Fe inventory fell by 49.6 mol before and 56.3 mol after; at hour
+    # 106 the melt log fO2 is -6.390 before and -6.075 after, 10.5 mmol more
+    # Cr is in the melt and 6.5 mmol less in the cartridge residue. At hour
+    # 140 (2075 C) stored chromia is 44.3 mmol Cr lower. Cumulative offgas Cr
+    # is higher at each sampled hour from 160 onward (2200 C), and CrO
+    # accounts for the final increase.
     # The two versions also differ in the overhead oxygen limit; its share
     # was not separated.
     assert rump.get("Cr2O3", 0.0) == pytest.approx(0.7049437250202553, rel=1e-9)
