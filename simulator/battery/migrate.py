@@ -21590,6 +21590,7 @@ class PrintedOxygenFacts:
     # True only for a printed log whose unit string was empty. An explicit
     # ``log10(bar)`` or ``log10(atm)`` is not this case.
     bare_log: bool = False
+    original_log_fO2: Located[Decimal] | None = None
 
 
 # Longer tokens are first so the alternation cannot take a prefix. CO-CO2 is
@@ -24747,6 +24748,7 @@ def collect_printed_oxygen(
     pressure_located = _unique_oxygen(
         [(value, (located, units)) for value, located, units in pressures]
     )
+    original_log = log_located
     if isinstance(log_located, Located) and isinstance(pressure_located, tuple):
         located_pressure, units = pressure_located
         pa = located_pressure.state.value
@@ -24759,7 +24761,8 @@ def collect_printed_oxygen(
             if log_reference_pa in (_BAR_PA, PA_PER_ATM_DEC):
                 log_located = _annotate_atm_bar_offset(log_located, point, units)
     return PrintedOxygenFacts(
-        log_fO2=log_located if isinstance(log_located, Located) else None,
+        log_fO2=log_located,
+        original_log_fO2=original_log,
         log_fO2_reference_Pa=log_reference_pa,
         oxygen_partial_pressure_Pa=(
             pressure_located[0] if isinstance(pressure_located, tuple) else None
@@ -27032,11 +27035,7 @@ class Migrator:
             # congruent-vaporization condition, not a printed pO2 cell.
             # Keep the printed log on the point condition. Identity must not
             # convert that log over the derived pressure.
-            facts = PrintedOxygenFacts(
-                log_fO2=facts.log_fO2,
-                log_fO2_reference_Pa=facts.log_fO2_reference_Pa,
-                bare_log=facts.bare_log,
-            )
+            facts = replace(facts, oxygen_partial_pressure_Pa=None, rejected_log_fO2=False)
         elif facts.log_fO2 is None and facts.oxygen_partial_pressure_Pa is None:
             refusal = _rejected_log_fO2_reason(facts)
             if refusal is not None:
@@ -27051,15 +27050,11 @@ class Migrator:
         merged = dict(point_conditions or {})
         if facts.log_fO2 is not None:
             log = merged.setdefault("fO2_log", facts.log_fO2)
-            # A retained point can come from another cell, even at the same log.
-            # A companion pressure may have added a note to the collected cell.
-            printed = facts.log_fO2
+            # Row and column can live in the locator note. Accept only the
+            # original cell or that same cell with the generated offset note.
             if (
                 facts.log_fO2_reference_Pa != _BAR_PA
-                and _oxygen_pressure_point(log) == printed.state.value
-                and log.locator is not None
-                and printed.locator is not None
-                and replace(log.locator, note=None) == replace(printed.locator, note=None)
+                and log in (facts.original_log_fO2, facts.log_fO2)
             ):
                 merged["fO2_log_reference_Pa"] = Located(
                     State.of(facts.log_fO2_reference_Pa), locator=log.locator
