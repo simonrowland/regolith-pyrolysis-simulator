@@ -258,7 +258,25 @@ def test_printed_residue_migrations_match_green_0418c0fd9(tmp_path: Path) -> Non
     tip = migrate_sources(tmp_path / "tip")
     green_fixture = json.loads(GREEN_FIXTURE.read_text(encoding="utf-8"))
     report = diff_payloads(tip, green_fixture["sources"])
-    assert report["real_total"] == 0, report.get("first") or report
+    # Every difference must be an added Table 2 cell. Match each by
+    # run, element and ppm while preserving the frozen fixture unchanged.
+    sossi = "kems-012-sossi-2019"
+    source = yaml.safe_load((REPO / "data/literature/extracts" / f"{sossi}.yaml").read_text())
+    expected = {
+        obs["observation_id"]: (element, _dec(obs["values"]["series"][0]["residue_ppm"]))
+        for element, body in source["species"].items()
+        for obs in body.get("observations", [])
+        if "_table2_open_furnace_residue_ppm__run_" in obs["observation_id"]
+    }
+    frozen = {row["id"] for row in green_fixture["sources"][sossi]}
+    added = [row for row in tip[sossi] if row["id"] not in frozen]
+    assert len(added) == len(expected) == 559
+    assert {
+        row["id"].split("::")[1]: (row["species"], row["value"]["point"])
+        for row in added
+        if row["quantity"] == "residue_component_composition" and row["admission"] == "admitted"
+    } == expected
+    assert report["real_total"] == len(added), report.get("first") or report
     composition_changes = {
         source_id: source_report["identity_composition_changes"]
         for source_id, source_report in report.items()

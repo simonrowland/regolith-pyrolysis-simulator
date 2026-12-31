@@ -10480,6 +10480,7 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     # Provisional: fam13/Floss adds 225 Cohen and 623 Floss residue cells to
     # b268r2's 8112. The base Su & Zhang retyped cells remain excluded from the
     # numeric census; controller confirms totals with scratch regen + j01.
+    # Sossi Table 2 adds 13 glass concentrations for each of 43 runs.
     assert census.get("residue_component_composition") == 9519
     assert per_source.get("su-zhang-2023-lunar-orange-glass-na-k-cu-degassing") == {
         "residue_component_composition": 3435
@@ -10592,7 +10593,7 @@ def test_j01_store_census_series_numeric_matches_declared_field(
         "fe3_fe2_ratio": 52,
     }
     assert census.get("fe3_fe2_ratio") == 117
-    assert n_numeric == 13595, (n_numeric, census, n_unavailable)
+    assert n_numeric == 14154, (n_numeric, census, n_unavailable)
 
 
 @pytest.mark.parametrize(
