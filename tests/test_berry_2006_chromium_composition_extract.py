@@ -161,6 +161,9 @@ def test_berry_2006_table1_migrates_all_rows_and_render_pinned_values():
         assert pressure.state.is_unknown
         assert pressure.state.reason == "not_published"
         assert pressure.locator.published_page == 1902
+        addition = conditions["Cr2O3_added_wt_percent"]
+        assert Decimal(str(addition.state.value)) == Decimal("0.5")
+        assert addition.locator.published_page == 1902
         composition = conditions["composition"]
         assert composition.state.is_value
         assert composition.locator.published_page == 1902
