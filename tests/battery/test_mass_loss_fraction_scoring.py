@@ -1217,6 +1217,14 @@ def test_richter_rep5_compiles_bounded_loss(
         comparison_ids={richter.observation_id},
     )
     assert scored.numeric is not None
+    for notice in scored.notices:
+        if notice.kind is NoticeKind.FALLBACK:
+            assert notice.source and notice.destination, notice.reason
+    assert any(
+        notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        and notice.reason.startswith("mass_loss_bound:")
+        for notice in scored.notices
+    )
     interval = prediction.refusal_detail["loss_interval"]
     # Missing Al2O3/CaO/SiO2 channels make this interval uninformative.
     assert interval["comparable"] is False

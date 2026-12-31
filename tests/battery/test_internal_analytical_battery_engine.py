@@ -380,11 +380,13 @@ def _assert_internal_activity_residual_matches_production(
     )
     assert expected_residual is not None
     assert residual.numeric.value == pytest.approx(expected_residual.value, rel=1e-9)
-    fallback = next(
-        notice for notice in residual.notices if notice.kind is NoticeKind.FALLBACK
+    caveat = next(
+        notice for notice in residual.notices
+        if notice.reason == "melt_oxide_activity has no certified evidence tier"
     )
-    assert fallback.authority is Authority.BRIDGE
-    assert fallback.reason == "melt_oxide_activity has no certified evidence tier"
+    assert caveat.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    assert caveat.authority is Authority.BRIDGE
+    assert battery_score.blocking_qualifications(Quantity.ACTIVITY, (caveat,)) == (caveat,)
 
 
 def test_internal_analytical_scores_guo_2021_mgo_row() -> None:
@@ -460,7 +462,7 @@ def test_internal_analytical_scores_cho_suito_1994_sio2_row() -> None:
     assert observation.identity.reference_state.value.endmember.polymorph.is_unknown
 
 
-def test_internal_analytical_scores_feo_with_ideal_fallback_notice() -> None:
+def test_internal_analytical_scores_feo_with_ideal_model_caveat() -> None:
     from simulator.battery.generators.bench import activity_request_for_engine
 
     temperature = Decimal("1873")
@@ -503,10 +505,10 @@ def test_internal_analytical_scores_feo_with_ideal_fallback_notice() -> None:
         expected.thermodynamic_parent_activity(), rel=1e-9
     )
     notice = next(
-        notice for notice in prediction.notices if notice.kind is NoticeKind.FALLBACK
+        notice for notice in prediction.notices if notice.reason == expected.warning
     )
+    assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
     assert notice.authority is Authority.BRIDGE
-    assert notice.reason == expected.warning
 
 
 def test_internal_analytical_types_unsupported_activity_species() -> None:

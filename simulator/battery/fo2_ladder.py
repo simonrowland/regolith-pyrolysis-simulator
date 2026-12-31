@@ -371,8 +371,18 @@ def fo2_tier_notice(quantity: Quantity, resolved: ResolvedFo2) -> Notice:
         if resolved.defaulted
         else Authority.BRIDGE if resolved.borrowed else None
     )
+    source = destination = None
+    if kind is NoticeKind.FALLBACK:
+        source = "unavailable oxygen pressure"
+        destination = (
+            "ambient air oxygen pressure"
+            if resolved.route == "ambient_air_default"
+            else "printed vacuum total-pressure ceiling"
+        )
     return Notice(
         kind=kind,
+        source=source,
+        destination=destination,
         affected_quantities=(quantity,),
         reason=reason,
         origin="fo2_ladder",

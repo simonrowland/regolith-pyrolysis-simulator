@@ -1335,6 +1335,39 @@ def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
     assert "calibration-not-grounded | vapour | internal-analytical | 1" in report
 
 
+@pytest.mark.parametrize("quantity", [Quantity.P_PARTIAL, Quantity.ACTIVITY])
+def test_model_caveats_keep_fallback_exclusions(quantity) -> None:
+    from types import SimpleNamespace
+
+    cell = SimpleNamespace(notices=[
+        {"kind": "fallback", "reason": "unspecified"},
+        {"kind": "fallback", "reason": "specified", "from": "a", "to": "b"},
+        {"kind": "engine_model_caveat", "reason": "advisory"},
+    ])
+    missing, complete, advisory = score_mod.cell_notices(quantity, Engine.OPENIMCC, cell)
+    assert missing.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    assert complete.kind is NoticeKind.FALLBACK
+    assert (complete.source, complete.destination) == ("a", "b")
+    band = replace(advisory, origin="decision-band", reason="zero_scatter_aligned_group")
+    notices = (missing, complete, advisory, band)
+    assert score_mod.blocking_qualifications(quantity, notices) == (missing, complete, band)
+    assert score_mod.flagged_strata(notices) == ()
+    assert score_mod._owner_no_band_reasons(notices) == (band.reason,)
+
+
+def test_fallback_report_counts_each_incomplete_notice_once_per_row() -> None:
+    missing = {"kind": "fallback", "reason": "no destination", "source": "a"}
+    candidate_only = {"kind": "fallback", "reason": "no source", "destination": "b"}
+    row = {
+        "notices": [missing, dict(missing, destination="b")],
+        "candidate_observation": {"notices": [missing, candidate_only]},
+    }
+    counts, incomplete = score_mod._notice_backlog([row, row])
+    assert counts == {"fallback": 4}
+    assert incomplete == {"no destination": 2, "no source": 2}
+    assert "Fallback notices missing from/to: 4" in score_mod._fallback_report("", incomplete)
+
+
 def test_admitted_figure_only_kems_partial_pressure_scores_with_apparatus_flag() -> None:
     from simulator.battery.score import (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
@@ -17422,6 +17455,7 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
         _aggregate=metadata.aggregate,
     )
     assert streamed_report.encode("utf-8") == old_report.encode("utf-8")
+    assert "Fallback notices missing from/to: 0" in streamed_report
     assert "### Unrouted compilation engine pairs" in streamed_report
 
     rows = score_mod.load_residuals_jsonl(partial_path)

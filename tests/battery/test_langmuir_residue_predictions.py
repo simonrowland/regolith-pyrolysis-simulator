@@ -73,6 +73,10 @@ def _score_single(context: ScoreContext, row, engine: Engine):
         engines=(engine,),
         rail=Rail.RESIDUE_COMPOSITION,
     )
+    for record in (*residuals, *_candidates.values()):
+        for notice in record.notices:
+            if notice.kind is NoticeKind.FALLBACK:
+                assert notice.source and notice.destination, notice.reason
     return next(residual for residual in residuals if residual.reference == row.observation_id)
 
 

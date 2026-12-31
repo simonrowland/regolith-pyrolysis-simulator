@@ -1076,6 +1076,8 @@ def test_non_vacuum_activity_uses_stated_ambient_air_fO2() -> None:
     assert resolved.po2_bar is not None and resolved.po2_bar > 0
     notice = fo2_tier_notice(Quantity.ACTIVITY, resolved)
     assert notice.kind is NoticeKind.FALLBACK
+    assert notice.source == "unavailable oxygen pressure"
+    assert notice.destination == "ambient air oxygen pressure"
     assert notice.authority is Authority.EXTRAPOLATED
     assert "defaulted_fields=fO2_Pa" in notice.reason
     assert "original_reason=" in notice.reason

@@ -3478,7 +3478,7 @@ def test_compilation_series_score_pins_cell_results_and_partial_refusal(monkeypa
                 row.reference,
             ),
             (
-                NoticeKind.FALLBACK,
+                NoticeKind.ENGINE_MODEL_CAVEAT,
                 "derived_band_insufficient_sources",
                 "decision-band",
             ),

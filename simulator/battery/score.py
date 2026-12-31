@@ -347,6 +347,7 @@ from simulator.battery.validate import (
     _asset_ids,
     _observation_lineage,
     observation_issue_location,
+    _blocking_model_caveat,
     _pressure_blocking_notices,
     _quoted_source_observation_ids,
     _resolve_coefficient_sources,
@@ -6703,11 +6704,14 @@ def blocking_qualifications(
     if quantity in MELT_ACTIVITY_QUANTITIES:
         found: list[Notice] = []
         for notice in notices:
-            if notice.kind in {
-                NoticeKind.FLOOR_INVERSION,
-                NoticeKind.FALLBACK,
-                NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
-            } and any(q in MELT_ACTIVITY_QUANTITIES for q in notice.affected_quantities):
+            if (
+                notice.kind in {
+                    NoticeKind.FLOOR_INVERSION,
+                    NoticeKind.FALLBACK,
+                    NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
+                }
+                or _blocking_model_caveat(notice)
+            ) and any(q in MELT_ACTIVITY_QUANTITIES for q in notice.affected_quantities):
                 found.append(notice)
         return tuple(found)
     return ()
@@ -9780,12 +9784,15 @@ def cell_notices(
                 )
             )
         elif kind == "fallback":
+            complete = bool(row.get("from") and row.get("to"))
             notices.append(
                 Notice(
-                    kind=NoticeKind.FALLBACK,
+                    kind=NoticeKind.FALLBACK if complete else NoticeKind.ENGINE_MODEL_CAVEAT,
                     affected_quantities=(quantity,),
                     reason=str(row.get("reason") or "fallback"),
-                    origin=f"engine:{engine.value}",
+                    origin=(
+                        f"engine:{engine.value}" if complete else f"engine:{engine.value}:fallback"
+                    ),
                     source=row.get("from"),
                     destination=row.get("to"),
                 )
@@ -12459,6 +12466,54 @@ def total_pressure_bar_for_score(
     return float(_DEFAULT_PRESSURE_BAR), notice, None
 
 
+# Prefixes after "mass_loss_". None marks a limitation or provenance
+# disclosure. Only a known substitution gets a fallback notice.
+_MASS_LOSS_SUBSTITUTIONS = {
+    "method_assumption: experiment.method is absent": ("missing method", "Langmuir free evaporation"),
+    "method_assumption: experiment.method=": ("unsupported method", "Langmuir free evaporation"),
+    "method_assumption: method_bridge_vacuum_chamber": ("vacuum chamber pyrolysis", "Langmuir free evaporation"),
+    "method_assumption: method_bridge_tga": ("TGA", "open-surface gas film"),
+    "method_assumption: method_bridge_solar": ("solar furnace", "open-surface gas film"),
+    "schedule_assumption: scoring preset: Markova": ("incomplete step schedule", "15-minute holds on the printed temperature grid"),
+    "schedule_assumption: Table 1 hold": ("20–30 °C/min and several hours", "25 °C/min and 3 hours"),
+    "mass_assumption: Table 1 charge": ("missing initial mass", "828A proxy mass"),
+    "mass_assumption: Table 1 initial": ("missing initial mass", "R3-12 proxy mass"),
+    "area_assumption: Table 1 area": ("missing initial area", "828A proxy area"),
+    "area_assumption: Table 1 initial": ("missing initial area", "R3-12 proxy area"),
+    "area_self_similarity:": ("area history", "area scaled by remaining mass^(2/3)"),
+    "charge_assumption:": ("forsterite crystal composition", "pure Mg2SiO4"),
+    "oxygen_escape_assumption:": ("unsourced oxygen escape coefficient", "unity escape"),
+    "vacuum_assumption:": ("unprinted product partial pressures", "zero back-pressure"),
+    "pressure_upper_bound:": ("missing pressure point", "printed pressure upper bound"),
+    "preheat_rectangle:": ("preheat profile", "maximum temperature over preheat duration for the bound"),
+    "gas_film_length_assumption:": ("unstated transport length", "equivalent sphere diameter"),
+    "gas_film_sh2_stagnant_lower_bound:": ("unknown Sherwood number", "stagnant sphere Sh=2"),
+    "far_field_species_backpressure_zero_open_sweep:": ("volatile back-pressure", "0 Pa in open sweep"),
+    "far_field_species_backpressure_zero_open_purge:": ("volatile back-pressure", "0 Pa in open purge"),
+    "carrier_unsupported_default:": ("unsupported carrier", "N2"),
+    "carrier_unprinted_default_air:": ("unprinted carrier", "air"),
+    "carrier_air_as_n2_transport:": ("air transport", "N2 transport"),
+    "ambient_air_redox_default:": ("unstated oxygen pressure", "0.21 times total pressure"),
+    "oxygen_carrier_redox_default:": ("unstated oxygen pressure", "total pressure"),
+    "co2_carrier_redox_default:": ("unstated oxygen pressure", "CO2 dissociation pressure"),
+    "co2_carrier_redox_unbuffered_open_sink:": ("unavailable CO2 buffer", "unbuffered open sink"),
+    "carrier_from_located_row_atmosphere:": None,
+    "alpha_phase_assumption:": None,
+    "orientation_not_modelled:": None,
+    "not_modelled:": None,
+    "preheat_bound_unavailable:": None,
+    "bound:": None,
+}
+
+
+def _mass_loss_substitution(flag: str) -> tuple[str | None, str | None]:
+    detail = flag.removeprefix("mass_loss_")
+    for prefix, pair in _MASS_LOSS_SUBSTITUTIONS.items():
+        if detail.startswith(prefix):
+            return pair or (None, None)
+    return None, None
+
+
 def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
     if not isinstance(provenance, Mapping):
         return ()
@@ -12487,6 +12542,11 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
             continue
         pressure_assumption = key == "pressure_assumption"
         reason = str(assumption)
+        source, destination = (
+            _mass_loss_substitution(reason)
+            if key in {"method_assumption", "schedule_assumption"}
+            else (None, None)
+        )
         if pressure_assumption:
             reason = reason.removeprefix("mass_loss_total_pressure_assumption: ")
         notices.append(
@@ -12496,8 +12556,10 @@ def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
                     if pressure_assumption
                     else NoticeKind.UNVERIFIED_APPARATUS
                     if key == "area_assumption"
-                    else NoticeKind.FALLBACK
+                    else NoticeKind.FALLBACK if source else NoticeKind.ENGINE_MODEL_CAVEAT
                 ),
+                source=source,
+                destination=destination,
                 affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
                 reason=reason,
                 origin=(
@@ -12878,6 +12940,12 @@ def _phase_total_pressure_input(
     notice = Notice(
         kind=NoticeKind.FALLBACK,
         affected_quantities=(quantity,),
+        source="missing total-pressure point",
+        destination=(
+            "printed total-pressure upper bound"
+            if printed_upper_bound_pa is not None
+            else "1 bar" if vacuum else "1 atm"
+        ),
         reason=(
             "stated_default_total_pressure: "
             "defaulted_fields=total_pressure_Pa; "
@@ -15364,8 +15432,11 @@ def _predict_mass_loss_with_residue(
         }
         return f"{reason}; disclosure={json.dumps(disclosure, sort_keys=True)}"
 
-    notices = tuple(
-        Notice(
+    def flag_notice(flag: str) -> Notice:
+        source, destination = _mass_loss_substitution(flag)
+        return Notice(
+            source=source,
+            destination=destination,
             kind=(
                 NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
                 if flag.startswith("mass_loss_total_pressure_assumption:")
@@ -15382,7 +15453,7 @@ def _predict_mass_loss_with_residue(
                     or flag == "openimcc_extrapolated"
                     or flag.startswith(("alpha_extrapolated:", "mass_loss_JANAF_extrapolated:"))
                 )
-                else NoticeKind.FALLBACK
+                else NoticeKind.FALLBACK if source else NoticeKind.ENGINE_MODEL_CAVEAT
             ),
             affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
             reason=(
@@ -15398,6 +15469,9 @@ def _predict_mass_loss_with_residue(
                 else f"engine:{engine.value}"
             ),
         )
+
+    notices = tuple(
+        flag_notice(flag)
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
@@ -15793,6 +15867,8 @@ def _fo2_bar_from_printed_redox_atmosphere(
         notice = Notice(
             kind=NoticeKind.FALLBACK,
             affected_quantities=(Quantity.VALENCE_RATIO,),
+            source="unstated graphite-CO pressure",
+            destination="p_CO=1 bar",
             reason=(
                 "stated_default_fo2: defaulted_fields=p_CO; "
                 "original_reason=printed CO-C names graphite-CO and no CO "
@@ -16000,6 +16076,8 @@ def _predict_non_fe_oxide_valence(
         Notice(
             kind=NoticeKind.FALLBACK,
             affected_quantities=(Quantity.VALENCE_RATIO,),
+            source="unmeasured activity coefficients",
+            destination=ACTIVITY_MODEL,
             reason=(
                 f"stated_default_activity_model: {ACTIVITY_MODEL}; "
                 "original_reason=no measured activity coefficient on the "
@@ -18228,7 +18306,7 @@ def _predict_with_engine(
             elif activity.evidence_tier == "UNCERTIFIED" or activity.warning:
                 notices.append(
                     Notice(
-                        kind=NoticeKind.FALLBACK,
+                        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                         affected_quantities=(Quantity.ACTIVITY,),
                         reason=(
                             activity.warning
@@ -21054,8 +21132,13 @@ def _sossi_residue_prediction(
             if isinstance(assumption, Mapping):
                 notices.append(
                     Notice(
-                        kind=NoticeKind.FALLBACK,
+                        kind=(
+                            NoticeKind.FALLBACK if assumption.get("oxide")
+                            else NoticeKind.ENGINE_MODEL_CAVEAT
+                        ),
                         affected_quantities=(reported_quantity,),
+                        source=f"{formula} elemental ppm without oxide form",
+                        destination=assumption.get("oxide"),
                         reason=assumption.get("flag"),
                         origin="sossi-residue-r6",
                         band=(
@@ -22071,6 +22154,8 @@ def _langmuir_preset_notices(
             Notice(
                 kind=NoticeKind.FALLBACK,
                 affected_quantities=(quantity,),
+                source="unstated method" if printed_method == "unknown" else printed_method,
+                destination="langmuir_free_evaporation",
                 reason=(
                     f"printed method={printed_method}; scoring preset uses "
                     "langmuir_free_evaporation on a copy of the experiment; "
@@ -22085,6 +22170,8 @@ def _langmuir_preset_notices(
         Notice(
             kind=NoticeKind.FALLBACK if geometry_default else NoticeKind.ENGINE_MODEL_CAVEAT,
             affected_quantities=(quantity,),
+            source="unprinted initial area" if geometry_default else None,
+            destination="sphere area from starting mass" if geometry_default else None,
             reason=geometry_reason,
             origin=_LANGMUIR_PRESET_ORIGIN,
         )
@@ -22147,6 +22234,10 @@ def _langmuir_preset_notices(
             Notice(
                 kind=kind,
                 affected_quantities=(quantity,),
+                source=(
+                    "unavailable evaporation alpha" if kind is NoticeKind.FALLBACK else None
+                ),
+                destination="alpha=1" if kind is NoticeKind.FALLBACK else None,
                 reason=reason,
                 origin=_LANGMUIR_PRESET_ORIGIN,
             )
@@ -24782,7 +24873,7 @@ def _compile_residual_with_lineage(
                 notices,
                 (
                     Notice(
-                        kind=NoticeKind.FALLBACK,
+                        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                         affected_quantities=(quantity,),
                         reason=derived_band_reason,
                         origin="decision-band",
@@ -24810,6 +24901,8 @@ def _compile_residual_with_lineage(
                     Notice(
                         kind=NoticeKind.FALLBACK,
                         affected_quantities=(quantity,),
+                        source="missing historical band limit",
+                        destination="current derived band",
                         reason="decision_band_ratchet_missing_first_run",
                         origin="decision-band-ratchet",
                         band=DECISION_BAND_RATCHET_RELATIVE_PATH.as_posix(),
@@ -26359,7 +26452,11 @@ def _owner_no_band_reasons(
         kind = notice.kind.value if isinstance(notice, Notice) else notice.get("kind")
         origin = notice.origin if isinstance(notice, Notice) else notice.get("origin")
         reason = notice.reason if isinstance(notice, Notice) else notice.get("reason")
-        if kind == NoticeKind.FALLBACK.value and origin == "decision-band" and reason:
+        if (
+            origin == "decision-band"
+            and kind in (NoticeKind.FALLBACK.value, NoticeKind.ENGINE_MODEL_CAVEAT.value)
+            and reason
+        ):
             reasons.add(str(reason))
     return tuple(sorted(reasons))
 
@@ -30243,7 +30340,8 @@ def _render_score_report_from_payloads_legacy(
             + "\n".join(_score_shard_failure_report_lines(shard_failures))
             + "\n"
         )
-    return format_assumed_band_report(report, aggregate.assumed_bands.payload())
+    report = format_assumed_band_report(report, aggregate.assumed_bands.payload())
+    return _fallback_report(report, aggregate.incomplete_fallbacks)
 
 
 def refusal_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
@@ -30732,6 +30830,7 @@ class _ResidualJsonlStream:
         )
         self.panel_rows: list[Mapping[str, object]] = []
         self.panel_withheld_counts: dict[str, int] = {}
+        self.withheld_incomplete_fallbacks: Counter[str] = Counter()
         self.partial_path = path.with_name(path.name + ".partial")
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
@@ -30868,6 +30967,7 @@ class _ResidualJsonlStream:
                     self.panel_withheld_counts, resolver.source_class(payload)
                 )
                 self.panel_rows.append(payload)
+                _count_row_notices(payload, {}, self.withheld_incomplete_fallbacks)
                 return
             resolution = resolver.resolve(payload)
             if any(
@@ -31033,6 +31133,7 @@ class _ResidualJsonlStream:
             typed_headline_band_values=self.headline_band_values,
             typed_tier_band_values=self.tier_band_values,
         )
+        report_aggregate.incomplete_fallbacks.update(self.withheld_incomplete_fallbacks)
         report_aggregate.tier_accumulator.selected = self.selected_reference_ids
         temporary_path: Path | None = None
         try:
@@ -31498,6 +31599,7 @@ class _ScorePayloadAccumulator:
         self.admission_alone_unique = 0
         self._last_admission_reference: str | None = None
         self.notice_counts: dict[str, int] = defaultdict(int)
+        self.incomplete_fallbacks: Counter[str] = Counter()
         self.diagnostic_count = 0
         self.tier_accumulator = _TierMarkdownAccumulator(self.typed_tier_band_values)
 
@@ -31893,9 +31995,7 @@ class _ScorePayloadAccumulator:
                 if reference != self._last_admission_reference:
                     self.admission_alone_unique += 1
                     self._last_admission_reference = reference
-        for notice in row.get("notices") or ():
-            if isinstance(notice, Mapping) and notice.get("kind"):
-                self.notice_counts[str(notice["kind"])] += 1
+        _count_row_notices(row, self.notice_counts, self.incomplete_fallbacks)
         if (
             "reference_measured_evidence" in exclusions_tuple
             or is_internal_consistency(metadata.origin)
@@ -32172,14 +32272,53 @@ def _write_headline_summary_payload_json(
     )
 
 
-def notice_backlog_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
+def _incomplete_fallback(notice: Mapping[str, object]) -> bool:
+    return notice.get("kind") == NoticeKind.FALLBACK.value and not (
+        notice.get("source") and notice.get("destination")
+    )
+
+
+def _count_row_notices(
+    row: Mapping[str, object], counts: dict[str, int], incomplete: Counter[str]
+) -> None:
+    # Candidate notices are unioned into residuals. Count each disclosure once
+    # per row, including any candidate-only defects on refused paths.
+    notices = row.get("notices") or ()
+    for notice in notices:
+        if isinstance(notice, Mapping) and notice.get("kind"):
+            kind = str(notice["kind"])
+            counts[kind] = counts.get(kind, 0) + 1
+            if _incomplete_fallback(notice):
+                incomplete[str(notice.get("reason") or "unknown")] += 1
+    candidate = row.get("candidate_observation")
+    if isinstance(candidate, Mapping):
+        for notice in candidate.get("notices") or ():
+            if (
+                isinstance(notice, Mapping)
+                and _incomplete_fallback(notice)
+                and notice not in notices
+            ):
+                incomplete[str(notice.get("reason") or "unknown")] += 1
+
+
+def _notice_backlog(
+    rows: Iterable[Mapping[str, object]],
+) -> tuple[dict[str, int], Counter[str]]:
     counts: dict[str, int] = {}
+    incomplete: Counter[str] = Counter()
     for row in rows:
-        for notice in row.get("notices") or ():
-            if isinstance(notice, Mapping) and notice.get("kind"):
-                kind = str(notice["kind"])
-                counts[kind] = counts.get(kind, 0) + 1
-    return dict(sorted(counts.items()))
+        _count_row_notices(row, counts, incomplete)
+    return dict(sorted(counts.items())), incomplete
+
+
+def notice_backlog_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
+    return _notice_backlog(rows)[0]
+
+
+def _fallback_report(report: str, incomplete: Counter[str]) -> str:
+    lines = [f"Fallback notices missing from/to: {sum(incomplete.values())}"]
+    lines.extend(f"- {reason}: {n}" for reason, n in sorted(incomplete.items()))
+    return report.rstrip() + "\n\n" + "\n".join(lines) + "\n"
 
 
 class _FilteredPayloadRows:
@@ -32374,7 +32513,7 @@ def _render_score_report_from_public_payloads(
         condition_lines = None
     refusal_counts = refusal_census_payloads(measured_rows)
     admit = admission_census_payloads(rows)
-    notice_counts = notice_backlog_payloads(rows)
+    notice_counts, incomplete = _notice_backlog(rows)
     diagnostic_count = sum(
         1
         for r in rows
@@ -32412,6 +32551,7 @@ def _render_score_report_from_public_payloads(
     report = format_assumed_band_report(
         report, _assumed_band_summary(rows, observations)
     )
+    report = _fallback_report(report, incomplete)
     if observations is None:
         return report
     pair_context = ScoreContext({}, {}, observations, origins or {})
