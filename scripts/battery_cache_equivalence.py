@@ -30,7 +30,7 @@ from simulator.battery.score import (  # noqa: E402
     SCORE_ENGINE_SET,
     _score_store_to_jsonl,
     engines_from_names,
-    is_store_stamp_payload,
+    iter_residual_payloads,
     load_score_context,
 )
 from simulator.engine_cache import _engine_cache_path_scope  # noqa: E402
@@ -71,23 +71,17 @@ def _without_cache_counters(value: Any) -> Any:
 
 
 def _canonical_rows(path: Path) -> list[str]:
-    rows: list[str] = []
-    with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if not line.strip():
-                continue
-            payload = json.loads(line)
-            if is_store_stamp_payload(payload):
-                continue
-            rows.append(
-                json.dumps(
-                    _without_cache_counters(payload),
-                    sort_keys=True,
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                )
-            )
-    return rows
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    return [
+        json.dumps(
+            _without_cache_counters(payload),
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        for _, payload in iter_residual_payloads(path, strict=True)
+    ]
 
 
 def _run_slice(
