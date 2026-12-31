@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from simulator.battery.enums import Authority, NoticeKind, Quantity, ValueKind
-from simulator.battery.identity import IdentityEqualKind, identity_equal
+from simulator.battery.identity import PA_PER_ATM_DEC, IdentityEqualKind, identity_equal
 from simulator.battery.migrate import (
     Migrator,
     _BARE_LOG_BAR_NOTICE,
@@ -26,9 +26,13 @@ from simulator.battery.migrate import (
     _BOUNDED_FO2_REASON,
     _band_text,
     _log_fO2_to_pa,
+    collect_printed_oxygen,
+    iter_observation_store_paths,
+    load_yaml,
     observation_from_plain,
     to_plain,
 )
+from simulator.battery.oxygen_identity import _oxygen_pressure_point
 from simulator.battery.records import Located, Locator, State, Value
 from simulator.chemistry.fo2_buffers import evaluate_buffer
 from tests.battery.test_migrate import _scalar_extract, _write_min_tree
@@ -238,22 +242,24 @@ def _logged(result, quantity: Quantity, log: str):
     ("units", "expected_pa"),
     [("log10(atm)", "1013.25"), ("log10(bar)", "1000"), ("log10(Pa)", "0.01")],
 )
-def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expected_pa):
+@pytest.mark.parametrize("companion", [False, True])
+def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expected_pa, companion):
     from simulator.battery.score import _phase_fo2_input
     from tests.battery.test_waypoints import _bench
 
-    result = _migrate_fixture(
-        tmp_path,
-        quantity="activity",
-        point={
-            "T_K": 1673,
-            "activity": "0.2",
-            "log_fO2": {"value": "-2", "units": units},
-            "locator": {"published_page": 1, "table": "1", "row": "1"},
-        },
-    )
+    point = {
+        "T_K": 1673,
+        "activity": "0.2",
+        "log_fO2": {"value": "-2", "units": units},
+        "locator": {"published_page": 1, "table": "1", "row": "1"},
+    }
+    if companion:
+        point["oxygen_partial_pressure"] = {"value": "0.01", "units": units[6:-1]}
+    result = _migrate_fixture(tmp_path, quantity="activity", point=point)
     row = _logged(result, Quantity.ACTIVITY, "-2")
     row = observation_from_plain(to_plain(row))
+    if companion:
+        assert _oxygen_pressure_point(row.point_conditions["fO2_Pa"]) == Decimal(expected_pa)
     reference = row.point_conditions.get("fO2_log_reference_Pa")
     if units == "log10(bar)":
         assert reference is None
@@ -268,6 +274,38 @@ def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expect
     assert identity.fO2_Pa.value == row.identity.fO2_Pa.value == Decimal(expected_pa)
     assert 10**command == pytest.approx(float(expected_pa) / 100000, rel=1e-13, abs=0)
     assert notice is None
+
+
+@pytest.mark.parametrize("units", ["log10(atm)", "log10(Pa)", ""])
+def test_companion_within_bar_tolerance_only(units):
+    # -2.048 in bar is below -2.05 in atm. Only a bare log may try both.
+    facts = collect_printed_oxygen(({
+        "log_fO2": {"value": "-2", "units": units},
+        "oxygen_partial_pressure": {"value": "895.36", "units": "Pa"},
+    },), Locator(page=1))
+    assert facts.rejected_log_fO2 == bool(units)
+    assert (facts.oxygen_partial_pressure_Pa is None) == bool(units)
+
+
+def test_committed_nonbar_oxygen_logs_have_reference():
+    missing = Counter()
+    for directory in ("extracts-v2", "observations-v2"):
+        for path in iter_observation_store_paths(ROOT / "data" / "literature" / directory):
+            if b"fO2_log" not in path.read_bytes():
+                continue
+            for raw in load_yaml(path).get("observations") or ():
+                row = observation_from_plain(raw)
+                conditions = row.point_conditions or {}
+                log = _oxygen_pressure_point(conditions.get("fO2_log"))
+                if log is None or "fO2_log_reference_Pa" in conditions:
+                    continue
+                pressure = _decimal_point(row.identity.fO2_Pa)
+                if pressure is not None and any(
+                    pressure == _log_fO2_to_pa(log, reference)
+                    for reference in (PA_PER_ATM_DEC, Decimal(1))
+                ):
+                    missing[row.source_id] += 1
+    assert not missing, f"{sum(missing.values())} missing oxygen references: {missing}"
 
 
 @pytest.mark.parametrize(("value", "page"), [("-2", 2), ("-3", 1)])
