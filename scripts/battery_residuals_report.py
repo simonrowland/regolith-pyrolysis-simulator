@@ -96,7 +96,7 @@ from simulator.battery.enums import (  # noqa: E402
     residual_status_token,
 )
 from simulator.battery.score import (  # noqa: E402
-    counts_as_constraint,
+    counts_for_accuracy,
     NO_HEADLINE_RAIL_TOKEN,
     _engine_from_payload,
     _median_rms_from_float64,
@@ -389,7 +389,7 @@ def _accept(
     row: Mapping[str, object], view: RowView, engine: str | None,
     t_min: Decimal | None, t_max: Decimal | None,
 ) -> bool:
-    if not counts_as_constraint(row) or (engine is not None and view.engine != engine):
+    if not counts_for_accuracy(row) or (engine is not None and view.engine != engine):
         return False
     return _in_band(view.temperature_K, t_min, t_max)
 

@@ -28,6 +28,7 @@ from simulator.battery.migrate import (  # noqa: E402
 )
 from simulator.battery.score import (  # noqa: E402
     counts_as_constraint,
+    counts_for_accuracy,
     SCORE_ENGINE_SET,
     _observation_matches_run_filters,
     _short_refusal_token,
@@ -221,7 +222,7 @@ def _hard_issue_rows(validation: Any) -> tuple[int, list[dict[str, object]]]:
 
 
 def _score_rows(residuals: Sequence[Any]) -> dict[str, object]:
-    residuals = tuple(filter(counts_as_constraint, residuals))
+    residuals = tuple(filter(counts_for_accuracy, residuals))
     by_rail: dict[str, list[Any]] = defaultdict(list)
     refusal_examples: dict[tuple[str, str | None], set[str]] = defaultdict(set)
     for residual in residuals:

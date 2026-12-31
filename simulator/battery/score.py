@@ -11261,6 +11261,16 @@ class _FeRedoxMaterial:
     composition_wt: dict[str, float]
     notices: tuple[Notice, ...] = ()
 
+    def with_weights(self, weights: dict[str, float]) -> _FeRedoxMaterial:
+        """Keep the candidate identity aligned with the oxide inventory."""
+        composition = replace(
+            self.composition_state.value,
+            basis="oxide_mass_percent",
+            amount_basis=AmountBasis.MASS_PERCENT,
+            components=tuple((k, Decimal(str(v))) for k, v in weights.items()),
+        )
+        return replace(self, composition_wt=weights, composition_state=State.of(composition))
+
 
 def _input_composition_echo_detail(identity: Identity) -> dict[str, object] | None:
     """SC-458 guard. The owner is input_provenance; this is the score name."""
@@ -12241,7 +12251,7 @@ def _predict_redox(
                 wt = as_decimal(total.state.value) * oxide_molar_mass("TiO2") / oxide_molar_mass("Ti")
                 weights = {k: v * (1 - float(wt) / 100) for k, v in material.composition_wt.items()}
                 weights["TiO2"] = float(wt)
-                material = replace(material, composition_wt=weights)
+                material = material.with_weights(weights)
                 material_notices.append(Notice(
                     kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                     affected_quantities=(Quantity.VALENCE_RATIO,),
@@ -12322,7 +12332,7 @@ def _predict_redox(
             if added is not None and added > 0:
                 weights = dict(material.composition_wt, Cr2O3=float(added))
                 inventory = _oxide_element_inventory(weights, amount_basis=AmountBasis.MASS_PERCENT)
-                material = replace(material, composition_wt=weights)
+                material = material.with_weights(weights)
                 material_notices.append(Notice(
                     kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                     affected_quantities=(Quantity.VALENCE_RATIO,),

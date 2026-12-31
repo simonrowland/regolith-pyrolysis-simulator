@@ -96,7 +96,7 @@ from simulator.battery.leaderboard import (  # noqa: E402
 )
 from simulator.battery.score import (  # noqa: E402
     _read_residual_ledger,
-    counts_as_constraint,
+    counts_for_accuracy,
     _BATTERY_HERO_DECK_CHART_IDS,
     _BATTERY_HERO_DECK_SOURCE_RAILS,
     BATTERY_HERO_FINGERPRINT_BAND_BOUNDARIES,
@@ -624,7 +624,7 @@ def _hero_metric_rows_database(
     database = sqlite3.connect(":memory:")
     _battery_hero_create_metric_rows(database)
     pending: list[tuple[object, ...]] = []
-    for row in filter(counts_as_constraint, residuals):
+    for row in filter(counts_for_accuracy, residuals):
         rail = str(row.get("rail") or "")
         engine = _engine_name(row)
         numeric = row.get("numeric")
@@ -985,7 +985,7 @@ def read_scores(
         with _open_residual_jsonl(path) as source:
             stamp, rows = _read_residual_ledger(path, source)
             for line_number, row in rows:
-                if not counts_as_constraint(row):
+                if not counts_for_accuracy(row):
                     continue
                 if not point_error_eligible(row.get("status")):
                     engine = _engine_name(row)
@@ -3370,7 +3370,7 @@ def _collection_row_database(
         _, rows = _read_residual_ledger(source_path, source)
         for line_number, row in rows:
             rail = str(row.get("rail") or "")
-            if not counts_as_constraint(row):
+            if not counts_for_accuracy(row):
                 continue
             if rail not in COLLECTION_SCORE_RAILS:
                 continue

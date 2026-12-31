@@ -66,6 +66,7 @@ from simulator.battery.score import (  # noqa: E402
     _write_headline_summary_from_accumulator_json,
     _write_headline_summary_from_public_payloads_json,
     counts_as_constraint,
+    counts_for_accuracy,
     measured_engine_rail_records,
 )
 from simulator.battery.reality_panel import (  # noqa: E402
@@ -359,7 +360,7 @@ def _run_measured_headline(
         )
         independent = (
             metadata.aggregate.count if metadata.aggregate is not None
-            else sum(1 for row in residuals if counts_as_constraint(row))
+            else sum(1 for row in residuals if counts_for_accuracy(row))
         )
         records = measured_engine_rail_records(
             residuals, context=context, engines=engines
