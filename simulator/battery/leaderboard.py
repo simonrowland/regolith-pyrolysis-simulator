@@ -27,6 +27,7 @@ from simulator.battery.enums import MetricOperation, NoticeKind, ResidualStatus,
 from simulator.battery.identity import PA_PER_BAR_DEC
 from simulator.config import load_config_bundle
 from simulator.battery.score import (
+    counts_for_accuracy,
     _engine_from_payload,
     _flagged_payload_strata,
     _median_rms_from_float64,
@@ -1090,7 +1091,7 @@ def _leaderboard_with_panel_report(
                 catalog=catalog,
             )
         )
-    rows = public_rows
+    rows = tuple(filter(counts_for_accuracy, public_rows))
 
     config = load_config_bundle(ROOT / "data")
     feedstock_id = str(feedstock).strip()

@@ -11395,6 +11395,30 @@ def _scored_valence_basis_shape(basis: ValenceBasis) -> tuple[int, str] | None:
     return None
 
 
+# A pack can cover several couples. Only the active row's anchors matter.
+# The two 2021 studies have no extract in the current store.
+_OPENIMCC_REDOX_ANCHORS = {
+    "Berry & O’Neill (2004)": ("Cr", "berry-oneill-2004-chromium-xanes"),
+    "Berry et al. (2006)": ("Cr", "berry-2006-chromium-composition"),
+    "Berry, O’Neill & Foran (2021)": ("Cr", None),
+    "O’Neill & Berry (2021)": ("Cr", None),
+    "Berry et al. (2024)": ("Ti", "gca-366-210-berry-2024"),
+}
+
+
+@lru_cache(maxsize=None)
+def _openimcc_redox_metadata(path: Path, element: str) -> tuple[str, tuple[str, ...]]:
+    from openimcc.redox_pack import load_redox_pack
+
+    pack = load_redox_pack(path)
+    citations = tuple(
+        anchor["citation"]
+        for anchor in pack.content.get("dataset_provenance", {}).get("anchors", ())
+        if _OPENIMCC_REDOX_ANCHORS.get(anchor["citation"], (None, None))[0] == element
+    )
+    return f"{path.stem}@{pack.version}", citations
+
+
 def _openimcc_candidate_valence_fields(
     identity: Identity,
 ) -> Mapping[int, str] | None:
@@ -12332,13 +12356,14 @@ def _predict_redox(
         # installed v4 melt pack. Use the matching pair for Fe-free melts.
         iron_free = not inventory.get("Fe") and not trace_cr
         if candidate_fields is not None and not trace_cr:
-            redox_kwargs["redox_pack_path"] = (
+            pack_path = (
                 Path(openimcc.__file__).resolve().parent
                 / "data"
                 / "packs"
                 / ("openimcc-redox-cr-ti-candidate-v4.json" if iron_free
                    else "openimcc-redox-cr-ti-candidate.json")
             )
+            redox_kwargs["redox_pack_path"] = pack_path
         try:
             temperature = float(material.temperature)
             if trace_cr:
@@ -12389,7 +12414,20 @@ def _predict_redox(
             if candidate_fields is not None
             else Quantity.FE3_FE2_RATIO,
         )
+        version = "openimcc-redox"
+        anchors = ()
+        if candidate_fields is not None and not trace_cr:
+            version, anchors = _openimcc_redox_metadata(pack_path, redox_element)
         if iron_free:
+            pressure = (observation.point_conditions or {}).get("fO2_Pa")
+            note = pressure.locator.note if pressure and pressure.locator else None
+            if note and "measured in two samples" in note and "approximated" in note:
+                notices += (Notice(
+                    kind=NoticeKind.APPROXIMATE_PRESSURE,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason="Pressure measured in two unidentified samples and assigned to the others.",
+                    origin=observation.observation_id,
+                ),)
             authority = Authority.EXTRAPOLATED
             oxide = "Cr2O3" if redox_element == "Cr" else "TiO2"
             content = material.composition_wt.get(oxide)
@@ -12398,12 +12436,15 @@ def _predict_redox(
                 if content is not None else "1% trace limit per component, content unknown"
             )
             notices += (Notice(
-                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                authority=authority,
+                band="melt T >= 1700 K, trace <= 1 wt% per component, calibrated compositions",
                 affected_quantities=(Quantity.VALENCE_RATIO,),
                 reason=(
-                    f"Imposed oxygen, Fe-free {redox_element}. Melt T={temperature:g} K "
+                    f"Opt-in {version}. Imposed oxygen, Fe-free {redox_element}. Melt T={temperature:g} K "
                     f"({'below' if temperature < 1700 else 'at or above'} 1700 K lower limit). "
-                    f"{trace}. Melt prediction excludes water "
+                    f"{trace}. Composition extrapolation and quench effects are uncertified. "
+                    "Melt prediction excludes water "
                     "and does not model changes during quench."
                 ),
                 origin="openimcc.evaluate_redox",
@@ -12426,15 +12467,12 @@ def _predict_redox(
             notices=tuple(material_notices) + notices + composition_notices,
             coefficient_sources=(
                 f"openimcc-redox-pack:sha256:{result.redox_pack_digest}",
+                *anchors,
             ),
             lineage_complete=False,
             certified_band={"temperature_K": band},
             identity=prediction_identity,
-            version=(
-                "openimcc-redox-cr-ti-candidate"
-                if candidate_fields is not None and not trace_cr
-                else "openimcc-redox"
-            ),
+            version=version,
         )
 
     pressure = _fe_redox_pressure(observation, identity)
@@ -24601,6 +24639,20 @@ def _compile_residual_with_lineage(
         _complete, source_relation = _source_relation_resolver.for_reference(
             relation_reference, prediction_sources
         )
+    if rail is Rail.REDOX and engine is Engine.OPENIMCC and quantity is Quantity.VALENCE_RATIO:
+        anchors = tuple(c for c in prediction_sources if c in _OPENIMCC_REDOX_ANCHORS)
+        if reference.source_id and any(
+            _OPENIMCC_REDOX_ANCHORS[c][1] == reference.source_id for c in anchors
+        ):
+            # A known anchor proves overlap even with incomplete remaining lineage.
+            source_relation = SourceRelation.TRAINING
+            notices = union_notices(notices, (Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason="calibration_source_overlap_fit_fidelity",
+                source=", ".join(anchors),
+                origin=prediction.version,
+            ),))
     if (
         rail is Rail.REDOX
         and engine is Engine.INTERNAL_ANALYTICAL
@@ -26669,6 +26721,33 @@ def _iqr(values: Sequence[Decimal]) -> Decimal | None:
     return q3 - q1
 
 
+def counts_for_accuracy(row: Residual | Mapping[str, object]) -> bool:
+    """OpenIMCC redox anchor residuals measure fit fidelity only."""
+    if isinstance(row, Residual):
+        return not (
+            row.source_relation is SourceRelation.TRAINING
+            and row.rail is Rail.REDOX
+            and _engine_of(row) == Engine.OPENIMCC.value
+        )
+    return not (
+        row.get("source_relation") == SourceRelation.TRAINING.value
+        and row.get("rail") == Rail.REDOX.value
+        and _engine_from_payload(row) == Engine.OPENIMCC.value
+    )
+
+
+def _extrapolated_prediction(row: Residual | Mapping[str, object]) -> bool:
+    # Typed residuals retain the engine's authority on their notices.
+    if isinstance(row, Residual):
+        return any(n.authority is Authority.EXTRAPOLATED for n in row.notices)
+    candidate = row.get("candidate_observation")
+    return (
+        isinstance(candidate, Mapping) and candidate.get("authority") == Authority.EXTRAPOLATED.value
+    ) or any(
+        n.get("authority") == Authority.EXTRAPOLATED.value for n in row.get("notices") or ()
+    )
+
+
 def _measured_residuals(
     residuals: Sequence[Residual],
     context: ScoreContext | None,
@@ -26681,6 +26760,8 @@ def _measured_residuals(
     """
 
     def unflagged(residual: Residual) -> bool:
+        if not counts_for_accuracy(residual) or _extrapolated_prediction(residual):
+            return False
         notices = (
             _score_eligibility_notices(residual.notices)
             if include_engine_out_of_band
@@ -26725,7 +26806,7 @@ def _compilation_residuals(
     return [
         residual
         for residual in residuals
-        if not _residual_flagged_strata(residual)
+        if counts_for_accuracy(residual) and not _residual_flagged_strata(residual)
         if compilation_row_observation(
             residual.reference, context.observations, context.origins
         )
@@ -27667,7 +27748,17 @@ def measured_engine_rail_records(
                 relation_key = _source_relation_headline_key(
                     rail.value, engine.value, relation.value
                 )
-                if relation_key:
+                if bucket and not counts_for_accuracy(bucket[0]):
+                    # This diagnostic is already grouped by source relation.
+                    citations = sorted({
+                        n["source"] for row in bucket for n in row.get("notices") or ()
+                        if n.get("reason") == "calibration_source_overlap_fit_fidelity"
+                        and n.get("source")
+                    })
+                    record.update(_redox_source_relation_fields(
+                        relation.value, calibration_sources=" / ".join(citations),
+                    ))
+                elif relation_key:
                     record.update(_redox_source_relation_fields(relation_key))
                 else:
                     record["source_relation"] = relation.value
@@ -27693,7 +27784,7 @@ def _paired_engine_rail_comparisons(
     values: dict[tuple[str, str], dict[str, list[Decimal]]] = defaultdict(
         lambda: defaultdict(list)
     )
-    for row in residuals:
+    for row in filter(counts_for_accuracy, residuals):
         rail = str(row.get("rail") or "")
         reference = str(row.get("reference") or "")
         numeric = row.get("numeric")
@@ -28721,7 +28812,7 @@ def _battery_hero_deck_records(
         points.append(point)
         comparison_rows[chart].append({**row, "rail": chart})
 
-    for row in rows:
+    for row in filter(counts_for_accuracy, rows):
         rail = str(row.get("rail") or "")
         if rail not in _BATTERY_HERO_DECK_SOURCE_RAILS:
             continue
@@ -29578,7 +29669,7 @@ def flagged_stratum_rows(
     """Summarize numeric flagged diagnostics without a decision band."""
 
     groups = defaultdict(_FlaggedStats)
-    for residual in residuals:
+    for residual in filter(counts_for_accuracy, residuals):
         if residual.rail is None or residual.numeric is None:
             continue
         engine = _engine_of(residual)
@@ -29702,6 +29793,7 @@ def _all_numeric_fact(
         not rail
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
+        or not counts_for_accuracy(row)
         or "same_constraint" in (row.get("exclusions") or ())
         or (
             point_error_eligible(row.get("status"))
@@ -30039,7 +30131,7 @@ def _assumed_band_summary(
     observations: Mapping[str, Observation] | None = None,
 ) -> dict[str, object]:
     report = AssumedBandReport()
-    for row in rows:
+    for row in filter(counts_for_accuracy, rows):
         observation = (observations or {}).get(str(row.get("reference") or ""))
         quantity = None if observation is None else quantity_token(observation.identity)
         report.add(
@@ -30398,7 +30490,7 @@ class _ResidualRowsPayloadView:
             compilation_row_observation,
         )
 
-        for residual in residuals:
+        for residual in filter(counts_for_accuracy, residuals):
             numeric = residual.numeric
             if (
                 numeric is None
@@ -31113,7 +31205,9 @@ def _headline_payload_admits(row: Mapping[str, object], *, tier: str) -> bool:
     The all-numeric headline consumes this as the payload B decision.
     """
 
-    if _flagged_payload_strata(row):
+    if not counts_for_accuracy(row) or _flagged_payload_strata(row):
+        return False
+    if tier == "measured" and _extrapolated_prediction(row):
         return False
     if tier == "measured" and not _reference_has_measured_evidence(
         None, exclusions=row.get("exclusions")
@@ -31559,7 +31653,7 @@ class _ResidualJsonlStream:
                             report_payload = dict(payload)
                             report_payload["numeric"] = report_numeric
                         row_metadata = report_aggregate.add(report_payload)
-                        if band_value is not None:
+                        if band_value is not None and counts_for_accuracy(payload):
                             self._collect_report_band_values(
                                 payload,
                                 typed_value=str(band_value),
@@ -31677,7 +31771,7 @@ def flagged_stratum_payloads(
 ) -> list[dict[str, object]]:
     groups = defaultdict(_FlaggedStats)
     engine_names = {engine.value for engine in engines}
-    for row in rows:
+    for row in filter(counts_for_accuracy, rows):
         numeric = row.get("numeric")
         if not isinstance(numeric, Mapping):
             continue
@@ -31710,7 +31804,9 @@ def flagged_stratum_payloads(
     return [groups[key].record(*key) for key in sorted(groups)]
 
 
-def _redox_source_relation_fields(relation: str) -> dict[str, str]:
+def _redox_source_relation_fields(
+    relation: str, *, calibration_sources: str | None = None,
+) -> dict[str, str]:
     population = {
         SourceRelation.TRAINING.value: "calibration_source_overlap_fit_fidelity",
         SourceRelation.INDEPENDENT.value: "independent_source_accuracy",
@@ -31720,9 +31816,13 @@ def _redox_source_relation_fields(relation: str) -> dict[str, str]:
         fields["population"] = population
     if relation == SourceRelation.TRAINING.value:
         fields["attribution_basis"] = (
-            "Observation.evidence.attribution via Residual.reference"
+            "OpenIMCC active redox pack anchors" if calibration_sources is not None
+            else "Observation.evidence.attribution via Residual.reference"
         )
-        fields["calibration_source_citation"] = KC91_CALIBRATION_SOURCES["citation"]
+        fields["calibration_source_citation"] = (
+            calibration_sources if calibration_sources is not None
+            else KC91_CALIBRATION_SOURCES["citation"]
+        )
     return fields
 
 
@@ -31735,7 +31835,7 @@ def headline_payload_records(
 ) -> list[dict[str, object]]:
     """Machine-readable headline records from residual payloads."""
 
-    rows = tuple(rows)
+    rows = tuple(filter(counts_for_accuracy, rows))
 
     compilation_rows: Iterable[Mapping[str, object]] = ()
     is_measured = _payload_measured_reference(observations, origins)
@@ -32243,6 +32343,9 @@ class _ScorePayloadAccumulator:
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
         metadata = row_metadata or self._row_metadata(row)
+        if not counts_for_accuracy(row):
+            self.diagnostic_count += 1
+            return metadata
         assumed_quantity = (
             None if metadata.observation is None
             else quantity_token(metadata.observation.identity)
@@ -32276,6 +32379,7 @@ class _ScorePayloadAccumulator:
         # consumed by the all-numeric (A) owner rather than re-derived there.
         in_measured_headline = bool(
             measured
+            and not _extrapolated_prediction(row)
             and _reference_has_measured_evidence(None, exclusions=exclusions)
             and rail
         )
@@ -32774,6 +32878,7 @@ def _render_score_report_from_public_payloads(
 ) -> str:
     if iter(rows) is rows:
         rows = tuple(rows)
+    rows = _FilteredPayloadRows(rows, counts_for_accuracy)
     eligibility_census = eligibility_failure_census(
         rows,
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
