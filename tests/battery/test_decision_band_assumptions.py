@@ -573,6 +573,13 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
             # 903 admitted + 172 superseded.
             counts["sossi_residue_none"] += 1
             assert evidence.is_value and evidence.value in MEASURED_EVIDENCE
+            if magnitude == 0:
+                # A printed zero is a measurement outside the dex metric.
+                assert reason == "observed_value_outside_metric_domain"
+                assert residual.numeric is None
+                assert residual.assumed_band is None
+                counts["sossi_outside_dex"] += 1
+                continue
             assert reason is None
             assert residual.assumed_band is None
             assert residual.assumed_band_details is not None
@@ -630,6 +637,7 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
     assert counts[("kambayashi_formula", "MgO")] == 10
     assert counts[("kambayashi_formula", "SiO2")] == 10
     assert counts["sossi_residue_none"] == 1075
+    assert counts["sossi_outside_dex"] == 17
     assert counts[("kems-012-sossi-2019", "printed_uncertainty_unit_unmapped")] == 0
     assert counts[("kems-012-sossi-2019", "unparseable_printed_uncertainty")] == 0
     assert counts["ms2000_reprints"] == 24
