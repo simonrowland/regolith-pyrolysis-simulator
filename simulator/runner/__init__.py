@@ -1653,6 +1653,7 @@ class PyrolysisRun:
         _attach_diagnostic_gate_authority_notice(run_metadata, sim)
         _attach_sulfur_saturation_notice(run_metadata, sim)
         _attach_rump_expectation_notice(run_metadata, sim)
+        _attach_overhead_o2_supply_notice(run_metadata, sim)
         _attach_composition_projected_liquidus_notice(run_metadata, sim)
         _attach_high_t_melt_activity_fallback_notice(run_metadata, sim)
         _attach_high_t_melt_activity_table_fallback_notice(run_metadata, sim)
@@ -4029,6 +4030,14 @@ def _rump_expectation_notice(sim: Any) -> dict[str, Any] | None:
     return dict(notice)
 
 
+def _attach_overhead_o2_supply_notice(run_metadata: dict[str, Any], sim: Any) -> None:
+    _attach_run_metadata_report(
+        run_metadata,
+        "overhead_o2_supply_limited",
+        lambda: getattr(sim, "_overhead_o2_supply_limited", None),
+    )
+
+
 def _attach_rump_expectation_notice(
     run_metadata: dict[str, Any],
     sim: Any,
@@ -6222,6 +6231,7 @@ def _runner_failure_result(
     _attach_diagnostic_gate_authority_notice(run_metadata, sim)
     _attach_sulfur_saturation_notice(run_metadata, sim)
     _attach_rump_expectation_notice(run_metadata, sim)
+    _attach_overhead_o2_supply_notice(run_metadata, sim)
     _attach_composition_projected_liquidus_notice(run_metadata, sim)
     _attach_high_t_melt_activity_fallback_notice(run_metadata, sim)
     _attach_high_t_melt_activity_table_fallback_notice(run_metadata, sim)

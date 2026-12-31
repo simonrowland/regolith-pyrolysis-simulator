@@ -1366,6 +1366,81 @@ def test_terminal_refusal_restores_inserted_yield_rows_and_copies_other_roots() 
     assert sim._unlisted_yield_shape[0] is not unlisted[0]
 
 
+def test_step_shares_committed_flow_events_but_rollback_owns_them():
+    sim = _refusal_step_sim()
+    ledger = sim.atom_ledger = AtomLedger()
+    ledger.load_external(
+        "process.raw_feedstock", {"Na": 1.0},
+        source="feedstock", material_origin="feedstock",
+    )
+
+    def move():
+        ledger.move("transfer", "process.raw_feedstock", "process.condensation_train",
+                    {"Na": 0.1})
+
+    move()
+    events = ledger.gross_account_flow_events()
+    balances = ledger.mol_by_account()
+    _, saved, _ = sim._snapshot_terminal_refusal_hour_state(defer_committed_history=True)
+    assert saved._gross_account_flow_events is not ledger._gross_account_flow_events
+    assert saved._gross_account_flow_events[0] is ledger._gross_account_flow_events[0]
+    _, independent, _ = sim._snapshot_terminal_refusal_hour_state()
+    assert independent._gross_account_flow_events[0] is not ledger._gross_account_flow_events[0]
+
+    def refuse():
+        move()
+        raise EvaporationFluxRefusal("terminal", {"reason": "flow"})
+
+    sim._step_one_hour = refuse
+    with pytest.raises(EvaporationFluxRefusal):
+        sim.step()
+    assert len(ledger.gross_account_flow_events()) > len(events)
+    assert sim.atom_ledger.gross_account_flow_events() == events
+    assert sim.atom_ledger.mol_by_account() == balances
+    assert sim.atom_ledger._gross_account_flow_events[0] is not ledger._gross_account_flow_events[0]
+
+
+def test_refusal_defers_committed_inventory_and_shares_only_frozen_catalog_payload():
+    from simulator.condensation import _freeze_catalog_value
+    from simulator.vapour_rail.catalog import VaporPressureCompatibilityView
+
+    sim = _refusal_step_sim()
+    entry = {"targets": [{"Fe": 1.0}]}
+    sim._target_inventory_by_hour = [entry]
+    data = VaporPressureCompatibilityView({"Fe": {"A": 1}}, {})
+    payload = _freeze_catalog_value({"families": {"Fe": [1]}})
+    data.catalog_payload = payload
+    model = sim._condensation_model
+    model.vapor_pressure_data = data
+    model.last_condensation_authority_by_species = {"Fe": {"active": True}}
+    model.last_condensation_refusals_by_species = {"Si": {"reason": "entry"}}
+
+    state, _, _ = sim._snapshot_terminal_refusal_hour_state(defer_committed_history=True)
+    saved = state["_condensation_model"]
+    assert next(iter(state["_target_inventory_by_hour"])) is entry
+    assert saved.vapor_pressure_data.catalog_payload is payload
+    assert saved.vapor_pressure_data["Fe"] is not data["Fe"]
+    assert saved.last_condensation_authority_by_species is model.last_condensation_authority_by_species
+    assert saved.last_condensation_refusals_by_species is model.last_condensation_refusals_by_species
+
+    def refuse():
+        sim._target_inventory_by_hour.append({"targets": []})
+        data["Fe"]["A"] = 2
+        model.last_condensation_authority_by_species = {}
+        model.last_condensation_refusals_by_species = {}
+        raise EvaporationFluxRefusal("terminal", {"reason": "inventory"})
+
+    sim._step_one_hour = refuse
+    with pytest.raises(EvaporationFluxRefusal):
+        sim.step()
+    assert sim._target_inventory_by_hour == [entry]
+    assert sim._target_inventory_by_hour[0] is not entry
+    restored = sim._condensation_model
+    assert restored.vapor_pressure_data["Fe"]["A"] == 1
+    assert restored.last_condensation_authority_by_species == {"Fe": {"active": True}}
+    assert restored.last_condensation_refusals_by_species == {"Si": {"reason": "entry"}}
+
+
 def test_unsupported_refusal_snapshot_graph_raises_typed_error() -> None:
     sim = object.__new__(PyrolysisSimulator)
     sim.runtime_state = {"unsupported": memoryview(b"not-deepcopyable")}

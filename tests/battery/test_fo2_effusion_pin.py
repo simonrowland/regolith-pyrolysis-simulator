@@ -56,24 +56,40 @@ _SCORE_SOURCES = (
 @pytest.fixture(scope="module")
 def _score_context():
     return load_score_context(_ROOT, sources=_SCORE_SOURCES)
-# value, solved pO2 bar. Costa's internal-analytical species pressure uses the
-# offer 20 r8 vapour route at the same solved pO2.
+# value (Pa), solved pO2 (bar). Costa's internal-analytical species pressure uses
+# the offer 20 r8 vapour route at the same solved pO2.
+#
+# Values are for OpenIMCC c1ba626c. Under 66ec4a3d they were, in the same order:
+# 0.138904, 0.0376010, 7.05446e-5, 4.26777e-4 Pa at pO2 2.74738e-10 (Costa) and
+# 1.99532e-8 bar (Stolyarova). Restoring the old condensate and gas tables and the
+# old melt pack in c1ba626c returns all four to within 1.1e-7 relative.
+#
+# Costa Fe: FeO(l) moved from JANAF Fe-019 to the Darken & Gurry / Masson fit.
+# The two rows share Cp, so with their dH298/R (1e3 K) and entropy coefficient A,
+#   d(G/RT) = 1e3 * (-26.66896 + 30.01) / T - (8.03837 - 6.72)
+#           = 1.9648 - 1.3184 = 0.6464 at T = 1700.48 K (9.14 kJ/mol).
+# FeO(l) is less stable, so FeO(l) = Fe(g) + 1/2 O2 has K larger by
+# exp(0.6464) = 1.909. The solved pO2 also rises, and Fe goes as pO2**-0.5.
+# Check: restoring only the old FeO row gives 0.0336920 Pa at 2.64548e-10 bar;
+# 0.0570620 / 0.0336920 * (3.35980 / 2.64548)**0.5 = 1.909.
+# Measured Fe: 0.1236 +/- 0.0192 Pa.
+# Stolyarova Ca moves by -0.15 %, from the melt pack and the SiO2(l) row.
 _PIN = {
     (_COSTA, Engine.INTERNAL_ANALYTICAL): (
-        Decimal("0.13890413464807302"),
-        2.74738410411159e-10,
+        Decimal("0.12231894444587403"),
+        3.359797621738036e-10,
     ),
     (_COSTA, Engine.OPENIMCC): (
-        Decimal("0.03760095446103834"),
-        2.74738410411159e-10,
+        Decimal("0.057062022734512496"),
+        3.359797621738036e-10,
     ),
     (_STOLYAROVA, Engine.INTERNAL_ANALYTICAL): (
-        Decimal("0.00007054458263120522"),
-        1.99531976228266e-08,
+        Decimal("0.00007043647136654996"),
+        1.9947503129802354e-08,
     ),
     (_STOLYAROVA, Engine.OPENIMCC): (
-        Decimal("0.00042677717378297335"),
-        1.99531976228266e-08,
+        Decimal("0.0004261206864828858"),
+        1.9947503129802354e-08,
     ),
 }
 
