@@ -266,7 +266,7 @@ def test_printed_residue_migrations_match_green_0418c0fd9(tmp_path: Path) -> Non
         obs["observation_id"]: (element, _dec(obs["values"]["series"][0]["residue_ppm"]))
         for element, body in source["species"].items()
         for obs in body.get("observations", [])
-        if "_table2_open_furnace_residue_ppm__run_" in obs["observation_id"]
+        if "_table2_open_furnace_residue_ppm_run_" in obs["observation_id"]
     }
     frozen = {row["id"] for row in green_fixture["sources"][sossi]}
     added = [row for row in tip[sossi] if row["id"] not in frozen]

@@ -22617,7 +22617,7 @@ def test_residue_cells_keep_run_identity_and_printed_conditions(
     for formula, species in sossi_source["species"].items():
         for source_obs in species.get("observations", []):
             obs_id = source_obs.get("observation_id", "")
-            if not (obs_id.endswith("_quoted_20260906") or "_residue_ppm__run_" in obs_id):
+            if not (obs_id.endswith("_quoted_20260906") or "_residue_ppm_run_" in obs_id):
                 continue
             values = source_obs.get("values", {})
             series = values.get("series") if isinstance(values, dict) else None
