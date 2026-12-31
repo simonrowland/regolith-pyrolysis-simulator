@@ -147,4 +147,4 @@ include = [
 exclude = ["tests*", "docs*", "docs-private*", ".claude*"]
 
 [tool.setuptools.package-data]
-"openvapour.install" = ["engines.lock.toml", "patches/*/*.patch"]
+"openvapour.install" = ["engines.lock.toml", "patches/*/*.patch", "thermoengine.txt", "vaporock.txt"]

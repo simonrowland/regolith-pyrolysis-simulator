@@ -7,6 +7,7 @@ import os
 from pathlib import Path, PurePosixPath
 import platform
 import shutil
+import signal
 import subprocess
 from typing import NamedTuple
 import urllib.request
@@ -26,11 +27,24 @@ class BuildIO(NamedTuple):
     environment: MutableMapping[str, str]
 
 
+def command_failure(exc: subprocess.CalledProcessError) -> str:
+    if exc.returncode < 0:
+        return signal.Signals(-exc.returncode).name
+    if exc.stderr and exc.stderr.strip():
+        lines = exc.stderr.strip().splitlines()
+        return "\n".join(lines[-5:]) if exc.cmd[0] == "git" else lines[-1]
+    return f"exit {exc.returncode}"
+
+
 def ensure_platform() -> None:
+    _ensure_platform("install-engines.py")
+
+
+def _ensure_platform(command: str) -> None:
     system, machine = platform.system(), platform.machine()
     if system != "Darwin" or machine != "arm64":
         raise SystemExit(
-            f"install-engines.py supports macOS arm64 only "
+            f"{command} supports macOS arm64 only "
             f"(detected {system} {machine}).\n"
             f"On other platforms, build MAGEMin and ThermoEngine using each "
             f"project's own instructions, then pip install the editable clones."
@@ -79,14 +93,17 @@ def clone_locked_sources(lock: EngineLock, root: Path, io: BuildIO) -> None:
             io.record(f"{pin.name}: clone FAILED ({exc})")
 
 
+def brew_installed(formula, environment):
+    return subprocess.run(
+        ["brew", "list", "--versions", formula], env=environment,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ).returncode == 0
+
+
 def brew_deps(io: BuildIO) -> None:
     io.say("Installing native build dependencies via Homebrew")
     for formula in BREW_BUILD_DEPS:
-        already = subprocess.run(
-            ["brew", "list", "--versions", formula],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        ).returncode == 0
-        if already:
+        if brew_installed(formula, io.environment):
             io.record(f"{formula}: preexisting")
             continue
         io.run(["brew", "install", formula])
@@ -197,6 +214,12 @@ def _write_runner(engine_dir: Path, package_dir: Path, binary_name: str) -> None
 
 
 def install_alphamelts(lock: EngineLock, root: Path, io: BuildIO) -> Path:
+    engine_dir, package_dir, binary_name = extract_alphamelts(lock, root, io)
+    _write_runner(engine_dir, package_dir, binary_name)
+    return engine_dir
+
+
+def extract_alphamelts(lock: EngineLock, root: Path, io: BuildIO) -> tuple[Path, Path, str]:
     system, machine = platform.system(), platform.machine()
     pin = lock.engines["alphamelts"]
     try:
@@ -248,5 +271,4 @@ def install_alphamelts(lock: EngineLock, root: Path, io: BuildIO) -> Path:
                 f"expected {asset.reference_sha256}, found {actual_binary_hash}"
             )
 
-    _write_runner(engine_dir, package_dir, binary_name)
-    return engine_dir
+    return engine_dir, package_dir, binary_name

@@ -358,3 +358,8 @@ def thermoengine_artifact_names(lock: EngineLock) -> tuple[str, ...]:
         PurePosixPath(path).name
         for path in lock.engines["thermoengine"].artifacts
     )
+
+
+def private_pin(key: str) -> dict[str, str]:
+    with engine_lock_path().open("rb") as stream:
+        return tomllib.load(stream)["private"][key]

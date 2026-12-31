@@ -65,11 +65,7 @@ def _git_apply(src: Path, patch: Path, *options: str) -> subprocess.CompletedPro
     )
 
 
-def apply_patches(
-    pin: EnginePin, src: Path, record: Callable[[str], None],
-) -> bool:
-    """Apply each patch atomically in order. Return whether any changed the tree."""
-    changed = False
+def _locked_patches(pin: EnginePin, src: Path):
     for index, name in enumerate(pin.patches):
         if not name or Path(name).name != name:
             raise ValueError(f"invalid {pin.name} patch name: {name!r}")
@@ -78,6 +74,15 @@ def apply_patches(
             raise FileNotFoundError(f"locked {pin.name} patch is missing: {patch}")
         if index == 0:
             require_repository_root(src, pin.name)
+        yield patch
+
+
+def apply_patches(
+    pin: EnginePin, src: Path, record: Callable[[str], None],
+) -> bool:
+    """Apply each patch atomically in order. Return whether any changed the tree."""
+    changed = False
+    for patch in _locked_patches(pin, src):
         # Without --reject, a failed git apply leaves the entire patch untouched.
         result = _git_apply(src, patch, "--apply")
         if result.returncode:
@@ -98,3 +103,13 @@ def apply_patches(
         record(f"{pin.name}: applied {patch.name}")
         changed = True
     return changed
+
+
+def verified_patches(pin: EnginePin, src: Path) -> list[Path]:
+    """Read-only counterpart of apply_patches for existing installs."""
+    paths = []
+    for patch in _locked_patches(pin, src):
+        if _git_apply(src, patch, "--reverse", "--check").returncode:
+            raise RuntimeError(f"{pin.name}: missing or partial patch {patch.name}")
+        paths.append(patch)
+    return paths

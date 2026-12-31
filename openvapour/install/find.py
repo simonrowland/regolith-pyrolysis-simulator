@@ -6,8 +6,10 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import tomllib
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -20,6 +22,24 @@ _ALPHAMELTS_BINARY_NAMES = (
     "alphamelts_linux",
     "alphamelts_win64.exe",
 )
+
+
+def real_path(path: Path) -> Path:
+    """Resolve links and recover on-disk case, including for a new install root."""
+    path = path.resolve()
+    if sys.platform != "darwin":
+        return path
+    import fcntl
+
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except FileNotFoundError:
+        return real_path(path.parent) / path.name
+    try:
+        raw = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024))
+        return Path(os.fsdecode(raw.split(b"\0", 1)[0]))
+    finally:
+        os.close(fd)
 
 
 def engine_install_root() -> Path:
@@ -210,9 +230,11 @@ class Registration:
 
 
 def registry_path(registry: Path | None = None) -> Path:
-    if registry is not None:
-        return Path(registry).expanduser()
-    return Path.home() / ".config" / "openvapour" / "engines.toml"
+    path = (Path(registry).expanduser() if registry is not None
+            else Path.home() / ".config" / "openvapour" / "engines.toml")
+    if path.is_dir():
+        raise IsADirectoryError(f"--registry must be a file, not a directory: {path}")
+    return path
 
 
 def _read_registry(path: Path) -> dict[tuple[str, str], Registration]:
@@ -252,13 +274,14 @@ def find_registered(
     return entry
 
 
-def register(entry: Registration, *, registry: Path | None = None) -> None:
-    """Record an existing executable without running or modifying it."""
-    entry.check()
-    path = registry_path(registry).resolve()
+@contextmanager
+def sibling_lock(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Lock a stable sibling because replace changes the registry inode.
-    with path.with_name(path.name + ".lock").open("a+b") as guard:
+    # Keep the lock stable across replacement of the protected path.
+    sibling = path.with_name(path.name + ".lock")
+    if sibling.is_symlink():
+        raise ValueError(f"refusing symlink {sibling}")
+    with sibling.open("a+b") as guard:
         if os.name == "nt":
             import msvcrt
 
@@ -268,22 +291,32 @@ def register(entry: Registration, *, registry: Path | None = None) -> None:
 
             fcntl.flock(guard, fcntl.LOCK_EX)
         try:
-            entries = _read_registry(path)
-            entries[entry.engine, entry.pin] = entry
-            lines = []
-            for record in entries.values():
-                lines.append("[[engines]]")
-                for key, value in vars(record).items():
-                    encoded = json.dumps(value, default=str, ensure_ascii=False)
-                    lines.append(f"{key} = " + encoded.replace("\x7f", r"\u007f"))
-                lines.append("")
-            with TemporaryDirectory(dir=path.parent) as directory:
-                temporary = Path(directory) / path.name
-                temporary.write_text("\n".join(lines), encoding="utf-8")
-                if _read_registry(temporary) != entries:
-                    raise ValueError(f"registry failed to round-trip: {path}")
-                temporary.replace(path)
+            yield
         finally:
             # A child forked meanwhile shares this lock. Closing alone would leave it held.
             if os.name != "nt":
                 fcntl.flock(guard, fcntl.LOCK_UN)
+
+
+def register(entry: Registration, *, registry: Path | None = None) -> None:
+    """Record an existing executable without running or modifying it."""
+    entry.check()
+    path = registry_path(registry).resolve()
+    with sibling_lock(path):
+        entries = _read_registry(path)
+        if entries.get((entry.engine, entry.pin)) == entry:
+            return
+        entries[entry.engine, entry.pin] = entry
+        lines = []
+        for record in entries.values():
+            lines.append("[[engines]]")
+            for key, value in vars(record).items():
+                encoded = json.dumps(value, default=str, ensure_ascii=False)
+                lines.append(f"{key} = " + encoded.replace("\x7f", r"\u007f"))
+            lines.append("")
+        with TemporaryDirectory(dir=path.parent) as directory:
+            temporary = Path(directory) / path.name
+            temporary.write_text("\n".join(lines), encoding="utf-8")
+            if _read_registry(temporary) != entries:
+                raise ValueError(f"registry failed to round-trip: {path}")
+            temporary.replace(path)

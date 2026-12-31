@@ -128,3 +128,15 @@ commit = "0159678a8eefb51dfe3f12bb646dc38507a07230"
 directory = "VapoRock"
 patches = ["0001-mn-ni-co-carriers", "0002-janaf-multi-interval-closure"]
 editable_subdir = "src"
+
+[private.thermoengine]
+python = "3.12"
+version = "1.2.0"
+
+[private.vaporock]
+python = "3.12"
+version = "1.0.0"
+
+[private.alphamelts_py]
+url = "https://github.com/magmasource/alphaMELTS/releases/download/v2.3.1/alphamelts-py-2.3.1-macos-arm64.zip"
+sha256 = "b5ad752998b5d8a1d8286c3465aeba0e60abc43b0737540b1b896e4c42f95f26"
