@@ -186,7 +186,7 @@ observations:
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   provenance:
     printed_phase: l
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_neutral::T=2000.0:h=77abb280677e
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_neutral::T=2000.0:h=5ed07b0fc6aa
   experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
   identity:
     quantity:
@@ -228,8 +228,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - Al2O3
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -273,6 +278,7 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 143, oxide column
   notices: []
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
@@ -280,6 +286,7 @@ observations:
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 143, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -291,13 +298,29 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 143, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - Al2O3
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 143, oxide column
   derived_from:
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=2996d0e521a9
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=93431c38747e
   derivation:
     relation: Table 1 neutral pressure is a Gibbs-energy-minimization result using thermodynamic data [19]; the paired reducing-condition
       observation is its comparison lineage, not a stated model input.
     inputs:
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=2996d0e521a9
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=93431c38747e
     parameters:
     - - original
       - state:
@@ -308,6 +331,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 143, oxide column
         inference:
           relation: atm_to_Pa
           inputs:
@@ -323,6 +347,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 143, oxide column
           - - factor
             - state:
                 tag: value
@@ -332,6 +357,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 143, oxide column
           output_unit: Pa
           references: []
     - - factor
@@ -343,12 +369,13 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 143, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=2996d0e521a9
-  experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=93431c38747e
+  experiment_id: 10.1134/s0016702908070069::experiment::table1_reducing
   identity:
     quantity:
       tag: value
@@ -389,8 +416,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - Al2O3
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -434,13 +466,20 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
-  notices: []
+        note: pdftotext-layout.txt lines 134–139 and 143, oxide column
+  notices:
+  - kind: reactive_cell_not_modelled
+    affected_quantities:
+    - p_partial
+    reason: The congruent oxygen balance does not model Mo reduction for this tabulation.
+    origin: shornikov_2008_table1
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
     page: 3
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 143, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -452,6 +491,22 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 143, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - Al2O3
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 143, oxide column
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -466,6 +521,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 143, oxide column
     - - factor
       - state:
           tag: value
@@ -475,11 +531,12 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 143, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_neutral::T=2000.0:h=6a0e819b4f6b
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_neutral::T=2000.0:h=2ef839ae74f3
   experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
   identity:
     quantity:
@@ -521,8 +578,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - CaO
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -566,6 +628,7 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 140, oxide column
   notices: []
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
@@ -573,6 +636,7 @@ observations:
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 140, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -584,13 +648,29 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 140, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - CaO
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 140, oxide column
   derived_from:
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=7255b0dac4e4
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=27e7f6368bc8
   derivation:
     relation: Table 1 neutral pressure is a Gibbs-energy-minimization result using thermodynamic data [19]; the paired reducing-condition
       observation is its comparison lineage, not a stated model input.
     inputs:
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=7255b0dac4e4
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=27e7f6368bc8
     parameters:
     - - original
       - state:
@@ -601,6 +681,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 140, oxide column
         inference:
           relation: atm_to_Pa
           inputs:
@@ -616,6 +697,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 140, oxide column
           - - factor
             - state:
                 tag: value
@@ -625,6 +707,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 140, oxide column
           output_unit: Pa
           references: []
     - - factor
@@ -636,12 +719,13 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 140, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=7255b0dac4e4
-  experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=27e7f6368bc8
+  experiment_id: 10.1134/s0016702908070069::experiment::table1_reducing
   identity:
     quantity:
       tag: value
@@ -682,8 +766,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - CaO
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -727,13 +816,20 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
-  notices: []
+        note: pdftotext-layout.txt lines 134–139 and 140, oxide column
+  notices:
+  - kind: reactive_cell_not_modelled
+    affected_quantities:
+    - p_partial
+    reason: The congruent oxygen balance does not model Mo reduction for this tabulation.
+    origin: shornikov_2008_table1
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
     page: 3
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 140, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -745,6 +841,22 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 140, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - CaO
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 140, oxide column
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -759,6 +871,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 140, oxide column
     - - factor
       - state:
           tag: value
@@ -768,11 +881,12 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 140, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_neutral::T=2000.0:h=e44dd3036df1
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_neutral::T=2000.0:h=34aa3d13eebf
   experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
   identity:
     quantity:
@@ -814,8 +928,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - FeO
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -859,6 +978,7 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 142, oxide column
   notices: []
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
@@ -866,6 +986,7 @@ observations:
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 142, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -877,13 +998,29 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 142, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - FeO
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 142, oxide column
   derived_from:
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=ebc7ed39bc31
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=c7004d717bf6
   derivation:
     relation: Table 1 neutral pressure is a Gibbs-energy-minimization result using thermodynamic data [19]; the paired reducing-condition
       observation is its comparison lineage, not a stated model input.
     inputs:
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=ebc7ed39bc31
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=c7004d717bf6
     parameters:
     - - original
       - state:
@@ -894,6 +1031,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 142, oxide column
         inference:
           relation: atm_to_Pa
           inputs:
@@ -909,6 +1047,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 142, oxide column
           - - factor
             - state:
                 tag: value
@@ -918,6 +1057,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 142, oxide column
           output_unit: Pa
           references: []
     - - factor
@@ -929,12 +1069,13 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 142, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=ebc7ed39bc31
-  experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=c7004d717bf6
+  experiment_id: 10.1134/s0016702908070069::experiment::table1_reducing
   identity:
     quantity:
       tag: value
@@ -975,8 +1116,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - FeO
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1021,13 +1167,20 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
-  notices: []
+        note: pdftotext-layout.txt lines 134–139 and 142, oxide column
+  notices:
+  - kind: reactive_cell_not_modelled
+    affected_quantities:
+    - p_partial
+    reason: The congruent oxygen balance does not model Mo reduction for this tabulation.
+    origin: shornikov_2008_table1
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
     page: 3
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 142, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -1039,6 +1192,22 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 142, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - FeO
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 142, oxide column
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -1053,6 +1222,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 142, oxide column
     - - factor
       - state:
           tag: value
@@ -1062,11 +1232,12 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 142, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_neutral::T=2000.0:h=addf22a5300a
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_neutral::T=2000.0:h=c022c8527c8d
   experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
   identity:
     quantity:
@@ -1108,8 +1279,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - MgO
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1153,6 +1329,7 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 141, oxide column
   notices: []
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
@@ -1160,6 +1337,7 @@ observations:
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 141, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -1171,13 +1349,29 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 141, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - MgO
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 141, oxide column
   derived_from:
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=8d8c99e7b93b
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=0baf281e13e9
   derivation:
     relation: Table 1 neutral pressure is a Gibbs-energy-minimization result using thermodynamic data [19]; the paired reducing-condition
       observation is its comparison lineage, not a stated model input.
     inputs:
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=8d8c99e7b93b
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=0baf281e13e9
     parameters:
     - - original
       - state:
@@ -1188,6 +1382,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 141, oxide column
         inference:
           relation: atm_to_Pa
           inputs:
@@ -1203,6 +1398,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 141, oxide column
           - - factor
             - state:
                 tag: value
@@ -1212,6 +1408,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 141, oxide column
           output_unit: Pa
           references: []
     - - factor
@@ -1223,12 +1420,13 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 141, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=8d8c99e7b93b
-  experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=0baf281e13e9
+  experiment_id: 10.1134/s0016702908070069::experiment::table1_reducing
   identity:
     quantity:
       tag: value
@@ -1269,8 +1467,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - MgO
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1315,13 +1518,20 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
-  notices: []
+        note: pdftotext-layout.txt lines 134–139 and 141, oxide column
+  notices:
+  - kind: reactive_cell_not_modelled
+    affected_quantities:
+    - p_partial
+    reason: The congruent oxygen balance does not model Mo reduction for this tabulation.
+    origin: shornikov_2008_table1
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
     page: 3
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 141, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -1333,6 +1543,22 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 141, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - MgO
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 141, oxide column
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -1347,6 +1573,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 141, oxide column
     - - factor
       - state:
           tag: value
@@ -1356,11 +1583,12 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 141, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_neutral::T=2000.0:h=61ea653b18a0
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_neutral::T=2000.0:h=44b19c278a05
   experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
   identity:
     quantity:
@@ -1402,8 +1630,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - SiO2
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1447,6 +1680,7 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 144, oxide column
   notices: []
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
@@ -1454,6 +1688,7 @@ observations:
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 144, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -1465,13 +1700,29 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 144, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - SiO2
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 144, oxide column
   derived_from:
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=5c27a0b4548e
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=b7c6f3a7cbb0
   derivation:
     relation: Table 1 neutral pressure is a Gibbs-energy-minimization result using thermodynamic data [19]; the paired reducing-condition
       observation is its comparison lineage, not a stated model input.
     inputs:
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=5c27a0b4548e
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=b7c6f3a7cbb0
     parameters:
     - - original
       - state:
@@ -1482,6 +1733,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 144, oxide column
         inference:
           relation: atm_to_Pa
           inputs:
@@ -1497,6 +1749,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 144, oxide column
           - - factor
             - state:
                 tag: value
@@ -1506,6 +1759,7 @@ observations:
                 published_page: 726
                 pdf_page_index: 2
                 table: '1'
+                note: pdftotext-layout.txt lines 134–139 and 144, oxide column
           output_unit: Pa
           references: []
     - - factor
@@ -1517,12 +1771,13 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 144, oxide column
     output_unit: Pa
     references: []
   provenance:
     printed_phase: gas
-- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=5c27a0b4548e
-  experiment_id: 10.1134/s0016702908070069::experiment::table1_oxide_comparison
+- observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=b7c6f3a7cbb0
+  experiment_id: 10.1134/s0016702908070069::experiment::table1_reducing
   identity:
     quantity:
       tag: value
@@ -1563,8 +1818,13 @@ observations:
       tag: unknown
       reason: source condensed reservoir not grounded
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: pure_oxide_system
+        components:
+        - - SiO2
+          - '1'
+        amount_basis: mole_fraction
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1608,13 +1868,20 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
-  notices: []
+        note: pdftotext-layout.txt lines 134–139 and 144, oxide column
+  notices:
+  - kind: reactive_cell_not_modelled
+    affected_quantities:
+    - p_partial
+    reason: The congruent oxygen balance does not model Mo reduction for this tabulation.
+    origin: shornikov_2008_table1
   source_id: shornikov-2008-redox-oxide-evaporation
   locator:
     page: 3
     published_page: 726
     pdf_page_index: 2
     table: '1'
+    note: pdftotext-layout.txt lines 134–139 and 144, oxide column
   read_from: pdf:shornikov-2008-redox-oxide-evaporation
   point_conditions:
     temperature_K:
@@ -1626,6 +1893,22 @@ observations:
         published_page: 726
         pdf_page_index: 2
         table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 144, oxide column
+    composition:
+      state:
+        tag: value
+        value:
+          basis: pure_oxide_system
+          components:
+          - - SiO2
+            - '1'
+          amount_basis: mole_fraction
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: pdftotext-layout.txt lines 134–139 and 144, oxide column
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -1640,6 +1923,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 144, oxide column
     - - factor
       - state:
           tag: value
@@ -1649,6 +1933,7 @@ observations:
           published_page: 726
           pdf_page_index: 2
           table: '1'
+          note: pdftotext-layout.txt lines 134–139 and 144, oxide column
     output_unit: Pa
     references: []
   provenance:
@@ -1807,7 +2092,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_al_reducing::T=2000.0:h=e95141bd292d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=2996d0e521a9
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=93431c38747e
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -1815,7 +2100,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_al_reducing::T=2000.0:h=e95141bd292d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=2996d0e521a9
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=93431c38747e
     parameters: []
     output_unit: as_published
     references: []
@@ -1975,7 +2260,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_al_reducing::T=2000.0:h=e95141bd292d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=2996d0e521a9
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=93431c38747e
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -1983,7 +2268,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_al_reducing::T=2000.0:h=e95141bd292d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=2996d0e521a9
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_reducing::T=2000.0:h=93431c38747e
     parameters: []
     output_unit: as_published
     references: []
@@ -3619,7 +3904,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_ca_reducing::T=2000.0:h=02ff7a69c4e1
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=7255b0dac4e4
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=27e7f6368bc8
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -3627,7 +3912,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_ca_reducing::T=2000.0:h=02ff7a69c4e1
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=7255b0dac4e4
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=27e7f6368bc8
     parameters: []
     output_unit: as_published
     references: []
@@ -3791,7 +4076,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_ca_reducing::T=2000.0:h=02ff7a69c4e1
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=7255b0dac4e4
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=27e7f6368bc8
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -3799,7 +4084,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_ca_reducing::T=2000.0:h=02ff7a69c4e1
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=7255b0dac4e4
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_reducing::T=2000.0:h=27e7f6368bc8
     parameters: []
     output_unit: as_published
     references: []
@@ -4689,7 +4974,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_fe_reducing::T=2000.0:h=ec3628bdaba2
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=ebc7ed39bc31
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=c7004d717bf6
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -4697,7 +4982,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_fe_reducing::T=2000.0:h=ec3628bdaba2
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=ebc7ed39bc31
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=c7004d717bf6
     parameters: []
     output_unit: as_published
     references: []
@@ -4857,7 +5142,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_fe_reducing::T=2000.0:h=ec3628bdaba2
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=ebc7ed39bc31
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=c7004d717bf6
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -4865,7 +5150,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_fe_reducing::T=2000.0:h=ec3628bdaba2
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=ebc7ed39bc31
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_reducing::T=2000.0:h=c7004d717bf6
     parameters: []
     output_unit: as_published
     references: []
@@ -5755,7 +6040,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_mg_reducing::T=2000.0:h=e019894fc4d5
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=8d8c99e7b93b
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=0baf281e13e9
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -5763,7 +6048,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_mg_reducing::T=2000.0:h=e019894fc4d5
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=8d8c99e7b93b
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=0baf281e13e9
     parameters: []
     output_unit: as_published
     references: []
@@ -5923,7 +6208,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_mg_reducing::T=2000.0:h=e019894fc4d5
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=8d8c99e7b93b
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=0baf281e13e9
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -5931,7 +6216,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_mg_reducing::T=2000.0:h=e019894fc4d5
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=8d8c99e7b93b
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_reducing::T=2000.0:h=0baf281e13e9
     parameters: []
     output_unit: as_published
     references: []
@@ -6851,7 +7136,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_sio_reducing::T=2000.0:h=d2ae92ee8137
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=5c27a0b4548e
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=b7c6f3a7cbb0
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -6859,7 +7144,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_sio_reducing::T=2000.0:h=d2ae92ee8137
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=5c27a0b4548e
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=b7c6f3a7cbb0
     parameters: []
     output_unit: as_published
     references: []
@@ -7019,7 +7304,7 @@ observations:
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_sio_reducing::T=2000.0:h=d2ae92ee8137
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
   - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=5c27a0b4548e
+  - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=b7c6f3a7cbb0
   derivation:
     relation: a(i) = ∏p(i) / ∏p°(i) (Eq. 7)
     inputs:
@@ -7027,7 +7312,7 @@ observations:
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_sio_reducing::T=2000.0:h=d2ae92ee8137
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=a21f7ca04f8d
     - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t2_o_reducing::T=2000.0:h=2f821f8ff740
-    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=5c27a0b4548e
+    - shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_reducing::T=2000.0:h=b7c6f3a7cbb0
     parameters: []
     output_unit: as_published
     references: []

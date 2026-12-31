@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 from collections import defaultdict
 from collections.abc import Mapping
@@ -696,6 +697,12 @@ class CostLedger:
             self._warnings,
             self._sequence,
         ) = snapshot
+
+    def detached_copy(self) -> "CostLedger":
+        """Share the frozen lots and transitions, but not the lists that grow."""
+        detached = copy.copy(self)
+        detached._restore_state_snapshot(self._state_snapshot())
+        return detached
 
     def _record_best_effort_error(
         self,

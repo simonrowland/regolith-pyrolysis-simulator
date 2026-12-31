@@ -67,7 +67,7 @@ _CURRENT_TEMPERATURE: contextvars.ContextVar[float | None] = (
     contextvars.ContextVar('magemin_probe_current_temperature', default=None)
 )
 _ORIGINAL_SLOT = magemin_module._magemin_subprocess_slot
-_ORIGINAL_MAGEMIN_CALL = MAGEMinBackend._call_magemin_subprocess
+_ORIGINAL_MAGEMIN_CALL = MAGEMinBackend._call_magemin
 _ORIGINAL_RUN = subprocess.run
 
 
@@ -180,13 +180,15 @@ def _timed_subprocess_run(args: Any, *positional: Any, **keywords: Any) -> Any:
         state['solver_cpu_system_s'] = max(
             0.0, user_after.ru_stime - user_before.ru_stime
         )
+        if _CURRENT_SLOT.get() is None:
+            _append_event(f"solve-{os.environ['MAGEMIN_PROBE_SCAN_ID']}.jsonl", state)
 
 
 # WarmEngineWorker uses spawn. The diagnostic-only patches are repeated when
 # its child re-imports this script as __mp_main__, before the MAGEMin handler
 # executes. They are never installed in the simulator source.
 magemin_module._magemin_subprocess_slot = _timed_subprocess_slot
-MAGEMinBackend._call_magemin_subprocess = _timed_magemin_call
+MAGEMinBackend._call_magemin = _timed_magemin_call
 subprocess.run = _timed_subprocess_run
 
 
@@ -468,11 +470,20 @@ def _collect_scan_results(output_dir: Path, scan_ids: list[str]) -> None:
         scan_events.extend(new_events)
         native_path = output_dir / f'native-{scan_id}.jsonl'
         _, native_events = _read_events(native_path, 0)
+        # The warm parent owns the slot. The worker times the binary, including
+        # the final buffer correction for each distinct finder temperature.
+        _, solves = _read_events(output_dir / f'solve-{scan_id}.jsonl', 0)
+        by_temperature = {event['temperature_C']: event for event in solves}
         native_by_temperature: dict[float, deque[dict[str, Any]]] = defaultdict(deque)
         for event in native_events:
             temperature = event.get('temperature_C')
             if temperature is not None:
-                native_by_temperature[round(float(temperature), 6)].append(event)
+                key = round(float(temperature), 6)
+                solve = dict(by_temperature.get(key, {}))
+                # The slot event keeps its own identity.
+                solve.pop('pid', None)
+                solve.pop('scan_id', None)
+                native_by_temperature[key].append({**event, **solve})
 
         _emit({
             'event': 'scan-summary',
@@ -706,7 +717,7 @@ def main() -> int:
         'warm_pool_size_per_scan': 1,
         'machine_subprocess_slots': magemin_module._magemin_subprocess_slot_count(),
         'warm_call_timeout_s': magemin_module.MAGEMIN_WARM_CALL_TIMEOUT_S,
-        'warm_finder_budget_s': magemin_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S,
+        'warm_finder_budget_s': None,
         'grid': {
             'min_T_C': MIN_T_C,
             'max_T_C': MAX_T_C,

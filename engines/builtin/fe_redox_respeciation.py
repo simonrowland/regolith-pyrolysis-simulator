@@ -235,6 +235,7 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             )
 
         registry = request.account_view.species_formula_registry
+        available = controls.get("true_available_mol_by_species") or {}
         if delta_fe2o3_mol > 0.0:
             required_o2_mol = 0.5 * delta_fe2o3_mol
             if oxygen_source in BUFFER_BACKED_OXYGEN_SOURCES:
@@ -280,6 +281,10 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                     delta_fe2o3_mol,
                     0.5 * feo_mol,
                     2.0 * available_o2_mol,
+                )
+            if "FeO" in available:
+                applied_delta_fe2o3_mol = min(
+                    applied_delta_fe2o3_mol, 0.5 * available["FeO"],
                 )
             feo_debit_mol = 2.0 * applied_delta_fe2o3_mol
             o2_debit_mol = 0.5 * applied_delta_fe2o3_mol
@@ -341,6 +346,8 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             })
         else:
             fe2o3_debit_mol = -delta_fe2o3_mol
+            if "Fe2O3" in available:
+                fe2o3_debit_mol = min(fe2o3_debit_mol, available["Fe2O3"])
             if fe2o3_debit_mol > fe2o3_mol + NOOP_MOL:
                 return IntentResult(
                     intent=ChemistryIntent.FE_REDOX_RESPECIATION,

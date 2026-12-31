@@ -908,6 +908,30 @@ def test_default_runtime_policy_is_no_cold_train():
     assert cold_train.runtime_enforcement is False
 
 
+def test_stalled_engine_slot_is_not_recorded_as_a_vapour_refusal(monkeypatch):
+    from simulator.melt_backend.magemin import MAGEMinSubprocessSlotWaitExceeded
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0 - 273.15
+    equilibrium = sim._get_equilibrium()
+    effective_source = _pre_rg_effective_pressure_source(
+        sim.vapor_pressures, equilibrium
+    )
+
+    def stalled(*_args, **_kwargs):
+        raise MAGEMinSubprocessSlotWaitExceeded('all slots stalled')
+
+    monkeypatch.setattr(sim, 'build_vapour_batch', stalled)
+    with pytest.raises(MAGEMinSubprocessSlotWaitExceeded):
+        sim._resolve_evaporation_vapour_batch(
+            equilibrium,
+            temperature_K=equilibrium.temperature_C + 273.15,
+            effective_pressure_source=effective_source,
+        )
+    assert not sim._last_vapour_batch_resolve_error
+
+
 def test_missing_gamma_ideal_assertion_reaches_activity_seam(monkeypatch):
     coefficients = dict(melt_activity.MELT_OXIDE_ACTIVITY_COEFFICIENTS)
     coefficients.pop("K2O")

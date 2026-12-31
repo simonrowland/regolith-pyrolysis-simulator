@@ -66,7 +66,11 @@ from simulator.cost_ledger import run_pumping_input_cost
 from simulator.cost_parameters import default_cost_parameters_block
 from simulator.corpus_version import current_corpus_version
 from simulator.electrolysis import min_decomposition_voltage
-from simulator.engine_pool import EngineWorkerTimeout, EngineWorkerUnavailable
+from simulator.engine_pool import (
+    EngineWorkerTimeout,
+    EngineWorkerUnavailable,
+    _EngineSlotUnavailable,
+)
 from simulator.lab_schedule import (
     LAB_SCHEDULE_OVERRIDE_KEY,
     LAB_SCHEDULE_PO2_SETPOINT_KEY,
@@ -169,7 +173,7 @@ from simulator.pumping_cost import (
 )
 from simulator.reduced_real_determinism import PT0NonFinitePayload
 from simulator.mre_ladder import max_voltage_for_target, parse_ladder_from_setpoints
-from simulator.run_executor import RunExecutor, campaign_stop_record
+from simulator.run_executor import RunExecutor, campaign_stop_record, session_campaign_stops
 from simulator.recipe_errors import MalformedRecipeError
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.runner import PyrolysisRun, RunnerError
@@ -5488,7 +5492,16 @@ def _out_of_domain_result(
         eval_spec=spec,
         key=key,
     )
-    assessment = _assess_rump_terminal(run_execution)
+    try:
+        assessment = _assess_rump_terminal(run_execution)
+    except _EngineSlotUnavailable as exc:
+        raise BackendUnavailableAbort(
+            str(exc),
+            patch=patch,
+            candidate_id=candidate_id,
+            eval_spec=spec,
+            cache_key_value=key,
+        ) from exc
     if assessment.earned:
         feasibility = _evaluate_physics_constraints(
             constraints,
@@ -5748,6 +5761,8 @@ def _assess_rump_terminal(run_execution: Any) -> RumpTerminalAssessment:
             pressure_bar=pressure_bar,
             composition_mol_by_account=composition_mol_by_account,
         )
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # noqa: BLE001 - proof source unavailable, not earned
         return _rump_terminal_not_earned(
             run_execution,
@@ -6679,11 +6694,7 @@ def _campaign_stops_for_trace(run_execution: Any) -> tuple[dict[str, Any], ...]:
     stored = getattr(run_execution, "campaign_stops", None)
     if not stored:
         session = getattr(run_execution, "session", None)
-        stored = []
-        for result in getattr(session, "_step_results", ()) or ():
-            record = campaign_stop_record(getattr(result, "campaign_summary", None))
-            if record is not None:
-                stored.append(record)
+        stored = session_campaign_stops(session)
     records: list[dict[str, Any]] = []
     for item in stored:
         record = campaign_stop_record(item)

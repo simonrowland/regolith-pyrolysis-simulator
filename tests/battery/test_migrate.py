@@ -10480,7 +10480,8 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     # Provisional: fam13/Floss adds 225 Cohen and 623 Floss residue cells to
     # b268r2's 8112. The base Su & Zhang retyped cells remain excluded from the
     # numeric census; controller confirms totals with scratch regen + j01.
-    assert census.get("residue_component_composition") == 8960
+    # Sossi Table 2 adds 13 glass concentrations for each of 43 runs.
+    assert census.get("residue_component_composition") == 9519
     assert per_source.get("su-zhang-2023-lunar-orange-glass-na-k-cu-degassing") == {
         "residue_component_composition": 3435
     }
@@ -10498,7 +10499,7 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     assert per_source.get(
         "richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation"
     ) == {"isotope_delta": 21, "residue_component_composition": 324}
-    assert per_source.get("kems-012-sossi-2019") == {"residue_component_composition": 516}
+    assert per_source.get("kems-012-sossi-2019") == {"residue_component_composition": 1075}
     assert per_source.get("kems-015-hashimoto-1983") == {"residue_component_composition": 648}
     assert per_source.get("kems-024-gibson-hubbard-1972") == {
         "residue_component_composition": 8
@@ -10592,7 +10593,7 @@ def test_j01_store_census_series_numeric_matches_declared_field(
         "fe3_fe2_ratio": 52,
     }
     assert census.get("fe3_fe2_ratio") == 117
-    assert n_numeric == 13595, (n_numeric, census, n_unavailable)
+    assert n_numeric == 14154, (n_numeric, census, n_unavailable)
 
 
 @pytest.mark.parametrize(
@@ -15190,18 +15191,40 @@ def test_demaria_fe_rows_use_the_pure_iron_reference_state(tmp_path: Path) -> No
 def test_demaria_partial_alkalis_do_not_become_a_complete_composition(
     tmp_path: Path,
 ) -> None:
-    result = _migrate_real_extract(tmp_path, "kems-022-demaria-1971.yaml")
-    rows = {
-        obs.observation_id.split("::", 1)[1]: obs
-        for obs in result.observations.values()
-        if obs.source_id == "kems-022-demaria-1971"
-    }
-    for prefix in (
+    name = "kems-022-demaria-1971.yaml"
+    prefixes = (
         "demaria_1971_na_psat_figure1_sample_12022_digitized",
         "demaria_1971_na_psat_figure1_sample_12065_digitized",
-    ):
-        related = [obs for key, obs in rows.items() if key.startswith(prefix)]
-        assert related
+    )
+    source = REPO_ROOT / "data" / "literature" / "extracts" / name
+    doc = yaml.safe_load(source.read_text(encoding="utf-8"))
+    complete = _migrate_real_extract(tmp_path / "bulk", name)
+    # Revert the bulk binding and its role, leaving the reported alkalis.
+    for row in doc["species"]["Na"]["observations"]:
+        if row["observation_id"] in prefixes:
+            for point in row["values"]["points"]:
+                del point["point_conditions"]
+                del point["composition_role"]
+    partial = _migrate_real_extract(tmp_path / "partial", name, extract_doc=doc)
+    for prefix, count, has_chromium in zip(prefixes, (6, 14), (False, True), strict=True):
+        bound, related = (
+            [obs for key, obs in result.observations.items() if prefix in key]
+            for result in (complete, partial)
+        )
+        assert len(bound) == len(related) == count
+        # Only the 12065 bulk assay includes Cr2O3.
+        assert all(
+            ("Cr2O3" in dict(obs.identity.composition.value.components)) == has_chromium
+            for obs in bound
+        )
+        assert all(obs.identity.composition.is_value for obs in bound)
+        assert all(
+            any(
+                n.stated_default and n.stated_default.axis == "composition"
+                for n in obs.notices
+            )
+            for obs in bound
+        )
         assert all(obs.identity.composition is not None for obs in related)
         assert all(obs.identity.composition.is_unknown for obs in related)
         assert all(
@@ -22499,7 +22522,7 @@ def test_residue_store_write_files_cells_under_their_extract_sources(
     tmp_path: Path,
 ) -> None:
     expected_counts = {
-        "kems-012-sossi-2019": 344,
+        "kems-012-sossi-2019": 903,
         "kems-015-hashimoto-1983": 120,
     }
     for source_id, expected_count in expected_counts.items():
@@ -22544,6 +22567,19 @@ def test_residue_battery_ready_counts_one_cell_per_printed_component(
             "La": 43,
             "Gd": 43,
             "Yb": 43,
+            "Cr": 43,
+            "Na": 43,
+            "K": 43,
+            "Rb": 43,
+            "Zn": 43,
+            "Li": 43,
+            "Cu": 43,
+            "Ga": 43,
+            "Ge": 43,
+            "Mo": 43,
+            "Ag": 43,
+            "Cd": 43,
+            "Pb": 43,
         },
         "kems-015-hashimoto-1983": {
             "SiO2": 24,
@@ -22602,7 +22638,8 @@ def test_residue_cells_keep_run_identity_and_printed_conditions(
     expected_sossi_conditions = {}
     for formula, species in sossi_source["species"].items():
         for source_obs in species.get("observations", []):
-            if not source_obs.get("observation_id", "").endswith("_quoted_20260906"):
+            obs_id = source_obs.get("observation_id", "")
+            if not (obs_id.endswith("_quoted_20260906") or "_residue_ppm_run_" in obs_id):
                 continue
             values = source_obs.get("values", {})
             series = values.get("series") if isinstance(values, dict) else None
@@ -22639,6 +22676,20 @@ def test_residue_cells_keep_run_identity_and_printed_conditions(
         and obs.value.point is not None
         and obs.admission.status is not AdmissionStatus.SUPERSEDED
     ]
+    contaminated = Counter(
+        row.identity.species.formula
+        for row in sossi_rows
+        if any("contaminated, excluded by the authors" in n.reason for n in row.notices)
+    )
+    assert contaminated == {"Na": 33, "K": 33}
+    assert sum(
+        any("excluded by the authors from the Li analysis" in n.reason for n in row.notices)
+        for row in sossi_rows if row.identity.species.formula == "Li"
+    ) == 33
+    assert sum(
+        any("in-sample comparison" in n.reason for n in row.notices)
+        for row in sossi_rows if row.identity.species.formula == "Rb"
+    ) == 43
     actual_sossi = Counter()
     for obs in sossi_rows:
         assert obs.identity.species.phase.is_value
@@ -22731,7 +22782,7 @@ def test_residue_cells_keep_run_identity_and_printed_conditions(
         assert atmosphere.state.is_unknown
         assert "CO" in atmosphere.locator.note and "CO2" in atmosphere.locator.note
     assert actual_sossi == expected_sossi
-    assert len(sossi_rows) == 344
+    assert len(sossi_rows) == 903
 
     hashimoto_id = "kems-015-hashimoto-1983"
     hashimoto = _migrate_real_extract(
@@ -22915,13 +22966,13 @@ def test_residue_series_emits_numeric_component_cells_with_component_identity(
     sossi_id = "kems-012-sossi-2019"
     sossi = _migrate_real_extract(tmp_path / "sossi", f"{sossi_id}.yaml")
     sossi_rows = rows(sossi, sossi_id)
-    assert len(sossi_rows) == 522
+    assert len(sossi_rows) == 1081
     sossi_series_rows = [
         obs
         for obs in sossi_rows
         if obs.point_conditions is not None and "time_min" in obs.point_conditions
     ]
-    assert len(sossi_series_rows) == 516
+    assert len(sossi_series_rows) == 1075
     assert all(
         obs.point_conditions is not None
         and {"total_pressure_Pa", "atmosphere"} <= set(obs.point_conditions)

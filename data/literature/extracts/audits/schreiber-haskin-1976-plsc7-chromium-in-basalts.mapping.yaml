@@ -16,7 +16,15 @@ tables:
     table: '3'
     disposition: context-no-token
     candidate_tokens: [equilibrium_phase_composition]
-    reason: compiled whole-rock bulk ranges and bulk starting mixtures are not single-phase analyses or redox observations.
+    reason: |
+      Table 3 supplies starting compositions, not separate observations.
+      Fig. 4 (p. 1229) identifies all eight fractions as FAS (100.1 wt%).
+      FAD (SiO2 51.1, MgO 26.2, Al2O3 2.9, CaO 19.2, Cr2O3 0.5 wt%,
+      sum 99.9) is comparison context only. Both omit iron explicitly
+      (p. 1223, "The absence of iron from both synthetic compositions",
+      and p. 1238, "this study for Fe-free melts"). Thus FeO is absent.
+      Infer TiO2, MnO, Na2O, K2O and P2O5 absent from closure within
+      rounding and the five starting oxides listed on p. 1225.
   - page: 18
     table: '4'
     disposition: context-no-token

@@ -18,7 +18,7 @@ import pytest
 import yaml
 
 from engines.alphamelts import AlphaMELTSProvider
-from scripts.seed_reduced_real_cache import seed_cache
+from scripts.seed_reduced_real_cache import merge_cache_source, seed_cache
 import simulator.reduced_real_determinism as rrd
 from tests.pt1_index_oracle import independent_ladder_distance
 from simulator.chemistry.kernel import ChemistryIntent
@@ -18964,3 +18964,43 @@ def test_pt1_local_recapture_write_gates_and_rebuilds_missing_indexes(
         physics_bucket_hash=rrd._sha256(bucket_bytes),
         query_key=key,
     ) is not None
+
+
+def test_strict_capture_stores_and_merges_a_gate_curve(tmp_path: Path) -> None:
+    """Real writer, strict check, readback and merge; only the curve is synthetic."""
+    shard_db = tmp_path / "shard.sqlite"
+    merged_db = tmp_path / "merged.sqlite"
+    store = PT0DeterminismStore(
+        "capture", db_path=shard_db, strict_vapor_gate=True
+    )
+    sim = _build_pt0_sim(store)
+    sim.start_campaign(CampaignPhase.C2A_STAGED)
+    register_synthetic_gate_curve_producer(sim)
+    curve = {
+        "source": "unit-test:strict-capture",
+        "solidus_T_C": 1200.0,
+        "liquidus_T_C": 1600.0,
+        "path": ((1200.0, 0.0), (1600.0, 1.0)),
+    }
+    seed_gate_curve_memo_record(sim, curve)
+    store.capture_gate_curve(
+        sim,
+        fO2_log=sim._compute_intrinsic_melt_fO2(),
+        curve=curve,
+        repair_notices=[],
+        law_disclosures=(),
+    )
+
+    with sqlite3.connect(shard_db) as conn:
+        rows = conn.execute(
+            f"SELECT key_bytes, payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE artifact = 'freeze_gate_curve'"
+        ).fetchall()
+    assert len(rows) == 1
+    key = json.loads(bytes(rows[0][0]).decode("utf-8"))
+    assert key["vapor_pressure_provider_selection"] == "builtin-vapor-pressure"
+    assert set(json.loads(bytes(rows[0][1]).decode("utf-8"))) == {"curve"}
+
+    merged = merge_cache_source(shard_db, merged_db)
+    assert merged["inserted_rows"] == merged["rows"] == 1
+    assert _persistent_artifact_count(merged_db, "freeze_gate_curve") == 1

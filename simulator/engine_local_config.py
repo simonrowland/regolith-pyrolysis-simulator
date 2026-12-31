@@ -136,6 +136,7 @@ class EnginePin:
     reference_sha256: str | None = None
     reference_sha256_source: str | None = None
     platform_assets: Mapping[str, EnginePlatformAsset] = field(default_factory=dict)
+    reference_version_banner: str | None = None
 
     @property
     def install_dir(self) -> Path:
@@ -430,6 +431,16 @@ def _parse_engine_pin(key: str, raw: Any) -> EnginePin:
             reference_sha256_source = _relative_lock_path(
                 reference_sha256_source, f"engines.{key}.reference_sha256_source"
             )
+    banner = raw.get("reference_version_banner")
+    if "reference_version_banner" in raw:
+        if not isinstance(banner, str) or not banner.strip():
+            raise ValueError(
+                f"engine lock engines.{key}.reference_version_banner must be a non-empty string"
+            )
+        if reference_sha256 is None:
+            raise ValueError(
+                f"engine lock engines.{key}.reference_version_banner requires reference_sha256"
+            )
     return EnginePin(
         key=key,
         name=required("name"),
@@ -449,6 +460,7 @@ def _parse_engine_pin(key: str, raw: Any) -> EnginePin:
         reference_sha256=reference_sha256,
         reference_sha256_source=reference_sha256_source,
         platform_assets=platform_assets,
+        reference_version_banner=banner,
     )
 
 

@@ -1720,6 +1720,57 @@ def test_kress_table1_redox_rows_score_at_ambient_furnace_pressure():
     )
 
 
+@pytest.mark.parametrize(("units", "reference_pa"), [("atm", 101325), ("Pa", 1)])
+def test_printed_redox_uses_same_fugacity_as_equivalent_bar_input(tmp_path, units, reference_pa):
+    root = Path(__file__).resolve().parents[2]
+    path = root / "data/literature/extracts/mysen-1985-cmas-redox.yaml"
+    if units == "Pa":
+        fixture = tmp_path / path.name
+        fixture.write_text(path.read_text().replace("log10(atm)", "log10(Pa)"))
+        path = fixture
+    migrator = migrate_one_extract(root, path)
+    migrator.finalize()
+    result = migrator.result
+    row = next(r for r in result.observations.values() if r.locator.table == "2")
+    oxygen = row.point_conditions["fO2_log"]
+    # Independent control: express the migrated pressure as a log in bar.
+    log_bar = (row.identity.fO2_Pa.value / Decimal(100000)).log10()
+    bar_conditions = dict(row.point_conditions)
+    assert bar_conditions.pop("fO2_log_reference_Pa").state.value == reference_pa
+    control = replace(row, point_conditions={
+        **bar_conditions, "fO2_log": replace(oxygen, state=State.of(log_bar)),
+    })
+    engine = Engine.INTERNAL_ANALYTICAL
+    predicted = predict_with_engine(engine, row)
+    assert predicted.value is not None
+    assert predicted.identity.fO2_Pa == row.identity.fO2_Pa
+    assert predicted.value == predict_with_engine(engine, control).value
+    context = ScoreContext(
+        result.works, result.experiments, {row.observation_id: row}, benches=result.benches,
+    )
+    residuals, _ = score_store(context, engines=(engine,), rail=Rail.REDOX)
+    assert len(residuals) == 1 and residuals[0].numeric is not None
+
+    if units != "atm":
+        return
+
+    # A bar log paired with an identity exactly 1.01325 times higher must
+    # remain a mismatch. The reference identity cannot choose the log unit.
+    conflict = replace(row, point_conditions=bar_conditions)
+    residuals, _ = score_store(
+        replace(context, observations={row.observation_id: conflict}),
+        engines=(engine,), rail=Rail.REDOX,
+    )
+    assert residuals[0].refusal.reason is RefusalReason.IDENTITY_MISMATCH
+
+    pressure = State.of(Decimal("21170"))
+    rounded = replace(
+        row, identity=replace(row.identity, fO2_Pa=pressure),
+        point_conditions={**row.point_conditions, "fO2_Pa": Located(pressure, locator=row.locator)},
+    )
+    assert predict_with_engine(engine, rounded).identity.fO2_Pa == row.identity.fO2_Pa
+
+
 def _borisov_row4():
     root = Path(__file__).resolve().parents[2]
     extract = root / "data/literature/extracts/borisov-2018-compilation.yaml"
@@ -1818,7 +1869,9 @@ def test_melts_fe_redox_uses_recorded_engine_oxide_weights(monkeypatch):
         )
 
     calls = _patch_melts_cell(monkeypatch, cell_for)
-    printed = score_module._printed_fe_redox_fo2_log(row4, row4.identity)
+    printed = row4.point_conditions["fO2_log"].state.value
+    if isinstance(printed, Value):
+        printed = printed.point
     assert printed is not None
     for engine in (Engine.THERMOENGINE, Engine.ALPHAMELTS):
         prediction = predict_with_engine(engine, row4, isolated=False)

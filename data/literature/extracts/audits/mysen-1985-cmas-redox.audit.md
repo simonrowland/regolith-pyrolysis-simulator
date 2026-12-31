@@ -40,8 +40,8 @@ quench-redox information. Both are recorded as `not_stated` with their page loca
 The Table 2 Mössbauer fractions and Table 1 Mössbauer fractions are `measured_reduced`: the text says Fe3+/ΣFe is obtained
 from relative areas of fitted ferric and ferrous doublets. The raw spectra and fitted areas are not tabulated; each reduction
 has a located `derivation.raw_inputs` declaration. Table 1 wet-chemistry values are `quoted_attributed`, following its
-footnote. Figure 2 nominal composition coordinates and Figures 7–8 redox values remain figure-read candidates and are not
-digitized.
+footnote. Table 3 and digitized Figure 2 coordinates supply nominal starting compositions for 84 Table 2 rows.
+CASV_B and CASVF10 remain unresolved. Figures 7–8 redox values remain undigitized.
 
 ## Composition schema gap
 

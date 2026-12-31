@@ -158,6 +158,15 @@ def _printed_activity(filename: str, marker: str, point: str):
     return rows[0]
 
 
+def _without_reference_phase(filename: str, marker: str, point: str):
+    """Exercise scorer inference even after the extract supplies the phase."""
+    row = _printed_activity(filename, marker, point)
+    state = row.identity.reference_state.value
+    oxide = replace(state.endmember, phase=State.unknown("phase not printed"))
+    reference = State.of(replace(state, endmember=oxide))
+    return replace(row, identity=replace(row.identity, reference_state=reference))
+
+
 def _at_temperature(observation, temperature: Decimal):
     return replace(
         observation,
@@ -649,7 +658,7 @@ def test_unprinted_pure_oxide_infers_solid_or_liquid_at_T() -> None:
         f"{REFERENCE_POLYMORPH_INFERRED_REASON}:"
     )
 
-    feo = _printed_activity(
+    feo = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t2_slag1_r1",
         "0.015",
@@ -684,7 +693,7 @@ def test_unprinted_pure_oxide_infers_solid_or_liquid_at_T() -> None:
     assert compared.value.point == na2o.value.point
     assert _near_melting(compared) is None
 
-    mno = _printed_activity(
+    mno = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t4_slag1_r1",
         "0.034",
@@ -758,7 +767,7 @@ def test_liquid_activity_conversion_sign_pins_mno_magnitude() -> None:
     a_s*exp(-dG/RT). The notice field is not the expected value.
     """
 
-    mno = _printed_activity(
+    mno = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t4_slag1_r1",
         "0.034",
@@ -792,7 +801,7 @@ def test_enthalpy_estimate_near_melting_names_the_cited_marker() -> None:
     is pinned on the Shornikov SiO2 row in the margin test.
     """
 
-    mno = _printed_activity(
+    mno = _without_reference_phase(
         "di-donato-granati-2000.yaml",
         "di_donato_2000_t4_slag1_r1",
         "0.034",
@@ -919,3 +928,115 @@ def test_removing_the_pure_component_basis_returns_phase_unknown() -> None:
         "raoultian_pure_liquid_endmember",
     )
     assert "phase_unknown" in label
+
+
+def test_chromium_activity_at_janaf_node() -> None:
+    # At 1800 K Cr-014 and Cr-015 print -666.534 and -628.733 kJ/mol.
+    # Squaring 0.2 then applying the 37.801 kJ/mol penalty gives this value.
+    reference = _omitted_solid(
+        "CrO1.5", Decimal("1800"), "polymorph not named", point="0.2"
+    )
+    comparison = fusion_comparison_reference(reference, engine=Engine.INTERNAL_ANALYTICAL)
+    assert abs(comparison.value.point - Decimal("0.00319976444346428")) < Decimal("1e-16")
+
+
+def test_dimer_comparison_uses_parent_species_and_preserves_printed_point() -> None:
+    for printed, parent in (("CrO1.5", "Cr2O3"), ("AlO1.5", "Al2O3")):
+        solid = _omitted_solid(printed, Decimal("1800"), "not named", point="0.2")
+        liquid = replace(
+            solid, identity=F.activity_identity(formula=printed, component_basis=printed)
+        )
+        for reference in (solid, liquid):
+            comparison = fusion_comparison_reference(reference, engine=Engine.INTERNAL_ANALYTICAL)
+            assert comparison.identity.species.formula == parent
+            assert comparison.identity.reference_state.value.endmember.formula == parent
+            assert reference.identity.species.formula == printed
+            assert reference.value.point == Decimal("0.2")
+            assert any("offset_dex=-0.6989" in n.reason for n in comparison.notices)
+        assert comparison.value.point == Decimal("0.04")
+        assert fusion_comparison_reference(liquid, engine=Engine.CATALOG_EVALUATOR) is liquid
+        gamma = replace(
+            liquid, identity=replace(liquid.identity, quantity=Quantity.ACTIVITY_COEFFICIENT)
+        )
+        assert fusion_comparison_reference(gamma, engine=Engine.OPENIMCC) is gamma
+
+
+def test_zero_fusion_shift_breaks_chromium_pin(monkeypatch) -> None:
+    import pytest
+    from simulator.battery import score
+
+    monkeypatch.setattr(score, "_liquid_activity_from_solid", lambda point, *_a, **_kw: point)
+    with pytest.raises(AssertionError):
+        test_chromium_activity_at_janaf_node()
+
+
+def test_dimer_printed_band_uses_single_cation_point() -> None:
+    from simulator.battery import score
+    from simulator.battery.enums import UncertaintyKind
+    from simulator.battery.records import Uncertainty
+    from tests.battery.test_score import _context, _predict
+
+    experiment = F.kems_experiment()
+    identity = F.activity_identity(formula="CrO1.5", component_basis="CrO1.5")
+    engine = Engine.INTERNAL_ANALYTICAL
+    for unit, width, expected in (
+        ("dex", "0.1", Decimal("0.3919927969080108")),
+        # The wider side in dex is the distance from 0.04 to 0.19².
+        ("dimensionless", "0.01", (Decimal("0.04") / Decimal("0.0361")).log10()
+         * score.NORMAL_95_TICKET_MULTIPLIER),
+        ("relative", "0.05", (Decimal("0.04") / Decimal("0.0361")).log10()
+         * score.NORMAL_95_TICKET_MULTIPLIER),
+    ):
+        raw = {"value": width, "unit": unit, "confidence_level": "one_sigma"}
+        row = replace(
+            F.observation("liquid-cr-band", experiment.experiment_id, identity, Decimal("0.2")),
+            uncertainty=Uncertainty(
+                kind=UncertaintyKind.PRINTED, locator=F.loc(page=4, table="2"),
+                verbatim=raw, value=Decimal(width), basis=unit,
+            ),
+        )
+        working = fusion_comparison_reference(row, engine=engine)
+        residual, _ = score.compile_residual(
+            row, engine, context=_context(F.work(), experiment, row, review="reviewed"),
+            prediction=replace(
+                _predict(Decimal("0.04"), working.identity), engine=engine, channel=engine.value
+            ),
+        )
+        assert residual.numeric is not None, residual.refusal
+        assert residual.numeric.value == 0
+        band = residual.numeric.decision_band
+        assert band is not None
+        assert abs(band.value - expected) < Decimal("1e-24")
+        assert row.value.point == Decimal("0.2")
+        assert working.uncertainty.verbatim == raw
+
+
+def test_explicit_solid_mno_uses_burcat_for_chen_and_shi() -> None:
+    for row in (
+        _printed_activity("chen-2022-sio2-mno-slag-activities.yaml",
+                          "chen22_table2_mno_activity_row_01", "0.001569"),
+        _printed_activity("shi-2025-mno-activity-eaf-spinel.yaml",
+                          "shi2025_table6_row_1_mno_activity", "0.04137"),
+    ):
+        assert row.identity.reference_state.value.endmember.phase.value is Phase.CR
+        temperature = row.identity.temperature_K.value
+        melting = Decimal("2115")
+        enthalpy = _burcat_mno_enthalpy_J_per_mol(melting)
+        factor = (-enthalpy * (1 - temperature / melting) / (Decimal("8.31441") * temperature)).exp()
+        converted = _score(row)
+        assert converted.identity.reference_state.value.endmember.phase.value is Phase.L
+        assert abs(converted.value.point / row.value.point - factor) < Decimal("1e-20")
+        at_1873 = _score(_at_temperature(row, Decimal("1873")))
+        assert abs(at_1873.value.point / row.value.point - Decimal("0.724127688552726")) < Decimal("1e-15")
+
+
+def test_explicit_solid_mno_at_melting_boundary() -> None:
+    row = _printed_activity("di-donato-granati-2000.yaml", "di_donato_2000_t4_slag1_r1", "0.034")
+    below, at, above = (
+        _score(_at_temperature(row, Decimal(t))) for t in ("2114.99", "2115", "2115.01")
+    )
+    assert below.value.point < at.value.point == above.value.point == row.value.point
+    for converted in (below, at):
+        assert converted.identity.reference_state.value.endmember.phase.value is Phase.L
+        assert _near_melting(converted) is not None
+    assert above.identity.reference_state.value.endmember.phase.value is Phase.CR

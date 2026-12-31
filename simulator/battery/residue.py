@@ -18,6 +18,7 @@ from typing import Any
 from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
 from simulator.accounting.formulas import parse_formula
 from simulator.alpha_kinetics import _evaluate_extracted_arrhenius_alpha
+from simulator.battery.oxygen_identity import _printed_oxygen_input
 from simulator.battery.oxygen_balance import (
     OxygenBalanceBracketBoundary,
     _VacuumOxygenChannel,
@@ -3715,7 +3716,8 @@ def _mass_loss_method_for_prediction(
     buffered_fO2_log = None
     point_conditions = getattr(observation, "point_conditions", None)
     if isinstance(point_conditions, Mapping):
-        fO2_log = _located_point(point_conditions.get("fO2_log"))
+        printed = _printed_oxygen_input(observation)
+        fO2_log = float(printed[0]) if printed else _located_point(point_conditions.get("fO2_log"))
         if fO2_log is not None:
             buffered_fO2_log = fO2_log
         else:

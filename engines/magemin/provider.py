@@ -56,6 +56,7 @@ from typing import Any, Mapping, Optional
 from engines.magemin.domain import MAGEMinDomainGate
 from engines.magemin.parity import MAGEMinParityComparator, ParityReport
 from engines.magemin.result import MAGEMinShadowDiagnostics
+from simulator.engine_pool import _EngineSlotUnavailable
 from simulator.chemistry.kernel.capabilities import (
     CapabilityProfile,
     ChemistryIntent,
@@ -772,6 +773,8 @@ class MAGEMinShadowProvider(ChemistryProvider, RealBackendAuthority):
         if callable(getter):
             try:
                 return str(getter())
+            except _EngineSlotUnavailable:
+                raise
             except Exception:
                 return 'unavailable'
         return 'unavailable'

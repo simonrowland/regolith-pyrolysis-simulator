@@ -13375,7 +13375,8 @@ entries:
       published_page: 18
       pdf_page_index: 18
       table: '1'
-      note: Predicted vapor species of a lunar basalt at 2500 K (from FactSage ref. 115 calculations)
+      note: Predicted vapor species of a lunar basalt at 2500 K (from FactSage ref. 115 calculations); pdftotext-layout.txt
+        lines 885-924.
 - work_id: 10.1002/rcm.9744
   source: data/literature/extracts/kems-139-jacobson-2024.yaml
   why: source T_range_K [1934.0, 2034.0]; no midpoint invented
@@ -220710,36 +220711,41 @@ entries:
   axes:
   - derived_from
   observations:
-  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_neutral::T=2000.0:h=77abb280677e
+  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_al_neutral::T=2000.0:h=5ed07b0fc6aa
     locator:
       page: 3
       published_page: 726
       pdf_page_index: 2
       table: '1'
-  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_neutral::T=2000.0:h=6a0e819b4f6b
+      note: pdftotext-layout.txt lines 134–139 and 143, oxide column
+  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_ca_neutral::T=2000.0:h=2ef839ae74f3
     locator:
       page: 3
       published_page: 726
       pdf_page_index: 2
       table: '1'
-  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_neutral::T=2000.0:h=e44dd3036df1
+      note: pdftotext-layout.txt lines 134–139 and 140, oxide column
+  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_fe_neutral::T=2000.0:h=34aa3d13eebf
     locator:
       page: 3
       published_page: 726
       pdf_page_index: 2
       table: '1'
-  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_neutral::T=2000.0:h=addf22a5300a
+      note: pdftotext-layout.txt lines 134–139 and 142, oxide column
+  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_mg_neutral::T=2000.0:h=c022c8527c8d
     locator:
       page: 3
       published_page: 726
       pdf_page_index: 2
       table: '1'
-  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_neutral::T=2000.0:h=61ea653b18a0
+      note: pdftotext-layout.txt lines 134–139 and 141, oxide column
+  - observation_id: shornikov-2008-redox-oxide-evaporation::shornikov_2008_t1_sio_neutral::T=2000.0:h=44b19c278a05
     locator:
       page: 3
       published_page: 726
       pdf_page_index: 2
       table: '1'
+      note: pdftotext-layout.txt lines 134–139 and 144, oxide column
 - work_id: 10.1134/s0016702912040088
   source: data/literature/extracts/volovetskii-2012-iron-redox.yaml
   why: source does not state method
@@ -823830,7 +823836,7 @@ entries:
   axes:
   - temperature_K
   observations:
-  - observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1297.35:h=36d651cf6fd7
+  - observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1297.35:h=2f46e3bd8b4a
     locator:
       page: 1369
       figure: '1'
@@ -823880,7 +823886,7 @@ entries:
   axes:
   - temperature_K
   observations:
-  - observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1328.2:h=e125e2ba51f6
+  - observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1328.2:h=92cb6676caea
     locator:
       page: 1369
       figure: '1'
@@ -823893,7 +823899,7 @@ entries:
   axes:
   - temperature_K
   observations:
-  - observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1396.0:row=12022:h=3dd0a0a3319e
+  - observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1396.0:row=12022:h=d6be6d53c03c
     locator:
       table: '1'
       paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization

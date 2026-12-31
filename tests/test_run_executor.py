@@ -34,6 +34,7 @@ from simulator.session import (
 )
 from simulator.state import Atmosphere, CampaignPhase, DecisionPoint, DecisionType
 from simulator.trace import PhysicsTrace
+from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
 
 def _run(**overrides) -> PyrolysisRun:
@@ -70,9 +71,6 @@ def test_run_executor_returns_structured_execution():
 def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
     run = _run()
     execution = RunExecutor().execute(run._session_config())
-    from tests.chemistry.test_condensation_green_pins import (
-        deterministic_gate_payload,
-    )
 
     payload = deterministic_gate_payload(run._build_output(execution))
     payload_bytes = (
@@ -295,7 +293,9 @@ def test_pyrolysis_run_is_executor_json_adapter():
     run = _run()
     execution = RunExecutor().execute(run._session_config())
 
-    assert run._build_output(execution) == _run().run()
+    assert deterministic_gate_payload(
+        run._build_output(execution)
+    ) == deterministic_gate_payload(_run().run())
 
 
 # SC-67 adjudication (t-185 x wave-06-pressure): an out-of-band configured

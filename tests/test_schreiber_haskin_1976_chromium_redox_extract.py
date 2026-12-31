@@ -4,7 +4,7 @@ from pathlib import Path
 import yaml
 
 from simulator.battery.enums import QUANTITY_UNITS, Phase, Quantity, ValueKind
-from simulator.battery.migrate import Migrator, PA_PER_ATM_DEC, _log_fO2_to_pa
+from simulator.battery.migrate import Migrator, PA_PER_ATM_DEC, _log_fO2_to_pa, wt_pct_to_mole_fraction
 
 
 EXTRACT = Path(
@@ -137,6 +137,21 @@ def test_isolated_migration_preserves_fractions_units_conditions_and_quench_phas
             Decimal(log_fO2), PA_PER_ATM_DEC
         )
         assert row.identity.temperature_K.value == Decimal("1773.15")
+        assert row.identity.total_pressure_Pa.value == PA_PER_ATM_DEC
+        assert row.point_conditions["total_pressure_Pa"].locator.published_page == 1225
         assert row.point_conditions["printed_composition"].state.value == FAS
         assert row.point_conditions["quench_state"].state.value.value == "not_stated"
         assert row.notices == ()
+
+
+def test_all_caption_fractions_bind_table_3_fas() -> None:
+    migrator = Migrator(Path.cwd(), index={}, aliases={})
+    migrator._migrate_extract(EXTRACT)
+    migrator.finalize()
+    rows = migrator.result.observations.values()
+    assert len(rows) == 8
+    wt = {oxide: Decimal(amount.split()[0]) for oxide, amount in FAS.items()}
+    expected = wt_pct_to_mole_fraction(wt)
+    for row in rows:
+        assert dict(row.identity.composition.value.components) == dict(expected.components)
+        assert row.point_conditions["composition"].locator.table == "3"

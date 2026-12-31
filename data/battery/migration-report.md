@@ -1,9 +1,9 @@
 # Battery v2.1 migration report
 
-rows in: 96163
-records out (observations): 196226
+rows in: 96722
+records out (observations): 196785
 works: 876
-experiments: 8217
+experiments: 8218
 queue size: 123891
 queue backlog: 99617
 reference inputs: 24274
@@ -207,13 +207,13 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | no_doi_works | 91 | 410 (mismatch) |
 | admission_statuses | 374 | 32989 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
-| series | 60 | 2431 (mismatch) |
+| series | 60 | 2990 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
 | formulas | 1625 | 23570 (mismatch) |
 | equipment_payloads | 670 | 1134 (mismatch) |
-| absent_admissions | 3511 | 19639 (mismatch) |
+| absent_admissions | 3511 | 20198 (mismatch) |
 | absent_classes | 2174 | 2136 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
 | system_like_phases | 1065 | 2957 (mismatch) |
@@ -19316,7 +19316,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/kems-009-safarian-2013.yaml` | 2 | 2 | 7 | 0 |
 | `data/literature/extracts/kems-010-richter-2007.yaml` | 189 | 342 | 634 | 0 |
 | `data/literature/extracts/kems-011-wetzel-gail-2013.yaml` | 17 | 17 | 84 | 0 |
-| `data/literature/extracts/kems-012-sossi-2019.yaml` | 183 | 643 | 146 | 0 |
+| `data/literature/extracts/kems-012-sossi-2019.yaml` | 742 | 1202 | 146 | 0 |
 | `data/literature/extracts/kems-014-drowart-2005.yaml` | 8 | 17 | 37 | 0 |
 | `data/literature/extracts/kems-015-hashimoto-1983.yaml` | 152 | 666 | 66 | 0 |
 | `data/literature/extracts/kems-016-stolyarova-1992.yaml` | 0 | 0 | 1 | 0 |
@@ -20006,11 +20006,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311712
+advisory issues: 311312
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311712 |
+| `identity_incomplete` | 311312 |
 
 ## Notices
 

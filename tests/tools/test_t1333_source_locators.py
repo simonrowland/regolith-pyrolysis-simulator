@@ -539,6 +539,38 @@ def test_extract_locators_resolve_to_corpus_sources(
         pytest.skip(reason)
 
 
+def test_sossi_table_2_pins_cite_their_own_run_and_cell() -> None:
+    """A one-line pin has no table label, so check its run and its cell exactly."""
+    roots = [Path(os.environ.get("REGOLITH_CORPUS_ROOT", DEFAULT_CORPUS_ROOT)), LEGACY_CORPUS_ROOT]
+    source = _source_file("text/kems-012-sossi-2019/pdftotext-layout.txt", roots)
+    if source is None:
+        pytest.skip("Sossi 2019 text layer unavailable")
+    lines = source.read_text(encoding="utf-8").splitlines()
+    assert any(line.startswith("Table 2. Run conditions and LA-ICP-MS") for line in lines)
+    columns = "Li Na K Sc Ti V Cr Mn Ni Cu Zn Ga Ge Rb Zr Mo Ag Cd La Gd Yb Pb".split()
+    document = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/kems-012-sossi-2019.yaml").read_text(encoding="utf-8")
+    )
+    checked = 0
+    for sample in document["fidelity_samples"]:
+        match = re.fullmatch(
+            r"species\.(\w+)\.observations\[\w+_run_(\S+)\]\.values", str(sample.get("path"))
+        )
+        if match is None:
+            continue
+        element, run = match.groups()
+        locator = sample["locator"]
+        tokens = lines[int(locator["line_range"]) - 1].split()
+        printed_run = tokens[0].rstrip("*")
+        assert printed_run.casefold().replace("/", "-") == run
+        assert locator["note"] == f"Table 2, run {printed_run}"
+        assert locator["column"] == element
+        cell = tokens[-len(columns):][columns.index(element)]
+        assert Decimal(cell) == Decimal(str(sample["value"]["series"][0]["residue_ppm"]))
+        checked += 1
+    assert checked == 13 * 43
+
+
 def test_demaria_table_8_locator_pin() -> None:
     _record_demaria_table_8_pin()
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from decimal import Decimal
+from hashlib import sha256
 from pathlib import Path
 
 import yaml
@@ -97,7 +98,7 @@ def _assert_sossi_pins(result) -> None:
         and row.identity.quantity.is_value
         and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
     ]
-    assert len(observations) == 516
+    assert len(observations) == 1075
     assert all(row.value.kind is ValueKind.POINT for row in observations)
     assert all(row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION for row in observations)
     assert all(row.uncertainty.kind is UncertaintyKind.NONE for row in observations)
@@ -132,8 +133,8 @@ def _assert_sossi_pins(result) -> None:
             assert source_row.get("uncertainty") is None
             for point in points:
                 source_points[(formula, Decimal(str(point["residue_ppm"])))] += 1
-    assert len(source_rows) == 96
-    assert sum(source_points.values()) == 516
+    assert len(source_rows) == 655
+    assert sum(source_points.values()) == 1075
     assert Counter(
         (row.identity.species.formula, row.value.point) for row in observations
     ) == source_points
@@ -563,3 +564,36 @@ def test_markova_table2_residue_values_keep_row_temperature(tmp_path: Path) -> N
         for row in table2_rows
     )
 
+
+
+def test_sossi_table2_glass_columns() -> None:
+    # Independent pdftotext-layout reads, Table 2 pp. 54–55. Digest the
+    # three ppm cells together to keep blind measurements in the data only.
+    runs = ("2M-15-07-16c", "C17/12/15b", "2M-16-07-16d")
+    pins = {
+        "Cr": "0a5e289b4ace575835cac5266a52f58027701de1125687183a8bb0205d3f9636",
+        "Na": "2c3dcf6eb793b1440a77bb804fab005d936ced393aaaaf25fe5fbe721797ff28",
+        "K": "94da0f6e9b7b6e38542ff438a36bce93f425977fae8688469b9baf8caa4a8e53",
+        "Rb": "9153f2b4488132ae9289c39b09557bb9c23cdc247fc0561e354fe0afb5abdbce",
+        "Zn": "2ebd2458947e4e922266005839a572ec956c650ceb7bb8485d589d7fa524dd3f",
+        "Li": "c84a247960c2e48da99cd083581ba309606dfcebb02952723cfed80b37780049",
+        "Cu": "04dd4c859ec95d540480d1162e7229a018aeb1bbe13b4dcec68b74a2f5cadb72",
+        "Ga": "acfd5ca31bf769a1f4dbcade8d2cade3db00f8edba7e4200b5a176af61065c49",
+        "Ge": "e1cc3801877ee9fe03b9ecbaf222a844bf268e1dfc2537709c8d331441100b3c",
+        "Mo": "343205fc2e70b3cfd4217f3018cfe80ffee0a29da3026a51ec36ae4f572fce1f",
+        "Ag": "0a74a630c4302ce59984129df5e9f239aeeade218f36cbd6cd745d9b3f23db03",
+        "Cd": "b09ddc3eaec58aaf8f527160c9474d2706646082883df5e0745937fdf24d57d3",
+        "Pb": "2c734b8cbade84818538aa99106e2189d80794476c82290e3d5fc429ee195267",
+    }
+    species = yaml.safe_load((ROOT / "data/literature/extracts" / EXTRACT).read_text())["species"]
+    for element, digest in pins.items():
+        points = [
+            point
+            for obs in species[element]["observations"]
+            if obs["values"].get("quantity") == "open_furnace_residue_composition_vs_time"
+            for point in obs["values"]["series"]
+        ]
+        cells = {point["run_id"]: point["residue_ppm"] for point in points}
+        assert len(points) == len(cells) == 43
+        sample = ",".join(str(cells[run]) for run in runs)
+        assert sha256(sample.encode()).hexdigest() == digest, element

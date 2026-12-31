@@ -64,3 +64,52 @@ def test_fe_neutral_table2_pressure_is_explicitly_model_derived(
         all(parent.startswith(parent_prefix) for parent in row.derived_from)
         for row in rows
     )
+
+
+def test_table1_molybdenum_reduction_is_flagged_only_on_reducing_rows(
+    tmp_path: Path,
+) -> None:
+    from simulator.battery.enums import CellMaterial, NoticeKind, Quantity
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+    from simulator.battery.score import _printed_point_composition
+
+    result = _migrate_real_extract(
+        tmp_path, "shornikov-2008-redox-oxide-evaporation.yaml"
+    )
+    rows = {
+        key.split("::")[1]: obs
+        for key, obs in result.observations.items()
+        if "::shornikov_2008_t1_" in key
+    }
+    for species in ("ca", "al", "sio", "mg", "fe"):
+        for column in ("reducing", "neutral"):
+            obs = rows[f"shornikov_2008_t1_{species}_{column}"]
+            experiment = result.experiments[obs.experiment_id]
+            bench = result.benches.get(experiment.bench_id)
+            flagged = any(
+                n.kind is NoticeKind.REACTIVE_CELL_NOT_MODELLED for n in obs.notices
+            )
+            if column == "reducing":
+                assert bench is not None and bench.cell_materials
+                assert bench.cell_materials[0].state.value is CellMaterial.MO
+                assert flagged
+                expected = (
+                    EvidenceClass.AUTHOR_ESTIMATE
+                    if species in ("mg", "fe")
+                    else EvidenceClass.QUOTED_ATTRIBUTED
+                )
+            else:
+                assert bench is None or not bench.cell_materials
+                assert not flagged
+                expected = EvidenceClass.MODEL_DERIVED
+            assert obs.evidence.class_.value is expected
+            composition = _printed_point_composition(obs)[0] or obs.identity.composition
+            route = resolve_row_fo2(
+                experiment,
+                bench,
+                obs,
+                composition=composition.value,
+                quantity=Quantity.P_PARTIAL,
+            )
+            # Tabulation does not establish Knudsen effusion for the Mo column.
+            assert route.closure and route.cell_material is None

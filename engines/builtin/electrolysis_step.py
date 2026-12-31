@@ -877,6 +877,11 @@ class BuiltinElectrolysisStepProvider(ChemistryProvider):
                 any_capped = True
             kg_oxide_reduced = min(kg_oxide_reduced, available_kg)
             moles_reduced = kg_oxide_reduced * 1000.0 / M_oxide_gmol
+            stock = (controls.get("true_available_mol_by_species") or {}).get(oxide)
+            if stock is not None and moles_reduced > stock:
+                any_capped = True
+                moles_reduced = stock
+                kg_oxide_reduced = stock * M_oxide_gmol / 1000.0
             species_cap_ratio = 0.0
             if uncapped_moles_reduced > 0.0:
                 uncapped_ratio = moles_reduced / uncapped_moles_reduced

@@ -27,6 +27,7 @@ from simulator.chemistry.kernel import (
     ProviderUnavailableError,
 )
 from simulator.core import PoisonedHourError
+from simulator.engine_pool import _EngineSlotUnavailable
 from simulator.evaporation import (
     EvaporationFluxRefusal,
     FREEZE_GATE_LIQUIDUS_FRACTION_INCONSISTENT,
@@ -861,6 +862,7 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     )
     original_equilibrate = MAGEMinBackend.equilibrate
     original_dispatch_only = PyrolysisSimulator._dispatch_only
+    original_abandoned_record = PyrolysisSimulator._abandoned_gate_environment_record
     logical_gate_reads: dict[tuple[str, int], list[tuple]] = {}
     resolved_curves = []
     current_read_scope = [None]
@@ -1025,6 +1027,18 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
             )
         return original_dispatch_only(sim, intent, *args, **kwargs)
 
+    def discount_abandoned_dispatch(sim, *args, **kwargs):
+        # Called once for a dispatch that timed out and is repeated. Machine
+        # load, not a second provider request for the same curve record.
+        if not getattr(sim, '_c0_forecast_context', False):
+            freeze_gate_dispatch_counts[current_scenario[0]] -= 1
+        return original_abandoned_record(sim, *args, **kwargs)
+
+    monkeypatch.setattr(
+        PyrolysisSimulator,
+        '_abandoned_gate_environment_record',
+        discount_abandoned_dispatch,
+    )
     monkeypatch.setattr(
         PyrolysisSimulator,
         '_freeze_gate_curve_record',
@@ -3993,25 +4007,26 @@ def test_cold_live_fill_invalid_projection_propagates_typed_refusal(
     assert exc.value.diagnostic['bounds_source'] == 'refused'
 
 
-def test_invalid_projected_notice_missing_is_typed_refusal(
+@pytest.mark.parametrize('silica_wt_pct', [50.0, 20.0])
+def test_projected_drop_rows_missing_predicts_and_flags_floor(
     monkeypatch,
     vapor_pressure_data,
     feedstocks_data,
     setpoints_data,
+    silica_wt_pct,
 ):
-    """A projection name with no drop rows is a typed refusal, not a failed run.
+    """Both fraction reads must succeed even without a parseable drop notice."""
+    from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+    from tests.chemistry.test_liquid_feo_current_domain import _liquid_feo_bulk
 
-    FALSIFIABILITY: raise RuntimeError from the empty-ladder branch in
-    ``_freeze_gate_curve`` and this raises RuntimeError. Route the same
-    branch through ``_melt_redox_liquidus_floor_fallback`` and the empty
-    fallback summary fails.
-    """
     sim = _build_freeze_gate_sim(
         vapor_pressure_data,
         feedstocks_data,
         setpoints_data,
         enabled=True,
+        liquid_fraction_provider='magemin',
     )
+    _liquid_feo_bulk(sim, silica_wt_pct)
     diagnostic = {
         'backend_status': 'out_of_domain',
         'backend_status_reason': 'composition_projected',
@@ -4024,15 +4039,28 @@ def test_invalid_projected_notice_missing_is_typed_refusal(
     sim.backend.find_liquidus_solidus = None
     sim.melt.temperature_C = 1500.0
 
-    with pytest.raises(EvaporationFluxRefusal, match='composition_projected') as exc:
-        sim._melt_redox_liquid_fraction_factor(1500.0 + 273.15)
-
-    assert not isinstance(exc.value, RuntimeError)
-    assert exc.value.diagnostic['reason_refused'] == (
-        'freeze_gate_no_liquidus_authority'
-    )
-    assert exc.value.diagnostic['bounds_source'] == 'refused'
-    assert sim._melt_redox_liquidus_gate_fallback_summary() == {}
+    temperature_K = sim.melt.temperature_C + CELSIUS_TO_KELVIN_OFFSET
+    floor = sim._establish_melt_redox_gate_authority_for_current_hour()
+    assert sim._melt_redox_liquid_fraction_factor(
+        temperature_K, gate_authority=floor,
+    ) == 1.0
+    fraction = sim._last_melt_redox_liquid_fraction_diagnostic
+    flag = fraction['composition_projected_notice']
+    assert flag['reason'] == 'composition_projected_drop_rows_unrecorded'
+    assert flag['bounds_source'] == 'fallback_floor'
+    assert flag['authority'] == 'extrapolated'
+    assert flag['dropped_components_unknown'] is True
+    assert sim._freeze_gate_liquid_fraction_factor(gate_authority=floor) == 1.0
+    assert sim._last_freeze_gate_diagnostic['composition_projected_notice'] == flag
+    assert sim.composition_projected_liquidus_run_notice()['notices'] == [flag]
+    summary = sim._melt_redox_liquidus_gate_fallback_summary()
+    assert summary['recent'][-1]['composition_projected_notice'] == flag
+    if silica_wt_pct == 20.0:
+        assert fraction['upper_bound'] is True
+        diagnostic = sim._apply_fe_redox_respeciation(gate_authority=floor)
+        assert diagnostic['reason'] == 'no_admissible_liquidus_authority'
+    else:
+        assert 'upper_bound' not in fraction
 
 
 @pytest.mark.parametrize('mass_fraction', [None, float('nan'), float('inf')])
@@ -4393,8 +4421,13 @@ def test_typeerror_from_liquid_fraction_interpolation_propagates(
     [
         (ValueError('invalid path value'), EvaporationFluxRefusal),
         (TypeError('interpolation programming error'), TypeError),
+        (_EngineSlotUnavailable('all slots stalled'), _EngineSlotUnavailable),
     ],
-    ids=('typed-refusal-is-visible', 'programming-error-propagates'),
+    ids=(
+        'typed-refusal-is-visible',
+        'programming-error-propagates',
+        'stalled-engine-slot-ends-the-run',
+    ),
 )
 def test_phase_context_diagnostic_does_not_swallow_liquid_fraction_failures(
     monkeypatch,
@@ -5623,13 +5656,15 @@ def test_worker_timeout_last_good_matches_current_evaluated_silica_verdict(
     )
 
 
+@pytest.mark.parametrize('slot_failure', [False, True])
 def test_double_timeout_held_curve_keeps_magemin_flag_for_feo_activity(
+    slot_failure,
     monkeypatch,
     vapor_pressure_data,
     feedstocks_data,
     setpoints_data,
 ):
-    from simulator.engine_pool import EngineWorkerTimeout
+    from simulator.engine_pool import EngineWorkerTimeout, _EngineSlotUnavailable
     from simulator.fe_redox import (
         MAGEMIN_DOMAIN_IDENTITY_KIND,
         calphad_ferrous_feo_activity_diagnostic,
@@ -5691,9 +5726,18 @@ def test_double_timeout_held_curve_keeps_magemin_flag_for_feo_activity(
 
     def timeout_worker(**kwargs):
         timeout_calls.append(kwargs['bulk_projection'].composition_wt_pct)
+        if slot_failure:
+            raise _EngineSlotUnavailable('stalled MAGEMin slot')
         raise EngineWorkerTimeout('MAGEMin worker', 0.01, phase='job')
 
     monkeypatch.setattr(backend, '_call_magemin', timeout_worker)
+    if slot_failure:
+        with pytest.raises(_EngineSlotUnavailable):
+            sim._establish_melt_redox_gate_authority_for_current_hour()
+        assert len(timeout_calls) == 1
+        assert sim._freeze_gate_held_curve_record is None
+        assert sim._freeze_gate_shared_curve_cache == {}
+        return
     held_curve = sim._establish_melt_redox_gate_authority_for_current_hour()
 
     assert len(timeout_calls) == 2
@@ -7705,9 +7749,7 @@ def test_gate_curve_memo_evidence_is_stable_across_lazy_magemin_init(
     )
 
     def unavailable_slot(_timeout_s):
-        raise magemin_module._MAGEMinEngineLifecycleError(
-            'MAGEMinSubprocessSlotTimeout', 'slot timed out'
-        )
+        raise magemin_module._EngineSlotUnavailable('blocked slot')
 
     monkeypatch.setattr(
         magemin_module, '_magemin_subprocess_slot', unavailable_slot
@@ -7755,6 +7797,69 @@ def test_gate_curve_memo_evidence_is_stable_across_lazy_magemin_init(
     assert producer_evidence.producer_evidence == (
         receiver_evidence.producer_evidence
     )
+
+
+def test_cold_pinned_magemin_evidence_matches_normal_probe(
+    monkeypatch, tmp_path, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from contextlib import nullcontext
+    import subprocess
+
+    from simulator import engine_local_config
+    from simulator.engine_binding_admission import gate_curve_memo_evidence
+    import simulator.melt_backend.magemin as magemin
+
+    sim = _build_freeze_gate_sim(
+        vapor_pressure_data, feedstocks_data, setpoints_data, enabled=True,
+    )
+    sim._register_freeze_gate_liquid_fraction_providers()
+    provider = sim._chem_registry.fallback_for(ChemistryIntent.GATE_LIQUID_FRACTION)
+    backend = magemin.MAGEMinBackend()
+    binary = tmp_path / 'MAGEMin'
+    binary.write_bytes(b'fixture MAGEMin executable')
+    backend._binary_path = binary
+    provider._backend = backend
+    monkeypatch.setattr(
+        engine_local_config, 'cache_version_for',
+        lambda engine, *, required=False: None,
+    )
+
+    def cold_evidence():
+        monkeypatch.setattr(magemin, '_MAGEMIN_ENGINE_VERSION_CACHE', {})
+        return gate_curve_memo_evidence(
+            sim, {'source': 'gate_liquid_fraction:fallback:magemin-shadow'},
+            include_selected_bindings=False,
+        )
+
+    pin = engine_local_config.load_engine_lock().engines['magemin']
+    banner = pin.reference_version_banner
+    assert banner
+    monkeypatch.setattr(magemin, '_magemin_subprocess_slot', lambda timeout_s: nullcontext())
+    monkeypatch.setattr(
+        magemin.subprocess, 'run',
+        lambda args, **kwargs: subprocess.CompletedProcess(args, 0, banner + '\n'),
+    )
+    normal = cold_evidence()
+    assert normal.producer_evidence != 'evidence-unavailable'
+    assert normal.provenance['runtime_version']['value'] == banner
+
+    monkeypatch.setattr(
+        engine_local_config, 'sha256_file', lambda path: f'sha256:{pin.reference_sha256}',
+    )
+
+    def timed_out(args, **kwargs):
+        raise subprocess.TimeoutExpired(args, timeout=5)
+
+    def no_slot(timeout_s):
+        raise magemin._EngineSlotUnavailable('blocked slot')
+
+    monkeypatch.setattr(magemin.subprocess, 'run', timed_out)
+    timeout = cold_evidence()
+    monkeypatch.setattr(magemin, '_magemin_subprocess_slot', no_slot)
+    for evidence in (timeout, cold_evidence()):
+        assert evidence.identity == normal.identity
+        assert evidence.provenance['runtime_version'] == normal.provenance['runtime_version']
+        assert evidence.producer_evidence == normal.producer_evidence
 
 
 def test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos(
@@ -7825,9 +7930,7 @@ def test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos(
     monkeypatch.setattr(sim, '_freeze_gate_curve_from_gate_dispatch', dispatch_curve)
 
     def unavailable_slot(_timeout_s):
-        raise magemin_module._MAGEMinEngineLifecycleError(
-            'MAGEMinSubprocessSlotTimeout', 'fixture slot failure'
-        )
+        raise magemin_module._EngineSlotUnavailable('blocked slot')
 
     monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot', unavailable_slot)
     monkeypatch.setattr(
@@ -7835,26 +7938,8 @@ def test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos(
         'run',
         lambda *_args, **_kwargs: pytest.fail('slot failure must skip probe'),
     )
-    first = sim._freeze_gate_curve_record()
-    first_evidence = admission.gate_curve_memo_evidence(
-        sim,
-        curve,
-        include_selected_bindings=True,
-    )
-
-    assert first['disposition'] == 'live'
-    assert first_evidence.eligible is False
-    assert first_evidence.producer_evidence == 'evidence-unavailable'
-    assert first_evidence.provenance['runtime_version'] == {
-        'tag': 'unknown',
-        'value': None,
-        'reason': 'version getter failed: ValueError',
-    }
-    assert admission.gate_curve_memo_eligibility(sim, curve)
-    assert any(
-        notice['reason'] == 'MAGEMin runtime version unknown'
-        for notice in sim._engine_binding_admission_notices
-    )
+    with pytest.raises(magemin_module.EngineWorkerUnavailable, match='blocked slot'):
+        sim._freeze_gate_curve_record()
     assert sim._freeze_gate_liquid_fraction_cache is None
     assert shared_cache == {}
 
@@ -7877,8 +7962,15 @@ def test_cold_magemin_version_failures_do_not_store_or_reuse_gate_memos(
     assert second['disposition'] == 'live'
     assert second_evidence.eligible is False
     assert second_evidence.producer_evidence == 'evidence-unavailable'
-    assert second_evidence.provenance['runtime_version'] == (
-        first_evidence.provenance['runtime_version']
+    assert second_evidence.provenance['runtime_version'] == {
+        'tag': 'unknown',
+        'value': None,
+        'reason': 'version getter failed: ValueError',
+    }
+    assert admission.gate_curve_memo_eligibility(sim, curve)
+    assert any(
+        notice['reason'] == 'MAGEMin runtime version unknown'
+        for notice in sim._engine_binding_admission_notices
     )
     assert len(dispatch_calls) == 2
     assert sim._freeze_gate_liquid_fraction_cache is None

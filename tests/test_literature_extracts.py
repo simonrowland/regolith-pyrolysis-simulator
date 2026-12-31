@@ -966,7 +966,8 @@ def test_sato_1976_migrates_all_numeric_table_cells() -> None:
         )
         assert route.selected is not None
         assert route.selected.route == "observation_fO2_log"
-        assert route.selected.value.point == expected_log
+        # The observation retains log10(atm). The command uses 1 atm = 1.01325 bar.
+        assert route.selected.value.point == expected_log + Decimal("1.01325").log10()
 
 
 def test_van_limpt_k2o_series_uses_section_and_figure_provenance() -> None:
@@ -5973,7 +5974,13 @@ _UNCOVERED_EXTRACTS_CEILING = 646
 # The seven reviewed pureres reservoir pins add no unattested samples to
 # b280's 3879 census. The two R106zf-3 Shornikov rows add two more; the
 # four t-2067 Richter starting-material pins are source-attested.
-_UNATTESTED_SAMPLES_CEILING = 3881
+# 2026-12-31 t-2154 Sossi Table 2 adds 559 unattested values pins.
+# Sossi goes from 107 to 666 samples and stays at 183 uncovered observations
+# relative to the original extract. The sample ceiling rises from 3881 to 4440.
+# The rule that an existing extract may only fall holds for uncovered
+# observations. It does not hold here: a pin that covers a new row is itself one
+# unattested sample, so covering 559 new rows must raise this ceiling by 559.
+_UNATTESTED_SAMPLES_CEILING = 4440
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
 # the corpus is mounted. Each entry names the extract and observation/field.
