@@ -32997,10 +32997,13 @@ def _render_score_report_from_public_payloads(
         if _is_fit_fidelity_residual(row):
             fit_count += 1
             diagnostic_count += 1
-        elif "reference_measured_evidence" in (row.get("exclusions") or ()) or (
-            isinstance(row.get("refusal"), Mapping)
-            and ((row.get("refusal") or {}).get("detail") or {}).get("reason")
-            == "diagnostic_population"
+        elif counts_for_accuracy(row) and (
+            "reference_measured_evidence" in (row.get("exclusions") or ())
+            or (
+                isinstance(row.get("refusal"), Mapping)
+                and ((row.get("refusal") or {}).get("detail") or {}).get("reason")
+                == "diagnostic_population"
+            )
         ):
             diagnostic_count += 1
     rows = _FilteredPayloadRows(rows, counts_for_accuracy)
