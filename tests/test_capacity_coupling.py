@@ -1301,6 +1301,33 @@ def test_catalog_intrinsic_fo2_refuses_without_exact_solve_diagnostic():
             )
 
 
+@pytest.mark.parametrize("species,mass,nu", [("TiO", .063866, .5), ("AlO", .0429805385, .25)])
+@pytest.mark.parametrize("oxygen_kg", [5e-13, 2e-12])
+def test_coupled_oxygen_booking_floor(species, mass, nu, oxygen_kg):
+    sim = _real_capacity_sim()
+    # Invert n(O2) = nu * n(vapour) for one hour. Both product and
+    # parent clear the floor, so only the coproduct decides admission.
+    rate = oxygen_kg / .031998 * mass / nu
+    flux = EvaporationFlux(species_kg_hr={species: rate}, total_kg_hr=rate)
+    withheld = sim._withhold_unbookable_vapour(flux)
+    _, transition = sim._credit_evaporation_transition(
+        species, rate, rate, sim.vapor_pressures["oxide_vapors"][species],
+        apply_evaporative_redox_source_terms=False, return_transition=True,
+    )
+    if oxygen_kg <= 1e-12:
+        assert withheld and not flux.species_kg_hr and transition is None
+        record = sim._last_evaporation_flux_diagnostic["coupled_stoichiometric_leg_floor"][species]
+        assert record["rate_kg_hr"] == rate
+        assert record["subfloor_legs_kg"]["oxygen_coproduct"] == pytest.approx(
+            oxygen_kg, rel=1e-12, abs=0.)
+    else:
+        assert not withheld and flux.species_kg_hr == {species: rate}
+        assert transition.reason == f"evaporate_{species}"
+        gas = sim.atom_ledger.kg_by_account("process.overhead_gas")
+        assert gas[species] == pytest.approx(rate, rel=1e-12, abs=0.)
+        assert gas["O2"] == pytest.approx(oxygen_kg, rel=1e-12, abs=0.)
+
+
 def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
@@ -1798,7 +1825,7 @@ def test_c0_pipe_cap_withheld_creates_missing_diagnostic():
         },
     }
 
-    PyrolysisSimulator._flag_c0_pipe_cap_withheld(host, withheld)
+    PyrolysisSimulator._flag_withheld_vapour(host, withheld)
 
     # Premise: the cap already removed the species from its released flux,
     # leaving only this positive scaled kg/h in `withheld`. Algebra: the

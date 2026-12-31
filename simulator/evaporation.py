@@ -9624,46 +9624,6 @@ class EvaporationMixin:
         oxide_removed = rate_kg_per_tick * stoich['oxide_per_product_kg']
         product_kg = rate_kg_per_tick
 
-        if oxide_removed <= 1e-12:
-            subfloor_legs = {
-                "parent_oxide": oxide_removed,
-                "vapor_product": product_kg,
-            }
-            oxygen_kg = abs(rate_kg_hr * stoich["O2_per_product_kg"])
-            if oxygen_kg > 0.0:
-                subfloor_legs["oxygen_coproduct"] = oxygen_kg
-            subfloor_legs = {
-                name: kg
-                for name, kg in subfloor_legs.items()
-                if 0.0 < kg <= 1e-12
-            }
-            if subfloor_legs:
-                # A positive carrier that misses the ledger debit floor is a
-                # withheld flux, not a physical zero. Algebra: parent debit =
-                # product rate * oxide/product kg/kg; coproduct = rate *
-                # O2/product kg/kg. Units are kg per one-hour tick (kg/h).
-                # Keep the same audit shape as the provider's coupled-leg
-                # refusal so callers can distinguish it from no source.
-                flux_diagnostic = getattr(
-                    self, "_last_evaporation_flux_diagnostic", None
-                )
-                if not isinstance(flux_diagnostic, dict):
-                    flux_diagnostic = {}
-                    self._last_evaporation_flux_diagnostic = flux_diagnostic
-                flagged = flux_diagnostic.get(
-                    "coupled_stoichiometric_leg_floor"
-                )
-                if not isinstance(flagged, dict):
-                    flagged = {}
-                    flux_diagnostic["coupled_stoichiometric_leg_floor"] = (
-                        flagged
-                    )
-                flagged[str(species)] = {
-                    "rate_kg_hr": float(rate_kg_hr),
-                    "subfloor_legs_kg": subfloor_legs,
-                }
-            return (0.0, None) if return_transition else 0.0
-
         available_kg = self.atom_ledger.kg_by_account(
             'process.cleaned_melt').get(parent_oxide, 0.0)
         if available_kg <= 1e-12:
@@ -9714,36 +9674,11 @@ class EvaporationMixin:
         proposal = kernel_result.transition
         if proposal is None:
             self._chem_no_op_dispatch_count += 1
-            # The parent debit can clear 1e-12 kg while the O2 coproduct
-            # does not. The provider withholds the whole transition so a
-            # partial booking cannot drop that oxygen. The vapour is then
-            # absent from terminal offgas. Record the withheld rate.
-            # Units kg/h. This does not put the species on the debit.
-            skipped = dict(kernel_result.diagnostic or {})
-            if (
-                skipped.get("reason_skipped")
-                == "coupled stoichiometric leg below numerical floor"
-            ):
-                flux_diagnostic = getattr(
-                    self, "_last_evaporation_flux_diagnostic", None
-                )
-                if not isinstance(flux_diagnostic, dict):
-                    flux_diagnostic = {}
-                    self._last_evaporation_flux_diagnostic = flux_diagnostic
-                flagged = flux_diagnostic.setdefault(
-                    "coupled_stoichiometric_leg_floor", {}
-                )
-                if not isinstance(flagged, dict):
-                    flagged = {}
-                    flux_diagnostic[
-                        "coupled_stoichiometric_leg_floor"
-                    ] = flagged
-                flagged[str(species)] = {
-                    "rate_kg_hr": float(rate_kg_hr),
-                    "subfloor_legs_kg": dict(
-                        skipped.get("subfloor_legs_kg") or {}
-                    ),
-                }
+            legs = (kernel_result.diagnostic or {}).get("subfloor_legs_kg")
+            if legs:
+                self._flag_withheld_vapour({
+                    species: {"rate_kg_hr": rate_kg_hr, "subfloor_legs_kg": legs},
+                })
             return (0.0, None) if return_transition else 0.0
 
         diagnostic = dict(kernel_result.diagnostic or {})

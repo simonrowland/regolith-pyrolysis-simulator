@@ -89,6 +89,17 @@ from simulator.scalar_boundary import is_declared_real_scalar
 _NUMERICAL_FLOOR_KG = 1.0e-12
 
 
+def _subfloor_legs_kg(product, remaining, oxide, oxygen, condensed=None):
+    """A coupled reaction is indivisible. Zero legs are absent."""
+    legs = {
+        "vapor_product": product, "remaining_vapor": remaining,
+        "parent_oxide": oxide, "oxygen_coproduct": abs(oxygen),
+    }
+    if condensed:
+        legs.update({f"condensed:{sp}": kg for sp, kg in condensed.items()})
+    return {name: kg for name, kg in legs.items() if 0. < kg <= _NUMERICAL_FLOOR_KG}
+
+
 class BuiltinEvaporationTransitionProvider(ChemistryProvider):
     """Authoritative ``EVAPORATION_TRANSITION`` provider.
 
@@ -199,7 +210,7 @@ class BuiltinEvaporationTransitionProvider(ChemistryProvider):
         O2_kg = rate_kg_hr * dt_hr * O2_per_product_kg
 
         if (
-            oxide_removed <= _NUMERICAL_FLOOR_KG
+            oxide_removed <= 0.
             or available_kg <= _NUMERICAL_FLOOR_KG
         ):
             return IntentResult(
@@ -266,26 +277,11 @@ class BuiltinEvaporationTransitionProvider(ChemistryProvider):
             species, condensed_kg, sp_data, registry,
             resolve_species_formula,
         )
-        coupled_leg_kg = {
-            "parent_oxide": oxide_removed,
-            "remaining_vapor": remaining_kg,
-            "oxygen_coproduct": abs(O2_kg),
-            **{
-                f"condensed:{product_species}": (
-                    float(product_mol)
-                    * resolve_species_formula(
-                        product_species,
-                        registry,
-                    ).molar_mass_kg_per_mol()
-                )
-                for product_species, product_mol in condensed_product_mol.items()
-            },
-        }
-        subfloor_legs = {
-            name: kg
-            for name, kg in coupled_leg_kg.items()
-            if 0.0 < kg <= _NUMERICAL_FLOOR_KG
-        }
+        subfloor_legs = _subfloor_legs_kg(
+            product_kg, remaining_kg, oxide_removed, O2_kg,
+            {sp: mol * resolve_species_formula(sp, registry).molar_mass_kg_per_mol()
+             for sp, mol in condensed_product_mol.items()},
+        )
         if subfloor_legs:
             return IntentResult(
                 intent=ChemistryIntent.EVAPORATION_TRANSITION,

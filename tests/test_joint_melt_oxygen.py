@@ -175,12 +175,6 @@ def test_wall_reservation(monkeypatch, active):
     model = sim.condensation_model
     model.retained_vapor_mol = {'O2': .20}
     assert model._wall_oxygen_budget_mol() == expected
-    # Eleven unbooked legs of 1e-12 kg. No exchange means a committed stock.
-    legs = 11e-12 / O2_KG_PER_MOL if active else 0.
-    assert model._wall_oxygen_budget_mol(11) == pytest.approx(expected - legs, rel=1e-14, abs=0.)
-    if active:
-        x.wall_mol = 1e-12
-        assert model._wall_oxygen_budget_mol(11) == 0.
 
     # One mole Fe with no carrier remainder at 100 Pa. Inspect the
     # advecting mixture before the stored wall pressure is stamped.
@@ -219,10 +213,7 @@ def test_short_credit_errors(monkeypatch):
         _settle(sim, .25)
 
 
-@pytest.mark.parametrize("release", [False, True])
-def test_c0_pump_scales_exchange(monkeypatch, release):
-    from simulator.accounting import resolve_species_formula
-
+def _c0_hour(monkeypatch, rates, pump=1., pipe=1.):
     sim, exchange = _opening(monkeypatch)
     sim.melt.campaign = CampaignPhase.C0
     sim.campaign_mgr.campaigns["C0"] = {"max_hold_hr": 24.}
@@ -230,10 +221,53 @@ def test_c0_pump_scales_exchange(monkeypatch, release):
     monkeypatch.setattr(sim, "_get_equilibrium", lambda: None)
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **kw: None)
     monkeypatch.setattr(sim, "_open_outflow_oxygen", lambda: exchange)
-    flux = EvaporationFlux(species_kg_hr={"Fe": .02}, total_kg_hr=.02)
+    flux = EvaporationFlux(species_kg_hr=dict(rates), total_kg_hr=sum(rates.values()))
     monkeypatch.setattr(sim, "_calculate_surface_closed_evaporation", lambda equilibrium: flux)
-    monkeypatch.setattr(sim, "_apply_c0_bakeout", lambda **kw: dict(provider_status="ok", pump_scale=.5))
-    monkeypatch.setattr(sim, "_c0_pipe_capacity_kg_hr", lambda inlet: 1.)
+    monkeypatch.setattr(sim, "_apply_c0_bakeout", lambda **kw: dict(provider_status="ok", pump_scale=pump))
+    monkeypatch.setattr(sim, "_c0_pipe_capacity_kg_hr", lambda inlet: pipe)
+    return sim, exchange
+
+
+@pytest.mark.parametrize("rates,pump,pipe", [
+    ({"Fe": 2e-6, "TiO": 6e-12}, 1., 1e-6 + 3e-12),
+    ({"TiO": 6e-12}, .5, 1.),
+    ({"Si": 9.99e-13}, 1., 1.),
+])
+def test_unbooked_vapour_supplies_no_oxygen(monkeypatch, rates, pump, pipe):
+    sim, exchange = _c0_hour(monkeypatch, rates, pump, pipe)
+    monkeypatch.setattr(sim, "_melt_redox_liquidus_gate_record", lambda *a, **kw: None)
+    # TiO2 -> TiO + 1/2 O2. SiO2 -> Si + O2. The first loses
+    # its oxygen leg on scaling, the second its smaller Si leg.
+    ratio = .015999 / .063866
+    sim.vapor_pressures["oxide_vapors"]["TiO"] = {
+        "parent_oxide": "TiO2", "stoich_oxide_per_vapor": 1 + ratio,
+        "stoich_O2_per_vapor": ratio,
+    }
+    sim.vapor_pressures["metals"]["Si"] = {"parent_oxide": "SiO2"}
+    sim.atom_ledger.load_external_mol("process.cleaned_melt", {"TiO2": 1., "SiO2": 1.},
+                                      source="test", material_origin="feedstock")
+    q = sim._surface_backpressure_source_flux(EvaporationFlux(species_kg_hr=rates))
+    oxygen = q.species_kg_hr["O2"] / O2_KG_PER_MOL
+    # Zero drive for Si makes all fictitious oxygen available to walls.
+    pressure = .1 if "Si" in rates else 10.
+    exchange.accept(exchange.net(pressure, oxygen / 3600)[1])
+    snapshot = sim.step()
+    expected = 1e-6 / .055845 / 2 if "Fe" in rates else 0.
+    assert sim.condensation_model._wall_oxygen_budget_mol() == 0.
+    assert exchange.uptake == pytest.approx(expected, abs=1e-20)
+    released = sim._last_fe_redox_respeciation_diagnostic["released_o2_mol"]
+    assert released == pytest.approx(expected, abs=1e-20)
+    sp = "Si" if "Si" in rates else "TiO"
+    assert sp in sim._last_evaporation_flux_diagnostic["coupled_stoichiometric_leg_floor"]
+    assert sp not in snapshot.evap_flux.species_kg_hr
+    assert sim.atom_ledger.assert_balanced()
+
+
+@pytest.mark.parametrize("release", [False, True])
+def test_c0_pump_scales_exchange(monkeypatch, release):
+    from simulator.accounting import resolve_species_formula
+
+    sim, exchange = _c0_hour(monkeypatch, {"Fe": .02}, pump=.5)
     # FeO -> Fe + 1/2 O2. Halving the Fe rate halves the O2 supply.
     mass = resolve_species_formula("Fe", sim.species_formula_registry).molar_mass_kg_per_mol()
     gas = .01 / mass / 2
@@ -328,10 +362,28 @@ def test_signed_fixed_sweep(monkeypatch):
     assert x.uptake == pytest.approx(1.4 + 1 - 1.1)
 
 
+def test_mars_wall_debits_after_melt_uptake(monkeypatch):
+    # mars_basalt C2A_continuous, final hour of the 24 h SiO run.
+    # The separate vapour credits sum one ulp below the surface total.
+    # SiO, K2 and Na2 then each debit the remainder in ledger order.
+    sim, exchange = _opening(monkeypatch)
+    gas = .0825971814838982
+    solved = .08258935181966409
+    exchange.wall_mol = math.nextafter(gas, math.inf) - solved
+    _settle(sim, solved, gas)
+    applied = sim._last_fe_redox_respeciation_diagnostic["melt_o2_uptake_mol"]
+    assert abs(applied - solved) <= 2 * math.ulp(solved)
+    left = sim.atom_ledger.mol_by_account("process.overhead_gas")["O2"]
+    for debit in (7.794741877886489e-6, 1.2047698865752344e-11, 3.491030854154455e-8):
+        left -= debit
+    assert left >= 0.
+
+
 def test_crown_booking_floor(monkeypatch):
     sim, _ = _opening(monkeypatch, temperature=1467.5, crown=True)
     # Lunar h73. A coproduct below the kg booking floor never reaches the ledger.
     solved, gas = .36554516006932947, .36554516006284865
     assert 0 < (solved - gas)*O2_KG_PER_MOL < 1e-12
-    _settle(sim, solved, gas)
-    assert sim._last_fe_redox_respeciation_diagnostic['melt_o2_uptake_mol'] == gas
+    # Once the booking filter has run, a missing leg is an accounting error.
+    with pytest.raises(AccountingError, match="Melt O2 solved"):
+        _settle(sim, solved, gas)

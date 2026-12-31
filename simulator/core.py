@@ -756,7 +756,6 @@ from simulator.evaporation import (
     EvaporationMixin,
     _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
     _PROJECTED_DROP_ROWS_UNRECORDED,
-    _vapour_debit_floor_kg_hr,
     attach_evaluated_transport_pO2,
     attach_pre_evaporation_melt_oxide_kg,
     attach_wall_supply_interval_physical_zero,
@@ -3566,7 +3565,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         return same_hour_inlet_o2_mol
 
     def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
-        from engines.builtin.evaporation_transition import _NUMERICAL_FLOOR_KG
         from engines.builtin.fe_redox_respeciation import NOOP_MOL
 
         surface = self._surface_backpressure_diagnostic
@@ -3575,17 +3573,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         exchange = self._outflow_exchange
         uptake = exchange.uptake
         gas = self._overhead_holdup_mol().get('O2', 0.)
+        # The ledger adds vapour credits individually. Its gas stock can
+        # round one ulp below the sum used for W = stock + q + inlet - U.
+        # Wall debits are also posted separately (SiO, K2 and Na2 at
+        # Mars h24). Round gas - W toward zero to fund the last subtraction.
+        # Compare against U below so a missing booking still raises.
+        funded = uptake
+        if uptake > 0 and exchange.wall_mol:
+            funded = min(uptake, math.nextafter(max(0., gas - exchange.wall_mol), 0.))
         reservoir = self.melt.oxygen_reservoir
         diagnostic = self._apply_fe_redox_respeciation(
-            outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=exchange.gate,
+            outflow_uptake_mol=funded, update_reservoir_state=False, gate_authority=exchange.gate,
         )
         applied = diagnostic.get('o2_debit_mol', 0.) - diagnostic.get('o2_credit_mol', 0.)
-        # Each evaporating species can lose an O2 leg at the kg booking
-        # floor. The opening iron limits are already expressed in mol O2.
-        species = sum(sp != 'O2' and kg > 0. for sp, kg in surface['balance_flux_kg_hr'].items())
+        # Opening iron limits are already expressed in mol O2.
         rounding = 4 * math.ulp(exchange.high if uptake > 0 else exchange.low)
-        tolerance = species * _NUMERICAL_FLOOR_KG / OXYGEN_MOLAR_MASS_KG_PER_MOL + rounding
-        if abs(applied - uptake) > max(NOOP_MOL, tolerance):
+        if abs(applied - uptake) > max(NOOP_MOL, rounding):
             raise AccountingError(f'Melt O2 solved {uptake} mol but settled {applied} mol')
         reservoir.melt_redox_capacity_mol_per_ln_fO2 = exchange.capacity
         if applied:
@@ -16811,7 +16814,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         there is still not clipped to pipe kg/h; saturation above 100%
         remains a next-step flag.
         """
-        self._c0_pipe_cap_transport_kg_hr = None
         if self.melt.campaign != CampaignPhase.C0:
             return evap_flux
         inlet = self._subsolidus_transport_inlet_flux(evap_flux)
@@ -16821,126 +16823,40 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         capacity = self._c0_pipe_capacity_kg_hr(inlet)
         if demand <= capacity:
             return evap_flux
-        # No solid host returns this flux object. Copy the measured
-        # split first. Premise: the cap is a mass-transport limit on
-        # the measured mixture, and conductance follows that mixture's
-        # molar mass. Algebra: a uniform scale of this split totals the
-        # measured capacity. The ledger then withholds species that
-        # cannot commit. That subset is a different mixture, so the
-        # later estimate keeps reading this split. The pin does not
-        # move withheld mass onto another species. Units kg/h. Limit:
-        # a non-positive scaled inlet leaves no pin.
-        measured = {
-            str(species): float(rate)
-            for species, rate in inlet.species_kg_hr.items()
-            if float(rate) > 0.0
-        }
         scale = self._c0_capacity_scale(demand, capacity)
         self._scale_c0_joint_release(evap_flux, scale, demand, capacity)
-        transport: dict[str, float] = {}
-        for species, rate in measured.items():
-            scaled_rate = rate * scale
-            if math.isfinite(scaled_rate) and scaled_rate > 0.0:
-                transport[species] = scaled_rate
-        transport_total = sum(transport.values())
-        if (
-            transport_total > 0.0
-            and math.isfinite(capacity)
-            and capacity > 0.0
-        ):
-            renorm = capacity / transport_total
-            self._c0_pipe_cap_transport_kg_hr = {
-                species: rate * renorm
-                for species, rate in transport.items()
-            }
         return evap_flux
 
-    def _c0_capped_transport_inlet(
-        self,
-        evap_flux: EvaporationFlux,
-    ) -> EvaporationFlux:
-        """Inlet whose molar mass is the mixture the pipe cap measured."""
-        pinned = getattr(self, "_c0_pipe_cap_transport_kg_hr", None)
-        if not pinned:
-            return self._subsolidus_transport_inlet_flux(evap_flux)
-        flux = EvaporationFlux(
-            species_kg_hr={
-                str(species): float(rate)
-                for species, rate in pinned.items()
-            }
-        )
-        flux.update_totals()
-        return flux
+    def _withhold_unbookable_vapour(self, flux):
+        from engines.builtin.evaporation_transition import _subfloor_legs_kg
 
-    def _c0_vapor_clears_commit_floor(
-        self,
-        species: str,
-        rate_kg_hr: float,
-        floor_kg_hr: float,
-        subfloor_legs_kg: dict[str, float] | None = None,
-    ) -> bool:
-        """True when this vapour's parent debit and oxygen leg both clear.
+        withheld = {}
+        for species, rate in flux.species_kg_hr.items():
+            data = (self.vapor_pressures.get("metals", {}).get(species)
+                    or self.vapor_pressures.get("oxide_vapors", {}).get(species))
+            if not data or rate <= 0:
+                continue
+            stoich = self._evaporation_stoich(species, data)
+            # The one-hour evaporation transition sends the entire product
+            # to overhead. Condensation is a separate, later transition.
+            legs = _subfloor_legs_kg(
+                rate, rate, rate * stoich["oxide_per_product_kg"],
+                rate * stoich["O2_per_product_kg"],
+            )
+            if legs:
+                withheld[species] = {"rate_kg_hr": rate, "subfloor_legs_kg": legs}
+        for species in withheld:
+            del flux.species_kg_hr[species]
+        if withheld:
+            flux.update_totals()
+            self._flag_withheld_vapour(withheld)
+        return bool(withheld)
 
-        The transition provider withholds the species when any positive
-        coupled leg is at or below ``floor_kg_hr``. The oxygen coproduct
-        is ``rate * O2_per_product``. A zero oxygen term is not a leg.
-        ``subfloor_legs_kg``, when given, receives each positive leg that
-        fails the floor. The boolean is the withhold decision.
-        """
-
-        def _note(name: str, kg: float) -> None:
-            if (
-                subfloor_legs_kg is not None
-                and math.isfinite(kg)
-                and kg > 0.0
-                and kg <= floor_kg_hr
-            ):
-                subfloor_legs_kg[name] = float(kg)
-
-        if not math.isfinite(rate_kg_hr) or rate_kg_hr <= floor_kg_hr:
-            _note("vapor_rate", rate_kg_hr)
-            return False
-        vapors = getattr(self, "vapor_pressures", None) or {}
-        sp_data = {}
-        for section in ("metals", "oxide_vapors"):
-            block = vapors.get(section) or {}
-            if isinstance(block, Mapping) and species in block:
-                sp_data = block[species] or {}
-                break
-        if not isinstance(sp_data, Mapping) or not sp_data:
-            return False
-        try:
-            stoich = self._evaporation_stoich(species, sp_data)
-        except AccountingError:
-            return False
-        try:
-            oxide_per = float(stoich["oxide_per_product_kg"])
-            o2_per = float(stoich.get("O2_per_product_kg", 0.0) or 0.0)
-        except (TypeError, ValueError):
-            return False
-        oxide_kg = rate_kg_hr * oxide_per
-        oxygen_kg = abs(rate_kg_hr * o2_per)
-        if oxide_kg <= floor_kg_hr:
-            _note("parent_oxide", oxide_kg)
-        if oxygen_kg > 0.0 and oxygen_kg <= floor_kg_hr:
-            _note("oxygen_coproduct", oxygen_kg)
-        if oxide_kg <= floor_kg_hr or (
-            oxygen_kg > 0.0 and oxygen_kg <= floor_kg_hr
-        ):
-            return False
-        return True
-
-    def _flag_c0_pipe_cap_withheld(
+    def _flag_withheld_vapour(
         self,
         withheld: Mapping[str, Mapping[str, Any]],
     ) -> None:
-        """Record scaled kg/h the commit floor withheld from this cap.
-
-        Same record as an evaporation transition withheld for a coupled
-        leg at or below the floor. The mass stays off every other species.
-        """
-        if not withheld:
-            return
+        """Retain the full one-hour rate and every failed booking leg."""
         flux_diagnostic = getattr(
             self, "_last_evaporation_flux_diagnostic", None
         )
@@ -16953,11 +16869,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if not isinstance(flagged, dict):
             flagged = {}
             flux_diagnostic["coupled_stoichiometric_leg_floor"] = flagged
-        for species, record in withheld.items():
-            flagged[str(species)] = {
-                "rate_kg_hr": float(record["rate_kg_hr"]),
-                "subfloor_legs_kg": dict(record.get("subfloor_legs_kg") or {}),
-            }
+        flagged.update(withheld)
 
     def _scale_c0_joint_release(
         self,
@@ -16990,37 +16902,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     scaled_accounts[str(account)] = species_scaled
             return scaled_accounts
 
-        # Premise: the cap is a mass-transport limit on the measured
-        # mixture. The commit floor is a ledger limit. A scaled vapour
-        # cannot commit when its parent debit or a positive oxygen leg
-        # is at or below 1e-12 kg. Algebra: withhold that rate and record
-        # its kg/h. Do not add it to another species. The admitted total
-        # is the uniform scale minus the withheld dust, so it sits at or
-        # under capacity. Units kg/h. Limit: nothing admitted leaves the
-        # flux empty, and every withheld rate is on the flag.
-        floor_kg_hr = _vapour_debit_floor_kg_hr()
-        scaled_rates: dict[str, float] = {}
-        for species, rate in evap_flux.species_kg_hr.items():
-            amount = float(rate) * scale
-            if math.isfinite(amount) and amount > 0.0:
-                scaled_rates[str(species)] = amount
-        kept: dict[str, float] = {}
-        withheld: dict[str, dict[str, Any]] = {}
-        for species, rate in scaled_rates.items():
-            legs: dict[str, float] = {}
-            if self._c0_vapor_clears_commit_floor(
-                species, rate, floor_kg_hr, legs
-            ):
-                kept[species] = rate
-            else:
-                withheld[species] = {
-                    "rate_kg_hr": float(rate),
-                    "subfloor_legs_kg": dict(legs),
-                }
-        evap_flux.species_kg_hr = kept
+        evap_flux.species_kg_hr = _positive(evap_flux.species_kg_hr)
         evap_flux.update_totals()
-        self._flag_c0_pipe_cap_withheld(withheld)
-        # Same scale on the supply map, without the 1e-15 debit floor.
         self._scale_wall_supply_computed(scale)
         pending = getattr(self, "_subsolidus_pending_release", None)
         if scale <= 0.0 or not pending:
@@ -18184,29 +18067,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 evap_flux.species_kg_hr = {
                     species: rate * joint_scale
                     for species, rate in evap_flux.species_kg_hr.items()
-                    if rate * joint_scale > 1.0e-15
+                    if rate * joint_scale > 0.0
                 }
                 evap_flux.update_totals()
                 self._scale_wall_supply_computed(joint_scale)
         # Ruling A: C0 joint release (ordinary gas plus solid-host gas)
         # is capped this step. Outside C0 this leaves the flux alone.
         evap_flux = self._cap_c0_joint_release_to_pipe_capacity(evap_flux)
-        if exchange and evap_flux.total_kg_hr != solved_kg_hr:
+        capped = evap_flux.total_kg_hr != solved_kg_hr
+        withheld = self._withhold_unbookable_vapour(evap_flux)
+        if exchange and (capped or withheld):
             # Held-back oxide supplies neither metal nor O2. At the solved
             # pressure, clip demand to stock + inlet + scaled q and the FeO
             # left after scaled evaporation. A full pipe cannot take release.
             balance = self._surface_backpressure_source_flux(evap_flux)
             q = balance.species_kg_hr.get('O2', 0.) / OXYGEN_MOLAR_MASS_KG_PER_MOL
             exchange.high = opening_high
-            exchange.spare = 0.
-            exchange.c0_capped = True
+            if capped:
+                exchange.spare = 0.
+                exchange.c0_capped = True
             _, trial = exchange.net(
                 exchange.pressure, q / 3600, self._surface_inlet_o2_mol() / 3600,
                 self._oxide_vapour_flows_mol_s(evap_flux),
             )
             exchange.accept(trial)
         overhead_flux = evap_flux
-        inlet_flux = self._c0_capped_transport_inlet(evap_flux)
+        inlet_flux = self._subsolidus_transport_inlet_flux(evap_flux)
         self._commit_pending_subsolidus_release()
         effective_transport_capacity = (
             None if surface_outflow
@@ -18228,20 +18114,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             or bool(evap_flux.carrier_authority_by_species)
             or bool((self._surface_backpressure_diagnostic or {}).get("crown_uncaptured_vented"))
         ):
-            # The pinned inlet is the measured mixture at its capacity.
-            # The ledger omits species below the commit floor. Estimating
-            # that subset here is a second binding: its molar mass is not
-            # the mixture that set the capacity.
-            configure_flux = (
-                inlet_flux
-                if getattr(self, "_c0_pipe_cap_transport_kg_hr", None)
-                else evap_flux
-            )
-            self._configure_condensation_operating_conditions(configure_flux)
+            self._configure_condensation_operating_conditions(inlet_flux if capped else evap_flux)
             self._apply_lab_surface_temperatures(sample_time_h=float(self.melt.hour) + 1.0)
             overhead_flux = self._route_to_condensation(evap_flux, pending_walls=pending_walls)
             evap_flux = self._ledger_committed_evap_flux_this_tick
-            inlet_flux = self._c0_capped_transport_inlet(evap_flux)
+            inlet_flux = self._subsolidus_transport_inlet_flux(evap_flux)
             if not surface_outflow:
                 effective_transport_capacity = (
                     self._controlled_o2_transport_capacity(inlet_flux)
