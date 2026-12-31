@@ -23570,6 +23570,7 @@ def _refused_residual(
             exclusions=excl,
             notices=all_notices,
             candidate=None if candidate is None else candidate.observation_id,
+            candidate_authority=None if candidate is None else candidate.authority,
             candidate_request=None
             if candidate is not None
             else CandidateRequest(

@@ -216,6 +216,15 @@ def test_extrapolated_authority_alone_blocks_certified_membership(valence_contex
     assert score._headline_payload_admits(
         score.residual_to_plain(typed, replace(candidate, authority=bridge)), tier="measured"
     )
+    # A refusal that keeps its candidate keeps the candidate's authority.
+    refused, kept = score._refused_residual(
+        row, engine, score.Quantity.VALENCE_RATIO, residual.rail, "refused-valence",
+        score.RefusalReason.METRIC_DOMAIN, {"reason": "test"}, residual.execution, (),
+        check_refs=(), candidate=candidate,
+    )
+    assert score._extrapolated_prediction(refused)
+    assert score._extrapolated_prediction(score.residual_to_plain(refused))
+    assert score._extrapolated_prediction(score.residual_to_plain(refused, kept))
     stream = score._ScorePayloadAccumulator(valence_context, [engine])
     stream.add(payload)
     fact, = (r for r in stream.headline_records()
