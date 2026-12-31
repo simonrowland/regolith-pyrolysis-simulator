@@ -11,7 +11,7 @@ def context():
 
 
 @pytest.mark.parametrize("engine", [score.Engine.INTERNAL_ANALYTICAL, score.Engine.OPENIMCC])
-@pytest.mark.parametrize("species,temperature", [("fe", 1400), ("sio", 1800)])
+@pytest.mark.parametrize("species,temperature", [("na", 1400)])
 def test_only_direct_pressure_contributes_to_flagged_diagnostics(context, engine, species, temperature):
     # The 12022 comparison column quotes the earlier work. Only 10017
     # supplies a new measurement in this pair. Neither has a printed band.
@@ -71,3 +71,23 @@ def test_1971_measured_catalogue_pressure_stays_flagged(context):
             [row], context=context, engines=(engine,), tier=score.ALL_NUMERIC_TIER
         )
     )
+
+
+@pytest.mark.parametrize("number,dependent,possible", [(4, True, False), (315, False, False), (199, False, True)])
+def test_compilation_counts_only_independent_measurements(number, dependent, possible):
+    ctx = score.load_score_context(sources=["borisov-2018-compilation"])
+    key = f"borisov-2018-compilation::borisov_2018_table2_row_{number}"
+    row, _ = score.compile_residual(ctx.observations[key], score.Engine.INTERNAL_ANALYTICAL, context=ctx)
+    assert row.numeric is not None
+    assert score.counts_for_accuracy(row) is not dependent
+    assert any("possible duplicate: kress-carmichael" in n.reason for n in row.notices) is possible
+    assert any(n.reason == "evidence_class:quoted_attributed" for n in row.notices)
+
+
+@pytest.mark.parametrize("species", ["fe", "sio"])
+def test_figure_without_numeric_series_keeps_quotation(context, species):
+    token = f"_{species}_psat_table1_quoted_demaria_1971::"
+    observation = next(o for key, o in context.observations.items() if token in key)
+    row, _ = score.compile_residual(observation, score.Engine.INTERNAL_ANALYTICAL, context=context)
+    assert score.counts_for_accuracy(row)
+    assert any("possible duplicate: kems-022" in n.reason for n in row.notices)

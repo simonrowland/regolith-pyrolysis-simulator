@@ -179,7 +179,7 @@ def _hero_report() -> dict[str, object]:
 
 
 @pytest.mark.parametrize("label", ["quoted_attributed", "quoted_unattributed"])
-def test_quotation_is_not_ranked_or_pooled(monkeypatch, label):
+def test_only_dependent_quotation_is_not_ranked_or_pooled(monkeypatch, label):
     direct = _residual("direct")
     quoted = _residual("quoted", predicted=1000)
     quoted["notices"] = [
@@ -187,6 +187,8 @@ def test_quotation_is_not_ranked_or_pooled(monkeypatch, label):
     ]
     rows = [direct, quoted]
     _patch_archive_catalog(monkeypatch, rows)
+    assert leaderboard_module.leaderboard(rows, level="row")["total"] == 2
+    quoted["exclusions"] = ["same_constraint"]
     for level in ("row", "group"):
         assert leaderboard_module.leaderboard(rows, level=level)["rows"] == (
             leaderboard_module.leaderboard([direct], level=level)["rows"]
