@@ -1997,7 +1997,8 @@ def test_coverage_ledger_is_observation_first_and_exact(
     # 1983 (+50), Yakovlev 1984 (+8), Yakovlev-Shornikov 2011 (+12), and
     # Schneider 1980 (+1), offset by reviewed source reclassifications.
     # 2026-12-31 t-2154: the 559 Sossi 2019 Table 2 glass assays are adopted and
-    # skipped here, because no engine channel reads those elements yet:
+    # skipped here: they print residue concentrations without a measured species
+    # flux (geometry_without_measured_flux):
     # 2070 + 559 = 2629 observations, 2050 + 559 = 2609 skipped, 20 comparable.
     # Pin the current production coverage resolver output.
     assert coverage["observations"] == sum(
@@ -2010,7 +2011,8 @@ def test_coverage_ledger_is_observation_first_and_exact(
     # Gap records follow the same +16: Ichise Table 4 adds 17 gap points and
     # the Markova VI row leaves one, then the residue refusal replaces its
     # scored point with one gap record.
-    assert coverage["gap_points"] == 2029
+    # t-2154: 559 more skipped Sossi rows, one gap each: 2029 + 559 = 2588.
+    assert coverage["gap_points"] == 2588
     assert all(reason.startswith("typed-refusal:") for reason in coverage["skip_reasons"])
     assert any(
         reason.startswith("typed-refusal:not_comparable_system_class:")
@@ -2036,7 +2038,7 @@ def test_coverage_ledger_is_observation_first_and_exact(
         "alpha": (71, 2, 69, 6),
         "gibbs_table": (305, 0, 305, 0),
         "psat_series": (256, 1, 255, 2),
-        "rate_series": (811, 1, 810, 1),
+        "rate_series": (1370, 1, 1369, 1),
         "transition_point": (112, 15, 97, 15),
     }
     by_family = {row["comparison_family"]: row for row in coverage["by_family"]}
@@ -2054,7 +2056,7 @@ def test_coverage_ledger_is_observation_first_and_exact(
         # no longer a scored point (comparable 2 -> 1).
         "ordering_bound": (160, 1, 1),
         "psat_series": (256, 1, 2),
-        "rate_hkl": (650, 0, 0),
+        "rate_hkl": (1209, 0, 0),
         "relative_volatility": (1, 0, 0),
         "transition_point": (112, 15, 15),
     }
