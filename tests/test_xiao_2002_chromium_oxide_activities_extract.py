@@ -12,7 +12,9 @@ import pytest
 import yaml
 
 from simulator.battery.enums import AmountBasis, AssetRole, ValueKind
+from simulator.battery.fo2_ladder import has_printed_fo2, resolve_row_fo2
 from simulator.battery.migrate import Migrator
+from simulator.battery.waypoints import oxygen_condition
 from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 
@@ -196,6 +198,18 @@ def test_isolated_migration_resolves_assets_and_preserves_every_identity_axis():
         for row in activity_rows
     )
 
+    pressures = {
+        row["sample"]: 101325 * (
+            float(row["a(CrO)"]) * math.exp((-333898 + 63.74 * 1873) / (8.314 * 1873))
+        ) ** 2
+        for row in _grid() if row["table"] == "I"
+    }
+    samples = {
+        row["observation_id"]: row["locator"]["row"]
+        for container in document["species"].values()
+        for row in container.get("observations", ())
+        if row["observation_id"] in expected_species
+    }
     required_conditions = {
         "temperature_K",
         "composition",
@@ -216,6 +230,9 @@ def test_isolated_migration_resolves_assets_and_preserves_every_identity_axis():
         assert dict(identity.composition.value.components) == expected_compositions[raw_id]
         if "_t01_" in raw_id:
             assert identity.fO2_Pa.is_value
+            assert float(identity.fO2_Pa.value) == pytest.approx(
+                pressures[samples[raw_id]], rel=1e-10, abs=0
+            )
             assert observation.point_conditions["fO2_Pa"].inference is not None
         else:
             assert identity.fO2_Pa.is_unknown
@@ -408,8 +425,29 @@ def test_table_i_pressure_and_shared_emf_cross_check():
             assert oxygen["inferred"] and "1938" in oxygen["inference"]
             reason = observation["notices"][0]["reason"]
             assert "one EMF" in reason
+            assert ("unresolved" in reason) == (sample in {"CSC7", "CSC44"})
             assert ("by construction" in reason) == row["EMF"].startswith("0.0 ")
         calculated = pressure ** 0.75 * math.exp((554540 - 123.54 * 1873) / rt)
         if abs(math.log10(calculated / float(row["a(CrO1.5)"]))) > 0.05:
             outliers.add(sample)
     assert outliers == {"CSC7", "CSC44"}
+
+
+def test_cro_activity_cannot_supply_its_own_oxygen_input():
+    migrator = Migrator(root=ROOT, index={}, aliases={})
+    migrator._migrate_extract(EXTRACT)
+    migrator.finalize()
+    result = migrator.result
+    rows = [row for row in result.observations.values()
+            if row.identity.quantity.value.value == "activity" and row.identity.species.formula == "CrO"]
+    assert len(rows) == 48
+    for row in rows:
+        experiment = result.experiments[row.experiment_id]
+        bench = result.benches.get(experiment.bench_id)
+        oxygen = oxygen_condition(experiment, bench, row)
+        assert row.identity.fO2_Pa.is_value
+        assert not has_printed_fo2(row, row.identity)
+        resolved = resolve_row_fo2(
+            experiment, bench, row, oxygen=oxygen, quantity=row.identity.quantity.value
+        )
+        assert resolved is None or resolved.tier != 1

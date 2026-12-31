@@ -9,7 +9,10 @@ extraction:
     Check all 48 Eq. 4–6 pressures by Eqs. 7–10 with a(CrO1.5) =
     (pO2/atm)^0.75 exp((554540 - 123.54 T)/(8.314 T)). Only CSC7
     (+0.12346 dex) and CSC44 (-0.05782 dex) exceed 0.05 absolute
-    log10(calculated/printed), sensitive to rounding small activities.
+    log10(calculated/printed), both unresolved. Allowing ±0.005 in each activity,
+    calculated and printed CrO1.5 intervals do not overlap for CSC7
+    (0.03718–0.04261 vs 0.025–0.035) or CSC44 (0.78919–0.80395 vs
+    0.905–0.915). Retain the printed values.
     Zero EMF fixes unit activity for CSC4, CSC5, CSC6, CSC14 and CSC36.
   date: '2026-10-19'
   worker: fam15-1019
