@@ -1,5 +1,6 @@
 """Imposed-oxygen valence in iron-free melts."""
 
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -171,6 +172,7 @@ def test_zero_titanium_anchor_has_no_fit_residual(valence_context, extra):
     live = score._ScorePayloadAccumulator.from_rows(rows, context=valence_context, engines=[engine])
     replay = score._render_score_report_from_public_payloads(
         rows, engines=[engine], hostname=valence_context.hostname,
+        incomplete=Counter(),
         observations=valence_context.observations, origins=valence_context.origins,
     )
     assert live.fit_count == live.diagnostic_count == 0

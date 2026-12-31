@@ -1,5 +1,6 @@
 """Shared oxygen conditions and independent constraints in the published tables."""
 
+from collections import Counter
 from dataclasses import replace
 from decimal import Decimal
 import gzip
@@ -164,6 +165,7 @@ def test_accuracy_outputs_exclude_dependent_and_calibration_rows(
         )
         replay = score._render_score_report_from_public_payloads(
             rows, hostname=subset.hostname, engines=engines, observations=observations,
+            incomplete=Counter(),
             origins=subset.origins,
         )
         for report in (live, replay):
