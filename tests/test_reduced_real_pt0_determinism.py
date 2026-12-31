@@ -18970,7 +18970,7 @@ def test_strict_capture_stores_and_merges_a_live_gate_curve(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The real capture path, with a stub engine and no hand-built row."""
+    """Real gate request, writer, readback and merge; only the engine is a stub."""
     shard_db = tmp_path / "shard.sqlite"
     merged_db = tmp_path / "merged.sqlite"
     capture = PT0DeterminismStore(
@@ -18980,8 +18980,9 @@ def test_strict_capture_stores_and_merges_a_live_gate_curve(
     stub_engine = _install_magemin_subprocess_gate(sim, monkeypatch)
     sim.start_campaign(CampaignPhase.C2A_STAGED)
 
-    sim.step()
+    record = sim._freeze_gate_curve_record()
 
+    assert record["disposition"] == "live"
     assert stub_engine["evaluated_compositions"]
     with sqlite3.connect(shard_db) as conn:
         rows = conn.execute(
