@@ -30730,6 +30730,8 @@ class _ResidualRowsPayloadView:
                 residual.reference, context.observations, context.origins
             )
             if observation is None:
+                if _extrapolated_prediction(residual):
+                    continue
                 if _reference_has_measured_evidence(
                     context.observations.get(residual.reference),
                     exclusions=residual.exclusions,
@@ -31940,6 +31942,7 @@ class _ResidualJsonlStream:
             or payload.get("status") == ResidualStatus.REFUSED.value
             or payload.get("status") == ResidualStatus.EXCLUDED.value
             or flags
+            or (not row_metadata.is_compilation and _extrapolated_prediction(payload))
         ):
             return
         band = numeric.get("decision_band")
