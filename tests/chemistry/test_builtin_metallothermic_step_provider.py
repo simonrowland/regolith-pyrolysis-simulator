@@ -3320,6 +3320,12 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
             sim.apply_decision(decision.decision_type, choice)
             continue
         phase_at_step = sim.melt.campaign
+        if phase_at_step == CampaignPhase.C4:
+            # Crown impingement adds no gas. The O2 cover and command
+            # are both 0.2 mbar × 100 Pa/mbar = 20 Pa. Equality cannot
+            # trigger the strict surface > command test, even with Na flux.
+            cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+            assert math.fsum(cover.values()) == sim.melt.p_total_mbar * 100.0
         sim.step()
         if phase_at_step == CampaignPhase.C4:
             diagnostic = sim._surface_backpressure_diagnostic
@@ -3366,7 +3372,6 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
             "wall_saturation_pressure_out_of_validated_range",
             "crown_uncaptured_vented",
             "crown_flux_clipped",
-            "surface_overpressure",
         }
         term = diagnostic["na_term"]
         assert term is not None

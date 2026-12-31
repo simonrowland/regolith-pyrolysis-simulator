@@ -39,7 +39,8 @@ from simulator.chemistry.kernel import (
     IntentRequest,
 )
 from simulator.account_ids import SPENT_REDUCTANT_RESIDUE_ACCOUNT
-from simulator.accounting import AccountingError
+from simulator.accounting import AccountingError, UnknownSpeciesError
+from simulator.accounting.formulas import parse_formula
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.condensation import GAS_CONSTANT_J_MOL_K, alpha_s
 from simulator.core import PyrolysisSimulator
@@ -538,7 +539,7 @@ def test_gas_rail_provenance_does_not_fabricate_antoine_reference():
 
 
 @pytest.mark.xdist_group("serial")
-def test_evaporation_aux_fails_loud_without_molar_mass_metadata(
+def test_evaporation_aux_refuses_unknown_formula(
     feedstocks_data, setpoints_data
 ):
     vapor_pressure_data = {
@@ -558,7 +559,7 @@ def test_evaporation_aux_fails_loud_without_molar_mass_metadata(
         setpoints_data,
     )
 
-    with pytest.raises(AccountingError, match="Mystery.*molar_mass_g_mol"):
+    with pytest.raises(UnknownSpeciesError, match="unknown species .*Mystery"):
         sim._build_evaporation_aux_maps({"Mystery": 1.0})
 
 
@@ -581,16 +582,8 @@ def test_evaporation_aux_validation_surfaces_the_accounting_error(
     distant contracts depend on the original type. Tracked in t-728.
     """
 
-    vapor_pressure_data = {
-        "metals": {
-            "Mystery": {
-                "parent_oxide": "FeO",
-                "stoich_oxide_per_vapor": 1.0,
-                "stoich_O2_per_vapor": 0.0,
-            },
-        },
-        "oxide_vapors": {},
-    }
+    # Missing parent metadata must fail before formula resolution.
+    vapor_pressure_data = {"metals": {"Mystery": {}}, "oxide_vapors": {}}
     sim = _build_sim(
         "lunar_mare_low_ti",
         vapor_pressure_data,
@@ -609,7 +602,7 @@ def test_evaporation_aux_validation_surfaces_the_accounting_error(
     # specificity is what a generic transport reason threw away.
     message = str(exc_info.value)
     assert "Mystery" in message, message
-    assert "molar_mass_g_mol" in message or "parent_oxide" in message, message
+    assert "parent_oxide" in message, message
 
 
 def test_true_vacuum_is_in_domain_not_invalid_input():
@@ -695,7 +688,7 @@ def test_evaporation_aux_uses_atom_ledger_for_parent_oxide_availability(
         setpoints_data,
     )
 
-    _, _, available_oxide_kg = sim._build_evaporation_aux_maps({"Na": 1.0})
+    _, available_oxide_kg = sim._build_evaporation_aux_maps({"Na": 1.0})
 
     assert available_oxide_kg["Na"] == pytest.approx(
         sim.atom_ledger.kg_by_account("process.cleaned_melt")["Na2O"]
@@ -734,7 +727,7 @@ def test_evaporation_aux_excludes_spent_residue_from_debit_availability(
     )
     sim._project_cleaned_melt_from_atom_ledger()
 
-    _, _, available_oxide_kg = sim._build_evaporation_aux_maps({"Na": 1.0})
+    _, available_oxide_kg = sim._build_evaporation_aux_maps({"Na": 1.0})
     cleaned_melt_na2o_kg = sim.atom_ledger.kg_by_account(
         "process.cleaned_melt"
     )["Na2O"]
@@ -767,6 +760,16 @@ def test_evaporation_aux_rejects_stale_melt_projection(
 # ---------------------------------------------------------------------------
 # 4. Physics ground-truth anchor, not parity against local code
 # ---------------------------------------------------------------------------
+
+
+def _vacuum_hkl_kg_hr(formula, pressure_pa):
+    # At 1500 C, alpha = 1 and area = 1 m², multiply the molar HKL
+    # rate P/sqrt(2πMRT) by registry M (kg/mol) and 3600 s/h.
+    # Zero pressure gives zero kg/h and quadrupling M doubles the rate.
+    mass = parse_formula(formula).molar_mass_kg_per_mol()
+    return pressure_pa * math.sqrt(
+        mass / (2.0 * math.pi * GAS_CONSTANT_J_MOL_K * (1500.0 + 273.15))
+    ) * 3600.0
 
 
 @pytest.mark.xdist_group("serial")
@@ -811,20 +814,13 @@ def test_provider_matches_safarian_engh_pure_si_hkl_mass_flux():
     result = provider.dispatch(request)
 
     flux_kg_hr = result.diagnostic['evaporation_flux_kg_hr']['Si']
-    expected_kg_hr = (
-        0.27728678068938384
-        * math.sqrt(
-            0.02809
-            / (2.0 * math.pi * GAS_CONSTANT_J_MOL_K * (1500.0 + 273.15))
-        )
-        * 3600.0
-    )
+    expected_kg_hr = _vacuum_hkl_kg_hr("Si", 0.27728678068938384)
     assert flux_kg_hr == pytest.approx(expected_kg_hr, rel=1e-12)
 
 
 @pytest.mark.xdist_group("serial")
 def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
-    """P_eq <= P_bulk is a computed 0. A missing molar mass stays omitted.
+    """P_eq <= P_bulk is a computed 0. An unknown formula refuses the batch.
 
     The debit map does not gain the zero. The series map does not gain
     it either: that map's keys are evaporating vapours, and the
@@ -869,11 +865,13 @@ def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
             'melt_resistance_enabled': False,
         },
     )
-    assert zero_only.status == 'ok'
+    assert zero_only.status == 'refused'
     assert zero_only.diagnostic['evaporation_flux_kg_hr'] == {}
     assert zero_only.diagnostic['zero_net_evaporation_flux'] == {'Na': 0.0}
     assert 'Unobtainium' not in zero_only.diagnostic['zero_net_evaporation_flux']
-    assert 'missing_molar_mass' not in zero_only.diagnostic
+    assert zero_only.diagnostic["missing_molar_mass"]["Unobtainium"]["policy"] == (
+        "typed_refusal_missing_registry_formula"
+    )
     assert 'Na' not in zero_only.diagnostic['evaporation_series_resistance']
     assert 'Na' not in alpha_resolutions
     assert 'unmeasured_alpha_fallback_species' not in zero_only.diagnostic
@@ -913,7 +911,9 @@ def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
 
 
 @pytest.mark.xdist_group("serial")
-def test_provider_traces_subthreshold_flux_without_adding_it_to_flux_map():
+def test_provider_traces_subthreshold_flux_without_adding_it_to_flux_map(
+    vapor_pressure_data,
+):
     species = "K2O_gas"
     request = IntentRequest(
         intent=ChemistryIntent.EVAPORATION_FLUX,
@@ -930,7 +930,7 @@ def test_provider_traces_subthreshold_flux_without_adding_it_to_flux_map():
             },
             "overhead_partials_Pa": {},
             "overhead_pressure_pa": 0.0,
-            "molar_mass_kg_mol": {species: 0.094196},
+            "species_formula_catalog": vapor_pressure_data,
             "stoich_by_species": {
                 species: {
                     "parent_oxide": "K2O",
@@ -955,7 +955,9 @@ def test_provider_traces_subthreshold_flux_without_adding_it_to_flux_map():
     assert result.diagnostic["evaporation_flux_kg_hr"] == {}
     trace = result.diagnostic["below_threshold_evaporation_flux"]
     assert trace["threshold_kg_hr"] == 1e-12
-    assert trace["fluxes_kg_hr"][species] == pytest.approx(8.5e-14, rel=1e-12)
+    assert trace["fluxes_kg_hr"][species] == pytest.approx(
+        _vacuum_hkl_kg_hr("K2O", 2.341423426915613e-14), rel=1e-12, abs=0.0
+    )
 
 
 @pytest.mark.xdist_group("serial")
@@ -1974,25 +1976,25 @@ def test_missing_transport_channel_is_unavailable_downstream(
 
 
 @pytest.mark.parametrize(
-    ("species_id", "parent_oxide", "molar_mass"),
+    ("species_id", "parent_oxide"),
     (
-        ("FeO_association_gas", "FeO", 0.0718440),
-        ("NiO_gas", "NiO", 0.0746924),
-        ("MnO_gas", "MnO", 0.070937044),
-        ("CoO_gas", "CoO", 0.074932194),
+        ("FeO_association_gas", "FeO"),
+        ("NiO_gas", "NiO"),
+        ("MnO_gas", "MnO"),
+        ("CoO_gas", "CoO"),
     ),
 )
 @pytest.mark.xdist_group("serial")
 def test_monoxide_diagnostic_upper_screen_has_explicit_transport_proxy(
     species_id,
     parent_oxide,
-    molar_mass,
+    vapor_pressure_data,
 ):
     result = _w3_result_with_controls(
         1.0,
         overhead_pressure_pa=1000.0,
         vapour_batch_flux_pressures_Pa={species_id: 100.0},
-        molar_mass_kg_mol={species_id: molar_mass},
+        species_formula_catalog=vapor_pressure_data,
         stoich_by_species={
             species_id: {
                 "parent_oxide": parent_oxide,

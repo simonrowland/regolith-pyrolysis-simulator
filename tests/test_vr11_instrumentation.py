@@ -1176,7 +1176,6 @@ def test_runtime_tripwire_records_zero_flux_context_compatibility_reads() -> Non
         _melt_activity_engine_inputs=engine_inputs,
         build_vapour_batch=_builder,
         _build_evaporation_aux_maps=lambda _pressures: (
-            {"Na": 0.023},
             {"Na": {}},
             {"Na": 1.0},
         ),
@@ -1330,7 +1329,7 @@ def test_evaporation_control_inputs_pack_batch_flux_key() -> None:
             self._last_vapor_pressure_diagnostic = {}
 
         def _build_evaporation_aux_maps(self, vapor_pressures):
-            return {}, {}, {}
+            return {}, {}
 
     host = _Host()
     equilibrium = SimpleNamespace(
