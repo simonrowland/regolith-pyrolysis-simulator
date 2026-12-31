@@ -12491,14 +12491,14 @@ _MASS_LOSS_SUBSTITUTIONS = {
     "gas_film_length_assumption:": ("unstated transport length", "equivalent sphere diameter"),
     "gas_film_sh2_stagnant_lower_bound:": ("unknown Sherwood number", "stagnant sphere Sh=2"),
     "far_field_species_backpressure_zero_open_sweep:": ("volatile back-pressure", "0 Pa in open sweep"),
-    "far_field_species_backpressure_zero_open_purge:": ("volatile back-pressure", "0 Pa in open purge"),
+    "far_field_species_backpressure_zero_open_purge:": ("volatile back-pressure", "0 Pa in open sink"),
     "carrier_unsupported_default:": ("unsupported carrier", "N2"),
     "carrier_unprinted_default_air:": ("unprinted carrier", "air"),
     "carrier_air_as_n2_transport:": ("air transport", "N2 transport"),
     "ambient_air_redox_default:": ("unstated oxygen pressure", "0.21 times total pressure"),
     "oxygen_carrier_redox_default:": ("unstated oxygen pressure", "total pressure"),
     "co2_carrier_redox_default:": ("unstated oxygen pressure", "CO2 dissociation pressure"),
-    "co2_carrier_redox_unbuffered_open_sink:": ("unavailable CO2 buffer", "unbuffered open sink"),
+    "co2_carrier_redox_unbuffered_open_sink:": None,
     "carrier_from_located_row_atmosphere:": None,
     "alpha_phase_assumption:": None,
     "orientation_not_modelled:": None,
@@ -12508,8 +12508,21 @@ _MASS_LOSS_SUBSTITUTIONS = {
 }
 
 
-def _mass_loss_substitution(flag: str) -> tuple[str | None, str | None]:
+def _mass_loss_substitution(
+    flag: str, flags: Sequence[str] = (),
+) -> tuple[str | None, str | None]:
     detail = flag.removeprefix("mass_loss_")
+    # Legacy free evaporation retains the unsupported-carrier flag but
+    # omits the open-purge flag because it uses no carrier transport.
+    if detail.startswith("carrier_unsupported_default:") and not any(
+        item.startswith("mass_loss_far_field_species_backpressure_zero_open_purge:")
+        for item in flags
+    ):
+        return None, None
+    if detail.startswith("preheat_rectangle:") and any(
+        item.startswith("mass_loss_preheat_bound_unavailable:") for item in flags
+    ):
+        return None, None
     for prefix, pair in _MASS_LOSS_SUBSTITUTIONS.items():
         if detail.startswith(prefix):
             return pair or (None, None)
@@ -15435,28 +15448,29 @@ def _predict_mass_loss_with_residue(
         return f"{reason}; disclosure={json.dumps(disclosure, sort_keys=True)}"
 
     def flag_notice(flag: str) -> Notice:
-        source, destination = _mass_loss_substitution(flag)
+        source, destination = _mass_loss_substitution(flag, result.engine_flags)
+        kind = (
+            NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+            if flag.startswith("mass_loss_total_pressure_assumption:")
+            else NoticeKind.ENGINE_MODEL_CAVEAT
+            if flag.startswith("input_field:")
+            else NoticeKind.UNVERIFIED_APPARATUS
+            if flag.startswith((
+                "mass_loss_alpha_assumed_unity:",
+                "mass_loss_area_default:",
+            ))
+            else NoticeKind.OUT_OF_CERTIFIED_BAND
+            if (
+                "paper-demonstrated-window" in flag
+                or flag == "openimcc_extrapolated"
+                or flag.startswith(("alpha_extrapolated:", "mass_loss_JANAF_extrapolated:"))
+            )
+            else NoticeKind.FALLBACK if source else NoticeKind.ENGINE_MODEL_CAVEAT
+        )
         return Notice(
-            source=source,
-            destination=destination,
-            kind=(
-                NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
-                if flag.startswith("mass_loss_total_pressure_assumption:")
-                else NoticeKind.ENGINE_MODEL_CAVEAT
-                if flag.startswith("input_field:")
-                else NoticeKind.UNVERIFIED_APPARATUS
-                if flag.startswith((
-                    "mass_loss_alpha_assumed_unity:",
-                    "mass_loss_area_default:",
-                ))
-                else NoticeKind.OUT_OF_CERTIFIED_BAND
-                if (
-                    "paper-demonstrated-window" in flag
-                    or flag == "openimcc_extrapolated"
-                    or flag.startswith(("alpha_extrapolated:", "mass_loss_JANAF_extrapolated:"))
-                )
-                else NoticeKind.FALLBACK if source else NoticeKind.ENGINE_MODEL_CAVEAT
-            ),
+            kind=kind,
+            source=source if kind is NoticeKind.FALLBACK else None,
+            destination=destination if kind is NoticeKind.FALLBACK else None,
             affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
             reason=(
                 alpha_assumed_notice_reason(flag)
@@ -17347,14 +17361,22 @@ def _catalog_evaluated_prediction(
             ),
         )
     elif evaluation.status:
+        source, destination = {
+            "numerical_underflow_floor": (
+                "pressure below float range", "smallest positive float (Pa)",
+            ),
+            "numerical_overflow_ceiling": (
+                "pressure above float range", "catalog finite pressure ceiling (Pa)",
+            ),
+        }.get(evaluation.status, ("catalog_evaluator", str(evaluation.status)))
         notices = (
             Notice(
                 kind=NoticeKind.FALLBACK,
                 affected_quantities=(quantity,),
                 reason=str(evaluation.status),
                 origin=observation.observation_id or "catalog_evaluator",
-                source="catalog_evaluator",
-                destination=str(evaluation.status),
+                source=source,
+                destination=destination,
             ),
         )
     if quantity is Quantity.P_PARTIAL:
@@ -18306,9 +18328,15 @@ def _predict_with_engine(
                         )
                     )
             elif activity.evidence_tier == "UNCERTIFIED" or activity.warning:
+                unity_default = activity.authority_status in {
+                    "assumed_unity_fallback_non_authoritative",
+                    "declared_ideal_no_gamma_coefficient_non_authoritative",
+                }
                 notices.append(
                     Notice(
-                        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                        kind=NoticeKind.FALLBACK if unity_default else NoticeKind.ENGINE_MODEL_CAVEAT,
+                        source="unavailable activity coefficient" if unity_default else None,
+                        destination="ideal mixing (gamma=1)" if unity_default else None,
                         affected_quantities=(Quantity.ACTIVITY,),
                         reason=(
                             activity.warning
@@ -30141,6 +30169,12 @@ def render_score_report(
         identity_index=context._reality_panel_identity_index,
     )
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    panel_rows = tuple(_ResidualRowsPayloadView(residuals, context))
+    incomplete: Counter[str] = Counter()
+    for residual, payload in zip(residuals, panel_rows):
+        _count_incomplete_fallbacks(
+            payload, incomplete, resolver=resolver, catalog=catalog, identity=residual
+        )
     combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
     public_inputs, _held_out_inputs = partition_panel_rows(
         combined, resolver=resolver, catalog=catalog
@@ -30174,7 +30208,6 @@ def render_score_report(
         public_selected = set()
     public_view = _ResidualRowsPayloadView(report_residuals, report_context)
     public_view.selected = public_selected
-    panel_rows = tuple(_ResidualRowsPayloadView(residuals, context))
     panel_path = _reality_panel_sidecar_path(
         (root or context.root) / "data" / "battery"
     )
@@ -30191,6 +30224,7 @@ def render_score_report(
         studio_hostname=studio_hostname,
         store_stamp=derive_store_stamp(root or REPO_ROOT),
         _rows_are_public=True,
+        _incomplete=incomplete,
         _reality_panel=reality_panel,
         resolver=resolver,
         catalog=catalog,
@@ -30217,6 +30251,7 @@ def _render_score_report_from_payloads_legacy(
     _aggregate: _ScorePayloadAccumulator | None = None,
     shard_failures: Sequence[Mapping[str, object]] = (),
     _rows_are_public: bool = False,
+    _incomplete: Counter[str] | None = None,
     _reality_panel: Mapping[str, object] | None = None,
     resolver=None,
     catalog: Mapping[str, Observation] | None = None,
@@ -30237,6 +30272,12 @@ def _render_score_report_from_payloads_legacy(
         catalog=catalog,
         identity_index=context._reality_panel_identity_index,
     )
+    if _aggregate is not None:
+        _incomplete = _aggregate.incomplete_fallbacks
+    if _incomplete is None:
+        _incomplete = Counter()
+        for row in input_rows:
+            _count_incomplete_fallbacks(row, _incomplete, resolver=resolver, catalog=catalog)
     if _rows_are_public:
         reality_panel = _reality_panel
         if reality_panel is None and _aggregate is not None:
@@ -30343,7 +30384,7 @@ def _render_score_report_from_payloads_legacy(
             + "\n"
         )
     report = format_assumed_band_report(report, aggregate.assumed_bands.payload())
-    return _fallback_report(report, aggregate.incomplete_fallbacks)
+    return _fallback_report(report, _incomplete)
 
 
 def refusal_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
@@ -30832,7 +30873,7 @@ class _ResidualJsonlStream:
         )
         self.panel_rows: list[Mapping[str, object]] = []
         self.panel_withheld_counts: dict[str, int] = {}
-        self.withheld_incomplete_fallbacks: Counter[str] = Counter()
+        self.incomplete_fallbacks: Counter[str] = Counter()
         self.partial_path = path.with_name(path.name + ".partial")
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
@@ -30959,6 +31000,9 @@ class _ResidualJsonlStream:
         if self.sort_on_finalize:
             resolver = self.panel_identity_resolver
             assert resolver is not None
+            _count_incomplete_fallbacks(
+                payload, self.incomplete_fallbacks, resolver=resolver, catalog=self.catalog
+            )
             _public_rows, held_out_rows = self._partition_panel_rows(
                 (payload,), resolver=resolver, catalog=self.catalog
             )
@@ -30969,7 +31013,6 @@ class _ResidualJsonlStream:
                     self.panel_withheld_counts, resolver.source_class(payload)
                 )
                 self.panel_rows.append(payload)
-                _count_row_notices(payload, {}, self.withheld_incomplete_fallbacks)
                 return
             resolution = resolver.resolve(payload)
             if any(
@@ -31135,7 +31178,7 @@ class _ResidualJsonlStream:
             typed_headline_band_values=self.headline_band_values,
             typed_tier_band_values=self.tier_band_values,
         )
-        report_aggregate.incomplete_fallbacks.update(self.withheld_incomplete_fallbacks)
+        report_aggregate.incomplete_fallbacks = self.incomplete_fallbacks
         report_aggregate.tier_accumulator.selected = self.selected_reference_ids
         temporary_path: Path | None = None
         try:
@@ -31601,7 +31644,8 @@ class _ScorePayloadAccumulator:
         self.admission_alone_unique = 0
         self._last_admission_reference: str | None = None
         self.notice_counts: dict[str, int] = defaultdict(int)
-        self.incomplete_fallbacks: Counter[str] = Counter()
+        # Only the stream has already seen the pre-compaction population.
+        self.incomplete_fallbacks: Counter[str] | None = None
         self.diagnostic_count = 0
         self.tier_accumulator = _TierMarkdownAccumulator(self.typed_tier_band_values)
 
@@ -31997,7 +32041,7 @@ class _ScorePayloadAccumulator:
                 if reference != self._last_admission_reference:
                     self.admission_alone_unique += 1
                     self._last_admission_reference = reference
-        _count_row_notices(row, self.notice_counts, self.incomplete_fallbacks)
+        _count_row_notices(row, self.notice_counts)
         if (
             "reference_measured_evidence" in exclusions_tuple
             or is_internal_consistency(metadata.origin)
@@ -32280,41 +32324,45 @@ def _incomplete_fallback(notice: Mapping[str, object]) -> bool:
     )
 
 
-def _count_row_notices(
-    row: Mapping[str, object], counts: dict[str, int], incomplete: Counter[str]
+def _count_incomplete_fallbacks(
+    row: Mapping[str, object], incomplete: Counter[str], *, resolver, catalog,
+    identity: Residual | None = None,
 ) -> None:
-    # Candidate notices are unioned into residuals. Count each disclosure once
-    # per row, including any candidate-only defects on refused paths.
+    # Residuals normally include candidate disclosures. Refusals can omit them.
     notices = row.get("notices") or ()
-    for notice in notices:
+    candidate = row.get("candidate_observation")
+    candidate_notices = candidate.get("notices") if isinstance(candidate, Mapping) else ()
+    withheld = None
+    for candidate_only, group in ((False, notices), (True, candidate_notices or ())):
+        for notice in group:
+            if not isinstance(notice, Mapping) or not _incomplete_fallback(notice):
+                continue
+            if candidate_only and notice in notices:
+                continue
+            if withheld is None:
+                # Only resolve identity for a defect. Use the same privacy
+                # boundary as the report, including unresolved identifiers.
+                from simulator.battery.reality_panel import partition_panel_rows
+
+                _, withheld = partition_panel_rows(
+                    (identity if identity is not None else row,), resolver=resolver, catalog=catalog
+                )
+            reason = "withheld" if withheld else str(notice.get("reason") or "unknown")
+            incomplete[reason] += 1
+
+
+def _count_row_notices(row: Mapping[str, object], counts: dict[str, int]) -> None:
+    for notice in row.get("notices") or ():
         if isinstance(notice, Mapping) and notice.get("kind"):
             kind = str(notice["kind"])
             counts[kind] = counts.get(kind, 0) + 1
-            if _incomplete_fallback(notice):
-                incomplete[str(notice.get("reason") or "unknown")] += 1
-    candidate = row.get("candidate_observation")
-    if isinstance(candidate, Mapping):
-        for notice in candidate.get("notices") or ():
-            if (
-                isinstance(notice, Mapping)
-                and _incomplete_fallback(notice)
-                and notice not in notices
-            ):
-                incomplete[str(notice.get("reason") or "unknown")] += 1
-
-
-def _notice_backlog(
-    rows: Iterable[Mapping[str, object]],
-) -> tuple[dict[str, int], Counter[str]]:
-    counts: dict[str, int] = {}
-    incomplete: Counter[str] = Counter()
-    for row in rows:
-        _count_row_notices(row, counts, incomplete)
-    return dict(sorted(counts.items())), incomplete
 
 
 def notice_backlog_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
-    return _notice_backlog(rows)[0]
+    counts: dict[str, int] = {}
+    for row in rows:
+        _count_row_notices(row, counts)
+    return dict(sorted(counts.items()))
 
 
 def _fallback_report(report: str, incomplete: Counter[str]) -> str:
@@ -32379,6 +32427,9 @@ def render_score_report_from_payloads(
         catalog=catalog,
     )
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    incomplete: Counter[str] = Counter()
+    for row in source_rows:
+        _count_incomplete_fallbacks(row, incomplete, resolver=resolver, catalog=catalog)
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
     public_inputs, held_out_inputs = partition_panel_rows(
         combined, resolver=resolver, catalog=catalog
@@ -32403,6 +32454,7 @@ def render_score_report_from_payloads(
     )
     return _render_score_report_from_public_payloads(
         public_rows if held_out_inputs else input_rows,
+        incomplete=incomplete,
         engines=engines,
         hostname=hostname,
         pin_failures=public_pins,
@@ -32422,6 +32474,7 @@ def render_score_report_from_payloads(
 def _render_score_report_from_public_payloads(
     rows: Iterable[Mapping[str, object]],
     *,
+    incomplete: Counter[str],
     engines: Sequence[Engine],
     hostname: str,
     pin_failures: Sequence[Mapping[str, object]] = (),
@@ -32515,7 +32568,7 @@ def _render_score_report_from_public_payloads(
         condition_lines = None
     refusal_counts = refusal_census_payloads(measured_rows)
     admit = admission_census_payloads(rows)
-    notice_counts, incomplete = _notice_backlog(rows)
+    notice_counts = notice_backlog_payloads(rows)
     diagnostic_count = sum(
         1
         for r in rows

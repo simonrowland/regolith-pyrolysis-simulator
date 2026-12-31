@@ -119,6 +119,8 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only(
         ),
     )
 
+    for row in rows:
+        row.setdefault("notices", []).append({"kind": "fallback", "reason": "private detail"})
     battery = tmp_path / "data" / "battery"
     battery.mkdir(parents=True)
     (battery / "residuals.jsonl").write_text(
@@ -159,6 +161,10 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only(
         engines=(Engine.INTERNAL_ANALYTICAL,),
         store_stamp={},
     )
+    for rendered in (report, legacy):
+        assert "Fallback notices missing from/to: 3" in rendered
+        assert "- withheld: 3" in rendered
+        assert "private detail" not in rendered
     assert "## Reality panel: reality-panel-v1" in legacy
     assert "suppressed: n<3" in legacy
     assert "`identity_unknown:fO2_Pa`: 1" in legacy

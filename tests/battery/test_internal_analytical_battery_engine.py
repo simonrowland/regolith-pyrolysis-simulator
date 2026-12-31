@@ -462,7 +462,7 @@ def test_internal_analytical_scores_cho_suito_1994_sio2_row() -> None:
     assert observation.identity.reference_state.value.endmember.polymorph.is_unknown
 
 
-def test_internal_analytical_scores_feo_with_ideal_model_caveat() -> None:
+def test_internal_analytical_scores_feo_with_ideal_model_fallback() -> None:
     from simulator.battery.generators.bench import activity_request_for_engine
 
     temperature = Decimal("1873")
@@ -507,7 +507,10 @@ def test_internal_analytical_scores_feo_with_ideal_model_caveat() -> None:
     notice = next(
         notice for notice in prediction.notices if notice.reason == expected.warning
     )
-    assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    assert notice.kind is NoticeKind.FALLBACK
+    assert notice.source == "unavailable activity coefficient"
+    assert notice.destination == "ideal mixing (gamma=1)"
+    assert battery_score.blocking_qualifications(Quantity.ACTIVITY, (notice,)) == (notice,)
     assert notice.authority is Authority.BRIDGE
 
 
