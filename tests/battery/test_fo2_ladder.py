@@ -2077,3 +2077,35 @@ def test_carrier_gas_row_borrows_one_intrinsic_fo2(monkeypatch) -> None:
     assert magemin.refusal_reason is RefusalReason.UNSUPPORTED
     assert magemin.refusal_detail["reason"] == "engine_missing_observable"
     assert magemin.refusal_detail["observable"] == "vapour species"
+
+
+@pytest.mark.parametrize("label, total, air", [
+    ("air", True, True),
+    ("argon", True, False),
+    ("vacuum", False, False),
+    ("sealed ampoule", False, False),
+    ("air at 1 bar", False, False),
+])
+def test_valence_pressure_defaults_respect_printed_conditions(label, total, air):
+    from simulator.battery.fo2_ladder import valence_pressure_defaults
+
+    experiment, _, row = _feo_case()
+    identity = replace(row.identity, total_pressure_Pa=None, fO2_Pa=None)
+    row = replace(row, identity=identity, point_conditions={"atmosphere": F.located(label)})
+    default, oxygen = valence_pressure_defaults(identity, row, None, None)
+    assert default is total
+    assert (oxygen is not None) is air
+    printed = replace(identity, total_pressure_Pa=State.of(Decimal("200000")))
+    assert valence_pressure_defaults(printed, row, None, None) == (False, None)
+    printed = replace(identity, fO2_Pa=State.of(Decimal("100")))
+    assert valence_pressure_defaults(printed, row, None, None) == (total, None)
+    # The experiment fixture supplies a printed interval.
+    assert valence_pressure_defaults(identity, row, experiment, None) == (False, None)
+
+
+def test_valence_printed_oxygen_alone_only_defaults_total():
+    from simulator.battery.fo2_ladder import valence_pressure_defaults
+
+    _, _, row = _feo_case(oxygen=Decimal("-12"))
+    identity = replace(row.identity, total_pressure_Pa=None, fO2_Pa=None)
+    assert valence_pressure_defaults(identity, row, None, None) == (True, None)

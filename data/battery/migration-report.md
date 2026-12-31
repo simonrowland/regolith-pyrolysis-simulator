@@ -1,15 +1,15 @@
 # Battery v2.1 migration report
 
-rows in: 96099
-records out (observations): 196162
-works: 874
-experiments: 8212
-queue size: 123636
-queue backlog: 99362
+rows in: 96111
+records out (observations): 196174
+works: 875
+experiments: 8215
+queue size: 123648
+queue backlog: 99374
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
-index sources: 873
+index sources: 874
 hard issues: 656
 
 ## Unavailable input work census
@@ -202,10 +202,10 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 867 (mismatch) |
-| doi_works | 56 | 465 (mismatch) |
+| citations | 147 | 868 (mismatch) |
+| doi_works | 56 | 466 (mismatch) |
 | no_doi_works | 91 | 409 (mismatch) |
-| admission_statuses | 374 | 32977 (mismatch) |
+| admission_statuses | 374 | 32989 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2431 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
@@ -19235,6 +19235,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/gribchenkova-2017-al2o3-mgo.yaml` | 3 | 3 | 3 | 0 |
 | `data/literature/extracts/gronvold-sveen-1974-magnetite-high-temperature-cp.yaml` | 15 | 282 | 126 | 0 |
 | `data/literature/extracts/guo-2021-mgo-activity-cmas-slag.yaml` | 1 | 8 | 1 | 0 |
+| `data/literature/extracts/guo-2022-cmas-mgo-activity-tin.yaml` | 12 | 12 | 12 | 0 |
 | `data/literature/extracts/habermann-daane-1964.yaml` | 2 | 2 | 8 | 0 |
 | `data/literature/extracts/hamuyuni-2016-copper-oxide-solubility-thesis-summary.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/hanson-jones-1998-am-cr-partitioning-olivine-liquid.yaml` | 98 | 400 | 18 | 0 |
@@ -20004,11 +20005,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311870
+advisory issues: 311700
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311870 |
+| `identity_incomplete` | 311700 |
 
 ## Notices
 
