@@ -111,6 +111,9 @@ def _limit_route_oxygen(species, route, condensed_kg, ledger, registry, hour, no
     from simulator.condensation import (
         _allocate_total_by_weights, _book_wall_leg, _empty_wall_reaction_booking,
     )
+    from simulator.condensation_routing import (
+        COLLECTOR_STAGE_KEY_BY_NUMBER, STAGE_KEY_BY_IDENTITY, STAGE_KEY_BY_NUMBER,
+    )
 
     booking = route.wall_reaction_booking_by_species.get(species, {})
     reaction = route.stage3_reactive_alkali_by_species.get(species, {})
@@ -161,6 +164,7 @@ def _limit_route_oxygen(species, route, condensed_kg, ledger, registry, hour, no
     alkali = dict(reaction)
     wall = {}
     withheld = []
+    withheld_by_stage = {}
     for leg, debit in zip(legs, debits):
         if leg["oxygen_debit_mol"] > 0.0:
             take = leg["vapour_mol"] * f
@@ -169,7 +173,11 @@ def _limit_route_oxygen(species, route, condensed_kg, ledger, registry, hour, no
                    *(n * mw(p) for p, n in products.items())) <= EMPTY_KG_TOLERANCE:
                 take = debit = 0.0
                 products = {}
-            withheld.append((leg["vapour_mol"] - take) * vapor_mw)
+            held_kg = (leg["vapour_mol"] - take) * vapor_mw
+            withheld.append(held_kg)
+            if leg["surface"] != "wall":
+                key = STAGE_KEY_BY_NUMBER[3] if leg["surface"] == "silica" else leg["stage_key"]
+                withheld_by_stage[key] = withheld_by_stage.get(key, 0.0) + held_kg
             if leg["surface"] == "silica":
                 alkali.update(uptake_mol=take, oxygen_debit_mol=debit,
                               oxide_product_mol=products.get(reaction["oxide_species"], 0.0),
@@ -187,6 +195,19 @@ def _limit_route_oxygen(species, route, condensed_kg, ledger, registry, hour, no
     if math.fsum([held] + [n["withheld_vapour_kg"] for n in notices
                            if n["hour"] == hour]) > 1e-6:
         raise ProposalRejected(f"condense_{species}: O2 shortage exceeds 1e-6 kg vapour in hour {hour}")
+    # A leg loses (x - f*x) mol times M [kg/mol], or its whole mass
+    # below the floor. Subtract those kg from the same capture in both
+    # views. As f -> 1 the correction vanishes for materializable legs.
+    for key, kg in withheld_by_stage.items():
+        for captures in (route.condensed_by_stage_species, route.impurity_by_stage_species):
+            bucket = captures.get(key, {})
+            if species in bucket:
+                bucket[species] = max(0.0, bucket[species] - kg)
+    for identity, bucket in route.capture_kg_by_stage_identity.items():
+        key = STAGE_KEY_BY_IDENTITY.get(identity, COLLECTOR_STAGE_KEY_BY_NUMBER.get(identity[0]))
+        if key in withheld_by_stage and species in bucket:
+            bucket[species] = max(0.0, bucket[species] - withheld_by_stage[key])
+
     committed = max(0.0, condensed_kg - held)
     if booking:
         # Silica uptake is separate from the booked legs. The provider

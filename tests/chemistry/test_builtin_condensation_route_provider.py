@@ -3650,3 +3650,62 @@ def test_silica_oxygen_limit_preserves_unbooked_na_wall_deposit(
         return sim.atom_ledger.mol_by_account(wall)["Na"]
 
     assert deposit(0.5) == deposit(1.0) == half
+
+
+@pytest.mark.parametrize("species", ["Na", "Na2"])
+def test_oxygen_limit_reduces_only_the_consuming_stage_and_visit(
+    species, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from simulator.condensation import _book_wall_leg
+    from simulator.condensation_routing import STAGE_KEY_BY_IDENTITY
+
+    sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+    mol = 2.0 ** -17
+    kg = mol * resolve_species_formula(species, sim.species_formula_registry).molar_mass_kg_per_mol()
+    silica = species == "Na"
+    limited = (3, 0) if silica else (4, 1)
+    downstream = (4, 0)
+    key = STAGE_KEY_BY_IDENTITY[limited]
+    downstream_key = STAGE_KEY_BY_IDENTITY[downstream]
+    route = CondensationRouteResult() if silica else _na2_oxidation(mol)
+    route.condensed_by_stage_species.update({key: {species: kg}, downstream_key: {species: kg}})
+    route.capture_kg_by_stage_identity.update({limited: {species: kg}, downstream: {species: kg}})
+    route.impurity_by_stage_species[key] = {species: kg}
+    wall_kg = 2 * kg if silica else 0.0
+    if silica:
+        route.wall_deposit_fraction_by_species[species] = 0.5
+        route.wall_deposit_account_fractions_by_species[species] = {"process.wall_deposit": 1.0}
+        route.stage3_reactive_alkali_by_species[species] = {
+            "uptake_mol": mol, "oxide_species": "Na2O",
+            "oxide_product_mol": mol / 2, "oxygen_debit_mol": mol / 4,
+        }
+    else:
+        booking = route.wall_reaction_booking_by_species[species]
+        booking["reaction_legs"][0]["stage_key"] = key
+        _book_wall_leg(booking, {
+            "surface": "baffle", "stage_key": downstream_key, "vapour_mol": mol,
+            "products_mol": {"Na": 2 * mol}, "oxygen_debit_mol": 0.0,
+            "oxygen_credit_mol": 0.0,
+        })
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas", {species: (4 if silica else 2) * mol, "O2": 0.0 if silica else mol / 4},
+        source="test seed", material_origin="feedstock",
+    )
+    credited = sim._dispatch_condensation_route(species, 2 * kg + wall_kg, {}, route)
+    kept = 0.0 if silica else kg / 2
+    assert route.condensed_by_stage_species[key][species] == kept
+    assert route.capture_kg_by_stage_identity[limited][species] == kept
+    assert route.impurity_by_stage_species[key][species] == kept
+    assert route.condensed_by_stage_species[downstream_key][species] == kg
+    assert route.capture_kg_by_stage_identity[downstream][species] == kg
+    assert route.condensed_for_species(species) == pytest.approx(credited, abs=1e-21)
+    wall = sim.atom_ledger.kg_by_account("process.wall_deposit").get(species, 0.0)
+    assert wall == pytest.approx(wall_kg, abs=1e-21)
+    assert route.condensed_for_species(species) + wall + route.remaining_by_species[species] == pytest.approx(
+        2 * kg + wall_kg, abs=1e-21,
+    )
+    if silica:
+        sim._project_routed_condensate(route, species, credited, {})
+        assert sim._last_condensed_by_stage_species_delta.get((3, species), 0.0) == 0.0
+        assert sim._last_condensed_by_stage_species_delta[(4, species)] == pytest.approx(kg, abs=1e-21)
+        assert sim.atom_ledger.kg_by_account("process.condensation_train")[species] == pytest.approx(kg, abs=1e-21)
