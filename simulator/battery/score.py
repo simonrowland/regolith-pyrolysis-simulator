@@ -30769,6 +30769,15 @@ def render_score_report(
     )
 
 
+def _circularity_warning(fit_count: int) -> str:
+    if not fit_count:
+        return CIRCULARITY_WARNING
+    return (
+        f"{CIRCULARITY_WARNING} Calibration overlap accounts for {fit_count} "
+        "fit-fidelity residuals in the diagnostic total. Accuracy excludes them."
+    )
+
+
 def _render_score_report_from_payloads_legacy(
     rows: Iterable[Mapping[str, object]],
     *,
@@ -30858,7 +30867,7 @@ def _render_score_report_from_payloads_legacy(
         report_engine_names = {engine.value for engine in SCORE_ENGINE_SET}
     report_engines = tuple(Engine(name) for name in sorted(report_engine_names))
     eligibility_census = eligibility_failure_census(
-        rows,
+        filter(counts_for_accuracy, rows),
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
         observations=context.observations,
         engine_for_row=_engine_from_payload,
@@ -30899,7 +30908,7 @@ def _render_score_report_from_payloads_legacy(
         pin_failures=pin_failures,
         status_diff=status_diff,
         unmapped_legacy_keys=unmapped_legacy_keys,
-        circularity_warning=CIRCULARITY_WARNING,
+        circularity_warning=_circularity_warning(aggregate.fit_count),
     )
     if shard_failures:
         report = (
@@ -32172,6 +32181,7 @@ class _ScorePayloadAccumulator:
         self._last_admission_reference: str | None = None
         self.notice_counts: dict[str, int] = defaultdict(int)
         self.diagnostic_count = 0
+        self.fit_count = 0
         self.tier_accumulator = _TierMarkdownAccumulator(self.typed_tier_band_values)
 
         for tier in self.headline_groups:
@@ -32440,6 +32450,7 @@ class _ScorePayloadAccumulator:
         if not counts_as_constraint(row):
             return metadata
         if not counts_for_accuracy(row):
+            self.fit_count += 1
             self.diagnostic_count += 1
             return metadata
         assumed_quantity = (
@@ -32974,6 +32985,17 @@ def _render_score_report_from_public_payloads(
 ) -> str:
     if iter(rows) is rows:
         rows = tuple(rows)
+    diagnostic_count = fit_count = 0
+    for row in filter(counts_as_constraint, rows):
+        if not counts_for_accuracy(row):
+            fit_count += 1
+            diagnostic_count += 1
+        elif "reference_measured_evidence" in (row.get("exclusions") or ()) or (
+            isinstance(row.get("refusal"), Mapping)
+            and ((row.get("refusal") or {}).get("detail") or {}).get("reason")
+            == "diagnostic_population"
+        ):
+            diagnostic_count += 1
     rows = _FilteredPayloadRows(rows, counts_for_accuracy)
     eligibility_census = eligibility_failure_census(
         rows,
@@ -33055,16 +33077,6 @@ def _render_score_report_from_public_payloads(
     refusal_counts = refusal_census_payloads(measured_rows)
     admit = admission_census_payloads(rows)
     notice_counts = notice_backlog_payloads(rows)
-    diagnostic_count = sum(
-        1
-        for r in rows
-        if "reference_measured_evidence" in (r.get("exclusions") or ())
-        or (
-            isinstance(r.get("refusal"), Mapping)
-            and ((r.get("refusal") or {}).get("detail") or {}).get("reason")
-            == "diagnostic_population"
-        )
-    )
     report = render_payload_score_report_markdown(
         hostname=hostname,
         studio_hostname=studio_hostname,
@@ -33087,7 +33099,7 @@ def _render_score_report_from_public_payloads(
         pin_failures=pin_failures,
         status_diff=status_diff,
         unmapped_legacy_keys=unmapped_legacy_keys,
-        circularity_warning=CIRCULARITY_WARNING,
+        circularity_warning=_circularity_warning(fit_count),
     )
     report = format_assumed_band_report(
         report, _assumed_band_summary(rows, observations)

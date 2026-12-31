@@ -117,7 +117,10 @@ def activity_pairs(context):
     return pairs
 
 
-def test_accuracy_outputs_exclude_dependent_and_calibration_rows(context, activity_pairs, tmp_path):
+def test_accuracy_outputs_exclude_dependent_and_calibration_rows(
+    context, activity_pairs, tmp_path, monkeypatch, capsys,
+):
+    from scripts import battery_score as cli
     from scripts import battery_hero_plot as hero, battery_residuals_report as reports
     from scripts.source_battery_report import _score_rows
     from simulator.battery.compilation_tier import compilation_tier_census
@@ -127,6 +130,24 @@ def test_accuracy_outputs_exclude_dependent_and_calibration_rows(context, activi
     engines = (Engine.OPENIMCC,)
     pairs = activity_pairs
     base = tmp_path / "control.jsonl"
+    stamp = score.derive_store_stamp(score.REPO_ROOT)
+
+    (tmp_path / "data" / "battery").mkdir(parents=True)
+    monkeypatch.setattr(cli, "_write_compilation_comparisons_jsonl", lambda context, path, **kw: path.touch())
+    monkeypatch.setattr(cli, "subprocess", SimpleNamespace(run=lambda *a, **kw: SimpleNamespace(stdout="test")))
+
+    def fallback_count(path, subset):
+        def emit(context, output, **kwargs):
+            output.with_name(output.name + ".partial").write_bytes(path.read_bytes())
+            return len(subset.observations), score._ResidualReportMetadata({}, {}, {})
+
+        monkeypatch.setattr(cli, "_score_store_to_jsonl", emit)
+        assert cli._run_measured_headline(tmp_path, engines, subset) == 0
+        return int(capsys.readouterr().out.split(" independent=")[1].split()[0])
+
+    def markdown_census(report):
+        table = report.split("| rail | engine | numeric events |")[1].split("###")[0]
+        return [line.split("|")[1:6] for line in table.splitlines() if "| openimcc |" in line]
 
     def totals(selected, path):
         residuals = [r for r, _ in selected]
@@ -138,6 +159,43 @@ def test_accuracy_outputs_exclude_dependent_and_calibration_rows(context, activi
         observations = {r.reference: context.observations[r.reference] for r in residuals}
         subset = replace(context, observations=observations)
         aggregate = score._ScorePayloadAccumulator.from_rows(rows, context=subset, engines=engines)
+        live = score._render_score_report_from_payloads_legacy(
+            rows, context=subset, engines=engines, store_stamp=stamp, _rows_are_public=True,
+        )
+        replay = score._render_score_report_from_public_payloads(
+            rows, hostname=subset.hostname, engines=engines, observations=observations,
+            origins=subset.origins,
+        )
+        for report in (live, replay):
+            assert f"Diagnostic residuals in this file: {aggregate.diagnostic_count}." in report
+            if path.stem == "fit":
+                assert "1 fit-fidelity residual" in report
+
+        # Distinct widths and no flags isolate band membership from strata.
+        banded = [
+            replace(r, notices=(), numeric=replace(
+                r.numeric, decision_band=score.DecisionBand(Decimal(i), "dimensionless", "fixture"),
+            ))
+            for i, r in enumerate(residuals, 1)
+        ]
+        typed = score._ResidualRowsPayloadView(banded, subset)
+        stream = score._ResidualJsonlStream(
+            path.with_suffix(".bands"), root=tmp_path, store_stamp=stamp,
+            observations=observations, identity_index=context._reality_panel_identity_index,
+        )
+        try:
+            for r, (_, candidate) in zip(banded, selected):
+                stream.append(r, candidate)
+            stream.finalize(context=subset, engines=engines)
+        finally:
+            stream.close()
+        # Supply a matching second engine for every potential pair.
+        partner = Engine.INTERNAL_ANALYTICAL.value
+        paired = score._paired_engine_rail_comparisons(
+            [*rows, *(dict(row, candidate_request={"engine": partner}) for row in rows)],
+            primary_engines=[Engine.OPENIMCC.value], comparison_engines=[partner],
+            rails=[score.Rail.MELT_ACTIVITY.value, score.Rail.REDOX.value],
+        )
         with sqlite3.connect(":memory:") as db:
             hero._collection_row_database(path, db, bin_width_K=100)
             collection = db.execute("SELECT * FROM collection_rows").fetchall()
@@ -155,6 +213,12 @@ def test_accuracy_outputs_exclude_dependent_and_calibration_rows(context, activi
             "notices": score.notice_backlog(residuals),
             "stream_summary": aggregate.summary_payload(None),
         }, {
+            "live": markdown_census(live),
+            "replay": markdown_census(replay),
+            "independent": fallback_count(path, subset),
+            "paired": paired,
+            "typed_bands": typed.metadata.headline_band_values,
+            "streamed_bands": dict(stream.headline_band_values),
             "headline": score.headline_records(residuals, context=subset, engines=engines),
             "payload": score.headline_payload_records(rows, engines=engines, observations=observations),
             "flagged": score.flagged_stratum_rows(residuals, engines=engines),
@@ -175,6 +239,12 @@ def test_accuracy_outputs_exclude_dependent_and_calibration_rows(context, activi
     diagnostics, expected = totals(pairs[:1], base)
     assert expected["stream"][0] == expected["band"].rows == len(expected["collection"]) == 1
     assert expected["flagged"] and expected["hero"] and expected["plot"]
+    assert expected["live"] == expected["replay"]
+    assert any([n.strip() for n in cells[2:]] == ["1", "1", "1"] for cells in expected["live"])
+    assert expected["independent"] == 1
+    assert [c["n_shared"] for r in expected["paired"] for c in r["comparisons"]] == [1]
+    assert expected["typed_bands"] == expected["streamed_bands"]
+    assert list(expected["typed_bands"].values()) == [{"1"}]
     berry, = _rows(context, "berry_2004_table3_ad_en_r01::")
     anchor = score.compile_residual(berry, engines[0], context=context)
     assert anchor[0].numeric and anchor[0].source_relation is score.SourceRelation.TRAINING
