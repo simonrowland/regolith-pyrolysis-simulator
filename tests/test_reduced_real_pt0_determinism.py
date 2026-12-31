@@ -18,7 +18,7 @@ import pytest
 import yaml
 
 from engines.alphamelts import AlphaMELTSProvider
-from scripts.seed_reduced_real_cache import seed_cache
+from scripts.seed_reduced_real_cache import merge_cache_source, seed_cache
 import simulator.reduced_real_determinism as rrd
 from tests.pt1_index_oracle import independent_ladder_distance
 from simulator.chemistry.kernel import ChemistryIntent
@@ -18964,3 +18964,36 @@ def test_pt1_local_recapture_write_gates_and_rebuilds_missing_indexes(
         physics_bucket_hash=rrd._sha256(bucket_bytes),
         query_key=key,
     ) is not None
+
+
+def test_strict_capture_stores_and_merges_a_live_gate_curve(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The real capture path, with a stub engine and no hand-built row."""
+    shard_db = tmp_path / "shard.sqlite"
+    merged_db = tmp_path / "merged.sqlite"
+    capture = PT0DeterminismStore(
+        "capture", db_path=shard_db, strict_vapor_gate=True
+    )
+    sim = _build_pt0_sim(capture, real_provider=True)
+    stub_engine = _install_magemin_subprocess_gate(sim, monkeypatch)
+    sim.start_campaign(CampaignPhase.C2A_STAGED)
+
+    sim.step()
+
+    assert stub_engine["evaluated_compositions"]
+    with sqlite3.connect(shard_db) as conn:
+        rows = conn.execute(
+            f"SELECT key_bytes, payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE artifact = 'freeze_gate_curve'"
+        ).fetchall()
+    assert rows
+    for key_bytes, payload_bytes in rows:
+        key = json.loads(bytes(key_bytes).decode("utf-8"))
+        assert key["vapor_pressure_provider_selection"] == "builtin-vapor-pressure"
+        assert set(json.loads(bytes(payload_bytes).decode("utf-8"))) == {"curve"}
+
+    merged = merge_cache_source(shard_db, merged_db)
+    assert merged["inserted_rows"] == merged["rows"]
+    assert _persistent_artifact_count(merged_db, "freeze_gate_curve") == len(rows)
