@@ -17529,8 +17529,17 @@ def _openimcc_chromium_activity(
                 estimate.code.endswith("_associate_activity")
                 and estimate.activity is not None
             ):
+                # OpenIMCC records extrapolated redox rows in the reference
+                # even when it reports no violated axes.
+                outside_domain = (
+                    estimate.violated_axes
+                    or "required redox rows extrapolated:" in (estimate.reference or "")
+                )
                 return estimate.activity, Notice(
-                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    kind=(
+                        NoticeKind.OUT_OF_GAMMA_DOMAIN if outside_domain
+                        else NoticeKind.ENGINE_MODEL_CAVEAT
+                    ),
                     affected_quantities=(Quantity.ACTIVITY,),
                     reason=f"OpenIMCC Cr(II)/Cr(III) split at fO2={fo2_bar} bar, {reason}",
                     origin=origin,
@@ -17538,7 +17547,10 @@ def _openimcc_chromium_activity(
     return bulk_activity, Notice(
         kind=NoticeKind.FALLBACK,
         affected_quantities=(Quantity.ACTIVITY,),
-        reason=f"OpenIMCC bulk Cr2O3 without Cr(II)/Cr(III) split, {reason}",
+        reason=(
+            "stated_default_activity_model: "
+            f"OpenIMCC bulk Cr2O3 without Cr(II)/Cr(III) split, {reason}"
+        ),
         origin=origin,
     )
 
@@ -19847,6 +19859,15 @@ def _predict_with_engine(
             magnitude,
         )
         if chromium_notice is not None:
+            # The bulk cell owns the dilute limits. Apply its warning only
+            # to iron-free chromium, never to other activities in this melt.
+            notices = tuple(
+                replace(n, kind=NoticeKind.OUT_OF_GAMMA_DOMAIN)
+                if n.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+                and n.reason.startswith("trace-bias class envelope extrapolated beyond its calibrated x")
+                else n
+                for n in notices
+            )
             notices = union_notices(notices, (chromium_notice,))
     if activity_repair_warnings:
         notices = union_notices(
