@@ -196,12 +196,16 @@ def _limit_route_oxygen(species, route, condensed_kg, ledger, registry, hour, no
             products[species] = products.get(species, 0.0) + alkali["uptake_mol"]
         route.wall_reaction_booking_by_species[species] = scaled
         wall_kg = sum(wall.values())
-        route.wall_deposit_fraction_by_species[species] = (
-            min(1.0, wall_kg / committed) if committed else 0.0
-        )
         route.wall_deposit_account_fractions_by_species[species] = _allocate_total_by_weights(
             1.0, wall,
         )
+    else:
+        # Only the silica uptake was limited. Preserve the oxygen-free
+        # wall mass and its account shares against the smaller total.
+        wall_kg = condensed_kg * route.wall_deposit_fraction_by_species.get(species, 0.0)
+    route.wall_deposit_fraction_by_species[species] = (
+        min(1.0, wall_kg / committed) if committed else 0.0
+    )
     if reactive:
         route.stage3_reactive_alkali_by_species[species] = alkali
     route.remaining_by_species[species] = route.remaining_by_species.get(species, 0.0) + held

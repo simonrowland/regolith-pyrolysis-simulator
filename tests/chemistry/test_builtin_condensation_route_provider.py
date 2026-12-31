@@ -3620,3 +3620,33 @@ def test_limited_route_keeps_oxygen_free_leg_and_withholds_subfloor_wall(
     assert train["Na2O"] == mol / 2
     assert route.remaining_by_species["Na2"] == pytest.approx((mol / 2 + tiny) * mw, abs=1e-22)
     assert route.wall_reaction_booking_by_species["Na2"]["wall_products_mol_by_account"] == {}
+
+
+def test_silica_oxygen_limit_preserves_unbooked_na_wall_deposit(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    wall = "process.wall_deposit"
+    half = 2.0 ** -16
+
+    def deposit(f):
+        sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+        mw = resolve_species_formula("Na", sim.species_formula_registry).molar_mass_kg_per_mol()
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas", {"Na": 2 * half, "O2": f * half / 4},
+            source="test seed", material_origin="feedstock",
+        )
+        route = CondensationRouteResult(
+            wall_deposit_fraction_by_species={"Na": 0.5},
+            wall_deposit_account_fractions_by_species={"Na": {wall: 1.0}},
+            stage3_reactive_alkali_by_species={"Na": {
+                "uptake_mol": half, "oxide_species": "Na2O",
+                "oxide_product_mol": half / 2, "oxygen_debit_mol": half / 4,
+            }},
+        )
+        sim._dispatch_condensation_route("Na", 2 * half * mw, {}, route)
+        train = sim.atom_ledger.mol_by_account("process.condensation_train")
+        assert train.get("Na", 0.0) == 0.0
+        assert train["Na2O"] == f * half / 2
+        return sim.atom_ledger.mol_by_account(wall)["Na"]
+
+    assert deposit(0.5) == deposit(1.0) == half
