@@ -3986,13 +3986,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         return 'N2'
 
-    def _surface_gas_partials(self, partials_Pa):
-        # Only cover contributes to crown gas stock and Dalton pressure.
-        # A 5 Pa cover plus 1 Pa impingement still gives 5 Pa of gas.
-        if self.melt.campaign == CampaignPhase.C4:
-            return self.overhead_model.surface_cover_partials_Pa(self.melt)
-        return partials_Pa
-
     def _configure_condensation_operating_conditions(
         self,
         evap_flux: EvaporationFlux,
@@ -4562,6 +4555,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     def _surface_backpressure_pO2_bar(self) -> float:
         """Read O2 from the d-485 upstream surface-partial owner."""
 
+        cached = getattr(self.melt, '_hour_wall_oxygen_cache', None)
+        if cached and cached[0] == ('surface',):
+            return cached[1] / PA_PER_BAR
         pressure_Pa = float(
             self._evaporation_bulk_partial_pressure_pa(OXYGEN_SPECIES)
         )
@@ -7421,6 +7417,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # With no flowing oxygen the cover alone is not a solved O2
         # stream. Keep the pre-credit stock for that stagnant wall.
         diagnostic = self._surface_backpressure_diagnostic
+        # Reprojecting committed rates after routing cannot change the
+        # pressure the wall already used (416.008 Pa on the first SiO tick).
+        cached = getattr(self.melt, '_hour_wall_oxygen_cache', None)
+        if cached and cached[0] == ('surface',):
+            diagnostic['duct_wall_pO2_Pa'] = cached[1]
+            return
         if (OXYGEN_SPECIES in partials_Pa
                 and diagnostic.get('balance_flux_kg_hr', {}).get(OXYGEN_SPECIES, 0.0) > 0.0):
             pressure = partials_Pa[OXYGEN_SPECIES]
@@ -7496,10 +7498,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 carrier=carrier, rating=rating / 3600,
                 crown_area=self.melt.melt_surface_area_m2 if crown else None,
             )
-            for sp, amount in available.items():
+            for sp in available:
                 outflow[sp] = opening[sp] * initial_share + feed[sp] * feed_share
-                if not crown:
-                    partials[sp] = (amount - outflow[sp]) / mol_per_Pa
             self._surface_sweep_mol = {
                 sp: n * (1 - initial_share) for sp, n in sweep.items() if initial_share < 1.
             }
@@ -7507,14 +7507,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 self._surface_sweep_mol[carrier] = (
                     self._surface_sweep_mol.get(carrier, 0.) + supplied * (1 - feed_share)
                 )
+            # The wall already used the joint solve. Only next hour opens
+            # with this stock, p_i = n_i RT/V in Pa (zero when drained).
+            retained = {
+                sp: (available.get(sp, 0.) - outflow.get(sp, 0.)
+                     + self._surface_sweep_mol.get(sp, 0.)) / mol_per_Pa
+                for sp in available.keys() | self._surface_sweep_mol.keys()
+            }
+            diagnostic['retained_partials_Pa'] = retained
             if not crown:
-                for sp in sweep.keys() | self._surface_sweep_mol.keys():
-                    partials[sp] = (self._surface_sweep_mol.get(sp, 0.) +
-                                    available.get(sp, 0.) - outflow.get(sp, 0.)) / mol_per_Pa
-                solved = max(solved, math.fsum(partials.values()))
-                diagnostic['partial_pressures_Pa'] = dict(partials)
-                # The funded end stock owns the final flowing wall pressure.
-                self._lock_surface_wall_oxygen(partials)
+                solved = max(solved, math.fsum(retained.values()))
         withdrawal = math.fsum(self._overhead_holdup_species_kg(outflow).values())
         pipe = max(inlet, withdrawal)
         if not crown and model._conductance_override is not None:
@@ -17084,6 +17086,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         else:
             melt_offgas_O2_kg_hr = self._ledger_o2_kg(
                 'process.overhead_gas')
+        # Add external sweep only to the pressure report. At 2473 K,
+        # .00327 mol in 1 m³ adds 67.25 Pa, with zero product credit.
+        reported_holdup = self._overhead_holdup_mol()
+        if surface_outflow:
+            for species, mol in self._surface_sweep_mol.items():
+                reported_holdup[species] = reported_holdup.get(species, 0.) + mol
         self.overhead = self.overhead_model.update(
             overhead_flux,
             self.melt,
@@ -17092,7 +17100,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             actual_O2_mol_hr=melt_offgas_O2_kg_hr / OXYGEN_MOLAR_MASS_KG_PER_MOL,
             mre_anode_O2_mol_hr=(
                 self._mre_anode_O2_kg_this_hr / OXYGEN_MOLAR_MASS_KG_PER_MOL),
-            overhead_holdup_mol=self._overhead_holdup_mol(),
+            overhead_holdup_mol=reported_holdup,
             existing_gas=self.overhead,
             headspace_volume_m3=self._headspace_volume_m3(),
             p_downstream_bar=self._headspace_downstream_pressure_bar(
@@ -17114,7 +17122,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             effective_transport_capacity=effective_transport_capacity,
         )
         if finite_headspace_enabled:
-            # Read the funded post-bleed vector, as the wall cache does.
+            # Refresh the ledger stock separately from the solved wall pressure.
             self._refresh_oxygen_reservoir_transport_pO2_for_vapor()
         # Track cumulative O₂ vented and stored
         if not finite_headspace_enabled:

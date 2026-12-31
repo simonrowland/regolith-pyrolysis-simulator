@@ -2596,12 +2596,12 @@ class OverheadGasModel:
         return carrier_flow * oxygen_pressure / carrier_pressure
 
     @staticmethod
-    def _cover_fraction(cover, source, crown):
+    def _cover_fraction(cover, source):
         # Makeup gas supplies only the unoccupied fraction of the command.
         # 20 Pa of products under a 100 Pa command leaves 80% cover,
         # falling to zero above command. Crown readings are impingement
         # equivalents on two faces, not mixed gas displacing the cover.
-        return 1. if crown or not cover else max(0., 1 - source / cover)
+        return 1. if not cover else max(0., 1 - source / cover)
 
     def surface_balance_full_partials(
         self,
@@ -3489,8 +3489,8 @@ class OverheadGasModel:
         film = 0. if crown_hour else self._oxygen_film(
             records, total_pressure_Pa, area_m2, reference_film_pressure_Pa
         )
-        fraction = self._cover_fraction(
-            state.get('command_Pa', 0.), sum(partials.values()), crown_hour
+        fraction = 1. if crown_hour else self._cover_fraction(
+            state.get('command_Pa', 0.), sum(partials.values())
         )
         interface = max(0., fraction * cover_oxygen_Pa + oxygen_partial + signed_oxygen * film)
         published_state['interface_oxygen_Pa'] = interface
@@ -3885,9 +3885,9 @@ class OverheadGasModel:
         cover_oxygen = max(0.0, float(cover_oxygen_Pa))
 
         def total(solution):
-            source = sum(solution['partial_pressures_Pa'].values())
             if solution['state'].get('regime') == 'crown_capture':
                 return cover_Pa
+            source = sum(solution['partial_pressures_Pa'].values())
             return max(cover_Pa, self._downstream_Pa(), source)
 
         if not oxygen_coupled and not any(r['p_o2_exponent'] for r in records):

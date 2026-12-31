@@ -747,9 +747,19 @@ def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
             from simulator.overhead import read_hour_wall_oxygen_partial_Pa
 
             solved = sim._surface_backpressure_partials_Pa["O2"]
+            # Wall history predates bleed. Its joint solution remains the
+            # hourly reference, while the next opening is nRT/V at V=1 m³.
+            history = sim.condensation_model.operating_history[-1]
+            diagnostic = sim._surface_backpressure_diagnostic
+            assert solved == pytest.approx((416.008420, 166.403368)[_tick])
+            _assert_stored_readers(diagnostic, history, solved)
             assert read_hour_wall_oxygen_partial_Pa(sim.melt) == pytest.approx(solved)
+            retained = diagnostic["retained_partials_Pa"]["O2"]
             assert sim._overhead_holdup_mol()["O2"] == pytest.approx(
-                solved / (GAS_CONSTANT * sim._headspace_temperature_K())
+                retained / (GAS_CONSTANT * sim._headspace_temperature_K())
+            )
+            assert sim.melt.oxygen_reservoir.headspace_ledger_pO2_bar == pytest.approx(
+                retained / PA_PER_BAR
             )
         stored_deltas.append(stored_delta)
         assert refreshed_surface_pO2_bar[-1] == pytest.approx(
@@ -4632,6 +4642,67 @@ def test_crown_oxygen_vents_only_into_vacuum(feedstock, vacuum):
     assert not sim.overhead.turbine_limited
 
 
+def test_hourly_overhead_pressure_includes_retained_sweep():
+    from simulator.runner import build_per_hour_summary
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    _hold_hour_wall_controls(sim)
+    sim.melt.atmosphere = Atmosphere.PN2_SWEEP
+    sim.melt.background_gas_species = "N2"
+    sim.melt.pO2_mbar = 0.
+    sim.melt.temperature_C = 2200.
+    sim._configure_overhead_headspace(headspace_config={
+        "enabled": True, "volume_m3": 1., "temperature_offset_K": 0.,
+    })
+    sim._calculate_evaporation = lambda equilibrium: EvaporationFlux()
+    snapshot = sim.step()
+    # External N2 contributes nRT/V to pressure only. At 2473.15 K
+    # .003270285 mol in 1 m³ gives 67.25 Pa, exceeding the 20 Pa command.
+    pressure = sim._surface_sweep_mol["N2"] * GAS_CONSTANT * 2473.15
+    assert pressure == pytest.approx(67.246563)
+    assert "N2" not in sim._overhead_holdup_mol()
+    assert snapshot.overhead.composition["N2"] * 100 == pytest.approx(pressure)
+    assert build_per_hour_summary(sim, snapshot)["P_total_bar"] * PA_PER_BAR == pytest.approx(
+        pressure
+    )
+
+
+def test_crown_langmuir_film_uses_only_cover():
+    sim = _c4_crown_simulator()
+    sim.melt.p_total_mbar = sim.melt.pO2_mbar = .05
+    boundary = {"O2": 5., "Na": 2.189412, "CrO2": .940602}
+    partials, pressure = sim._langmuir_film(boundary)
+    assert partials == boundary
+    assert pressure == 5.
+
+
+def test_crown_na_impingement_can_exceed_cover():
+    sim = _c4_crown_simulator()
+    sim.melt.p_total_mbar = sim.melt.pO2_mbar = .05
+    sim.melt.temperature_C = 1500.
+    flux = EvaporationFlux(species_kg_hr={"Na": 2.}, total_kg_hr=2.)
+    sim._configure_condensation_operating_conditions(flux)
+    wall = sim.condensation_model
+    assert wall.overhead_pressure_mbar == pytest.approx(.05)
+    na = wall.species_partial_pressures_mbar["Na"] * 100
+    # q=C(p-p_sat) vanishes at saturation. At 550 K, 2 kg/h of Na
+    # requires 7.885 Pa impingement even under a 5 Pa cover.
+    mass = MOLAR_MASS["Na"] / 1000
+    c = sim.melt.melt_surface_area_m2 / math.sqrt(2 * math.pi * mass * GAS_CONSTANT * 550)
+    sink = sim._surface_backpressure_diagnostic["sink_pressures_Pa"]["Na"]
+    assert (na - sink) * c * mass * 3600 == pytest.approx(2.)
+    assert na > 5.
+    result = wall.route(flux, sim.melt)
+    assert wall.wall_species_partial_pressures_pa["Na"] == pytest.approx(na)
+    assert 0. <= result.remaining_by_species["Na"] <= 2.
+    for invalid in ({"Na": -1.}, {"Na": math.inf}, {"O2": .04, "Ar": .02}):
+        with pytest.raises(ValueError):
+            wall.configure_operating_conditions(
+                campaign_name="C4", overhead_pressure_mbar=.05,
+                species_partial_pressures_mbar=invalid,
+            )
+
+
 def test_hourly_crown_base_is_the_stored_partial():
     """C4 crown. The base is the stored partial, before q_O2 / C_vent."""
 
@@ -6061,10 +6132,33 @@ def test_surface_transport_cold_train_rating(monkeypatch, enforced, rating, caus
     assert transport.pipe_capacity_kg_hr > transport.demand_flux_kg_hr > 0.1
     assert transport.equipment_capacity_kg_hr == rating
     assert transport.binding_cause == cause
-    # Empty opening + 10 mol fed = withdrawal + PV/RT. With the
-    # outlet shut all 10 mol remain after one hour.
-    retained = sim._surface_backpressure_partials_Pa["O2"] * .01 / (GAS_CONSTANT * 1800)
-    expected = (10 - retained) * MOLAR_MASS["O2"] / 1000
+    # Independently integrate filling to the rating. With β=V/RT
+    # [mol/Pa], dt=β dP/(feed-Q(P)). After 3.636 ms at 0.1 kg/h
+    # the excess accumulates linearly. Unrated, the 26.19 Pa steady
+    # stock is reached to machine precision in the 3600 s interval.
+    from scipy.integrate import quad
+    from scipy.optimize import brentq
+    from simulator.condensation import _knudsen_number
+
+    model = sim.overhead_model
+    mass = MOLAR_MASS["O2"] / 1000
+    beta = .01 / (GAS_CONSTANT * 1800)
+    feed = 10 / 3600
+
+    def outlet(p):
+        if not p:
+            return 0.
+        kn = _knudsen_number(p, 1800, model.pipe_diameter_m)
+        return p * _expected_duct_conductance(model, 1800, mass, p, 0., kn)
+
+    limit = (rating or 0.) / mass / 3600 if enforced else feed
+    pressure = brentq(lambda p: outlet(p) - limit, 0., 2000.)
+    fill = quad(lambda p: beta / (feed - outlet(p)), 0., pressure)[0] if enforced else 0.
+    retained = beta * pressure + (feed - limit) * (3600 - fill)
+    expected = (10 - retained) * mass
+    assert sim._surface_backpressure_diagnostic["retained_partials_Pa"]["O2"] == pytest.approx(
+        retained / beta
+    )
     if enforced:
         assert transport.swallowed_flux_kg_hr <= (rating or 0.0)
     assert transport.swallowed_flux_kg_hr == pytest.approx(expected)
@@ -6092,13 +6186,14 @@ def test_h29_surface_outflow_keeps_only_solved_stock(o2_mol, closed):
     flux.update_totals()
     capacity, _ = sim._cold_train_capacity_policy()
     for hour in range(1, 4):
-        partials = sim._surface_backpressure_vector_for_flux(flux)
+        sim._surface_backpressure_vector_for_flux(flux)
         sim.atom_ledger.load_external_mol(
             "process.overhead_gas", source, source="h29", material_origin="feedstock",
         )
         transport = sim._surface_transport(capacity)
         sim._dispatch_overhead_bleed(effective_transport_capacity=transport)
         stock = sim._overhead_holdup_mol()
+        partials = sim._surface_backpressure_diagnostic["retained_partials_Pa"]
         for species, terminal in (
             ("O2", "terminal.oxygen_melt_offgas_stored"), ("Na2", "terminal.offgas"),
         ):

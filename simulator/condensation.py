@@ -2896,6 +2896,7 @@ class CondensationModel:
                 {},
                 candidate_total_pressure_mbar * 100.0,
                 reported_partial_pressures_mbar=species_partial_pressures_mbar,
+                crown=campaign_name == 'C4',
                 species_formula_registry=self.species_formula_registry,
                 species_formula_catalog=self.vapor_pressure_data,
             )
@@ -3871,6 +3872,7 @@ class CondensationModel:
             self.retained_vapor_mol,
             host=getattr(self, "_wall_oxygen_host", None),
         )
+        crown = getattr(melt, 'campaign', None) == CampaignPhase.C4
         inlet_molar_flows: dict[str, float] = {}
         mixture_input_path = None
         self.wall_species_partial_pressures_pa = (
@@ -3878,6 +3880,7 @@ class CondensationModel:
                 evap_flux.species_kg_hr,
                 self.overhead_pressure_mbar * 100.0,
                 reported_partial_pressures_mbar=self.species_partial_pressures_mbar,
+                crown=crown,
                 species_formula_registry=self.species_formula_registry,
                 species_formula_catalog=self.vapor_pressure_data,
             )
@@ -3888,7 +3891,9 @@ class CondensationModel:
             inlet_partials = self.wall_species_partial_pressures_pa
             total_pa = self.overhead_pressure_mbar * 100.0
             o2_already_on_inlet = "O2" in inlet_partials
-            if not o2_already_on_inlet:
+            if crown:
+                mixture_input_path = "crown_impingement"
+            elif not o2_already_on_inlet:
                 carrier_mol_s, _ = _inlet_carrier_molar_flow_mol_s(
                     evap_flux.species_kg_hr, inlet_partials, total_pa,
                     species_formula_registry=self.species_formula_registry,
@@ -3937,7 +3942,7 @@ class CondensationModel:
                 # keep its explicit carrier component through depletion.
                 inlet_molar_flows = dict(partials)
                 mixture_input_path = "supplied_full_mixture"
-            if wall_oxygen_pa is not None and not o2_already_on_inlet:
+            if not crown and wall_oxygen_pa is not None and not o2_already_on_inlet:
                 # Stamp the stored partial when the vapour partials still
                 # leave room. A share that would make sum(p_i) exceed P
                 # is not written here; the segment owner would reject it.
@@ -4042,13 +4047,27 @@ class CondensationModel:
                 'T_gas_K', bulk_gas_K, 'must be above absolute zero',
             )
         overhead_pressure_pa = float(self.overhead_pressure_mbar) * 100.0
+        gas_partials = _wall_gas_partials(self.wall_species_partial_pressures_pa, crown)
         carrier_mol_s, vapour_species = _inlet_carrier_molar_flow_mol_s(
             inlet_rates,
-            self.wall_species_partial_pressures_pa,
+            gas_partials,
             overhead_pressure_pa,
             species_formula_registry=self.species_formula_registry,
             species_formula_catalog=self.vapor_pressure_data,
         )
+
+        def wall_partials(key):
+            # A fixed C4 probe can enter this walk without a booked crown
+            # split. Its impingement is already the wall boundary.
+            if crown:
+                return dict(self.wall_species_partial_pressures_pa)
+            return _segment_species_partial_pressures_pa(
+                gas_partials, overhead_pressure_pa,
+                inlet_rates, {key: flowing_rates},
+                inlet_molar_flows=inlet_molar_flows,
+                species_formula_registry=self.species_formula_registry,
+            )[key]
+
         stage_sherwood = _stirring_enhanced_sherwood(
             self.stir_factor,
             radial_stir_factor=self.radial_stir_factor,
@@ -4088,13 +4107,7 @@ class CondensationModel:
                     )
                 ):
                     continue
-                partials = _segment_species_partial_pressures_pa(
-                    self.wall_species_partial_pressures_pa,
-                    self.overhead_pressure_mbar * 100.0,
-                    inlet_rates, {segment.name: flowing_rates},
-                    inlet_molar_flows=inlet_molar_flows,
-                    species_formula_registry=self.species_formula_registry,
-                )[segment.name]
+                partials = wall_partials(segment.name)
                 if wall_oxygen_pa is not None:
                     # One partial for the hour: the stored stock. The
                     # local Dalton share is transport and does not
@@ -4120,7 +4133,9 @@ class CondensationModel:
                     partials.pop("O2", None)
                 self.wall_species_partial_pressures_pa_by_segment[segment.name] = partials
                 if self.operating_history:
-                    closure = _partial_pressure_closure_diagnostic(partials, overhead_pressure_pa)
+                    closure = _partial_pressure_closure_diagnostic(
+                        _wall_gas_partials(partials, crown), overhead_pressure_pa,
+                    )
                     self.operating_history[-1].setdefault(
                         "segment_partial_pressure_closure", {},
                     )[segment.name] = closure
@@ -4174,13 +4189,7 @@ class CondensationModel:
                     flowing_rates[species] = max(0.0, flowing_rates[species] - deposit)
 
             stage_key = f'stage_{stage.stage_number}'
-            partials = _segment_species_partial_pressures_pa(
-                self.wall_species_partial_pressures_pa,
-                self.overhead_pressure_mbar * 100.0,
-                inlet_rates, {stage_key: flowing_rates},
-                inlet_molar_flows=inlet_molar_flows,
-                species_formula_registry=self.species_formula_registry,
-            )[stage_key]
+            partials = wall_partials(stage_key)
             if wall_oxygen_pa is not None:
                 # Same stored stock as the segment wall above.
                 partials["O2"] = wall_oxygen_pa
@@ -4238,7 +4247,7 @@ class CondensationModel:
                 'n_total_mol_s': stage_molar_flow_mol_s,
                 'species_partial_pressures_pa': dict(partials),
                 'partial_pressure_closure': _partial_pressure_closure_diagnostic(
-                    partials, overhead_pressure_pa,
+                    _wall_gas_partials(partials, crown), overhead_pressure_pa,
                 ),
             }
             if heat_transfer_notice is not None:
@@ -9496,11 +9505,20 @@ def _partial_pressure_roundoff_pa(partials: Mapping[str, float], total_pa: float
     return max(math.ulp(total_pa), math.ulp(sum(partials.values()))) * max(1, len(partials))
 
 
+def _wall_gas_partials(partials, crown):
+    # C4 vapours express incident molar flux as q/C [Pa]. At 5 Pa
+    # cover even 7.885 Pa Na adds zero to the Dalton sum.
+    if crown:
+        return {sp: p for sp, p in partials.items() if sp in CARRIER_GAS_PROPERTIES}
+    return partials
+
+
 def _flowing_species_partial_pressures_pa(
     species_kg_hr: Mapping[str, float],
     total_pressure_pa: float,
     *,
     reported_partial_pressures_mbar: Mapping[str, float] | None = None,
+    crown: bool = False,
     species_formula_registry: Mapping[str, Any] | None = None,
     species_formula_catalog: Mapping[str, Any] | None = None,
 ) -> dict[str, float]:
@@ -9574,6 +9592,9 @@ def _flowing_species_partial_pressures_pa(
                 f'wall partial pressure for {species} must be finite and '
                 'non-negative'
             )
+    boundary = partial_pressures_pa
+    partial_pressures_pa = _wall_gas_partials(boundary, crown)
+    for species, partial_pressure_pa in partial_pressures_pa.items():
         if partial_pressure_pa > pressure_pa:
             raise ValueError(
                 'wall partial pressure invariant violated: '
@@ -9624,7 +9645,7 @@ def _flowing_species_partial_pressures_pa(
                 f'sum(p_i)={partial_pressure_sum_pa:.12g} Pa exceeds '
                 f'P_total={pressure_pa:.12g} Pa'
             )
-    return partial_pressures_pa
+    return {**boundary, **partial_pressures_pa} if crown else partial_pressures_pa
 
 
 def _partial_pressure_closure_diagnostic(

@@ -1441,6 +1441,15 @@ def _crown_vent_rows_at_booked_rate(
 
 
 class EvaporationMixin:
+    def _surface_gas_partials(self, partials_Pa):
+        # Only cover contributes to crown gas stock and Dalton pressure.
+        # A 5 Pa cover plus 1 Pa impingement still gives 5 Pa of gas.
+        if getattr(getattr(self, 'melt', None), 'campaign', None) == CampaignPhase.C4:
+            from simulator.overhead import OverheadGasModel
+
+            return OverheadGasModel.surface_cover_partials_Pa(self.melt)
+        return partials_Pa
+
     def _evaporation_bulk_partial_pressure_pa(self, species: str) -> float:
         """Return the current upstream, flux-balanced partial in Pa."""
 
@@ -3175,9 +3184,9 @@ class EvaporationMixin:
 
         Positive finite partials only. A non-positive entry is not a
         bulk and does not enter the sum. This method does not intersect
-        the vector with the vapor map: every positive key, including a
-        non-vapor carrier, is in the sum. The transport pressure is the
-        flux provider's ``max(partial sum, commanded melt pressure)``
+        the vector with the vapor map. All gas keys count, including
+        carriers. Crown impingement remains available to wall laws.
+        The transport pressure is the flux provider's ``max(partial sum, commanded melt pressure)``
         when that reader exists, and the partial sum when it does not.
         That one pressure is what Kn and diffusivity use. The surface
         root and the flux kernel both consume this pair. Neither sums
@@ -3196,7 +3205,7 @@ class EvaporationMixin:
         if callable(reader):
             pressure = float(reader(cleaned))
         else:
-            pressure = sum(cleaned.values())
+            pressure = sum(EvaporationMixin._surface_gas_partials(self, cleaned).values())
         return cleaned, pressure
 
     def _langmuir_transport(
@@ -6751,7 +6760,7 @@ class EvaporationMixin:
     ) -> float:
         partial_sum_Pa = sum(
             max(0.0, float(value))
-            for value in overhead_partials_Pa.values()
+            for value in EvaporationMixin._surface_gas_partials(self, overhead_partials_Pa).values()
         )
         control_floor_Pa = max(
             0.0,
@@ -7127,7 +7136,7 @@ class EvaporationMixin:
                 getattr(self.overhead_model, 'pipe_diameter_m', 0.12)
             ),
             'overhead_pressure_pa': (
-                sum(overhead_partials_Pa.values())
+                sum(EvaporationMixin._surface_gas_partials(self, overhead_partials_Pa).values())
                 if overhead_pressure_pa is None
                 else float(overhead_pressure_pa)
             ),
