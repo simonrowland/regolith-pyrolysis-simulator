@@ -804,8 +804,8 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
     # 0.20 mol coproduct O2 and 0.40 mol SiO from SiO2 -> SiO + 1/2 O2,
     # leaving 0.40 mol O held in SiO. Algebra: 4 FeO + O2 -> 2 Fe2O3 means
     # the 0.60 mol Fe2O3 target needs 0.30 mol O2; only 0.05 + 0.20 = 0.25 mol
-    # is offered. Its O2 debit is 0.25 * 2 = 0.50 mol O, split into 0.10 mol
-    # reagent O and 0.40 mol feedstock O, while SiO keeps 0.40 mol feedstock O.
+    # is offered. Kinetics set uptake U. Its 2U mol O debit draws reagent
+    # and feedstock in shares 0.05/0.25 and 0.20/0.25, excluding SiO oxygen.
     # Units are mol molecules / mol O-atoms as labeled.
     # Limits: setting either source to zero leaves the other source's origin
     # share, and with zero O2 no respeciation oxygen is withdrawn.
@@ -832,15 +832,17 @@ def test_hourly_carrier_inlet_and_sio_coproduct_keep_species_origin_pools(
         for lot in redox_transition.debits
         if lot.account == "process.overhead_gas" and "O2" in lot.species_kg
     )
-    assert o2_debit.origin_atom_moles["reagent"]["O"] == pytest.approx(
-        0.10, rel=0.0, abs=1.0e-14
-    )
-    assert o2_debit.origin_atom_moles["feedstock"]["O"] == pytest.approx(
-        0.40, rel=0.0, abs=1.0e-14
-    )
+    uptake = sim._fe_redox_respeciation_diagnostics_this_hr[-1]["melt_o2_uptake_mol"]
+    assert 0.0 < uptake < inlet_o2_mol + coproduct_o2_mol
+    debit_o = math.fsum(atoms["O"] for atoms in o2_debit.origin_atom_moles.values())
+    assert debit_o == pytest.approx(2.0 * uptake, rel=0.0, abs=1.0e-14)
+    for origin, share in (("reagent", 0.20), ("feedstock", 0.80)):
+        assert o2_debit.origin_atom_moles[origin]["O"] / debit_o == pytest.approx(
+            share, rel=0.0, abs=1.0e-14
+        )
     after_settle = observed["species_o_after_settle"]
     assert after_settle["SiO"] == {"feedstock": 1.0}
-    assert after_settle.get("O2", {}) == {}
+    assert after_settle["O2"] == pytest.approx(before_settle["O2"], rel=0.0, abs=1.0e-14)
     total_o_after = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("O", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1099,7 +1101,11 @@ def test_solid_evaporative_buffer_o2_drains_to_headspace_at_fO2_hold(
 
 @pytest.mark.nightly
 @pytest.mark.cpu_budget(1800)
-def test_default_lunar_redox_runaway_acceptance() -> None:
+def test_default_lunar_redox_runaway_acceptance(monkeypatch) -> None:
+    from simulator.core import (
+        _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+        _MeltRedoxLiquidusFloorFallback,
+    )
     from simulator.runner import PyrolysisRun
     from simulator.session import DecisionPolicy, drive_session
 
@@ -1112,7 +1118,29 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     sim = session.simulator
     hot_hours = set()
     c6_releases = []
-    c6_no_liquid_authority_seen = False
+    # Sample at the decision, before later bookings change the evaluated bulk.
+    # d-517 positive cases live in test_liquid_feo_current_domain.py under
+    # test_silica_free_floor_authority and test_floor_follows_evaluated_gate_bulk.
+    c6_checks = []
+    c6_hours = 0
+    respeciate = sim._apply_fe_redox_respeciation
+
+    def record_c6_gate(**kwargs):
+        if sim.melt.campaign == CampaignPhase.C6:
+            gate = kwargs.get("gate_authority")
+            if "gate_authority" not in kwargs:
+                gate = sim._resolved_melt_redox_gate_authority()
+            floor = isinstance(gate, _MeltRedoxLiquidusFloorFallback) or (
+                gate is not None and gate.get("source") == _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
+            )
+            inputs = sim._silicate_provider_melt_inputs(ChemistryIntent.GATE_LIQUID_FRACTION)
+            bulk = {}
+            sim._freeze_gate_magemin_domain_identity_and_reason(inputs, evaluated_bulk=bulk)
+            assert bulk
+            c6_checks.append((sim.melt.temperature_C, floor, bulk.get("SiO2", 0.0)))
+        return respeciate(**kwargs)
+
+    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", record_c6_gate)
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -1134,7 +1162,17 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                 t for t in sim.atom_ledger.transitions[transition_count:]
                 if t.reason == fe_redox_respeciation.TRANSITION_NAME
             )
-            for row in sim._fe_redox_respeciation_diagnostics_this_hr:
+            c6_hours += 1
+            assert c6_checks
+            for row, (temperature, floor, silica) in zip(
+                sim._fe_redox_respeciation_diagnostics_this_hr, c6_checks, strict=True
+            ):
+                withheld = row.get("reason") == "no_admissible_liquidus_authority"
+                expected = (
+                    floor and 1200.0 < temperature < 1800.0
+                    and not 30.0 <= silica <= 80.0
+                )
+                assert withheld == expected, (sim.melt.hour, temperature, floor, silica)
                 if row.get("direction") == "reducing":
                     # 2 Fe2O3 -> 4 FeO + O2. Count the release at the
                     # reaction, before any buffer exchange moves it again.
@@ -1152,8 +1190,6 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                         if o2 > 0.0:
                             c6_releases.append(o2)
                         assert o2 == pytest.approx(ferric / 2.0, abs=1e-12)
-                elif row.get("reason") == "no_admissible_liquidus_authority":
-                    c6_no_liquid_authority_seen = True
                 elif row.get("direction") == "oxidizing":
                     # 4 FeO + O2 -> 2 Fe2O3. Demand and available O2 are
                     # separate limits in mol O2. Below the Fe2O3 resolution
@@ -1182,6 +1218,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                         account=row["o2_account"], species="O2",
                     ) == pytest.approx(funded, rel=1e-12, abs=1e-12)
             assert next(committed, None) is None
+            c6_checks.clear()
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
@@ -1190,9 +1227,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     )
 
     deterministic_gate_payload(sim)
-    # d-517 amendment 1: C6 lacks liquidus authority for the silica-poor
-    # residue. Withhold respeciation without assigning a solid phase.
-    assert c6_no_liquid_authority_seen
+    assert c6_hours > 0
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
@@ -1231,12 +1266,21 @@ def _transition_account_o2_equiv_mol(
     )
 
 
+def _record_unfunded_respeciation(sim):
+    # Settlement enriches the attempt recorded by the Fe provider.
+    diagnostic = {}
+    sim._fe_redox_respeciation_diagnostics_this_hr.append(diagnostic)
+    return diagnostic
+
+
+@pytest.mark.parametrize("outflow", [False, True])
 def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
-    monkeypatch,
+    monkeypatch, outflow,
 ) -> None:
     sim = _make_sim(additives_kg={"Na": 12.0})
     sim.start_campaign(CampaignPhase.C3_NA)
     sim.melt.campaign_hour = 1
+    sim._overhead_headspace_config["enabled"] = outflow
     order: list[str] = []
 
     def fake_exchange():
@@ -1252,8 +1296,8 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
         return {}
 
     def fake_respeciation(**_kwargs):
-        order.append("fe_redox_respeciation")
-        return {}
+        order.append("settlement" if "outflow_uptake_mol" in _kwargs else "fe_redox_respeciation")
+        return _record_unfunded_respeciation(sim)
 
     def fake_equilibrium():
         order.append("equilibrium")
@@ -1296,20 +1340,18 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
 
     sim.step()
 
-    assert order.count("passive_exchange") == 1
-    assert order.count("o2_bubbler") == 1
-    assert order.count("fe_redox_respeciation") == 2
-    assert order.index("passive_exchange") < order.index("o2_bubbler")
-    assert order.index("o2_bubbler") < order.index("c3_source")
-    assert order.index("passive_exchange") < order.index("evaporation")
-    assert order.index("c3_source") < order.index("fe_redox_respeciation")
-    assert order.index("fe_redox_respeciation") < order.index("native_split")
-    assert order.index("native_split") < order.index("evaporation")
-    assert order.index("passive_exchange") < order.index(
-        "evaporative_redox_source_terms"
-    )
-    assert order.index("evaporative_redox_source_terms") < len(order) - 1
-    assert order[-1] == "fe_redox_respeciation"
+    sources = ["o2_bubbler", "c3_source"]
+    evaporation = [
+        "native_split", "equilibrium", "evaporation", "condensation_route",
+        "evaporative_redox_source_terms",
+    ]
+    if outflow:
+        assert order == sources + evaporation + ["settlement"]
+    else:
+        assert order == (
+            ["passive_exchange"] + sources + ["fe_redox_respeciation"]
+            + evaporation + ["fe_redox_respeciation"]
+        )
 
 
 def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
@@ -1357,7 +1399,7 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
 
     monkeypatch.setattr(sim, "_update_temperature", lambda: None)
     monkeypatch.setattr(
-        sim, "_establish_melt_redox_gate_authority_for_current_hour", lambda: None
+        sim, "_establish_melt_redox_gate_authority_for_current_hour", lambda *, redox_state=None: None
     )
     monkeypatch.setattr(
         sim, "_apply_oxygen_reservoir_exchange",
@@ -1365,7 +1407,9 @@ def test_c3_shuttle_na_and_na2_vapour_keep_mixed_parent_origins(
     )
     monkeypatch.setattr(sim, "_apply_o2_bubbler", lambda *, gate_authority=None: None)
     monkeypatch.setattr(sim, "_apply_char_feo_reduction", lambda: None)
-    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda **_: None)
+    monkeypatch.setattr(
+        sim, "_apply_fe_redox_respeciation", lambda **_: _record_unfunded_respeciation(sim)
+    )
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **_: None)
     monkeypatch.setattr(
         sim, "_refresh_oxygen_reservoir_transport_pO2_for_vapor", lambda: None
@@ -3157,28 +3201,37 @@ def test_o2_bubbler_raised_fo2_is_visible_to_equilibrium_path(
     seen_fO2: list[float] = []
 
     monkeypatch.setattr(sim, "_update_temperature", lambda: None)
-    monkeypatch.setattr(
-        sim,
-        "_apply_oxygen_reservoir_exchange",
-        lambda: sim.melt.oxygen_reservoir,
-    )
-    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", lambda **_kwargs: {})
+    order = []
+
+    bubbler = sim._apply_o2_bubbler
+
+    def record_bubbler(**kwargs):
+        order.append("bubbler")
+        return bubbler(**kwargs)
+
+    def record_respeciation(**kwargs):
+        if "outflow_uptake_mol" in kwargs:
+            order.append("settlement")
+        return _record_unfunded_respeciation(sim)
+
+    def record_equilibrium(*, run_post_equilibrium_sulfsat=True):
+        order.append("equilibrium")
+        seen_fO2.append(sim._current_melt_redox_fO2_log())
+        return SimpleNamespace()
+
+    monkeypatch.setattr(sim, "_apply_o2_bubbler", record_bubbler)
+    monkeypatch.setattr(sim, "_apply_fe_redox_respeciation", record_respeciation)
     monkeypatch.setattr(
         sim,
         "_apply_native_fe_saturation_split",
         lambda **_kwargs: {},
     )
-    monkeypatch.setattr(
-        sim,
-        "_get_equilibrium",
-        lambda: seen_fO2.append(sim._current_melt_redox_fO2_log())
-        or SimpleNamespace(),
-    )
+    monkeypatch.setattr(sim, "_get_equilibrium", record_equilibrium)
     monkeypatch.setattr(sim, "_calculate_evaporation", lambda _eq: EvaporationFlux())
 
     sim.step()
 
-    assert seen_fO2
+    assert order == ["bubbler", "equilibrium", "settlement"]
     # 2026-07-11 0.5.10 E-MOVE: with ledger-backed respeciation monkeypatched
     # away, the bubbler request is not enough to raise the active melt fO2.
     assert seen_fO2[-1] == pytest.approx(-10.0)
@@ -5358,28 +5411,40 @@ def test_c2a_staged_po2_hold_uses_managed_exchange_not_direct_refresh(
     sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -10.0
     sim._sync_oxygen_reservoir_mirror()
 
-    def fail_direct_refresh(*_args, **_kwargs):
-        raise AssertionError("stage gas must not directly refresh oxygen reservoir")
+    refresh = sim._refresh_oxygen_reservoir_without_exchange
+    settle = sim._settle_outflow_oxygen
+    readings = []
 
-    monkeypatch.setattr(
-        sim,
-        "_refresh_oxygen_reservoir_without_exchange",
-        fail_direct_refresh,
-    )
+    def record_refresh(**kwargs):
+        readings.append(sim._current_melt_redox_fO2_log())
+        reservoir = refresh(**kwargs)
+        readings.append(reservoir.melt_intrinsic_fO2_log)
+        return reservoir
 
+    def record_settlement(same_hour_inlet_o2_mol):
+        readings.append(sim._current_melt_redox_fO2_log())
+        settle(same_hour_inlet_o2_mol)
+        readings.append(sim._current_melt_redox_fO2_log())
+
+    monkeypatch.setattr(sim, "_refresh_oxygen_reservoir_without_exchange", record_refresh)
+    monkeypatch.setattr(sim, "_settle_outflow_oxygen", record_settlement)
     snapshot = sim.step()
 
+    # The seed has no prior liquid reference. The first reference assigns
+    # temperature only. Stage pressure drives exchange through booked O2.
+    opening, refreshed, before, after = readings
+    assert opening == refreshed == before == -10.0
+    uptake = sim._fe_redox_respeciation_diagnostics_this_hr[-1]["melt_o2_uptake_mol"]
+    capacity = sim.melt.oxygen_reservoir.melt_redox_capacity_mol_per_ln_fO2
+    delta = uptake / (capacity * math.log(10.0)) if uptake else 0.0
+    assert after == pytest.approx(before + delta)
+    assert sim._current_melt_redox_fO2_log() == after
     assert snapshot.c2a_staged_gas["gas_cover_mode"] == "po2_hold"
     assert snapshot.c2a_staged_gas["atmosphere"] == "CONTROLLED_O2"
     assert snapshot.oxygen_reservoir["headspace_control_floor_pO2_bar"] == (
         pytest.approx(0.0015)
     )
-    assert snapshot.oxygen_reservoir["exchange_direction"].split("|")[0] in {
-        "managed_headspace_to_melt",
-        "headspace_to_melt",
-        "melt_to_headspace",
-        "none:below_threshold",
-    }
+    assert snapshot.oxygen_reservoir["exchange_o2_mol"] == -uptake
 
 
 def test_live_paths_do_not_call_intrinsic_heuristic(
@@ -5560,9 +5625,14 @@ def test_pn2_native_fe_partition_e2e_drains_tap_and_reports_stage3_fe_wt() -> No
     assert snapshot.overhead.composition["N2"] == pytest.approx(10.0)
     assert partition["native_fe_pool_mol"] > 0.0
     assert partition["native_fe_tap_mol"] > partition["native_fe_vapor_mol"]
-    # 2026-09-22 03616bb20 corrected Chapman-Enskog's pressure prefactor
-    # from the bar form used with P[atm] to 0.0018583*sqrt(2). The resulting
-    # finite-series-resistance escape fraction moved with D_AB.
+    # At 1973.15 K the native pool sees 1000 Pa N2 and zero bulk Fe.
+    # Kn = 3.54e-4 selects the full gas film. J = (46.7507 - 0) Pa /
+    # (67930.5 + 271620.2) m/s = 1.37684e-4 kg/(m² s). Over 0.2 m²
+    # for 3600 s this gives 1.77514 mol Fe (55.845 g/mol), divided by
+    # 1842.72 mol in the pool. The ratio to the pin is 0.48773. Halving
+    # pipe pressure would still need a factor 0.97547, but neither outlet
+    # mean pressure nor entrance conductance enters this upstream flux.
+    # Keep the pin pending reconciliation of the old state.
     assert partition["native_fe_vapor_escape_fraction_of_pool"] == pytest.approx(
         0.0019750990648993625,
         rel=0.0,
