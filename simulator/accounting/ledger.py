@@ -1831,8 +1831,19 @@ class AtomLedger:
 def snapshot_atom_ledger(ledger: Any) -> Any:
     """Return an independently owned copy of every mutable ledger container."""
 
+    return _snapshot_ledger_state(ledger, defer_committed_events=False)
+
+
+def _snapshot_ledger_state(ledger: Any, *, defer_committed_events: bool) -> Any:
+    memo: dict[int, Any] = {}
+    if defer_committed_events and isinstance(ledger, AtomLedger):
+        # _record_gross_lot only appends fresh records. Readers get detached
+        # copies. Keep the entry list independent and copy the records only
+        # when a terminal refusal publishes this ledger as live state.
+        events = ledger._gross_account_flow_events
+        memo[id(events)] = list(events)
     snapshot = shallow_copy(ledger)
-    snapshot.__dict__ = _clone_owned_ledger_state(ledger.__dict__, {})
+    snapshot.__dict__ = _clone_owned_ledger_state(ledger.__dict__, memo)
     return snapshot
 
 

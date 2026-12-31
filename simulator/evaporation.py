@@ -6692,7 +6692,7 @@ class EvaporationMixin:
 
         return {
             'credited_condensed_kg': float(credited_condensed_kg),
-            'remaining_kg': float(max(0.0, remaining_kg_hr)),
+            'remaining_kg': float(max(0.0, route_result.remaining_by_species.get(species, 0.0))),
             'evaporation_transition': evaporation_transition,
         }
 
@@ -6846,6 +6846,12 @@ class EvaporationMixin:
         actually deposited onto ``process.condensation_train``, used by
         the caller to drive ``_project_condensed_stage_collection``.
         """
+        from engines.builtin.condensation_route import _limit_route_oxygen
+
+        condensed_kg, notice = _limit_route_oxygen(
+            species, route_result, condensed_kg, self.atom_ledger,
+            self.species_formula_registry, self.melt.hour, self._overhead_o2_supply_limited,
+        )
         self._last_condensation_baffle_product_kg_by_account = {}
         wall_deposit_fraction = float(
             route_result.wall_deposit_fraction_by_species.get(species, 0.0)
@@ -6906,6 +6912,8 @@ class EvaporationMixin:
                 'dt_hr': 1.0,
             },
         )
+        if notice:
+            self._overhead_o2_supply_limited.append(notice)
         if kernel_result.transition is None:
             return 0.0
 

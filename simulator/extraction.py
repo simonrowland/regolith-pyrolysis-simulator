@@ -1406,7 +1406,7 @@ class ExtractionMixin:
             route_diagnostic[species] = {
                 'gas_product_kg': rate_kg_hr,
                 'credited_condensed_kg': float(credited_condensed_kg),
-                'remaining_kg': float(max(0.0, remaining_kg_hr)),
+                'remaining_kg': float(max(0.0, route_result.remaining_by_species.get(species, 0.0))),
                 'product_projection_kg': dict(product_projection),
             }
         return route_diagnostic

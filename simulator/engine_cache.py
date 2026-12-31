@@ -467,8 +467,8 @@ def cacheable_refusal(result) -> bool:
     )
 
 ENGINE_CHEMISTRY_VERSION = {
-    "openimcc": 1,
-    "internal-analytical": 7,
+    "openimcc": 3,
+    "internal-analytical": 9,
     "vaporock": 1,
     "magemin": 6,
     "alphamelts": 7,
@@ -486,6 +486,7 @@ ENGINE_CHEMISTRY_VERSION = {
 # vaporock v1: 2026-11-08 VapoRock 0159678a8eefb51dfe3f12bb646dc38507a07230 - initial cache version
 # internal-analytical v1: 2026-11-08 simulator code at d5e6b8dc2 - initial cache version
 # openimcc v1: 2026-11-08 OpenIMCC pin 66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84 - initial cache version
+# openimcc v2: 2026-12-21 OpenIMCC pin 9afdd1d5c8565215bc5b4df46e209e0cf192915b - joint MnO solve, trace activities and redox v6
 # magemin v3: 2026-11-17 MAGEMin build and patch changes altered native activities (7e55ce7f24, c204deaf36)
 # alphamelts v3: 2026-11-17 shared _MELTSBackendSupport numeric changes altered cached results (93bbb34d5d, df3abcff40)
 # thermoengine v3: 2026-11-17 shared _MELTSBackendSupport numeric changes altered cached results (93bbb34d5d, df3abcff40)
@@ -512,6 +513,11 @@ ENGINE_CHEMISTRY_VERSION = {
 # internal-analytical v7: 2026-12-11 combines green's v5 t-539 Mg-seam chemistry with the car's v6 oxide-admission and gate behavior; parents used v5 and v6 for different chemistry
 # alphamelts v7: 2026-12-11 combines the car's t-539 Mg fallback with green ehkrs2 K2O-SiO2 prelaunch refusal; both parents used v6 for different behavior
 # thermoengine v7: 2026-12-11 combines green t-539 Mg fallback with the car's additional v6 engine behavior; parent versions differ
+# internal-analytical v6: 2026-12-21 OpenIMCC D066 v4 changes high-temperature melt activities and vapour pressures
+# internal-analytical v7: 2026-12-30 JANAF liquid activities for builtin vapour above 1950 K
+# openimcc v3: 2026-12-30 OpenIMCC pin 615374ba9390fed2bd6f906571c2ea96c76e79ad - melts with vanishing oxide amounts solve instead of failing; expires v2 entries of the unlanded c1ba626c and 0310d275 pins
+# internal-analytical v8: 2026-12-30 same OpenIMCC pin - pressures cached after a fallback from such a failed melt solve expire with it
+# internal-analytical v9: 2026-12-30 combine b-1307 vapour laws with JANAF liquid activities and OpenIMCC 615374ba
 
 
 _ENGINE_CACHE_ROOT = Path(__file__).resolve().parents[1]
@@ -662,12 +668,12 @@ def species_from_natural_key(key: bytes) -> frozenset[str] | None:
 
 ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
     "openimcc": {
-        "identity": "commit:66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84",
-        "date": "2026-11-08",
+        "identity": "commit:6baec5da023520ac571ca5a08c293c7d9c80fe12",
+        "date": "2026-12-31",
     },
     "internal-analytical": {
-        "identity": "source-sha256:ac03c54243b61890960158318fb40a52972f301e9ac1dc9c381fa3a495818740",
-        "date": "2026-11-19",
+        "identity": "source-sha256:813d9b9a570dbeb829a089d73b3d020a4c1c2b4d45e2c4ac69370b5f1270c35b",
+        "date": "2026-12-30",
     },
     "vaporock": {
         "identity": "version:1.0.0;record-sha256:89e860e3d6995f542337748019c4f6198f76c127ce3ca90fbbc2063bd401fc5a",
@@ -687,7 +693,7 @@ ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
     },
 }
 
-OPENIMCC_CANONICAL_OUTPUT_SHA256 = "2eafdcb2139bb1cce9309ceff1aa0b981b609f305406dff8b1d7c3e3002fa69d"
+OPENIMCC_CANONICAL_OUTPUT_SHA256 = "bc4aee11e50288b3268892e5221ff9e5f4256f87e0801dc4c4b1903a65db278b"
 
 _TABLE = "engine_outputs"
 _SPECIES_TABLE = "engine_output_species"
