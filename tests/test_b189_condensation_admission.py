@@ -88,13 +88,17 @@ def _configured_model(payload: dict, species_id: str) -> CondensationModel:
         CondensationTrain.create_default(),
         vapor_pressure_data=payload,
     )
+    _configure_conditions(model, species_id)
+    return model
+
+
+def _configure_conditions(model, species_id):
     model.configure_operating_conditions(
         overhead_pressure_mbar=10.0,
         pipe_diameter_m=0.12,
         carrier_gas="O2",
         species_partial_pressures_mbar={species_id: 1.0},
     )
-    return model
 
 
 def test_route_catalog_payload_refuses_mutation_between_batches(payload, monkeypatch):
@@ -138,6 +142,66 @@ def test_route_catalog_compiles_once_per_route(payload, monkeypatch):
         MeltState(),
     )
     assert len(calls) == 1
+
+
+def test_frozen_catalog_shares_only_immutable_values():
+    frozen = _freeze_catalog_value({"rows": [({"a": 1},)]})
+    rows = frozen["rows"]
+    assert deepcopy(frozen) is frozen
+    assert deepcopy(rows) is rows
+    assert deepcopy(rows[0])[0] is rows[0][0]
+    for node, key in ((frozen, "rows"), (rows, 0)):
+        for method, args in (
+            (node.__setitem__, (key, None)), (node.__delitem__, (key,)),
+            (node.clear, ()), (node.pop, (key,)), (node.__init__, ([],)),
+        ):
+            with pytest.raises(TypeError):
+                method(*args)
+    for method, args in (
+        (frozen.update, ({},)), (frozen.setdefault, ("x", 1)),
+        (frozen.popitem, ()), (frozen.__ior__, ({},)),
+        (rows.append, (1,)), (rows.extend, ([],)), (rows.insert, (0, 1)),
+        (rows.remove, (rows[0],)), (rows.reverse, ()), (rows.sort, ()),
+        (rows.__iadd__, ([],)), (rows.__imul__, (2,)),
+    ):
+        with pytest.raises(TypeError):
+            method(*args)
+    # The compiler accepts number and text subclasses, so the freezer does too.
+    version = type("Version", (int,), {})(2)
+    assert _freeze_catalog_value({"schema_version": version})["schema_version"] == 2
+    for invalid in ({"a": (set(),)}, {object(): 1}, [bytearray()]):
+        with pytest.raises(TypeError):
+            _freeze_catalog_value(invalid)
+
+
+def test_simulator_copy_isolates_condensation_step(payload):
+    from unittest.mock import patch
+
+    from simulator.core import PyrolysisSimulator, _deepcopy_refusal_value
+    from tests.chemistry.support import _load_yaml
+
+    # Skip the optional engine probe, which can retain a live Python module.
+    with patch("simulator.core.SulfSatGate.initialize", return_value=None):
+        sim = PyrolysisSimulator(
+            None, _load_yaml("setpoints.yaml"), _load_yaml("feedstocks.yaml"), payload
+        )
+    model = sim.condensation_model
+    _configure_conditions(model, "Na")
+    clone = _deepcopy_refusal_value(sim, {})
+    copied = clone.condensation_model
+    assert copied.vapor_pressure_data.catalog_payload is model.vapor_pressure_data.catalog_payload
+
+    def route_hour(owner):
+        owner.melt.hour += 1
+        flux = EvaporationFlux(species_kg_hr={"Na": 1.0}, total_kg_hr=1.0)
+        return owner.condensation_model.route(flux, owner.melt)
+
+    before = deepcopy((sim.melt, sim.train, model.operating_history))
+    with patch.object(PyrolysisSimulator, "_step_one_hour", route_hour):
+        result = clone.step()
+        assert (sim.melt, sim.train, model.operating_history) == before
+        assert sim.step() == result
+        assert sim.train == clone.train
 
 
 def test_frozen_catalog_survives_deepcopy_and_refusal_snapshot(payload):
