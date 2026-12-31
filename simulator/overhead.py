@@ -4973,9 +4973,10 @@ class OverheadGasModel:
             if math.isfinite(float(pressure)) and float(pressure) > 0.0
         }
         molar_flow_mol_s: dict[str, float] = {}
+        oxygen_debit = 0.0
         for species, raw_rate in evap_flux.species_kg_hr.items():
-            rate_kg_hr = max(0.0, float(raw_rate))
-            if rate_kg_hr <= 0.0:
+            rate_kg_hr = float(raw_rate)
+            if rate_kg_hr <= 0.0 and species != 'O2':
                 continue
             molar_mass_g_mol = _species_molar_mass_g_mol(
                 species, species_formula_registry
@@ -4984,9 +4985,11 @@ class OverheadGasModel:
                 raise OverheadConfigurationError(
                     f"surface backpressure requires a molar mass for {species!r}"
                 )
-            molar_flow_mol_s[str(species)] = (
-                rate_kg_hr / (molar_mass_g_mol / 1000.0) / 3600.0
-            )
+            flow = rate_kg_hr / (molar_mass_g_mol / 1000.0) / 3600.0
+            if flow > 0.0:
+                molar_flow_mol_s[str(species)] = flow
+            elif species == 'O2':
+                oxygen_debit = -flow
 
         cover_pressure_Pa = sum(cover.values())
         carrier_molar_flow_mol_s, sweep_throughput_defaulted = (
@@ -5102,6 +5105,8 @@ class OverheadGasModel:
                 carrier_flow,
                 resolved_carrier_gas,
             )
+            # A signed reaction can consume at most the commanded O2 feed.
+            inlet_oxygen_flow = max(0., inlet_oxygen_flow - oxygen_debit)
             solved = self._solve_carrier_nested_surface_balance(
                 records=[], cover_Pa=cover_pressure_Pa, area_m2=0.,
                 reference_film_pressure_Pa=0., oxygen_species='O2',

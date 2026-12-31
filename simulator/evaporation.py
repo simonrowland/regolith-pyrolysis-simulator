@@ -1643,7 +1643,11 @@ class EvaporationMixin:
             if sealed and 'closed_line' not in prior_flags:
                 prior_flags.append('closed_line')
             diagnostic = {
-                'partial_pressures_Pa': dict(cover),
+                'partial_pressures_Pa': dict(cover) if sealed else (
+                    self.overhead_model.surface_balance_full_partials(
+                        self.melt, cover, {}, carrier_gas=self._resolve_condensation_carrier_gas(),
+                    )
+                ),
                 'committed_flux_balance': True,
                 'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
                 'duct_wall_pO2_Pa': read_hour_wall_oxygen_partial_Pa(
@@ -1713,6 +1717,9 @@ class EvaporationMixin:
             )
         )
 
+        # Only the publisher may populate the hourly wall cache and notice.
+        melt = self.melt if vapour_flux is not None else copy.copy(self.melt)
+
         def _state_at_total(total_pressure_Pa: float):
             excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
             guess = {(species_ids or vented_species)[0]: excess_Pa} if excess_Pa > 0.0 else {}
@@ -1728,7 +1735,7 @@ class EvaporationMixin:
                 kwargs["crown_vented_species"] = vented_species
             state = self.overhead_model.surface_backpressure_partials(
                 balance_flux,
-                self.melt,
+                melt,
                 self.train,
                 cover_partials_Pa=cover,
                 partial_pressure_guess_Pa=guess,

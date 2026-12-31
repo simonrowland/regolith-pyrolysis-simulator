@@ -246,7 +246,7 @@ def _surface_dilution_closure(captured):
             )
 
     expected_source_o2_mol_hr = (
-        max(0.0, dynamic_stoichiometric_o2_mol_hr)
+        dynamic_stoichiometric_o2_mol_hr
         + native_transition_o2_mol_hr
     )
     reported_o2_mol_hr = (
@@ -256,17 +256,13 @@ def _surface_dilution_closure(captured):
     assert reported_o2_mol_hr == pytest.approx(
         expected_source_o2_mol_hr, rel=1.0e-9, abs=1.0e-15
     )
-    total_mol_hr = (
-        sweep_mol_hr
-        + inlet_o2_mol_hr
-        + vapor_mol_hr
-        + reported_o2_mol_hr
-    )
+    outlet_o2_mol_hr = max(0.0, inlet_o2_mol_hr + reported_o2_mol_hr)
+    total_mol_hr = sweep_mol_hr + vapor_mol_hr + outlet_o2_mol_hr
     # One-hour fluxes all share mol/hour units. The mole fraction multiplies
     # total cover pressure in bar to recover the reported surface pO2.
     total_pressure_bar = sum(float(value) for value in cover.values()) / 1.0e5
     predicted_pO2_bar = (
-        (inlet_o2_mol_hr + reported_o2_mol_hr)
+        outlet_o2_mol_hr
         / total_mol_hr
         * total_pressure_bar
     )

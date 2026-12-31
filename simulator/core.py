@@ -3521,18 +3521,36 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             return u - capacity * alpha * log_ratio
 
         uptake = 0.
+        outlet_limited = False
         if capacity > OXYGEN_RESERVOIR_NOOP_MOL:
             from scipy.optimize import brentq
 
-            # If the root lies beyond the available stock, exhaust that stock.
+            # Exchange weakens its own driving force. U0 at the opening
+            # pressure bounds the root before the Fe and gas stock limits.
             initial = residual(0.)
-            bound = high if initial < 0. else low
-            if initial and bound:
-                if (residual(bound) < 0.) == (initial < 0.):
-                    uptake = bound
+            bound = min(high, max(low, -initial))
+            rejected = None
+            while bound:
+                try:
+                    at_bound = residual(bound)
+                except EvaporationFluxRefusal as exc:
+                    if bound > 0. or exc.reason != 'surface_backpressure_no_finite_root':
+                        raise
+                    rejected = bound
                 else:
-                    uptake = brentq(residual, min(0., bound), max(0., bound),
-                                    xtol=math.ulp(0.), rtol=1e-10)
+                    if (at_bound < 0.) != (initial < 0.):
+                        uptake = brentq(residual, min(uptake, bound), max(uptake, bound),
+                                        xtol=math.ulp(0.), rtol=1e-10)
+                        break
+                    uptake = bound
+                    if rejected is None or at_bound == 0.:
+                        break
+                # Bisect between the last feasible release and the rejected
+                # one until we bracket the root or exhaust outlet capacity.
+                if math.isclose(uptake, rejected, rel_tol=1e-10, abs_tol=OXYGEN_RESERVOIR_NOOP_MOL):
+                    outlet_limited = True
+                    break
+                bound = (uptake + rejected) / 2
         diagnostic = self._apply_fe_redox_respeciation(
             outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=gate,
         )
@@ -3553,6 +3571,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             same_hour_inlet_o2_mol=same_hour_inlet_o2_mol,
             committed_overhead_o2_before_respeciation_mol=gas,
         )
+        if outlet_limited and applied == uptake:
+            diagnostic['outlet_limited'] = True
+            self._redox_source_notices_this_hr.append({
+                'kind': 'melt_o2_release_outlet_limited',
+                'message': 'The outlet rating limits oxygen release from the melt.',
+            })
         self._last_fe_redox_respeciation_diagnostic = dict(diagnostic)
         self._fe_redox_respeciation_diagnostics_this_hr[-1] = dict(diagnostic)
         if applied:
@@ -4826,12 +4850,21 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             / (GAS_CONSTANT * T_head_K)
         )
 
+    def _locked_wall_oxygen_bar(self) -> float | None:
+        from simulator.overhead import read_hour_wall_oxygen_partial_Pa
+
+        if getattr(self.melt, '_hour_wall_oxygen_locked', False):
+            locked = read_hour_wall_oxygen_partial_Pa(self.melt)
+            if locked is not None:
+                return locked / PA_PER_BAR
+        return None
+
     def _surface_backpressure_pO2_bar(self) -> float:
         """Read O2 from the d-485 upstream surface-partial owner."""
 
-        cached = getattr(self.melt, '_hour_wall_oxygen_cache', None)
-        if getattr(self.melt, '_hour_wall_oxygen_locked', False) and cached and cached[1] is not None:
-            return cached[1] / PA_PER_BAR
+        locked = self._locked_wall_oxygen_bar()
+        if locked is not None:
+            return locked
         pressure_Pa = float(
             self._evaporation_bulk_partial_pressure_pa(OXYGEN_SPECIES)
         )
@@ -4872,6 +4905,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # ledger nRT/V value remains diagnostic-only; a staged hourly credit is
         # not surface backpressure.
         del head_o2_mol
+        # The solved wall pressure already includes displaced cover.
+        locked = self._locked_wall_oxygen_bar()
+        if locked is not None:
+            return locked
         surface_pO2_bar = max(0.0, float(surface_pO2_bar))
         if str(getattr(self.melt.atmosphere, 'name', '') or '') in {
             'PN2_SWEEP',
