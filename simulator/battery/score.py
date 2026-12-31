@@ -12116,9 +12116,11 @@ def _predict_redox(
     if circular is not None:
         return refused(circular[0], circular[1])
 
+    candidate_fields = (
+        _openimcc_candidate_valence_fields(identity) if engine is Engine.OPENIMCC else None
+    )
     if (
-        engine is Engine.OPENIMCC
-        and _openimcc_candidate_valence_fields(identity) is not None
+        candidate_fields is not None
         and (identity.composition is None or not identity.composition.is_value)
         and "composition" not in (observation.point_conditions or {})
     ):
@@ -12180,6 +12182,39 @@ def _predict_redox(
             fo2_log = Decimal(str(air.log10_fO2_bar))
             fo2_pa = log10_fo2_to_pa(fo2_log)
             material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, air))
+    if (
+        candidate_fields is not None
+        and identity.species.formula == "Ti"
+        and identity.valence_basis.value.mass_fraction_basis == ("element", "element")
+        and identity.valence_basis.value.denominator_kind is ValenceDenominatorKind.TOTAL_ELEMENT
+        and observation.derivation is not None
+    ):
+        # The printed total is independent of the titrated numerator.
+        total = dict(observation.derivation.parameters).get("printed_denominator_wt_pct")
+        if total is not None and total.state.is_value:
+            if fo2_log is None:
+                from simulator.battery import oxygen_identity
+
+                atmosphere = oxygen_identity.resolve_printed_redox_atmospheres(
+                    oxygen_identity.valence_printed_atmosphere_labels(observation.point_conditions)
+                )
+                gas = _fo2_bar_from_printed_redox_atmosphere(atmosphere, material.temperature)
+                if gas is not None:
+                    pressure_bar, notice = gas
+                    fo2_log = pressure_bar.log10()
+                    fo2_pa = pressure_bar * PA_PER_BAR_DEC
+                    material_notices.append(notice)
+            if "TiO2" not in material.composition_wt:
+                wt = as_decimal(total.state.value) * oxide_molar_mass("TiO2") / oxide_molar_mass("Ti")
+                weights = {k: v * (1 - float(wt) / 100) for k, v in material.composition_wt.items()}
+                weights["TiO2"] = float(wt)
+                material = replace(material, composition_wt=weights)
+                material_notices.append(Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason=f"Nominal total Ti {total.state.value} wt% as TiO2 equivalent, balance host.",
+                    origin=observation.observation_id,
+                ))
     handle: object | None = None
     if fo2_log is None and melts:
         # Missing printed fO2 is a refusal unless this engine computes its own.
@@ -12229,7 +12264,6 @@ def _predict_redox(
                 RefusalReason.INVALID_IDENTITY,
                 {"reason": "invalid_redox_composition", "detail": str(exc)},
             )
-        candidate_fields = _openimcc_candidate_valence_fields(identity)
         redox_element = (
             identity.species.formula
             if candidate_fields is not None and identity.species is not None
