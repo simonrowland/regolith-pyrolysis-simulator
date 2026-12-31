@@ -12,11 +12,11 @@ from simulator.chemistry.kernel import ProviderUnavailableError
 from simulator.condensation import _chapman_enskog_d_ab_m2_s
 from simulator.core import FE_REDOX_OXYGEN_SOURCE_OVERHEAD
 from simulator.optimize import sso_r_owner_surface
+from simulator.physical_constants import GAS_CONSTANT
 from simulator.reduced_real_determinism import (
     GateCurveProviderOutcome,
     _gate_curve_provider_role,
 )
-from simulator.state import GAS_CONSTANT
 from scripts import sso_r_validation_map as validation_map
 
 
@@ -273,7 +273,8 @@ def _surface_dilution_closure(captured):
     # q R T L/(Sh D A) [Pa]; laminar Sh = 3.66 and L = 0.12 m pipe bore.
     # Sweep inlet O2 never crosses the film. D ~ 1/P, so the drop doubles
     # from 10 to 20 mbar. At 1923 K, 10 mbar N2, D = 0.0476 m2/s and
-    # 0.41006 m2, 0.2075 mol/h gives 1.548 Pa on a 5.302 Pa bulk.
+    # 0.41006 m2, 0.2075 mol/h gives 1.548 Pa on a 5.302 Pa bulk. R is CODATA, as
+    # in the film kernel; the 6-digit R of simulator.state is 3.1e-7 lower.
     temperature_K = float(sim.melt.temperature_C) + 273.15
     diffusivity_m2_s = _chapman_enskog_d_ab_m2_s(
         "O2", temperature_K, total_pressure_bar * 1.0e5, carrier=carrier
