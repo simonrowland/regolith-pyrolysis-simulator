@@ -111,7 +111,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=0.10, x(CeO2)=0.18, x(ZrO2)=0.72; row=1
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_activity_row_01
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3
@@ -258,7 +266,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=–, x(CeO2)=0.18, x(ZrO2)=0.82; row=2
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_activity_row_02
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3
@@ -404,7 +420,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=0.05, x(CeO2)=0.09, x(ZrO2)=0.86; row=3
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_activity_row_03
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3
@@ -551,7 +575,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=–, x(CeO2)=0.09, x(ZrO2)=0.91; row=4
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_activity_row_04
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3
@@ -697,7 +729,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=0.10, x(CeO2)=0.18, x(ZrO2)=0.72; row=1
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_gamma_row_01
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3
@@ -853,7 +893,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=–, x(CeO2)=0.18, x(ZrO2)=0.82; row=2
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_gamma_row_02
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3
@@ -999,7 +1047,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=0.05, x(CeO2)=0.09, x(ZrO2)=0.86; row=3
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_gamma_row_03
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3
@@ -1155,7 +1211,15 @@ observations:
         pdf_page_index: 2
         table: '1'
         note: x(TiO2)=–, x(CeO2)=0.09, x(ZrO2)=0.91; row=4
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity_coefficient
+    reason: 'Reference state inference (inferred=true). Equations (2)–(3) and the experimental section identify individual
+      CeO2 as the reference. At 2250 K it remains crystalline: Capriotti et al. (2015), ‘A laser heating study of the CeO2
+      solid/liquid transition’, report melting at 2675 ± 47 K under reducing conditions and 2743 ± 33 K under oxidizing conditions.
+      The paper does not name the CeO2 polymorph.'
+    origin: lopatin-2021-ce-ti-zr-kems-ru::lopatin_2021_table1_ceo2_gamma_row_04
   source_id: lopatin-2021-ce-ti-zr-kems-ru
   locator:
     page: 3

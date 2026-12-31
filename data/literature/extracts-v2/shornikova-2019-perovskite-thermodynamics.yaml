@@ -117,7 +117,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (904.00,
           1132.00). Read activity = 0.0207 ± 0.0002; T = 1787.5 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1787.5 K is crystalline
+      lime, 1055 K below that melting point. No CaO transition lies within 100 K of 1787.5 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 453 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1787_5
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -266,7 +278,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1031.50,
           1112.50). Read activity = 0.0212 ± 0.0002; T = 1841.4 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1841.4 K is crystalline
+      lime, 1002 K below that melting point. No CaO transition lies within 100 K of 1841.4 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 400 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1841_4
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -415,7 +439,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1103.00,
           1075.50). Read activity = 0.0220 ± 0.0002; T = 1871.7 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1871.7 K is crystalline
+      lime, 971 K below that melting point. No CaO transition lies within 100 K of 1871.7 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 369 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1871_7
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -564,7 +600,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1206.50,
           1048.00). Read activity = 0.0226 ± 0.0005; T = 1915.4 ± 4 K. A neighbouring stroke enters part of the ring, so the
           read is widened.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1915.4 K is crystalline
+      lime, 928 K below that melting point. No CaO transition lies within 100 K of 1915.4 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 326 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1915_4
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -713,7 +761,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1259.00,
           1035.00). Read activity = 0.0228 ± 0.0005; T = 1937.6 ± 4 K. A neighbouring stroke enters part of the ring, so the
           read is widened.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1937.6 K is crystalline
+      lime, 905 K below that melting point. No CaO transition lies within 100 K of 1937.6 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 303 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1937_6
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -862,7 +922,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1291.00,
           984.00). Read activity = 0.0239 ± 0.0005; T = 1951.2 ± 4 K. A neighbouring stroke enters part of the ring, so the
           read is widened.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1951.2 K is crystalline
+      lime, 892 K below that melting point. No CaO transition lies within 100 K of 1951.2 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 290 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1951_2
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -1011,7 +1083,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1343.00,
           1010.50). Read activity = 0.0234 ± 0.0002; T = 1973.2 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1973.2 K is crystalline
+      lime, 870 K below that melting point. No CaO transition lies within 100 K of 1973.2 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 268 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1973_2
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -1160,7 +1244,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1381.00,
           870.00). Read activity = 0.0264 ± 0.0002; T = 1989.2 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 1989.2 K is crystalline
+      lime, 854 K below that melting point. No CaO transition lies within 100 K of 1989.2 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 252 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t1989_2
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -1315,7 +1411,19 @@ observations:
           46.89 px, rms 0.31 px, 69 rows. Thresholds 70, 90, 110 and 130 keep the centre inside 0.9 px. The white-lens ray
           centre (1452, 976) is the overlap, 13 px from this arc, and is not stored. The ±6 K band covers that offset. The
           right-hand circle is the stored point at (1485.00, 1001.00).; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2024.6 K is crystalline
+      lime, 818 K below that melting point. No CaO transition lies within 100 K of 2024.6 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 216 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2024_6
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -1471,7 +1579,19 @@ observations:
           36 rays, at radius 35 px, std 1.8 px, against the series radius 37 px. The series-3 circle at (1521.50, 967.00)
           is 50 px away. This is the right-hand circle. The left circle is stored at (1464.68, 981.54).; panel=a; series=3;
           marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2033.2 K is crystalline
+      lime, 810 K below that melting point. No CaO transition lies within 100 K of 2033.2 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 208 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2033_2
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -1621,7 +1741,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1521.50,
           967.00). Read activity = 0.0243 ± 0.0002; T = 2048.6 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2048.6 K is crystalline
+      lime, 794 K below that melting point. No CaO transition lies within 100 K of 2048.6 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 192 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2048_6
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -1773,7 +1905,19 @@ observations:
           39 px. This open circle sits below the literature half-filled symbol at (1640, 911). 65 of 72 rays at radius 39
           px. A vertical stroke crosses the ring; the weakest quadrant has 11 of 18.; panel=a; series=3; marker_symbol=open
           circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2097.5 K is crystalline
+      lime, 746 K below that melting point. No CaO transition lies within 100 K of 2097.5 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 144 K below 2241 K, so the sample phase stored here is
+      crystalline perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2097_5
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -1927,7 +2071,19 @@ observations:
           Dark pixel means channel max < 90. Leftmost dark x on each row in x=1780-1845, y=850-930. Radius 45.51 px, rms 0.37
           px, 81 rows. Thresholds 70-130 move the centre by at most 0.5 px. The stored circle at (1870.50, 887.50) is 39 px
           away.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2179.7 K is crystalline
+      lime, 663 K below that melting point. No CaO transition lies within 100 K of 2179.7 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 61 K below 2241 K, so the sample phase stored here is crystalline
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2179_7
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -2078,7 +2234,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (1870.50,
           887.50). Read activity = 0.0260 ± 0.0002; T = 2196.2 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2196.2 K is crystalline
+      lime, 647 K below that melting point. No CaO transition lies within 100 K of 2196.2 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 45 K below 2241 K, so the sample phase stored here is crystalline
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2196_2
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -2229,7 +2397,19 @@ observations:
           circle, CaO. Page pixel (1967.00, 846.00). Read activity = 0.0269 ± 0.0005; T = 2237.0 ± 4 K. 62 of 72 rays at radius
           40 px. The right-hand ring is the stored point at (2001.00, 840.00). 62 of 72 rays at radius 40 px; the weakest
           quadrant has 8 of 18 where the neighbouring ring crosses.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2237.0 K is crystalline
+      lime, 606 K below that melting point. No CaO transition lies within 100 K of 2237.0 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 4 K below 2241 K, so the sample phase stored here is crystalline
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2237_0
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -2380,7 +2560,19 @@ observations:
           circle, CaO. Page pixel (2001.00, 840.00). Read activity = 0.0270 ± 0.0005; T = 2251.4 ± 6 K. 200 of 360 degrees
           at radius 34.5 px, std 1.7 px. The stored circle at (2034.50, 868.50) is 44 px away. This is the right-hand ring.
           The left ring is stored at (1967.00, 846.00).; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2251.4 K is crystalline
+      lime, 592 K below that melting point. No CaO transition lies within 100 K of 2251.4 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 10 K above 2241 K, so the sample phase stored here is liquid
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2251_4
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -2529,7 +2721,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (2034.50,
           868.50). Read activity = 0.0264 ± 0.0005; T = 2265.5 ± 4 K. A neighbouring stroke enters part of the ring, so the
           read is widened.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2265.5 K is crystalline
+      lime, 577 K below that melting point. No CaO transition lies within 100 K of 2265.5 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 25 K above 2241 K, so the sample phase stored here is liquid
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2265_5
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -2678,7 +2882,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (2086.50,
           879.00). Read activity = 0.0262 ± 0.0005; T = 2287.5 ± 4 K. A neighbouring stroke enters part of the ring, so the
           read is widened.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2287.5 K is crystalline
+      lime, 555 K below that melting point. No CaO transition lies within 100 K of 2287.5 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 47 K above 2241 K, so the sample phase stored here is liquid
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2287_5
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -2827,7 +3043,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (2147.50,
           873.50). Read activity = 0.0263 ± 0.0002; T = 2313.3 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2313.3 K is crystalline
+      lime, 530 K below that melting point. No CaO transition lies within 100 K of 2313.3 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 72 K above 2241 K, so the sample phase stored here is liquid
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2313_3
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -2976,7 +3204,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (2220.50,
           916.00). Read activity = 0.0254 ± 0.0005; T = 2344.2 ± 4 K. A neighbouring stroke enters part of the ring, so the
           read is widened.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2344.2 K is crystalline
+      lime, 499 K below that melting point. No CaO transition lies within 100 K of 2344.2 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 103 K above 2241 K, so the sample phase stored here is
+      liquid perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2344_2
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -3125,7 +3365,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (2282.50,
           924.00). Read activity = 0.0252 ± 0.0005; T = 2370.4 ± 4 K. A neighbouring stroke enters part of the ring, so the
           read is widened.; panel=a; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2370.4 K is crystalline
+      lime, 473 K below that melting point. No CaO transition lies within 100 K of 2370.4 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 129 K above 2241 K, so the sample phase stored here is
+      liquid perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2370_4
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -3274,7 +3526,19 @@ observations:
           circle, CaO. The centre is the white interior whose 16 rays to the inner stroke have median 37 px. Page pixel (2345.00,
           925.00). Read activity = 0.0252 ± 0.0002; T = 2396.8 ± 2 K. The inner-stroke rays agree to about 1 px.; panel=a;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (5) is printed a_CaO = p_CaO / p°_CaO = p_Ca p_O / (p°_Ca p°_O). Fig. 3 caption: series 3, the open circles,
+      is this work. p°_CaO is the partial pressure over the pure oxide at the temperature of this point. CaO melts at 2843
+      K in Table 2 of this paper, the lowest CaO melting temperature that table lists. The stable phase at 2396.8 K is crystalline
+      lime, 446 K below that melting point. No CaO transition lies within 100 K of 2396.8 K. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 156 K above 2241 K, so the sample phase stored here is
+      liquid perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3a_CaO_t2396_8
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -3423,7 +3687,22 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (885.00, 3261.00). Read activity = 0.1085 ± 0.001; T = 1791.3 ± 3 K. The inner-stroke rays
           agree to about 1 px.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 1791.3 K is 394 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2, this work,
+      gives the perovskite melting temperature as 2241 ± 10 K. This point is 450 K below 2241 K, so the sample phase stored
+      here is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t1791_3
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -3572,7 +3851,22 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (995.50, 3183.50). Read activity = 0.1243 ± 0.002; T = 1843.9 ± 5 K. A neighbouring stroke
           enters part of the ring, so the read is widened.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 1843.9 K is 341 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2, this work,
+      gives the perovskite melting temperature as 2241 ± 10 K. This point is 397 K below 2241 K, so the sample phase stored
+      here is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t1843_9
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -3726,7 +4020,22 @@ observations:
           y=3135-3215. Radius 41.90 px, rms 0.36 px, 81 rows, identical at thresholds 70, 90, 110 and 130. A leftmost fit
           of x=1020-1080 has rms 3.16 px and is not used. The stored circle at (995.50, 3183.50) is 66 px away.; panel=b;
           series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 1875.0 K is 310 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2, this work,
+      gives the perovskite melting temperature as 2241 ± 10 K. This point is 366 K below 2241 K, so the sample phase stored
+      here is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t1875_0
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -3878,7 +4187,22 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (1155.00, 3102.00). Read activity = 0.1408 ± 0.001; T = 1919.8 ± 3 K. The inner-stroke
           rays agree to about 1 px.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 1919.8 K is 265 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2, this work,
+      gives the perovskite melting temperature as 2241 ± 10 K. This point is 321 K below 2241 K, so the sample phase stored
+      here is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t1919_8
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -4029,7 +4353,22 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. Page pixel (1198.00, 3048.00). Read activity = 0.1518 ± 0.001; T =
           1940.2 ± 4 K. 240 of 360 degrees at radius 31.5 px, std 1.3 px. The stored circle at (1231.00, 3083.00) is 48 px
           away, so this is a separate centre.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 1940.2 K is 245 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2, this work,
+      gives the perovskite melting temperature as 2241 ± 10 K. This point is 301 K below 2241 K, so the sample phase stored
+      here is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t1940_2
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -4178,7 +4517,22 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (1231.00, 3083.00). Read activity = 0.1447 ± 0.001; T = 1955.9 ± 3 K. The inner-stroke
           rays agree to about 1 px.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 1955.9 K is 229 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2, this work,
+      gives the perovskite melting temperature as 2241 ± 10 K. This point is 285 K below 2241 K, so the sample phase stored
+      here is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t1955_9
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -4327,7 +4681,22 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (1307.00, 3025.00). Read activity = 0.1564 ± 0.001; T = 1992.1 ± 3 K. The inner-stroke
           rays agree to about 1 px.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 1992.1 K is 193 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2, this work,
+      gives the perovskite melting temperature as 2241 ± 10 K. This point is 249 K below 2241 K, so the sample phase stored
+      here is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t1992_1
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -4479,7 +4848,22 @@ observations:
           2027.8 ± 4 K. Exposed left arc. Dark pixel means channel max < 90. Leftmost dark x on each row in x=1340-1420, y=2900-2980.
           Radius 42.83 px, rms 0.55 px, identical at thresholds 70-130. The stored circle at (1430.00, 2923.00) is 50 px away.;
           panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2027.8 K is 157 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2 also lists
+      2098 K, and this point is 70 K from that lower melting temperature. Table 2, this work, gives the perovskite melting
+      temperature as 2241 ± 10 K. This point is 213 K below 2241 K, so the sample phase stored here is crystalline perovskite.
+      Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below the Table 2 melting temperature
+      2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2027_8
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -4630,7 +5014,22 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (1430.00, 2923.00). Read activity = 0.1771 ± 0.001; T = 2050.6 ± 3 K. The inner-stroke
           rays agree to about 1 px.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2050.6 K is 134 K below 2185
+      K and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. Table 2 also lists
+      2098 K, and this point is 47 K from that lower melting temperature. Table 2, this work, gives the perovskite melting
+      temperature as 2241 ± 10 K. This point is 190 K below 2241 K, so the sample phase stored here is crystalline perovskite.
+      Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below the Table 2 melting temperature
+      2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2050_6
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -4780,7 +5179,23 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. Page pixel (1534.00, 2812.00). Read activity = 0.1997 ± 0.001; T =
           2100.1 ± 4 K. 250 of 360 degrees at radius 31 px, std 1.4 px, against the series radius 32 px. A literature error
           bar crosses the missing sector.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2100.1 K is 85 K below 2185 K
+      and below the stated ±10 K band, so the stable phase of the pure oxide is the crystalline solid. The point is 85 K from
+      2185 K. Table 2 also lists 2098 K, and this point is 2 K from that lower melting temperature. Table 2, this work, gives
+      the perovskite melting temperature as 2241 ± 10 K. This point is 141 K below 2241 K, so the sample phase stored here
+      is crystalline perovskite. Rutile is the stable polymorph of that crystalline pure oxide at ambient pressure, below
+      the Table 2 melting temperature 2185 ± 10 K, ref. [41]. This activity reference does not print a polymorph token; the
+      name is that stability inference.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2100_1
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -4906,6 +5321,20 @@ observations:
     status: admitted
     reason: admission_from_legacy_token:figure_only
   notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2181.7 K, read ±4 K, is 3 K below
+      2185 K and inside the stated ±10 K band. That overlap does not establish a crystalline pure-oxide reference, so the
+      reference phase and polymorph stay unresolved. Table 2, this work, gives the perovskite melting temperature as 2241
+      ± 10 K. This point is 59 K below 2241 K, so the sample phase stored here is crystalline perovskite. The point is within
+      100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2181_7
   - kind: admission_from_legacy_token
     affected_quantities:
     - activity
@@ -5059,7 +5488,20 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (1739.00, 2663.00). Read activity = 0.2299 ± 0.001; T = 2197.7 ± 3 K. The inner-stroke
           rays agree to about 1 px.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2197.7 K is 13 K above 2185 K
+      and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. The point is 13 K from 2185 K.
+      Table 2, this work, gives the perovskite melting temperature as 2241 ± 10 K. This point is 43 K below 2241 K, so the
+      sample phase stored here is crystalline perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2197_7
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -5210,7 +5652,20 @@ observations:
           2237.6 ± 4 K. Exposed left arc. Dark pixel means channel max < 90. Leftmost dark x on each row in x=1780-1860, y=2565-2645.
           Radius 41.41 px, rms 0.39 px, identical at thresholds 70-130. The stored circle at (1887.00, 2604.00) is 64 px away.
           Leftmost ink in the window is x=1781.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2237.6 K is 53 K above 2185 K
+      and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. The point is 53 K from 2185 K.
+      Table 2, this work, gives the perovskite melting temperature as 2241 ± 10 K. This point is 3 K below 2241 K, so the
+      sample phase stored here is crystalline perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2237_6
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -5359,7 +5814,20 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. Page pixel (1887.00, 2604.00). Read activity = 0.2419 ± 0.001; T =
           2268.1 ± 4 K. 230 of 360 degrees at radius 31 px, std 1.4 px. The stored circle at (1931.50, 2598.50) is 45 px away.;
           panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2268.1 K is 83 K above 2185 K
+      and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. The point is 83 K from 2185 K.
+      Table 2, this work, gives the perovskite melting temperature as 2241 ± 10 K. This point is 27 K above 2241 K, so the
+      sample phase stored here is liquid perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2268_1
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -5505,7 +5973,20 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (1931.50, 2598.50). Read activity = 0.2430 ± 0.002; T = 2289.3 ± 5 K. A neighbouring stroke
           enters part of the ring, so the read is widened.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2289.3 K is 104 K above 2185
+      K and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. The point is 104 K from 2185
+      K. Table 2, this work, gives the perovskite melting temperature as 2241 ± 10 K. This point is 48 K above 2241 K, so
+      the sample phase stored here is liquid perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2289_3
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -5651,7 +6132,20 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (1982.50, 2593.50). Read activity = 0.2440 ± 0.002; T = 2313.5 ± 5 K. A neighbouring stroke
           enters part of the ring, so the read is widened.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2313.5 K is 129 K above 2185
+      K and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 73 K above 2241 K, so the sample phase stored here is liquid
+      perovskite. The point is within 100 K of that melting temperature.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2313_5
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -5797,7 +6291,20 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (2048.50, 2589.00). Read activity = 0.2449 ± 0.002; T = 2344.9 ± 5 K. A neighbouring stroke
           enters part of the ring, so the read is widened.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2344.9 K is 160 K above 2185
+      K and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 104 K above 2241 K, so the sample phase stored here is
+      liquid perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2344_9
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -5943,7 +6450,20 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (2105.00, 2585.00). Read activity = 0.2457 ± 0.002; T = 2371.8 ± 5 K. A neighbouring stroke
           enters part of the ring, so the read is widened.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2371.8 K is 187 K above 2185
+      K and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 131 K above 2241 K, so the sample phase stored here is
+      liquid perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2371_8
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5
@@ -6089,7 +6609,20 @@ observations:
           it at a=0.0498. Series 3, open circle, TiO2. The centre is the white interior whose rays to the inner stroke have
           median 32 px. Page pixel (2159.00, 2579.00). Read activity = 0.2469 ± 0.001; T = 2397.5 ± 3 K. The inner-stroke
           rays agree to about 1 px.; panel=b; series=3; marker_symbol=open circle'
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: 'Reference state inference (inferred=true). Published page 1431, under equations (5) and (6): "where pi and pi°
+      are the partial pressures of gas phase components over perovskite and a simple oxide (a pure component), respectively."
+      Equation (6) is printed a_TiO2 = p_TiO2 / p°_TiO2 = (p_TiO / p°_TiO)(p_O / p°_O). Fig. 3 caption: series 3, the open
+      circles, is this work. p°_TiO2 is the partial pressure over the pure oxide at the temperature of this point. Table 2
+      of this paper lists TiO2 melting temperatures from 2098 K to 2185 ± 10 K, ref. [41] on the 2185 ± 10 K row. The phase
+      below follows that 2185 ± 10 K row, the highest TiO2 melting temperature in the table. 2397.5 K is 213 K above 2185
+      K and above the stated ±10 K band, so the stable phase of the pure oxide is the liquid. Table 2, this work, gives the
+      perovskite melting temperature as 2241 ± 10 K. This point is 157 K above 2241 K, so the sample phase stored here is
+      liquid perovskite.'
+    origin: shornikova-2019-perovskite-thermodynamics::shornikova_2019_fig3b_TiO2_t2397_5
   source_id: shornikova-2019-perovskite-thermodynamics
   locator:
     page: 5

@@ -2296,7 +2296,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=A4; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -2393,6 +2400,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r07_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -2495,7 +2509,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=A4; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -2713,7 +2734,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=A4; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -2914,7 +2942,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=A4; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -3680,7 +3715,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=A5; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -3777,6 +3819,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r08_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -3879,7 +3928,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=A5; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -4097,7 +4153,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=A5; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -4298,7 +4361,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=A5; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -4518,7 +4588,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=B1; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -4615,6 +4692,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r09_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -4717,7 +4801,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=B1; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -4935,7 +5026,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=B1; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -5136,7 +5234,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=B1; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -5356,7 +5461,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=B2; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -5453,6 +5565,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r10_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -5555,7 +5674,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=B2; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -5773,7 +5899,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=B2; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -5974,7 +6107,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=B2; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -6740,7 +6880,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=C1; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -6837,6 +6984,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r11_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -6939,7 +7093,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=C1; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -7157,7 +7318,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=C1; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -7358,7 +7526,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=C1; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -7578,7 +7753,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=C2; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -7675,6 +7857,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r12_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -7777,7 +7966,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=C2; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -7995,7 +8191,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=C2; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -8196,7 +8399,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=C2; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -8416,7 +8626,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=C3; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -8513,6 +8730,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r13_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -8615,7 +8839,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=C3; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -8833,7 +9064,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=C3; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -9034,7 +9272,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=C3; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -9254,7 +9499,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=D1; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -9351,6 +9603,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r14_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -9453,7 +9712,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=D1; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -9671,7 +9937,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=D1; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -9872,7 +10145,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=D1; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -10092,7 +10372,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=D2; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -10179,6 +10466,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r15_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -10281,7 +10575,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=D2; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -10489,7 +10790,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=D2; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -10680,7 +10988,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=D2; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -11406,7 +11721,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=E1; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -11493,6 +11815,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r16_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -11595,7 +11924,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=E1; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -11803,7 +12139,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=E1; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -11994,7 +12337,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=E1; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -12204,7 +12554,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=E2; column=aFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -12291,6 +12648,13 @@ observations:
     output_unit: as_published
     references: []
   provenance:
+    feo_activity_reference:
+      equation: formation_atm_J_mol
+      coefficients:
+      - -256100
+      - '53.68'
+      locator: PDF p. 7 (13), liquid FeO
+      inferred: false
     printed_phase: l
 - observation_id: hayashi-2025-ca-fe-silicate-redox-activities::hayashi_2025_ca_fe_silicate_redox_activities_p003_t01_r17_c13
   experiment_id: 10.1002/srin.202400068::experiment::hayashi_2025_ca_fe_silicate_equilibrium
@@ -12393,7 +12757,14 @@ observations:
         pdf_page_index: 2
         table: 1(d)
         note: row=E2; column=aFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -12601,7 +12972,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=E2; column=gammaFeO
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3
@@ -12792,7 +13170,14 @@ observations:
         pdf_page_index: 2
         table: 1(e)
         note: row=E2; column=gammaFeO1.5
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity_coefficient
+    reason: For similar melts at the same oxygen pressure, Pt contained 5.87 mass% Fe in C1 and 8.98 mass% in C3. Glassy samples
+      E1 and E2 gave a(FeO1.5) above unity (1.06 and 1.30). The hold time was based on iron-ion relaxation in the melt and
+      does not establish that Fe uptake by Pt reached equilibrium.
+    origin: Hayashi et al. (2025), p. 3, Table 1(a–e), and p. 8, Equilibrium Experiments
   source_id: hayashi-2025-ca-fe-silicate-redox-activities
   locator:
     page: 3

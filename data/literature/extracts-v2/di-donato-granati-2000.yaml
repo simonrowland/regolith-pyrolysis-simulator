@@ -107,9 +107,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag1_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -231,6 +232,11 @@ observations:
         table: '2'
         note: row=1
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag2_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -337,9 +343,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag2_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -461,6 +468,11 @@ observations:
         table: '2'
         note: row=2
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag3_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -567,9 +579,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag3_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -691,6 +704,11 @@ observations:
         table: '2'
         note: row=3
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag4_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -797,9 +815,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag4_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -921,6 +940,11 @@ observations:
         table: '2'
         note: row=4
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag4_r2
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -1027,9 +1051,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag4_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -1151,6 +1176,11 @@ observations:
         table: '2'
         note: row=4
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag5_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -1257,9 +1287,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag5_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -1381,6 +1412,11 @@ observations:
         table: '2'
         note: row=5
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag5_r2
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -1487,9 +1523,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag5_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -1611,6 +1648,11 @@ observations:
         table: '2'
         note: row=5
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag6_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -1717,9 +1759,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag6_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -1841,6 +1884,11 @@ observations:
         table: '2'
         note: row=6
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag6_r2
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -1947,9 +1995,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag6_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -2071,6 +2120,11 @@ observations:
         table: '2'
         note: row=6
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag7_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -2177,9 +2231,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag7_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -2301,6 +2356,11 @@ observations:
         table: '2'
         note: row=7
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t2_slag8_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -2407,9 +2467,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t2_slag8_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -2531,6 +2592,11 @@ observations:
         table: '2'
         note: row=8
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -2637,9 +2703,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -2761,6 +2828,11 @@ observations:
         table: '3'
         note: row=1
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r10
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -2867,9 +2939,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r10
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -2991,6 +3064,11 @@ observations:
         table: '3'
         note: row=10
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r11
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -3097,9 +3175,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r11
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -3221,6 +3300,11 @@ observations:
         table: '3'
         note: row=11
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r12
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -3327,9 +3411,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r12
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -3451,6 +3536,11 @@ observations:
         table: '3'
         note: row=12
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r2
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -3557,9 +3647,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -3681,6 +3772,11 @@ observations:
         table: '3'
         note: row=2
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r3
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -3787,9 +3883,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -3911,6 +4008,11 @@ observations:
         table: '3'
         note: row=3
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r4
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -4017,9 +4119,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -4141,6 +4244,11 @@ observations:
         table: '3'
         note: row=4
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r5
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -4247,9 +4355,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -4371,6 +4480,11 @@ observations:
         table: '3'
         note: row=5
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r6
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -4477,9 +4591,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r6
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -4601,6 +4716,11 @@ observations:
         table: '3'
         note: row=6
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r7
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -4707,9 +4827,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r7
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -4831,6 +4952,11 @@ observations:
         table: '3'
         note: row=7
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r8
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -4937,9 +5063,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r8
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -5061,6 +5188,11 @@ observations:
         table: '3'
         note: row=8
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t3_slag3_r9
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -5167,9 +5299,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, above the FeO melting point of 1650 K, the
+      stable reference phase is liquid.
+    origin: di-donato-granati-2000::di_donato_2000_t3_slag3_r9
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -5291,6 +5424,11 @@ observations:
         table: '3'
         note: row=9
   provenance:
+    feo_activity_reference:
+      equation: iron_boundary
+      coefficients: []
+      locator: pp. 2-3 (1), pure oxide calibration, Darken and Gurry 1946 Table III B proxy
+      inferred: true
     printed_phase: l
 - observation_id: di-donato-granati-2000::di_donato_2000_t4_slag1_r1
   experiment_id: a5640693e61573a84f1df89c3aff5c96215ff7821ad05c140407ab00328c0d4c::experiment::sta409-equilibrium-1600c
@@ -5397,9 +5535,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag1_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -5627,9 +5766,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag1_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -5857,9 +5997,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag1_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -6087,9 +6228,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag1_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -6317,9 +6459,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag1_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -6547,9 +6690,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag1_r6
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -6777,9 +6921,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag2_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -7007,9 +7152,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag2_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -7237,9 +7383,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag2_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -7467,9 +7614,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag3_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -7697,9 +7845,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag4_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -7927,9 +8076,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag4_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -8157,9 +8307,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag4_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -8387,9 +8538,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag5_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -8617,9 +8769,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag5_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -8847,9 +9000,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag5_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -9077,9 +9231,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag5_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -9307,9 +9462,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag6_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -9537,9 +9693,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag6_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -9767,9 +9924,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag6_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -9997,9 +10155,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag7_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -10227,9 +10386,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag7_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -10457,9 +10617,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag7_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -10687,9 +10848,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag7_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -10917,9 +11079,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag7_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -11147,9 +11310,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag8_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -11377,9 +11541,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag8_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -11607,9 +11772,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag8_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -11837,9 +12003,10 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the MnO melting point of 2115 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t4_slag8_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -12075,17 +12242,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag1_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -12321,17 +12489,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag1_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -12567,17 +12736,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag1_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -12813,17 +12983,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag1_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -13059,17 +13230,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag1_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -13305,17 +13477,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag2_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -13551,17 +13724,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag2_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -13797,17 +13971,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag2_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -14043,17 +14218,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag2_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -14289,17 +14465,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag3_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -14535,17 +14712,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag3_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -14781,17 +14959,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag3_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -15027,17 +15206,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag3_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -15273,17 +15453,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag3_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -15519,17 +15700,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag3_r6
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -15765,12 +15947,6 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
@@ -15781,6 +15957,13 @@ observations:
     - activity
     reason: Unit Cr2O3 activity is consistent with saturation. The phase assemblage is not reported.
     origin: Di Donato and Granati, Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag3_r7
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -16016,17 +16199,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag4_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -16262,17 +16446,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag4_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -16508,17 +16693,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag4_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -16754,17 +16940,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag4_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -17000,17 +17187,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag4_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -17246,17 +17434,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag5_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -17492,17 +17681,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag5_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -17738,17 +17928,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag5_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -17984,17 +18175,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag5_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -18230,17 +18422,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag5_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -18476,17 +18669,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag6_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -18722,17 +18916,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag6_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -18968,17 +19163,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag6_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -19214,17 +19410,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag6_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -19460,17 +19657,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag6_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -19706,17 +19904,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag6_r6
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -19952,12 +20151,6 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
@@ -19968,6 +20161,13 @@ observations:
     - activity
     reason: Unit Cr2O3 activity is consistent with saturation. The phase assemblage is not reported.
     origin: Di Donato and Granati, Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag6_r7
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -20203,17 +20403,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag7_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -20449,17 +20650,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag7_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -20695,17 +20897,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag7_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -20941,17 +21144,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag7_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -21187,17 +21391,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag7_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -21433,17 +21638,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag8_r1
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -21679,17 +21885,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag8_r2
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -21925,17 +22132,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag8_r3
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -22171,17 +22379,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag8_r4
   - kind: admission_defaulted
     affected_quantities:
     - activity
@@ -22417,17 +22626,18 @@ observations:
   - kind: engine_model_caveat
     affected_quantities:
     - activity
-    reason: Reference phase inferred from pure oxide equilibration with Pt and gas at 1873.15 K and melting points (FeO 1650
-      K, MnO 2115 K, Cr2O3 2603 K). The captions specify pure oxides but the phase is not printed.
-    origin: Di Donato and Granati, Step 1 and pure oxide captions
-  - kind: engine_model_caveat
-    affected_quantities:
-    - activity
     reason: 'stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2, Cr(II) is possible
       and would not be seen by this mass balance. No valence was measured. Gas ratios are absent per row. Oxygen activity
       varied and is not printed per row. This limits the composition input. The measured activity follows from a(Cr in Pt),
       pO2 and the equilibrium constant.'
     origin: di-donato-granati-2000 Table 5
+  - kind: engine_model_caveat
+    affected_quantities:
+    - activity
+    reason: Reference state inference (inferred=true). Step 1 equilibrates pure oxide at unit activity with Pt and gas. The
+      captions specify pure oxides but the phase is not printed. At 1873.15 K, below the Cr2O3 melting point of 2603 K, the
+      stable reference phase is crystalline.
+    origin: di-donato-granati-2000::di_donato_2000_t5_slag8_r5
   - kind: admission_defaulted
     affected_quantities:
     - activity
