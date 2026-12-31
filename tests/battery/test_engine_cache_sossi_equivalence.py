@@ -33,8 +33,8 @@ def test_scored_sossi_residues_match_off_cold_warm_and_parallel_cache(
         ),
         required_reason="sossi_trace_element_not_modelled",
         # Two runs with 21 admitted elements each: 8 from the first
-        # transcription and 13 from Table 2. The cost is the two integrations,
-        # which the added elements share.
+        # transcription and 13 from Table 2. The added elements share the same
+        # two run predictions, so the test stays small.
         max_rows=42,
     )
 
