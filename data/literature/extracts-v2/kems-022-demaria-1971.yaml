@@ -9081,6 +9081,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -9182,7 +9192,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1314.06:h=c853c440dc32
+- observation_id: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1314.06:h=15cb70a93480
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-k-figure2
   identity:
     quantity:
@@ -9224,8 +9234,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -9265,11 +9298,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1314.06:h=15cb70a93480
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1314.06:h=c853c440dc32
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1314.06:h=15cb70a93480
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
@@ -9289,6 +9338,38 @@ observations:
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -9426,6 +9507,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -9527,7 +9618,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1366.12:h=bfaa59948add
+- observation_id: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1366.12:h=ddccfbe0bc88
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-k-figure2
   identity:
     quantity:
@@ -9569,8 +9660,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -9610,11 +9724,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1366.12:h=ddccfbe0bc88
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1366.12:h=bfaa59948add
+    origin: kems-022-demaria-1971::demaria_1971_k_psat_figure2_digitized::T=1366.12:h=ddccfbe0bc88
   source_id: kems-022-demaria-1971
   locator:
     published_page: 1370
@@ -9634,6 +9764,38 @@ observations:
         figure: '2'
         paragraph: Temperature dependence of K partial pressures over samples 12022 and 12065
         note: Figure-only readings from the 300 dpi page image; axes are log10(P/atm) and 1/T × 10^4 K^-1.
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -9771,6 +9933,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -9980,6 +10152,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -10189,6 +10371,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -10398,6 +10590,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -10607,6 +10809,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -10816,6 +11028,16 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
   - kind: source_disagreement
     affected_quantities:
     - p_partial
@@ -11657,7 +11879,7 @@ observations:
   read_from: pdftotext:kems-022-demaria-1971
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1297.35:h=36d651cf6fd7
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1297.35:h=2f46e3bd8b4a
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -11713,8 +11935,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0005613405'
@@ -11755,11 +12000,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1297.35:h=2f46e3bd8b4a
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1297.35:h=36d651cf6fd7
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1297.35:h=2f46e3bd8b4a
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -11819,6 +12080,38 @@ observations:
         paragraph: Fig. 1 circles = sample 12022; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -11848,7 +12141,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1334.94:h=84c1b27442a0
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1334.94:h=330c34be95bc
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -11904,8 +12197,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0005613405'
@@ -11946,11 +12262,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1334.94:h=330c34be95bc
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1334.94:h=84c1b27442a0
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1334.94:h=330c34be95bc
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -12010,6 +12342,38 @@ observations:
         paragraph: Fig. 1 circles = sample 12022; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -12039,7 +12403,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1358.33:h=1a8b6cad6d51
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1358.33:h=f32ee739df35
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -12095,8 +12459,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0005613405'
@@ -12137,11 +12524,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1358.33:h=f32ee739df35
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1358.33:h=1a8b6cad6d51
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1358.33:h=f32ee739df35
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -12201,6 +12604,38 @@ observations:
         paragraph: Fig. 1 circles = sample 12022; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -12230,7 +12665,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1377.03:h=31ca38e5bec2
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1377.03:h=44a9cea0be41
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -12286,8 +12721,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0005613405'
@@ -12328,11 +12786,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1377.03:h=44a9cea0be41
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1377.03:h=31ca38e5bec2
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1377.03:h=44a9cea0be41
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -12392,6 +12866,38 @@ observations:
         paragraph: Fig. 1 circles = sample 12022; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -12421,7 +12927,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1421.06:h=de4807e754fe
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1421.06:h=7feb381c9bdd
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -12477,8 +12983,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0005613405'
@@ -12519,11 +13048,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1421.06:h=7feb381c9bdd
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1421.06:h=de4807e754fe
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1421.06:h=7feb381c9bdd
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -12583,6 +13128,38 @@ observations:
         paragraph: Fig. 1 circles = sample 12022; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -12612,7 +13189,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1439.68:h=5afb9e14abcc
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1439.68:h=b923b2b739e7
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -12668,8 +13245,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0005613405'
@@ -12710,11 +13310,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1439.68:h=b923b2b739e7
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1439.68:h=5afb9e14abcc
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized::T=1439.68:h=b923b2b739e7
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -12774,6 +13390,38 @@ observations:
         paragraph: Fig. 1 circles = sample 12022; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -12803,7 +13451,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1328.2:h=e125e2ba51f6
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1328.2:h=92cb6676caea
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -12859,8 +13507,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -12901,11 +13574,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1328.2:h=92cb6676caea
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1328.2:h=e125e2ba51f6
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1328.2:h=92cb6676caea
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -12965,6 +13654,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -12994,7 +13717,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1364.44:h=ae9355101a83
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1364.44:h=1e1427935eef
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -13050,8 +13773,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -13092,11 +13840,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1364.44:h=1e1427935eef
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1364.44:h=ae9355101a83
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1364.44:h=1e1427935eef
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -13156,6 +13920,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -13185,7 +13983,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1399.19:h=7191246c9a5c
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1399.19:h=4b597c4a7bb5
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -13241,8 +14039,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -13283,11 +14106,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1399.19:h=4b597c4a7bb5
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1399.19:h=7191246c9a5c
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1399.19:h=4b597c4a7bb5
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -13347,6 +14186,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -13376,7 +14249,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1408.25:h=d8ddfe896ee0
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1408.25:h=d9b8be15e019
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -13432,8 +14305,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -13474,11 +14372,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1408.25:h=d9b8be15e019
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1408.25:h=d8ddfe896ee0
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1408.25:h=d9b8be15e019
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -13538,6 +14452,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -13567,7 +14515,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1442.38:h=91c94c4bf5e5
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1442.38:h=ec63f14213f7
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -13623,8 +14571,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -13665,11 +14638,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1442.38:h=ec63f14213f7
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1442.38:h=91c94c4bf5e5
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1442.38:h=ec63f14213f7
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -13729,6 +14718,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -13758,7 +14781,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1451.59:h=5faa36471829
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1451.59:h=34dae509e047
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -13814,8 +14837,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -13856,11 +14904,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1451.59:h=34dae509e047
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1451.59:h=5faa36471829
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1451.59:h=34dae509e047
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -13920,6 +14984,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -13949,7 +15047,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1455.18:h=8d40a1624279
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1455.18:h=51da908cc1ca
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -14005,8 +15103,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -14047,11 +15170,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1455.18:h=51da908cc1ca
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1455.18:h=8d40a1624279
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1455.18:h=51da908cc1ca
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -14111,6 +15250,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -14140,7 +15313,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.34:h=3a65aad056a6
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.34:h=4ed4d5153609
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -14196,8 +15369,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -14238,11 +15436,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.34:h=4ed4d5153609
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.34:h=3a65aad056a6
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.34:h=4ed4d5153609
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -14302,6 +15516,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -14331,7 +15579,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.99:h=6467b19047a0
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.99:h=be76d2469431
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -14387,8 +15635,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -14429,11 +15702,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.99:h=be76d2469431
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.99:h=6467b19047a0
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1464.99:h=be76d2469431
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -14493,6 +15782,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -14522,7 +15845,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1472.1:h=e42ac7de3d50
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1472.1:h=1b539ad95c47
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -14578,8 +15901,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -14620,11 +15968,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1472.1:h=1b539ad95c47
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1472.1:h=e42ac7de3d50
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1472.1:h=1b539ad95c47
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -14684,6 +16048,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -14713,7 +16111,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1477.98:h=13937a140431
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1477.98:h=08d8d2d50f23
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -14769,8 +16167,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -14811,11 +16234,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1477.98:h=08d8d2d50f23
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1477.98:h=13937a140431
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1477.98:h=08d8d2d50f23
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -14875,6 +16314,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -14904,7 +16377,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1486.99:h=78e66a428b41
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1486.99:h=eafee6b74c1e
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -14960,8 +16433,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -15002,11 +16500,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1486.99:h=eafee6b74c1e
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1486.99:h=78e66a428b41
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1486.99:h=eafee6b74c1e
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -15066,6 +16580,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -15095,7 +16643,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1497.23:h=23c3993e16c7
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1497.23:h=a99a49a1312c
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -15151,8 +16699,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -15193,11 +16766,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1497.23:h=a99a49a1312c
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1497.23:h=23c3993e16c7
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1497.23:h=a99a49a1312c
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -15257,6 +16846,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -15286,7 +16909,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1522.77:h=741a8cebced4
+- observation_id: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1522.77:h=5e21897f0560
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::experiment::demaria-1971-na-figure1
   identity:
     quantity:
@@ -15342,8 +16965,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: value
       value: '0.0003830085'
@@ -15384,11 +17032,27 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1522.77:h=5e21897f0560
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1522.77:h=741a8cebced4
+    origin: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized::T=1522.77:h=5e21897f0560
   source_id: kems-022-demaria-1971
   locator:
     page: 1369
@@ -15448,6 +17112,40 @@ observations:
         paragraph: Fig. 1 squares = sample 12065; open=BC, full=NAA; bars mark different data series.
         note: figure-digitized absolute P series; not tabulated in source
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -15477,7 +17175,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1396.0:row=12022:h=3dd0a0a3319e
+- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1396.0:row=12022:h=d6be6d53c03c
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::kems-022-demaria-1971
   identity:
     quantity:
@@ -15533,8 +17231,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15577,7 +17298,23 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
-  notices: []
+  notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1396.0:row=12022:h=d6be6d53c03c
   source_id: kems-022-demaria-1971
   locator:
     table: '1'
@@ -15595,6 +17332,38 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -15622,7 +17391,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1433.0:row=12065:h=ee0893282de7
+- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1433.0:row=12065:h=0d7f5f6e6922
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::kems-022-demaria-1971
   identity:
     quantity:
@@ -15678,8 +17447,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15722,7 +17516,23 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
-  notices: []
+  notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1433.0:row=12065:h=0d7f5f6e6922
   source_id: kems-022-demaria-1971
   locator:
     table: '1'
@@ -15740,6 +17550,40 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -15767,7 +17611,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1459.0:row=12065:h=47f03068f44f
+- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1459.0:row=12065:h=04a1eb00cc1d
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::kems-022-demaria-1971
   identity:
     quantity:
@@ -15823,8 +17667,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -15867,7 +17736,23 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
-  notices: []
+  notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1459.0:row=12065:h=04a1eb00cc1d
   source_id: kems-022-demaria-1971
   locator:
     table: '1'
@@ -15885,6 +17770,40 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -15912,7 +17831,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1471.0:row=12065:h=25f8dfdfbb5f
+- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1471.0:row=12065:h=6278c77fbb45
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::kems-022-demaria-1971
   identity:
     quantity:
@@ -15968,8 +17887,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16012,7 +17956,23 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
-  notices: []
+  notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1471.0:row=12065:h=6278c77fbb45
   source_id: kems-022-demaria-1971
   locator:
     table: '1'
@@ -16030,6 +17990,40 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -16057,7 +18051,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1475.0:row=12022:h=80a7a8d7bd7f
+- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1475.0:row=12022:h=29e382c5a09a
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::kems-022-demaria-1971
   identity:
     quantity:
@@ -16113,8 +18107,31 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4364416423202384703488073718'
+        - - Al2O3
+          - '0.04985642351192361650842570618'
+        - - FeO
+          - '0.1863805848524774459127214875'
+        - - MgO
+          - '0.1830358812192643048565019213'
+        - - CaO
+          - '0.09949360357292493974230611236'
+        - - Na2O
+          - '0.003600796622306747068492126444'
+        - - K2O
+          - '0.0004475233697091843867099921221'
+        - - TiO2
+          - '0.03803443833279585756887922934'
+        - - MnO
+          - '0.002709106198359433607156052494'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16157,7 +18174,23 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
-  notices: []
+  notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1475.0:row=12022:h=29e382c5a09a
   source_id: kems-022-demaria-1971
   locator:
     table: '1'
@@ -16175,6 +18208,38 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4364416423202384703488073718'
+          - - Al2O3
+            - '0.04985642351192361650842570618'
+          - - FeO
+            - '0.1863805848524774459127214875'
+          - - MgO
+            - '0.1830358812192643048565019213'
+          - - CaO
+            - '0.09949360357292493974230611236'
+          - - Na2O
+            - '0.003600796622306747068492126444'
+          - - K2O
+            - '0.0004475233697091843867099921221'
+          - - TiO2
+            - '0.03803443833279585756887922934'
+          - - MnO
+            - '0.002709106198359433607156052494'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022, smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+          De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O, replacing 0.23 and 0.061 from the Smales map.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -16202,7 +18267,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1482.0:row=12065:h=81a97f81fdcd
+- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1482.0:row=12065:h=7f213645bbdf
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::kems-022-demaria-1971
   identity:
     quantity:
@@ -16258,8 +18323,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16302,7 +18392,23 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
-  notices: []
+  notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1482.0:row=12065:h=7f213645bbdf
   source_id: kems-022-demaria-1971
   locator:
     table: '1'
@@ -16320,6 +18426,40 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:
@@ -16347,7 +18487,7 @@ observations:
     references: []
   provenance:
     printed_phase: gas
-- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1499.0:row=12065:h=5bec7016eb3b
+- observation_id: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1499.0:row=12065:h=cf5a4bcb11d4
   experiment_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978::kems-022-demaria-1971
   identity:
     quantity:
@@ -16403,8 +18543,33 @@ observations:
       tag: not_applicable
       reason: p_partial over multicomponent melt; no single pure-substance reservoir
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.4847666572191696960234885367'
+        - - Al2O3
+          - '0.05943733983404121631631020342'
+        - - FeO
+          - '0.1721483777820768591808511609'
+        - - MgO
+          - '0.1411572276834245668086287359'
+        - - CaO
+          - '0.1113781615805881560703795291'
+        - - Na2O
+          - '0.002394602068534259238162013473'
+        - - K2O
+          - '0.000413593186604606999622228353'
+        - - TiO2
+          - '0.02400317220651358079262888594'
+        - - MnO
+          - '0.002266541649154169552411260899'
+        - - Cr2O3
+          - '0.002034326789892889017517445766'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -16447,7 +18612,23 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
-  notices: []
+  notices:
+  - kind: stated_default
+    affected_quantities:
+    - p_partial
+    reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+    origin: demaria_1971_alkali_vaporization
+    stated_default:
+      axis: composition
+      assumed_value: Sample-specific initial bulk analysis
+      original_reason: No instantaneous composition accompanies the pressures.
+      basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
+  - kind: source_disagreement
+    affected_quantities:
+    - p_partial
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: kems-022-demaria-1971::demaria_1971_o2_psat_table1_alkali_range::T=1499.0:row=12065:h=cf5a4bcb11d4
   source_id: kems-022-demaria-1971
   locator:
     table: '1'
@@ -16465,6 +18646,40 @@ observations:
         paragraph: Partial pressures of O2 corresponding approximately to alkali metal vaporization
         line_range: 106-108
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.4847666572191696960234885367'
+          - - Al2O3
+            - '0.05943733983404121631631020342'
+          - - FeO
+            - '0.1721483777820768591808511609'
+          - - MgO
+            - '0.1411572276834245668086287359'
+          - - CaO
+            - '0.1113781615805881560703795291'
+          - - Na2O
+            - '0.002394602068534259238162013473'
+          - - K2O
+            - '0.000413593186604606999622228353'
+          - - TiO2
+            - '0.02400317220651358079262888594'
+          - - MnO
+            - '0.002266541649154169552411260899'
+          - - Cr2O3
+            - '0.002034326789892889017517445766'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 1369
+        pdf_page_index: 2
+        note: Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065, smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+          De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
   derivation:
     relation: atm_to_Pa
     inputs:

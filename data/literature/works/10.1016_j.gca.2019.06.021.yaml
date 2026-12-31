@@ -9089,6 +9089,70 @@ benches:
         page: 4
         section: 2.1 Experimental Methods
     unit: as_printed
+  - name: total_flow_except_air_and_ANU
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: approximately 200
+          approximate: false
+      locator:
+        page: 6
+        section: 2.1 lines 107-109
+    unit: sccm
+  - name: model_bead_radius
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.001'
+          approximate: false
+      locator:
+        page: 9
+        section: 3.0 lines 203-207
+    unit: m
+  - name: calculated_density_range
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: 2761 to 2905
+          approximate: false
+      locator:
+        page: 9
+        section: 3.0 lines 203-207
+    unit: kg/m3
+  - name: trace_free_matrix_blanks
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: P28-05-18 in air, Na 92.1 and K 77.7 attributed to major oxide impurities. P23-05-18a, P24-05-18a and
+            P24-05-18b at log fO2 -8 constrain furnace background.
+          approximate: false
+      locator:
+        page: 55
+        table: '2'
+        section: Blank Runs and section 4.1 p. 12
+    unit: ppm
+  - name: residue_concentration_basis
+    value:
+      state:
+        tag: value
+        value:
+          kind: categorical
+          categorical: Table 2 reports glass concentrations by LA-ICP-MS. Table 1 reports starting concentrations in decarbonated
+            powder by solution ICP-MS (p. 53), separately from calculated additions. LA-ICP-MS uses 29Si at 41 wt% SiO2 with
+            basaltic glass standards for matrix correction. Ratios above unity are not capped.
+          approximate: false
+      locator:
+        page: 7
+        section: 2.2 lines 155-158
+    unit: ppm
 context:
 - observation_id: sossi_2019_narrative_evaporation_model_inferences
   type: narrative_model_context

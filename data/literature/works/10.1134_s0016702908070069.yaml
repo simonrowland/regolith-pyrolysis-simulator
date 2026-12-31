@@ -148,6 +148,67 @@ experiments:
     table: '1'
     note: A literature comparison at 2000 K; the source does not assign each cited row to one physical apparatus.
   equipment_context_id: shornikov-2008-redox-oxide-evaporation::context::shornikov_2008_table1_apparatus_scope
+- experiment_id: 10.1134/s0016702908070069::experiment::table1_reducing
+  kind: literature
+  method:
+    tag: value
+    value: tabulation
+  sample:
+    printed_composition:
+      state:
+        tag: not_applicable
+        reason: not_applicable
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: Table 1 contains several distinct pure-oxide rows; each oxide is retained on its pressure observation.
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '2000'
+          approximate: false
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+        note: This literature comparison gives sample vapor pressures, not chamber background pressure.
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        published_page: 726
+        pdf_page_index: 2
+        table: '1'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.1134/s0016702908070069
+  locator:
+    page: 3
+    published_page: 726
+    pdf_page_index: 2
+    table: '1'
+    note: A literature comparison at 2000 K; the source does not assign each cited row to one physical apparatus.
+  bench_id: 10.1134/s0016702908070069::bench::table1_reducing_container
 - experiment_id: 10.1134/s0016702908070069::experiment::table2_melt_series
   kind: literature
   method:
@@ -373,6 +434,21 @@ experiments:
   bench_id: 10.1134/s0016702908070069::bench::table2_molybdenum_knudsen_cell
   equipment_context_id: shornikov-2008-redox-oxide-evaporation::context::shornikov_2008_table2_melt_series_apparatus
 benches:
+- id: 10.1134/s0016702908070069::bench::table1_reducing_container
+  work_id: 10.1134/s0016702908070069
+  identity:
+    basis: described_in_this_work
+  cell_materials:
+  - state:
+      tag: value
+      value: Mo
+    locator:
+      page: 3
+      published_page: 726
+      pdf_page_index: 2
+      table: '1'
+      note: Reducing-condition caption states evaporation from a molybdenum container.
+  other_facts: []
 - id: 10.1134/s0016702908070069::bench::table2_molybdenum_knudsen_cell
   work_id: 10.1134/s0016702908070069
   identity:

@@ -167,6 +167,14 @@ observations:
         pdf_page_index: 6
         section: 3. Experiments and analyses
         note: quote=oxygen_fugacity_log10_atm = -9.1 as printed
+    fO2_log_reference_Pa:
+      state:
+        tag: value
+        value: '101325'
+      locator:
+        pdf_page_index: 6
+        section: 3. Experiments and analyses
+        note: quote=oxygen_fugacity_log10_atm = -9.1 as printed
   provenance:
     printed_phase: glass
 - observation_id: llnl-2021-cai-aerodynamic-levitation::ryerson_2022_aerodynamic_transport_conditions
