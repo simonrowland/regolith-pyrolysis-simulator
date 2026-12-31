@@ -1283,15 +1283,15 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
     sim._overhead_headspace_config["enabled"] = outflow
     order: list[str] = []
 
-    def fake_exchange():
+    def fake_exchange(**_kwargs):
         order.append("passive_exchange")
         return sim.melt.oxygen_reservoir
 
-    def fake_bubbler():
+    def fake_bubbler(**_kwargs):
         order.append("o2_bubbler")
         return {}
 
-    def fake_native_split(*, sample_time_h=None):
+    def fake_native_split(**_kwargs):
         order.append("native_split")
         return {}
 
@@ -1299,11 +1299,11 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
         order.append("settlement" if "outflow_uptake_mol" in _kwargs else "fe_redox_respeciation")
         return _record_unfunded_respeciation(sim)
 
-    def fake_equilibrium():
+    def fake_equilibrium(**_kwargs):
         order.append("equilibrium")
         return SimpleNamespace()
 
-    def fake_evaporation(_equilibrium):
+    def fake_evaporation(equilibrium, **_kwargs):
         order.append("evaporation")
         flux = EvaporationFlux(species_kg_hr={"SiO": 1.0e-6})
         flux.update_totals()
@@ -1328,7 +1328,7 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", fake_native_split)
     monkeypatch.setattr(sim, "_get_equilibrium", fake_equilibrium)
     monkeypatch.setattr(sim, "_calculate_evaporation", fake_evaporation)
-    monkeypatch.setattr(sim, "_apply_analytic_evaporation_depletion", lambda flux: flux)
+    monkeypatch.setattr(sim, "_apply_analytic_evaporation_depletion", lambda evap_flux, dt_hr=1.0: evap_flux)
     monkeypatch.setattr(sim, "_configure_condensation_operating_conditions", lambda flux: None)
     monkeypatch.setattr(sim, "_apply_lab_surface_temperatures", lambda *, sample_time_h: None)
     monkeypatch.setattr(sim, "_route_to_condensation", fake_route)
