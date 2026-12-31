@@ -614,14 +614,22 @@ def test_di_donato_derived_slag_compositions() -> None:
 def test_di_donato_pure_phases_and_chromium_input_caveat() -> None:
     rows = _migrate("di-donato-granati-2000.yaml").observations.values()
     chromium = 0
+    saturation = set()
     for row in rows:
         oxide = row.identity.reference_state.value.endmember
         assert oxide.phase.value.value == {"FeO": "l", "MnO": "cr", "Cr2O3": "cr"}[oxide.formula]
+        assert any("Reference phase inferred" in n.reason and "not printed" in n.reason
+                   for n in row.notices)
+        if any("consistent with saturation" in n.reason for n in row.notices):
+            assert row.value.point == 1
+            saturation.add(row.observation_id.split("::")[-1])
         if oxide.formula == "Cr2O3":
             chromium += 1
             assert any(
                 notice.reason.startswith("stated_default_activity_model:")
                 and "total chromium" in notice.reason
+                and "Cr(II) is possible and would not be seen" in notice.reason
                 for notice in row.notices
             )
     assert chromium == 43
+    assert saturation == {"di_donato_2000_t5_slag3_r7", "di_donato_2000_t5_slag6_r7"}

@@ -149,6 +149,15 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: &ref_FeO {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: FeO, phase: {tag: value, value: l}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: FeO}}, inferred: true, inference: "Infer the stable pure phase at 1600 C from Step 1 (pure oxide at unit activity equilibrated with Pt and gas) and the pure-oxide standard state captions. The phase is not printed."}
+      notices: &phase_notices
+      - &phase_notice
+        kind: engine_model_caveat
+        affected_quantities: [activity]
+        origin: Di Donato and Granati, Step 1 and pure oxide captions
+        reason: >-
+          Reference phase inferred from pure oxide equilibration with Pt and gas
+          at 1873.15 K and melting points (FeO 1650 K, MnO 2115 K, Cr2O3 2603 K).
+          The captions specify pure oxides but the phase is not printed.
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.04, base_slag_id: 1}
       point_conditions:
@@ -167,6 +176,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.014, FeO_mass_percent: 1.04, base_slag_id: 2}
       point_conditions:
@@ -185,6 +195,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.02, base_slag_id: 3}
       point_conditions:
@@ -203,6 +214,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 4}
       point_conditions:
@@ -221,6 +233,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.063, FeO_mass_percent: 3.66, base_slag_id: 4}
       point_conditions:
@@ -239,6 +252,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.015, FeO_mass_percent: 1.00, base_slag_id: 5}
       point_conditions:
@@ -257,6 +271,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.122, FeO_mass_percent: 2.24, base_slag_id: 5}
       point_conditions:
@@ -275,6 +290,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.019, FeO_mass_percent: 0.98, base_slag_id: 6}
       point_conditions:
@@ -293,6 +309,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.067, FeO_mass_percent: 3.70, base_slag_id: 6}
       point_conditions:
@@ -311,6 +328,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.020, FeO_mass_percent: 1.10, base_slag_id: 7}
       point_conditions:
@@ -329,6 +347,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.029, FeO_mass_percent: 1.07, base_slag_id: 8}
       point_conditions:
@@ -347,6 +366,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.010, FeO_mass_percent: 0.9, base_slag_id: 3}
       point_conditions:
@@ -365,6 +385,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.011, FeO_mass_percent: 1.0, base_slag_id: 3}
       point_conditions:
@@ -383,6 +404,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.0, base_slag_id: 3}
       point_conditions:
@@ -401,6 +423,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.012, FeO_mass_percent: 1.1, base_slag_id: 3}
       point_conditions:
@@ -419,6 +442,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.013, FeO_mass_percent: 1.3, base_slag_id: 3}
       point_conditions:
@@ -437,6 +461,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 2.1, base_slag_id: 3}
       point_conditions:
@@ -455,6 +480,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.022, FeO_mass_percent: 2.2, base_slag_id: 3}
       point_conditions:
@@ -473,6 +499,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.024, FeO_mass_percent: 3.0, base_slag_id: 3}
       point_conditions:
@@ -491,6 +518,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.025, FeO_mass_percent: 3.7, base_slag_id: 3}
       point_conditions:
@@ -509,6 +537,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.030, FeO_mass_percent: 4.0, base_slag_id: 3}
       point_conditions:
@@ -527,6 +556,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.026, FeO_mass_percent: 4.1, base_slag_id: 3}
       point_conditions:
@@ -545,6 +575,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_FeO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 0.027, FeO_mass_percent: 4.5, base_slag_id: 3}
       point_conditions:
@@ -738,6 +769,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: &ref_MnO {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: MnO, phase: {tag: value, value: cr}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: MnO}}, inferred: true, inference: "Infer the stable pure phase at 1600 C from Step 1 (pure oxide at unit activity equilibrated with Pt and gas) and the pure-oxide standard state captions. The phase is not printed."}
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 1.0, base_slag_id: 1}
       point_conditions:
@@ -756,6 +788,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 7.8e-2, MnO_mass_percent: 2.4, base_slag_id: 1}
       point_conditions:
@@ -774,6 +807,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 5.4, base_slag_id: 1}
       point_conditions:
@@ -792,6 +826,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-1, MnO_mass_percent: 12.5, base_slag_id: 1}
       point_conditions:
@@ -810,6 +845,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.8, base_slag_id: 1}
       point_conditions:
@@ -828,6 +864,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 9.0e-2, MnO_mass_percent: 2.8, base_slag_id: 1}
       point_conditions:
@@ -846,6 +883,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.0e-2, MnO_mass_percent: 1.8, base_slag_id: 2}
       point_conditions:
@@ -864,6 +902,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.8, base_slag_id: 2}
       point_conditions:
@@ -882,6 +921,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.9e-2, MnO_mass_percent: 1.7, base_slag_id: 2}
       point_conditions:
@@ -900,6 +940,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.4e-2, MnO_mass_percent: 1.7, base_slag_id: 3}
       point_conditions:
@@ -918,6 +959,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.1e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
       point_conditions:
@@ -936,6 +978,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.2e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
       point_conditions:
@@ -954,6 +997,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 6.3e-2, MnO_mass_percent: 1.7, base_slag_id: 4}
       point_conditions:
@@ -972,6 +1016,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-2, MnO_mass_percent: 0.7, base_slag_id: 5}
       point_conditions:
@@ -990,6 +1035,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 5.8e-2, MnO_mass_percent: 1.6, base_slag_id: 5}
       point_conditions:
@@ -1008,6 +1054,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.7e-1, MnO_mass_percent: 5.1, base_slag_id: 5}
       point_conditions:
@@ -1026,6 +1073,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-1, MnO_mass_percent: 12.3, base_slag_id: 5}
       point_conditions:
@@ -1044,6 +1092,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.8e-2, MnO_mass_percent: 0.7, base_slag_id: 6}
       point_conditions:
@@ -1062,6 +1111,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.4e-2, MnO_mass_percent: 0.9, base_slag_id: 6}
       point_conditions:
@@ -1080,6 +1130,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.6e-1, MnO_mass_percent: 4.6, base_slag_id: 6}
       point_conditions:
@@ -1098,6 +1149,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.5e-2, MnO_mass_percent: 0.9, base_slag_id: 7}
       point_conditions:
@@ -1116,6 +1168,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.1e-1, MnO_mass_percent: 3.0, base_slag_id: 7}
       point_conditions:
@@ -1134,6 +1187,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.0e-1, MnO_mass_percent: 5.7, base_slag_id: 7}
       point_conditions:
@@ -1152,6 +1206,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.7e-1, MnO_mass_percent: 8.3, base_slag_id: 7}
       point_conditions:
@@ -1170,6 +1225,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.2e-1, MnO_mass_percent: 14.5, base_slag_id: 7}
       point_conditions:
@@ -1188,6 +1244,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 3.7e-2, MnO_mass_percent: 0.9, base_slag_id: 8}
       point_conditions:
@@ -1206,6 +1263,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.0e-1, MnO_mass_percent: 2.8, base_slag_id: 8}
       point_conditions:
@@ -1224,6 +1282,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 2.5e-1, MnO_mass_percent: 7.2, base_slag_id: 8}
       point_conditions:
@@ -1242,6 +1301,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_MnO
+      notices: *phase_notices
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 4.1e-1, MnO_mass_percent: 13.5, base_slag_id: 8}
       point_conditions:
@@ -1263,12 +1323,15 @@ species:
       phase: l
       standard_state: &ref_Cr2O3 {state: {tag: value, value: {convention: raoultian_pure_endmember, endmember: {formula: Cr2O3, phase: {tag: value, value: cr}, polymorph: {tag: unknown, reason: polymorph_not_printed_in_caption}}, component_basis: Cr2O3}}, inferred: true, inference: "Infer the stable pure phase at 1600 C from Step 1 (pure oxide at unit activity equilibrated with Pt and gas) and the pure-oxide standard state captions. The phase is not printed."}
       notices: &chromium
-      - kind: engine_model_caveat
+      - *phase_notice
+      - &chromium_notice
+        kind: engine_model_caveat
         affected_quantities: [activity]
         origin: di-donato-granati-2000 Table 5
         reason: >-
-          stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Cr(II) is likely
-          under CO2/H2. Oxygen activity varied between experiments and is
+          stated_default_activity_model: The mass balance reports total chromium as Cr2O3. Under CO2/H2,
+          Cr(II) is possible and would not be seen by this mass balance. No valence
+          was measured. Gas ratios are absent per row. Oxygen activity varied and is
           not printed per row. This limits the composition input. The measured
           activity follows from a(Cr in Pt), pO2 and the equilibrium constant.
       units: dimensionless
@@ -1555,7 +1618,13 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_Cr2O3
-      notices: *chromium
+      notices: &saturation
+      - *phase_notice
+      - *chromium_notice
+      - kind: engine_model_caveat
+        affected_quantities: [activity]
+        origin: Di Donato and Granati, Table 5
+        reason: Unit Cr2O3 activity is consistent with saturation. The phase assemblage is not reported.
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 22.11, base_slag_id: 3}
       point_conditions:
@@ -1878,7 +1947,7 @@ species:
       experiment: sta409-equilibrium-1600c
       phase: l
       standard_state: *ref_Cr2O3
-      notices: *chromium
+      notices: *saturation
       units: dimensionless
       values: {method_class: measured_tabulated, quantity: activity, activity: 1.0, Cr2O3_mass_percent: 15.87, base_slag_id: 6}
       point_conditions:
