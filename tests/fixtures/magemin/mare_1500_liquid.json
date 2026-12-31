@@ -1,0 +1,65 @@
+{
+  "case": "mare_1500_liquid",
+  "temperature_C": 1500.0,
+  "fO2_log": -7.0,
+  "activity": null,
+  "wt": {
+    "SiO2": 45.0,
+    "TiO2": 2.5,
+    "Al2O3": 11.0,
+    "FeO": 19.0,
+    "MgO": 10.0,
+    "CaO": 11.0,
+    "Na2O": 0.4,
+    "K2O": 0.05,
+    "Cr2O3": 0.4
+  },
+  "starts": [
+    {
+      "argv": [
+        "MAGEMin",
+        "--Verb=0",
+        "--db=ig",
+        "--Temp=1500.000000",
+        "--Pres=0.001000",
+        "--sys_in=wt",
+        "--Bulk=45.294414,11.071968,11.071968,10.065425,16.994904,0.050327,0.402617,2.516356,2.129404,0.402617,0.000000",
+        "--buffer=qfm",
+        "--buffer_n=-1.452600",
+        "--out_matlab=1"
+      ],
+      "exit": 0,
+      "stdout": "\nRunning MAGEMin 1.9.6 04/06/2026] on 1 cores {\n\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n Status             :            0 \n Mass residual      : +8.33717e-06\n Rank               :            0 \n Point              :            0 \n Temperature        :  +1500.00000\t [C] \n Pressure           :     +0.00100\t [kbar]\n\n SOL = [G: -942.403] (73 iterations, 37.14 ms)\n GAM = [-1099.705522,-1994.777406,-899.330156,-758.460383,-490.884081,-1254.838418,-1097.355755,-1175.262463,-328.678975,-1526.090410,-1526.090410]\n\n Phase :      liq      qfm \n Mode  :  0.97137  0.02862 \n___________________________________\nMAGEMin comp time: +56.819000 ms }\n",
+      "stderr": "",
+      "matlab": "\n============================================================\n liq  qfm  {   0.00100, 1500.00000} kbar/\u00b0C\n\n\nEnd-members fractions[wt fr]\n             q4L        slL       wo1L       fo2L       fa2L        jdL        hmL        ekL        tiL        kjL        ctL      h2o1L \n   liq   0.11879    0.16161    0.22952    0.17930    0.23310    0.02681    0.01010    0.00411    0.02569    0.00238    0.00859    0.00000 \n\n\nSite fractions:\n   liq\n      pq      psl      pwo      pjd      phm      pek      pti      pkj      pct      pol     sumT      mgM      feM      CaM      AlM     sumM       xh       xv \n 0.09219  0.18601  0.36851  0.02473  0.02359  0.01009  0.05997  0.00203  0.00735  0.22552  1.00000  0.47541  0.42667  0.36851  0.18601  1.45661  0.00000  1.00000 \n\n\nOxide compositions [wt fr]:\n            SiO2      Al2O3        CaO        MgO        FeO        K2O       Na2O       TiO2          O      Cr2O3        H2O\n   SYS   0.45294    0.11072    0.11072    0.10065    0.16995    0.00050    0.00403    0.02516    0.02129    0.00403    0.00000 \n   liq   0.46234    0.11302    0.11302    0.10273    0.17346    0.00051    0.00411    0.02569    0.00101    0.00411    0.00000 \n   qfm   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000 \n\n\nStable mineral assemblage:\n phase   fraction[wt]          G[J]  V_molar[cm3/mol]    V_partial[cm3]     Cp[kJ/K]   Rho[kg/m3]   Alpha[1/K] Entropy[J/K]  Enthalpy[J] BulkMod[GPa] ShearMod[GPa]     Vp[km/s]     Vs[km/s]\n   liq       +1.00000   -3007.24223         +66.87118         +21.01845     +0.27543  +2788.99858  +0.00000790    +0.162304      -657.4246       +21.73        +0.00        +2.79        +0.00\n   qfm       +0.00000    -657.35795          +0.00000          +0.00000     +0.00000     +0.00000  +0.00000000    +0.000000        +0.0000        +0.00      +162.62         +inf         +inf\n   SYS                   -942.40314                            +0.00359     +0.27543  +2788.99858                 +0.162304      -654.6135    +21.72571     +0.00000     +2.79102     +0.00000\n\n\nGamma[J] (chemical potential of oxides):\n  SiO2  -1099.70552\n Al2O3  -1994.77741\n   CaO   -899.33016\n   MgO   -758.46038\n   FeO   -490.88408\n   K2O  -1254.83842\n  Na2O  -1097.35576\n  TiO2  -1175.26246\n     O   -328.67897\n Cr2O3  -1526.09041\n   H2O     +0.00000\n\n\nSystem fugacity:\nlog10(fO2) -7.053298e+00\nlog10(dQFM) -1.452629e+00\n\n\nSystem activity:\n  aH2O +0.000000e+00\n aSiO2 +4.711231e-01\n aTiO2 +1.526512e-01\naAl2O3 +4.100467e-02\n  aMgO +1.099003e-01\n  aFeO +8.608023e-02\n\n\nG-hyperplane distance[J]:\n  liq +1.656930e-08\n\n\n"
+    },
+    {
+      "argv": [
+        "MAGEMin",
+        "--Verb=0",
+        "--db=ig",
+        "--Temp=1500.000000",
+        "--Pres=0.001000",
+        "--sys_in=wt",
+        "--Bulk=45.294414,11.071968,11.071968,10.065425,16.994904,0.050327,0.402617,2.516356,2.129404,0.402617,0.000000",
+        "--buffer=qfm",
+        "--buffer_n=-1.399303",
+        "--out_matlab=1"
+      ],
+      "exit": 0,
+      "stdout": "\nRunning MAGEMin 1.9.6 04/06/2026] on 1 cores {\n\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\n Status             :            0 \n Mass residual      : +8.54023e-06\n Rank               :            0 \n Point              :            0 \n Temperature        :  +1500.00000\t [C] \n Pressure           :     +0.00100\t [kbar]\n\n SOL = [G: -942.336] (73 iterations, 30.20 ms)\n GAM = [-1099.699922,-1994.781387,-899.337667,-758.463047,-490.912821,-1254.867233,-1097.383595,-1175.271961,-327.774339,-1526.103848,-1526.103848]\n\n Phase :      liq      qfm \n Mode  :  0.97141  0.02858 \n___________________________________\nMAGEMin comp time: +46.399000 ms }\n",
+      "stderr": "",
+      "matlab": "\n============================================================\n liq  qfm  {   0.00100, 1500.00000} kbar/\u00b0C\n\n\nEnd-members fractions[wt fr]\n             q4L        slL       wo1L       fo2L       fa2L        jdL        hmL        ekL        tiL        kjL        ctL      h2o1L \n   liq   0.11890    0.16160    0.22951    0.17930    0.23272    0.02680    0.01040    0.00411    0.02569    0.00238    0.00860    0.00000 \n\n\nSite fractions:\n   liq\n      pq      psl      pwo      pjd      phm      pek      pti      pkj      pct      pol     sumT      mgM      feM      CaM      AlM     sumM       xh       xv \n 0.09222  0.18589  0.36829  0.02472  0.02427  0.01008  0.05994  0.00203  0.00735  0.22521  1.00000  0.47513  0.42573  0.36829  0.18589  1.45504  0.00000  1.00000 \n\n\nOxide compositions [wt fr]:\n            SiO2      Al2O3        CaO        MgO        FeO        K2O       Na2O       TiO2          O      Cr2O3        H2O\n   SYS   0.45294    0.11072    0.11072    0.10065    0.16995    0.00050    0.00403    0.02516    0.02129    0.00403    0.00000 \n   liq   0.46232    0.11302    0.11302    0.10272    0.17346    0.00051    0.00411    0.02569    0.00104    0.00411    0.00000 \n   qfm   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000 \n\n\nStable mineral assemblage:\n phase   fraction[wt]          G[J]  V_molar[cm3/mol]    V_partial[cm3]     Cp[kJ/K]   Rho[kg/m3]   Alpha[1/K] Entropy[J/K]  Enthalpy[J] BulkMod[GPa] ShearMod[GPa]     Vp[km/s]     Vs[km/s]\n   liq       +1.00000   -3005.54336         +66.83624         +21.01925     +0.27529  +2788.85873  +0.00000791    +0.162298      -657.4308       +21.72        +0.00        +2.79        +0.00\n   qfm       +0.00000    -655.54868          +0.00000          +0.00000     +0.00000     +0.00000  +0.00000000    +0.000000        +0.0000        +0.00      +162.62         +inf         +inf\n   SYS                   -942.33647                            +0.00359     +0.27529  +2788.85873                 +0.162298      -654.5574    +21.72003     +0.00000     +2.79072     +0.00000\n\n\nGamma[J] (chemical potential of oxides):\n  SiO2  -1099.69992\n Al2O3  -1994.78139\n   CaO   -899.33767\n   MgO   -758.46305\n   FeO   -490.91282\n   K2O  -1254.86723\n  Na2O  -1097.38360\n  TiO2  -1175.27196\n     O   -327.77434\n Cr2O3  -1526.10385\n   H2O     +0.00000\n\n\nSystem fugacity:\nlog10(fO2) -7.000000e+00\nlog10(dQFM) -1.399331e+00\n\n\nSystem activity:\n  aH2O +0.000000e+00\n aSiO2 +4.713021e-01\n aTiO2 +1.525529e-01\naAl2O3 +4.099359e-02\n  aMgO +1.098804e-01\n  aFeO +8.591258e-02\n\n\nG-hyperplane distance[J]:\n  liq +1.727003e-08\n\n\n"
+    }
+  ],
+  "end": {
+    "status": "ok",
+    "liquid_fraction": 1.0,
+    "warnings": [
+      "MAGEMin: database 'ig' merged FeO->FeOt+O",
+      "MAGEMin: translated absolute fO2_log=-7.0000 at 1500.00 C to --buffer=qfm --buffer_n=-1.4526 (PySulfSat Oneill linearisation; initial offset)",
+      "MAGEMin: native fO2_log=-7.053298 differs from requested -7; one QFM correction to --buffer_n=-1.399303",
+      "MAGEMin QFM initial-offset reference: out_of_certified_band at 1773.15 K (extrapolated)"
+    ]
+  }
+}

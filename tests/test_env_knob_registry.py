@@ -32,7 +32,8 @@ OPERATOR_DOC = ROOT / "docs" / "configuration.md"
 # 95 + 1 = 96.
 # scripts/diagnose_magemin_spinel_hang.py names its per-scan solve file with
 # MAGEMIN_PROBE_SCAN_ID, a registered probe key it already read. 96 + 1 = 97.
-ENV_ACCESS_TOKEN_CEILING = 97
+# scripts/compare_engine_routes.py fixes its own environment, no new key. 97 + 2 = 99.
+ENV_ACCESS_TOKEN_CEILING = 99
 ENV_ACCESS_TOKEN = re.compile(r"\b(?:environ|getenv)\b")
 
 # Internal means a probe, diagnostic, debug switch, or harness control. Keep
