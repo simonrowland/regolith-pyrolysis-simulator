@@ -34524,9 +34524,11 @@ class Migrator:
         )
         if parent_hold_notice is not None:
             child_notices.append(parent_hold_notice)
-        if source_id == "kems-026-markova-1984" and isinstance(raw_item, Mapping):
-            # Each oxide uses the row's printed M as its extent. An oxide
-            # misprint, in contrast, affects only that component's reference.
+        if isinstance(raw_item, Mapping):
+            # A series row can name one printed cell that contradicts the rest
+            # of its row. Residue scoring takes the printed mass loss M as the
+            # extent for every oxide, so a wrong M flags the whole row; a wrong
+            # oxide cell flags only that oxide.
             reason = raw_item.get("reason")
             prefix = f"{SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX} printed_value_inconsistent, "
             if isinstance(reason, str) and (
