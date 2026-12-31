@@ -12474,8 +12474,8 @@ _MASS_LOSS_SUBSTITUTIONS = {
     "method_assumption: experiment.method is absent": ("missing method", "Langmuir free evaporation"),
     "method_assumption: experiment.method=": ("unsupported method", "Langmuir free evaporation"),
     "method_assumption: method_bridge_vacuum_chamber": ("vacuum chamber pyrolysis", "Langmuir free evaporation"),
-    "method_assumption: method_bridge_tga": ("TGA", "open-surface gas film"),
-    "method_assumption: method_bridge_solar": ("solar furnace", "open-surface gas film"),
+    "method_assumption: method_bridge_tga": ("TGA", "open-surface gas-film model"),
+    "method_assumption: method_bridge_solar": ("solar furnace", "open-surface gas-film model"),
     "schedule_assumption: scoring preset: Markova": ("incomplete step schedule", "15-minute holds on the printed temperature grid"),
     "schedule_assumption: Table 1 hold": ("20–30 °C/min and several hours", "25 °C/min and 3 hours"),
     "mass_assumption: Table 1 charge": ("missing initial mass", "828A proxy mass"),
@@ -12512,12 +12512,11 @@ def _mass_loss_substitution(
     flag: str, flags: Sequence[str] = (),
 ) -> tuple[str | None, str | None]:
     detail = flag.removeprefix("mass_loss_")
-    # Legacy free evaporation retains the unsupported-carrier flag but
-    # omits the open-purge flag because it uses no carrier transport.
-    if detail.startswith("carrier_unsupported_default:") and not any(
-        item.startswith("mass_loss_far_field_species_backpressure_zero_open_purge:")
-        for item in flags
-    ):
+    # The carrier replaces another only where a gas film is solved. Free
+    # evaporation and a film at zero pressure keep the flag but use no carrier.
+    if detail.startswith(
+        ("carrier_unsupported_default:", "carrier_air_as_n2_transport:")
+    ) and not any(item.startswith("mass_loss_gas_film_length_assumption:") for item in flags):
         return None, None
     if detail.startswith("preheat_rectangle:") and any(
         item.startswith("mass_loss_preheat_bound_unavailable:") for item in flags
