@@ -26041,6 +26041,23 @@ def load_score_context(
         if row.source_id in source_provenance:
             declarations = source_provenance[row.source_id]
             row = with_oxide_reference(row, declarations)
+            # A digitized series appends point coordinates to the extract id.
+            # The declaration covers the run even on a different temperature grid.
+            if row.evidence.class_.value in (
+                EvidenceClass.QUOTED_ATTRIBUTED, EvidenceClass.QUOTED_UNATTRIBUTED,
+            ):
+                record = key.removeprefix(f"{row.source_id}::").partition("::")[0]
+                original = declarations.get("same_constraint", {}).get(record)
+                possible = declarations.get("possible_duplicate", {}).get(record)
+                if original:
+                    row = replace(row, provenance={**(row.provenance or {}), "same_constraint": original})
+                elif possible:
+                    row = replace(row, notices=union_notices(row.notices, (Notice(
+                        kind=NoticeKind.SOURCE_DISAGREEMENT,
+                        affected_quantities=(quantity_token(row.identity),),
+                        reason=f"possible duplicate: {possible}",
+                        origin="provenance",
+                    ),)))
             table = row.locator.table if row.locator else None
             oxygen = declarations.get("oxygen_by_table", {}).get(table)
             if oxygen and quantity_token(row.identity) in (Quantity.ACTIVITY, Quantity.VALENCE_RATIO):
