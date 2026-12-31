@@ -7083,7 +7083,6 @@ def test_endmember_activity_labels_resolve_antoine_without_mutating_payload():
             'oxide_vapors': {},
         },
         _build_evaporation_aux_maps=lambda vapor: (
-            {species: 1.0 for species in vapor},
             {species: {} for species in vapor},
             {},
         ),

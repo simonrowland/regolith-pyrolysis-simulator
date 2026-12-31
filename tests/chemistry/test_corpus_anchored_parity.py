@@ -1564,7 +1564,6 @@ def _cj_flux_values(
     )
     vapor_pressures = {anchor.species: float(anchor.expected_Pa or 0.0)}
     (
-        molar_masses_kg_mol,
         stoich_by_species,
         available_oxide_kg,
     ) = sim._build_evaporation_aux_maps(vapor_pressures)
@@ -1581,7 +1580,7 @@ def _cj_flux_values(
                 "overhead_partials_Pa": {},
                 "gas_pO2_bar": 1e-12,
                 "intrinsic_pO2_bar": 1e-12,
-                "molar_mass_kg_mol": molar_masses_kg_mol,
+                "species_formula_catalog": sim.vapor_pressures,
                 "stoich_by_species": stoich_by_species,
                 "available_oxide_kg": available_oxide_kg,
                 "melt_surface_area_m2": 1e-6,
