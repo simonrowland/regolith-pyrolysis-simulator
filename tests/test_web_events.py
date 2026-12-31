@@ -3997,16 +3997,68 @@ def test_recorded_document_on_unstarted_session_passes_through_flags():
 
 
 def _gate_engine_failures(value, path=""):
-    """Where a payload says that a gate engine was repeated or gave no answer."""
+    """Where a payload says that a gate engine was repeated or failed."""
     if isinstance(value, dict):
         for key, item in value.items():
             if key in {"environment_retries", "gate_provider_refusal"}:
                 reason = item.get("reason") if isinstance(item, dict) else item
                 yield f"{path}/{key}: {reason}"
+            elif key == "failed_providers" and isinstance(item, (list, tuple)):
+                for attempt in item:
+                    if isinstance(attempt, dict):
+                        yield (
+                            f"{path}/{key}: {attempt.get('provider')}: "
+                            f"{attempt.get('reason')}"
+                        )
             yield from _gate_engine_failures(item, f"{path}/{key}")
     elif isinstance(value, (list, tuple)):
         for index, item in enumerate(value):
             yield from _gate_engine_failures(item, f"{path}[{index}]")
+
+
+def _payload_mismatch_report(payload, text, actual_sha256, expected_sha256, path):
+    """Explain a hash mismatch: a hash alone cannot, if it does not repeat."""
+    try:
+        path.write_text(text, encoding="utf-8")
+        saved = f"payload written to {path}"
+    except OSError as exc:
+        saved = f"payload not written: {exc}"
+    failures = "; ".join(_gate_engine_failures(payload)) or "none"
+    return (
+        f"payload hash {actual_sha256}, expected {expected_sha256}; {saved}; "
+        f"gate engine failures in it: {failures[:2000]}"
+    )
+
+
+def test_payload_mismatch_report_names_gate_failures_and_survives_a_failed_write(
+    tmp_path,
+):
+    payload = {
+        "per_hour_summary": [{
+            "gate": {
+                "environment_retries": {"reason": "warm_call_timeout"},
+                "gate_provider_step_down": {
+                    "failed_providers": [
+                        {"provider": "magemin-shadow", "reason": "x" * 5000},
+                        None,
+                    ],
+                },
+            },
+            "other": {"gate_provider_refusal": None},
+        }],
+    }
+    text = json.dumps(payload)
+    saved = tmp_path / "payload.json"
+    report = _payload_mismatch_report(payload, text, "aaa", "bbb", saved)
+    assert saved.read_text(encoding="utf-8") == text
+    assert "payload hash aaa, expected bbb" in report
+    assert "/per_hour_summary[0]/gate/environment_retries: warm_call_timeout" in report
+    assert "failed_providers: magemin-shadow: xxx" in report
+    assert len(report) < 2500
+    unwritable = tmp_path / "missing" / "payload.json"
+    report = _payload_mismatch_report({}, "{}", "aaa", "bbb", unwritable)
+    assert "payload hash aaa, expected bbb; payload not written: " in report
+    assert report.endswith("gate engine failures in it: none")
 
 
 def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes(tmp_path):
@@ -4105,15 +4157,13 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes(tmp_path)
         "023babbbd5bda08ca598f842aa01b12419aba2d8539c5e1c77def57182aa3b65"
     )
     if actual_sha256 != expected_sha256:
-        # A hash alone cannot explain a failure that does not repeat.
-        payload_file = tmp_path / "actual_payload.json"
-        payload_file.write_text(actual_text, encoding="utf-8")
-        failures = list(_gate_engine_failures(actual))
-        pytest.fail(
-            f"payload hash {actual_sha256}, expected {expected_sha256}; "
-            f"payload written to {payload_file}; "
-            f"gate engine failures in it: {failures[:10] or 'none'}"
-        )
+        pytest.fail(_payload_mismatch_report(
+            actual,
+            actual_text,
+            actual_sha256,
+            expected_sha256,
+            tmp_path / "actual_payload.json",
+        ))
 
 
 def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
