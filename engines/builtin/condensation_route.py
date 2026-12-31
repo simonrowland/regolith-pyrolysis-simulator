@@ -103,6 +103,119 @@ from simulator.state import (
 )
 
 
+def _limit_route_oxygen(species, route, condensed_kg, ledger, registry, hour, notices):
+    """Rebook this species against the headspace immediately before dispatch."""
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.accounting.lots import EMPTY_KG_TOLERANCE
+    from simulator.chemistry.kernel.errors import ProposalRejected
+    from simulator.condensation import (
+        _allocate_total_by_weights, _book_wall_leg, _empty_wall_reaction_booking,
+    )
+
+    booking = route.wall_reaction_booking_by_species.get(species, {})
+    reaction = route.stage3_reactive_alkali_by_species.get(species, {})
+    reactive = reaction.get("oxygen_debit_mol", 0.0)
+    demand = reactive + (booking.get("baffle_oxygen_debit_mol", 0.0)
+                         + booking.get("wall_oxygen_debit_mol", 0.0))
+    if demand <= 0.0:
+        return condensed_kg, None
+    available = max(0.0, ledger.mol_by_account("process.overhead_gas").get("O2", 0.0))
+    if available >= demand:
+        return condensed_kg, None
+
+    # b-1342. For extents x_i [mol vapour] and coefficients nu_i
+    # [mol O2/mol vapour], D = sum(nu_i x_i) [mol O2]. Scaling the
+    # consuming extents together requires f D <= A [mol O2], hence the
+    # largest feasible dimensionless f = min(1, A/D). As A approaches
+    # D from below, f -> 1 and withheld mass sum((1-f)x_i M) -> 0 kg
+    # above the lot floor. At sufficiency retain the original arithmetic.
+    f = available / demand
+
+    def mw(name):
+        return resolve_species_formula(name, registry).molar_mass_kg_per_mol()
+
+    vapor_mw = mw(species)
+    oxygen_mw = mw("O2")
+    legs = list(booking.get("reaction_legs", ()))
+    if reactive:
+        legs.append({
+            "surface": "silica", "vapour_mol": reaction["uptake_mol"],
+            "oxygen_debit_mol": reactive,
+            "products_mol": {reaction["oxide_species"]: reaction["oxide_product_mol"]},
+        })
+
+    # Use the provider's addition order. Before checking the lot floor,
+    # let the largest debit absorb any upward rounding of the split.
+    debits = [leg["oxygen_debit_mol"] * f for leg in legs]
+    largest = max(range(len(debits)), key=debits.__getitem__)
+    while True:
+        totals = {"silica": 0.0, "wall": 0.0, "baffle": 0.0}
+        for leg, debit in zip(legs, debits):
+            totals[leg["surface"]] += debit
+        excess = totals["silica"] + (totals["baffle"] + totals["wall"]) - available
+        if excess <= 0.0:
+            break
+        debits[largest] = math.nextafter(debits[largest] - excess, 0.0)
+
+    scaled = _empty_wall_reaction_booking()
+    alkali = dict(reaction)
+    wall = {}
+    withheld = []
+    for leg, debit in zip(legs, debits):
+        if leg["oxygen_debit_mol"] > 0.0:
+            take = leg["vapour_mol"] * f
+            products = {p: n * f for p, n in leg["products_mol"].items()}
+            if min(take * vapor_mw, debit * oxygen_mw,
+                   *(n * mw(p) for p, n in products.items())) <= EMPTY_KG_TOLERANCE:
+                take = debit = 0.0
+                products = {}
+            withheld.append((leg["vapour_mol"] - take) * vapor_mw)
+            if leg["surface"] == "silica":
+                alkali.update(uptake_mol=take, oxygen_debit_mol=debit,
+                              oxide_product_mol=products.get(reaction["oxide_species"], 0.0),
+                              oxidant_limited=True)
+                continue
+            if not take:
+                continue
+            leg = dict(leg, vapour_mol=take, oxygen_debit_mol=debit, products_mol=products)
+        _book_wall_leg(scaled, leg)
+        if leg["surface"] == "wall":
+            account = leg["account"]
+            wall[account] = wall.get(account, 0.0) + leg["vapour_mol"] * vapor_mw
+
+    held = math.fsum(withheld)
+    if math.fsum([held] + [n["withheld_vapour_kg"] for n in notices
+                           if n["hour"] == hour]) > 1e-6:
+        raise ProposalRejected(f"condense_{species}: O2 shortage exceeds 1e-6 kg vapour in hour {hour}")
+    committed = max(0.0, condensed_kg - held)
+    if booking:
+        # Silica uptake is separate from the booked legs. The provider
+        # replaces this much incoming alkali with oxide below.
+        if reactive:
+            products = scaled["baffle_products_mol"]
+            products[species] = products.get(species, 0.0) + alkali["uptake_mol"]
+        route.wall_reaction_booking_by_species[species] = scaled
+        wall_kg = sum(wall.values())
+        route.wall_deposit_account_fractions_by_species[species] = _allocate_total_by_weights(
+            1.0, wall,
+        )
+    else:
+        # Only the silica uptake was limited. Preserve the oxygen-free
+        # wall mass and its account shares against the smaller total.
+        wall_kg = condensed_kg * route.wall_deposit_fraction_by_species.get(species, 0.0)
+    route.wall_deposit_fraction_by_species[species] = (
+        min(1.0, wall_kg / committed) if committed else 0.0
+    )
+    if reactive:
+        route.stage3_reactive_alkali_by_species[species] = alkali
+    route.remaining_by_species[species] = route.remaining_by_species.get(species, 0.0) + held
+    return committed, {
+        "species": species, "hour": hour, "demanded_mol": demand,
+        "available_mol": available, "f": f, "withheld_vapour_kg": held,
+        "message": "evaporation of the same hour is not counted as an O2 consumer or source here (b-1342)",
+    }
+
+
 class BuiltinCondensationRouteProvider(ChemistryProvider):
     """Authoritative ``CONDENSATION_ROUTE`` provider.
 

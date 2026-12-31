@@ -125,10 +125,17 @@ def test_scored_knudsen_residue_uses_the_cache_off_cold_and_warm(
     monkeypatch.setattr(battery, "_new_internal_analytical_core", lambda: SimpleNamespace(_high_t_melt_activity="openimcc"))
     calls = 0
 
-    def evaluate_pressure(**_kwargs):
+    def evaluate_pressure(*, po2_request, **_kwargs):
         nonlocal calls
         calls += 1
-        return SimpleNamespace(status="ok", phase_assemblage_available=False, vapor_pressures_Pa={"Fe": 1.0e-8}, diagnostics={})
+        # For constant Fe pressure, a_FeO scales with sqrt(pO2 / 1 bar).
+        return SimpleNamespace(
+            status="ok",
+            phase_assemblage_available=False,
+            vapor_pressures_Pa={"Fe": 1.0e-8},
+            activity_coefficients={"Fe": po2_request.po2_bar ** 0.5},
+            diagnostics={},
+        )
 
     monkeypatch.setattr(
         battery, "_internal_analytical_vapor_pressure_adapter", evaluate_pressure

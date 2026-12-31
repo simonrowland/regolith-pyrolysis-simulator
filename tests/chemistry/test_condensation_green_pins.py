@@ -600,8 +600,10 @@ def _without_engine_versions(value):
 @pytest.mark.xdist_group("magemin_fullrun_a")
 @pytest.mark.timeout(5400)
 def test_green_full_lunar_capture_pin(route_totals, tmp_path):
-    # Current full_lunar pins: studio-2 actuals at a2299343eb, equal to the
-    # d-441 owner card (b265 values). History of the earlier pins follows.
+    # OpenIMCC trace solve and JANAF liquid conversion. After about hour 170,
+    # the known melt fO2 collapse (b-1440 / b-1020) limits these totals to
+    # change detection. They lack predictive value and b-1020 will move them again.
+    # Earlier measurements follow.
     # full_lunar Fe capture totals are the studio-3 actuals (pins2 log, tree
     # 9666fc129 plus the de32c69ca runner regen); Cr and SiO are the studio-3
     # actuals at 16fcc5985, identical across two isolated runs. Lunar full runs

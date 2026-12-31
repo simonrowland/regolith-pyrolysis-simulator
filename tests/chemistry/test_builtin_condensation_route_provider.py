@@ -3458,3 +3458,195 @@ def test_deterministic_condensation_committed_lot_contract(
     )
     assert sim.atom_ledger.mol_by_account()['process.condensation_train']['Na'] == 1.0
     _assert_atom_proof_closed(result.transition)
+
+
+def _na2_oxidation(mol):
+    from simulator.condensation import _empty_wall_reaction_booking
+
+    booking = _empty_wall_reaction_booking()
+    booking.update(
+        baffle_products_mol={"Na2O": mol}, baffle_oxygen_debit_mol=mol / 2,
+        reaction_legs=[{
+            "surface": "baffle", "stage_key": "3", "vapour_mol": mol,
+            "products_mol": {"Na2O": mol}, "oxygen_debit_mol": mol / 2,
+            "oxygen_credit_mol": 0.0,
+        }],
+    )
+    return CondensationRouteResult(wall_reaction_booking_by_species={"Na2": booking})
+
+
+def test_stype_na2_oxygen_limit(vapor_pressure_data, feedstocks_data, setpoints_data):
+    sim = _build_sim("s_type_asteroid_silicate", vapor_pressure_data, feedstocks_data, setpoints_data)
+    mol = 7.66569828983514e-09
+    mw = resolve_species_formula("Na2", sim.species_formula_registry).molar_mass_kg_per_mol()
+    o2_mw = resolve_species_formula("O2", sim.species_formula_registry).molar_mass_kg_per_mol()
+    shortage = 1.07068062431e-11 / o2_mw
+    sim.atom_ledger.load_external(
+        "process.overhead_gas", {"Na2": mol * mw, "O2": (mol / 2 - shortage) * o2_mw},
+        source="S-type condense_Na2", material_origin="feedstock",
+    )
+    route = _na2_oxidation(mol)
+    credited = sim._dispatch_condensation_route("Na2", mol * mw, {}, route)
+    assert credited == pytest.approx((mol - 2 * shortage) * mw, abs=1e-24)
+    assert route.remaining_by_species["Na2"] == pytest.approx(2 * shortage * mw, abs=1e-24)
+
+
+def test_na2_limited_route_closes_and_reports(vapor_pressure_data, feedstocks_data, setpoints_data):
+    from simulator.runner import _attach_overhead_o2_supply_notice
+
+    sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+    mol = 1e-5
+    mw = resolve_species_formula("Na2", sim.species_formula_registry).molar_mass_kg_per_mol()
+    available = 0.77 * mol / 2
+    gas = "process.overhead_gas"
+    sim.atom_ledger.load_external_mol(
+        gas, {"Na2": mol, "O2": available}, source="test seed", material_origin="feedstock",
+    )
+    route = _na2_oxidation(mol)
+    sim._dispatch_condensation_route("Na2", mol * mw, {}, route)
+    left = sim.atom_ledger.mol_by_account(gas)
+    product = sim.atom_ledger.mol_by_account("process.condensation_train")["Na2O"]
+    assert left["Na2"] == pytest.approx(0.23 * mol, abs=1e-20)
+    assert left.get("O2", 0.0) >= 0.0
+    assert 2 * (left["Na2"] + product) == pytest.approx(2 * mol, abs=1e-20)
+    assert 2 * left.get("O2", 0.0) + product == pytest.approx(2 * available, abs=1e-20)
+    assert abs(sim._make_snapshot().mass_balance_error_pct) <= 5e-12
+    metadata = {}
+    _attach_overhead_o2_supply_notice(metadata, sim)
+    assert metadata["overhead_o2_supply_limited"] == [{
+        "species": "Na2", "hour": sim.melt.hour, "demanded_mol": mol / 2,
+        "available_mol": available, "f": pytest.approx(0.77),
+        "withheld_vapour_kg": pytest.approx(0.23 * mol * mw, abs=1e-20),
+        "message": "evaporation of the same hour is not counted as an O2 consumer or source here (b-1342)",
+    }]
+
+
+@pytest.mark.parametrize("parcels", [(2e-6,), (6e-7, 6e-7)])
+def test_oxygen_limit_rejects_hourly_excess(
+    parcels, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from simulator.chemistry.kernel import ProposalRejected
+
+    sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+    mw = resolve_species_formula("Na2", sim.species_formula_registry).molar_mass_kg_per_mol()
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas", {"Na2": sum(parcels) / mw},
+        source="test seed", material_origin="feedstock",
+    )
+    for kg in parcels[:-1]:
+        assert sim._dispatch_condensation_route("Na2", kg, {}, _na2_oxidation(kg / mw)) == 0
+    with pytest.raises(ProposalRejected, match="O2 shortage"):
+        kg = parcels[-1]
+        sim._dispatch_condensation_route("Na2", kg, {}, _na2_oxidation(kg / mw))
+
+
+def test_unrouted_o2_overdraft_still_rejected(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from simulator.chemistry.kernel import ProposalRejected
+
+    sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+    mol = 1e-6
+    mw = resolve_species_formula("Na2", sim.species_formula_registry).molar_mass_kg_per_mol()
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas", {"Na2": mol}, source="test seed", material_origin="feedstock",
+    )
+    with pytest.raises(ProposalRejected, match="O2"):
+        sim._dispatch_and_commit(ChemistryIntent.CONDENSATION_ROUTE, control_inputs={
+            "species": "Na2", "condensed_kg": mol * mw,
+            "wall_reaction_booking": _na2_oxidation(mol).wall_reaction_booking_by_species["Na2"],
+        })
+
+
+def test_sufficient_oxygen_preserves_route_bytes(
+    vapor_pressure_data, feedstocks_data, setpoints_data, monkeypatch,
+):
+    import json
+    from dataclasses import asdict
+    from simulator.runner import _attach_overhead_o2_supply_notice
+
+    def run():
+        sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+        mol = 1e-5
+        mw = resolve_species_formula("Na2", sim.species_formula_registry).molar_mass_kg_per_mol()
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas", {"Na2": mol, "O2": mol / 2},
+            source="test seed", material_origin="feedstock",
+        )
+        route = _na2_oxidation(mol)
+        credited = sim._dispatch_condensation_route("Na2", mol * mw, {}, route)
+        metadata = {}
+        _attach_overhead_o2_supply_notice(metadata, sim)
+        assert not metadata
+        return json.dumps([credited, asdict(route), sim.atom_ledger.mol_by_account(), metadata]).encode()
+
+    actual = run()
+    monkeypatch.setattr(
+        "engines.builtin.condensation_route._limit_route_oxygen",
+        lambda species, route, kg, *args: (kg, None),
+    )
+    assert actual == run()
+
+
+def test_limited_route_keeps_oxygen_free_leg_and_withholds_subfloor_wall(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from simulator.condensation import _book_wall_leg
+
+    sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+    mol = 1e-6
+    tiny = 1e-10  # 0.5 * tiny mol O2 weighs 1.6e-12 kg before the 50% cut.
+    route = _na2_oxidation(mol)
+    booking = route.wall_reaction_booking_by_species["Na2"]
+    _book_wall_leg(booking, {
+        "surface": "wall", "account": "process.wall_deposit", "vapour_mol": tiny,
+        "products_mol": {"Na2O": tiny}, "oxygen_debit_mol": tiny / 2,
+        "oxygen_credit_mol": 0.0,
+    })
+    _book_wall_leg(booking, {
+        "surface": "baffle", "stage_key": "4", "vapour_mol": mol,
+        "products_mol": {"Na": 2 * mol}, "oxygen_debit_mol": 0.0,
+        "oxygen_credit_mol": 0.0,
+    })
+    total = 2 * mol + tiny
+    mw = resolve_species_formula("Na2", sim.species_formula_registry).molar_mass_kg_per_mol()
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas", {"Na2": total, "O2": (mol + tiny) / 4},
+        source="test seed", material_origin="feedstock",
+    )
+    sim._dispatch_condensation_route("Na2", total * mw, {}, route)
+    train = sim.atom_ledger.mol_by_account("process.condensation_train")
+    assert train["Na"] == 2 * mol
+    assert train["Na2O"] == mol / 2
+    assert route.remaining_by_species["Na2"] == pytest.approx((mol / 2 + tiny) * mw, abs=1e-22)
+    assert route.wall_reaction_booking_by_species["Na2"]["wall_products_mol_by_account"] == {}
+
+
+def test_silica_oxygen_limit_preserves_unbooked_na_wall_deposit(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    wall = "process.wall_deposit"
+    half = 2.0 ** -16
+
+    def deposit(f):
+        sim = _build_sim("lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data)
+        mw = resolve_species_formula("Na", sim.species_formula_registry).molar_mass_kg_per_mol()
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas", {"Na": 2 * half, "O2": f * half / 4},
+            source="test seed", material_origin="feedstock",
+        )
+        route = CondensationRouteResult(
+            wall_deposit_fraction_by_species={"Na": 0.5},
+            wall_deposit_account_fractions_by_species={"Na": {wall: 1.0}},
+            stage3_reactive_alkali_by_species={"Na": {
+                "uptake_mol": half, "oxide_species": "Na2O",
+                "oxide_product_mol": half / 2, "oxygen_debit_mol": half / 4,
+            }},
+        )
+        sim._dispatch_condensation_route("Na", 2 * half * mw, {}, route)
+        train = sim.atom_ledger.mol_by_account("process.condensation_train")
+        assert train.get("Na", 0.0) == 0.0
+        assert train["Na2O"] == f * half / 2
+        return sim.atom_ledger.mol_by_account(wall)["Na"]
+
+    assert deposit(0.5) == deposit(1.0) == half
