@@ -3126,6 +3126,10 @@ class _OpenImccBatteryBackend:
     """
 
     supports_intrinsic_fO2 = False
+    # equilibrate() discards scored pressure_bar; the root uses composition,
+    # temperature, and the selected gas pack to condition oxygen.
+    scored_pressure_is_oxygen_input = False
+
     def __init__(self, engine_name: str, *, pack_name: str | None = None) -> None:
         if engine_name not in OPENIMCC_ENGINE_NAMES:
             raise BinaryPotBatteryError(f"unknown openimcc engine {engine_name!r}")
@@ -3774,6 +3778,29 @@ def _internal_analytical_vapor_pressure_adapter(
     # Score maps the battery's fugacity in Pa to pO2 in bar using the stated
     # ideal-gas assumption. The effusion branch uses the already-derived pO2.
     fO2_log_used = math.log10(po2_bar)
+    activity_swap_map = getattr(core, "_activity_swap_map", None)
+    if activity_swap_map is not None:
+        if po2_request.mode == PO2_OXYGEN_BALANCE_EFFUSION:
+            pressure_is_input = getattr(
+                oxygen_balance_backend,
+                "scored_pressure_is_oxygen_input",
+                None,
+            )
+            oxygen_origin = (
+                "pressure_inferred"
+                if pressure_is_input is True
+                else "model_conditioned"
+                if pressure_is_input is False
+                else "unknown"
+            )
+        else:
+            oxygen_origin = "imposed"
+        activity_swap_map.oxygen_origins.update(
+            {
+                "intrinsic_melt": oxygen_origin,
+                "transport_headspace": oxygen_origin,
+            }
+        )
 
     core.atom_ledger = core._new_atom_ledger()
     try:
@@ -4020,6 +4047,9 @@ def internal_analytical_residue_vapor_pressure(
                 vars(result), engine_id="internal-analytical", live_value=result
             )
         return result
+
+    if getattr(core, "_activity_swap_map", None) is not None:
+        return solve_live()
 
     if _configured_engine_cache_path() is None:
         return solve_live()

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 import math
-from typing import Any, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
 from engines.antoine import _antoine_log10_pressure, _read_antoine_coefficients
 from simulator.chemistry.vapor_pressure_common import (
@@ -21,6 +21,9 @@ ReferencePressureKind = Literal[
     "antoine", "standard_pressure", "compiled_catalog"
 ]
 
+if TYPE_CHECKING:
+    from simulator.chemistry.activity_swap import ActivitySwapMap
+
 
 class GasRowEvaluation(NamedTuple):
     pressure_Pa: float
@@ -30,6 +33,7 @@ class GasRowEvaluation(NamedTuple):
     status: str | None = None
     acquisition_flag: str | None = None
     compiled_evaluation: Any = None
+    extrapolation_notice: Any = None
     oxygen_factor: float = 1.0
     reference_pressure_Pa: float | None = None
     activity_exponent: float = 0.0
@@ -205,6 +209,7 @@ def evaluate_gas_row_Pa(
     oxygen_channel: str | None = None,
     sio_reference_fallback_bar: float | None = None,
     sio_reference_floor_bar: float | None = None,
+    activity_map: ActivitySwapMap | None = None,
 ) -> GasRowEvaluation:
     """Evaluate one compiled or legacy gas row without choosing its activity.
 
@@ -247,9 +252,13 @@ def evaluate_gas_row_Pa(
         oxygen_exponent = gas_row_pO2_exponent(row)
         # Only provider provenance requests this linear factor. The catalog
         # can return finite log-space pressures even when the factor overflows.
-        activity_factor = 1.0
-        if activity_factor_activity is not None:
-            activity_factor = _activity_factor(activity_factor_activity, exponent)
+        def compiled_factor(replacement: float | None = None) -> float:
+            if activity_factor_activity is None:
+                return 1.0
+            activity = activity_factor_activity if replacement is None else replacement
+            return _activity_factor(activity, exponent)
+
+        activity_factor = compiled_factor()
         component_activity = (
             float(activity_callback())
             if exponent
@@ -262,47 +271,74 @@ def evaluate_gas_row_Pa(
             oxygen_value = oxygen_channels_bar.get("transport_headspace")
         else:
             oxygen_value = float(oxygen_channels_bar[channel or "transport_headspace"])
-        try:
-            evaluation = compiled_evaluate(
-                temperature,
-                source_activity=component_activity,
-                pO2_bar=oxygen_value,
-            )
-        except OverflowError:
-            raise _nonfinite_error(
-                "overflow",
+
+        def evaluate_compiled(
+            component_activity: float, activity_factor: float, *, alternate: bool = False
+        ) -> GasRowEvaluation:
+            try:
+                evaluation = compiled_evaluate(
+                    temperature,
+                    source_activity=component_activity,
+                    pO2_bar=oxygen_value,
+                )
+            except OverflowError:
+                raise _nonfinite_error(
+                    "overflow",
+                    species=row_species,
+                    field=nonfinite_field,
+                    overflow_compatible=True,
+                )
+            pressure = _require_finite_vapor_value(
+                evaluation.pressure_pa,
                 species=row_species,
                 field=nonfinite_field,
-                overflow_compatible=True,
             )
-        pressure = _require_finite_vapor_value(
-            evaluation.pressure_pa,
-            species=row_species,
-            field=nonfinite_field,
-        )
-        if not math.isfinite(activity_factor):
-            raise _nonfinite_error(
-                activity_factor,
-                species=row_species,
-                field=nonfinite_field,
+            _require_finite_vapor_value(
+                activity_factor, species=row_species, field=nonfinite_field,
             )
-        return GasRowEvaluation(
-            pressure_Pa=pressure,
-            activity_factor=activity_factor,
-            pO2_scaled=bool(oxygen_exponent),
-            out_of_range=bool(evaluation.out_of_range),
-            status=(
-                None if evaluation.status is None else str(evaluation.status)
-            ),
-            acquisition_flag=(
-                None
-                if evaluation.acquisition_flag is None
-                else str(evaluation.acquisition_flag)
-            ),
-            compiled_evaluation=evaluation,
-            activity_exponent=exponent,
-            pO2_exponent=oxygen_exponent,
-            reference_pressure_kind="compiled_catalog",
+            endpoint = getattr(evaluation, "numerical_status", None) if alternate else None
+            return GasRowEvaluation(
+                pressure_Pa=pressure,
+                activity_factor=activity_factor,
+                pO2_scaled=bool(oxygen_exponent),
+                out_of_range=bool(evaluation.out_of_range),
+                status=endpoint or (
+                    None if evaluation.status is None else str(evaluation.status)
+                ),
+                acquisition_flag=(
+                    None
+                    if evaluation.acquisition_flag is None
+                    else str(evaluation.acquisition_flag)
+                ),
+                compiled_evaluation=evaluation,
+                activity_exponent=exponent,
+                pO2_exponent=oxygen_exponent,
+                reference_pressure_kind="compiled_catalog",
+            )
+
+        result = evaluate_compiled(component_activity, activity_factor)
+        if activity_map is None:
+            return result
+
+        def evaluate_swap(activity: float) -> GasRowEvaluation:
+            paired = evaluate_compiled(
+                activity, compiled_factor(activity), alternate=True
+            )
+            # The log-space catalog can mask a zero linear oxygen factor.
+            if paired.pO2_scaled:
+                potential = _named_oxygen_potential(
+                    channel, oxygen_value, temperature, row.pO2_reference_bar
+                )
+                factor = _named_oxygen_factor(
+                    potential, row.pO2_reference_bar, oxygen_exponent,
+                    term=getattr(row, "o2_channel_term", None),
+                )
+                paired = paired._replace(oxygen_factor=factor)
+            return paired
+
+        return _paired_evaluation(
+            row, row_species, temperature, component_activity, result,
+            activity_map, oxygen_channels_bar, channel, evaluate_swap, compiled=True,
         )
 
     if not isinstance(row, Mapping):
@@ -345,6 +381,7 @@ def evaluate_gas_row_Pa(
         oxygen_exponent = -0.5
     pO2_scaled = bool(oxygen_exponent)
     oxygen_factor = 1.0
+    potential = None
     if pO2_scaled:
         channel = (
             oxygen_channel
@@ -375,22 +412,8 @@ def evaluate_gas_row_Pa(
             )
             pO2_reference = max(1e-30, float(raw_reference or 1.0))
         if channel is not None:
-            from simulator.vapour_rail.channels import (
-                LEGACY_FO2_PLANE,
-                REACTION_PLANE_TRANSPORT_HEADSPACE,
-                channel_linear_mass_action_factor,
-                compile_o2_channel_term,
-                o2_potential_from_pO2_bar,
-            )
-
-            plane = LEGACY_FO2_PLANE.get(
-                str(channel), REACTION_PLANE_TRANSPORT_HEADSPACE
-            )
-            potential = o2_potential_from_pO2_bar(
-                pO2_bar=oxygen_value,
-                temperature_K=temperature,
-                reaction_plane=plane,
-                pO2_reference_bar=pO2_reference,
+            potential = _named_oxygen_potential(
+                channel, oxygen_value, temperature, pO2_reference
             )
 
     activity_factor, pressure_Pa = product or activity_product()
@@ -409,13 +432,9 @@ def evaluate_gas_row_Pa(
                         oxygen_value, pO2_reference
                     )
                 else:
-                    term = compile_o2_channel_term(
-                        signed_nu_o2=-oxygen_exponent,
-                        target_nu=1.0,
-                        reaction_plane=plane,
-                        pO2_reference_bar=pO2_reference,
+                    oxygen_factor = _named_oxygen_factor(
+                        potential, pO2_reference, oxygen_exponent
                     )
-                    oxygen_factor = channel_linear_mass_action_factor(term, potential)
             except (OverflowError, ZeroDivisionError) as exc:
                 # These raw arithmetic failures remain catchable by base type.
                 raise _nonfinite_error(
@@ -443,7 +462,7 @@ def evaluate_gas_row_Pa(
             overflow_compatible=True,
         )
 
-    return GasRowEvaluation(
+    result = GasRowEvaluation(
         pressure_Pa=pressure_Pa,
         activity_factor=activity_factor,
         pO2_scaled=pO2_scaled,
@@ -454,3 +473,132 @@ def evaluate_gas_row_Pa(
         pO2_exponent=oxygen_exponent,
         reference_pressure_kind=reference_pressure_kind,
     )
+
+    if activity_map is None:
+        return result
+
+    if potential is not None:
+        result = result._replace(
+            extrapolation_notice=potential.observation_or_setpoint_receipt.get(
+                "extrapolation_notice"
+            )
+        )
+
+    def evaluate_legacy_swap(activity: float) -> GasRowEvaluation:
+        return evaluate_gas_row_Pa(
+            row, temperature,
+            activity_callback=lambda: activity,
+            oxygen_channels_bar=oxygen_channels_bar,
+            oxygen_channel=oxygen_channel,
+            species=row_species,
+            reference_pressure_kind=reference_pressure_kind,
+            reference_pressure_Pa=reference_pressure,
+            reference_pressure_policy=reference_pressure_policy,
+            reference_pressure_field=reference_pressure_field,
+            nonfinite_field=nonfinite_field,
+            activity_nonfinite_field=activity_nonfinite_field,
+            oxygen_nonfinite_field=oxygen_nonfinite_field,
+            sio_nonfinite_field=sio_nonfinite_field,
+            activity_exponent=exponent,
+            pO2_exponent=pO2_exponent,
+            pO2_reference_bar=pO2_reference_bar,
+            sio_reference_fallback_bar=sio_reference_fallback_bar,
+            sio_reference_floor_bar=sio_reference_floor_bar,
+        )
+
+    return _paired_evaluation(
+        row, row_species, temperature, component_activity, result,
+        activity_map, oxygen_channels_bar, oxygen_channel, evaluate_legacy_swap, compiled=False,
+    )
+
+
+def _named_oxygen_potential(
+    channel: str | None, oxygen_value: float, temperature: float, reference: float,
+) -> Any:
+    from simulator.vapour_rail.channels import (
+        LEGACY_FO2_PLANE,
+        REACTION_PLANE_TRANSPORT_HEADSPACE,
+        o2_potential_from_pO2_bar,
+    )
+
+    return o2_potential_from_pO2_bar(
+        pO2_bar=oxygen_value,
+        temperature_K=temperature,
+        reaction_plane=LEGACY_FO2_PLANE.get(
+            str(channel), REACTION_PLANE_TRANSPORT_HEADSPACE
+        ),
+        pO2_reference_bar=reference,
+    )
+
+
+def _named_oxygen_factor(
+    potential: Any, reference: float, exponent: float, *, term: Any = None,
+) -> float:
+    from simulator.vapour_rail.channels import (
+        channel_linear_mass_action_factor,
+        compile_o2_channel_term,
+    )
+
+    if term is None:
+        term = compile_o2_channel_term(
+            signed_nu_o2=-exponent,
+            target_nu=1.0,
+            reaction_plane=potential.reaction_plane,
+            pO2_reference_bar=reference,
+        )
+    return channel_linear_mass_action_factor(term, potential)
+
+
+def _paired_evaluation(
+    row: Any,
+    species: str,
+    temperature: float,
+    built_in: float,
+    baseline: GasRowEvaluation,
+    activity_map: ActivitySwapMap,
+    oxygen_channels_bar: Mapping[str, float],
+    oxygen_channel: str | None,
+    evaluate: Callable[[float], GasRowEvaluation],
+    *,
+    compiled: bool,
+) -> GasRowEvaluation:
+    from simulator.chemistry.activity_swap import (
+        evaluate_alternate,
+        record_activity_swap,
+        resolve_activity_swap,
+    )
+
+    resolution = resolve_activity_swap(
+        row,
+        species=species,
+        built_in_activity=built_in,
+        activity_map=activity_map,
+        temperature_K=temperature,
+        oxygen_channel=oxygen_channel,
+        pO2_exponent=baseline.pO2_exponent,
+        activity_exponent=baseline.activity_exponent,
+    )
+    resolution, alternate = evaluate_alternate(resolution, evaluate)
+    result = alternate if alternate is not None else baseline
+    if not compiled:
+        result = result._replace(extrapolation_notice=baseline.extrapolation_notice)
+    exposure = {
+        "out_of_range": result.out_of_range,
+        "extrapolation_notice": result.extrapolation_notice,
+    }
+    if compiled:
+        from simulator.vapour_rail.instrumentation import apply_public_carrier_notices
+
+        apply_public_carrier_notices(exposure, result.compiled_evaluation)
+        exposure.update(status=result.status, acquisition_flag=result.acquisition_flag)
+    record_activity_swap(
+        activity_map, resolution,
+        species=species,
+        temperature_K=temperature,
+        oxygen_channels_bar=oxygen_channels_bar,
+        baseline_pressure_Pa=baseline.pressure_Pa,
+        swap_pressure_Pa=result.pressure_Pa if resolution.admitted else None,
+        row_disposition="out_of_range" if result.out_of_range else "in_range",
+        exposure=exposure,
+    )
+    return baseline

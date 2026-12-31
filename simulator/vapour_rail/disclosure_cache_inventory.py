@@ -815,7 +815,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/vapour_rail/melt_activity_resolver.py:load': {
         "path": 'simulator/vapour_rail/melt_activity_resolver.py',
-        "line": 686,
+        "line": 648,
         "kind": 'lru',
         "name": 'load',
         "carries_disclosure": False,
