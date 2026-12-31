@@ -999,7 +999,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 8546,
+        "line": 8547,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -1135,7 +1135,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/runner/__init__.py:per_hour_summary_cache': {
         "path": 'simulator/runner/__init__.py',
-        "line": 6300,
+        "line": 6310,
         "kind": 'store',
         "name": 'per_hour_summary_cache',
         "carries_disclosure": False,
@@ -1415,7 +1415,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:published_cache': {
         "path": 'simulator/core.py',
-        "line": 5921,
+        "line": 5922,
         "kind": 'store',
         "name": 'published_cache',
         "carries_disclosure": False,
