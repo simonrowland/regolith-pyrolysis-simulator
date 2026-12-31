@@ -1442,6 +1442,2064 @@ experiments:
         pdf_page_index: 231
         table: '5.7'
         note: Table 5.7 caption specifies 60 minute experiments; converted 60 min × 60 s/min.
+- experiment_id: 10.5287/ora-qmdvbxydr::experiment::volatile-loss-run-f006
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.003'
+          approximate: false
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+        note: Printed 3 g charge; converted to 0.003 kg.
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5226508780512647327686871688'
+          - - TiO2
+            - '0.007450970521666675864658847771'
+          - - Al2O3
+            - '0.09186126415983606031527388527'
+          - - FeO
+            - '0.08360483248003905551512051168'
+          - - MnO
+            - '0.001747652234872601342381195539'
+          - - MgO
+            - '0.1368799899499452779858934599'
+          - - CaO
+            - '0.1357412059451461588276430933'
+          - - Na2O
+            - '0.01960256253777322478085063111'
+          - - K2O
+            - '0.0004606441194562125994912063457'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50.66'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.11'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '9.69'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '8.9'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.28'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '1.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '0.07'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '50.66'
+          TiO2: '0.96'
+          Al2O3: '15.11'
+          FeO: '9.69'
+          MnO: '0.20'
+          MgO: '8.90'
+          CaO: '12.28'
+          Na2O: '1.96'
+          K2O: '0.07'
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+    form:
+      state:
+        tag: value
+        value: 3 g EBT1 pressed into a 1 cm diameter pellet; pellet thickness not stated
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+  conditions:
+    total_gas_flow_mL_min:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '300'
+          approximate: false
+      locator:
+        page: 230
+        published_page: 200
+        pdf_page_index: 229
+        section: 5.5.5 Time Series Results
+        note: Printed total CO + CO2 flow; component flows are not stated per run.
+    T_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    duration_min:
+      state:
+        tag: value
+        value: '10'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '101325'
+          approximate: false
+      locator:
+        page: 196
+        published_page: 166
+        pdf_page_index: 195
+        section: 5.2 Furnace Design
+      inference:
+        relation: extract_inference
+        inputs:
+        - inferred=true
+        - extract marks inferred; derivation not supplied
+        parameters: []
+        output_unit: as_published
+        references: []
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: CO and CO2 are named, but component proportions and individual flows are not given per run
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.5287/ora-qmdvbxydr
+  locator:
+    page: 224
+    published_page: 194
+    pdf_page_index: 223
+    table: '5.4'
+    note: row=F006
+  fO2_control:
+    channel:
+      tag: value
+      value: gas_mix
+    buffer:
+      state:
+        tag: unknown
+        reason: CO-CO2 ratio is referred to Deines et al. (1976), not reproduced
+  bench_id: 10.5287/ora-qmdvbxydr::bench::stirred-gas-mixing-furnace
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '600'
+          approximate: false
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+- experiment_id: 10.5287/ora-qmdvbxydr::experiment::volatile-loss-run-f007
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.003'
+          approximate: false
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+        note: Printed 3 g charge; converted to 0.003 kg.
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5226508780512647327686871688'
+          - - TiO2
+            - '0.007450970521666675864658847771'
+          - - Al2O3
+            - '0.09186126415983606031527388527'
+          - - FeO
+            - '0.08360483248003905551512051168'
+          - - MnO
+            - '0.001747652234872601342381195539'
+          - - MgO
+            - '0.1368799899499452779858934599'
+          - - CaO
+            - '0.1357412059451461588276430933'
+          - - Na2O
+            - '0.01960256253777322478085063111'
+          - - K2O
+            - '0.0004606441194562125994912063457'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50.66'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.11'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '9.69'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '8.9'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.28'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '1.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '0.07'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '50.66'
+          TiO2: '0.96'
+          Al2O3: '15.11'
+          FeO: '9.69'
+          MnO: '0.20'
+          MgO: '8.90'
+          CaO: '12.28'
+          Na2O: '1.96'
+          K2O: '0.07'
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+    form:
+      state:
+        tag: value
+        value: 3 g EBT1 pressed into a 1 cm diameter pellet; pellet thickness not stated
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+  conditions:
+    total_gas_flow_mL_min:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '300'
+          approximate: false
+      locator:
+        page: 230
+        published_page: 200
+        pdf_page_index: 229
+        section: 5.5.5 Time Series Results
+        note: Printed total CO + CO2 flow; component flows are not stated per run.
+    T_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    duration_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '101325'
+          approximate: false
+      locator:
+        page: 196
+        published_page: 166
+        pdf_page_index: 195
+        section: 5.2 Furnace Design
+      inference:
+        relation: extract_inference
+        inputs:
+        - inferred=true
+        - extract marks inferred; derivation not supplied
+        parameters: []
+        output_unit: as_published
+        references: []
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: CO and CO2 are named, but component proportions and individual flows are not given per run
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.5287/ora-qmdvbxydr
+  locator:
+    page: 224
+    published_page: 194
+    pdf_page_index: 223
+    table: '5.4'
+    note: row=F007
+  fO2_control:
+    channel:
+      tag: value
+      value: gas_mix
+    buffer:
+      state:
+        tag: unknown
+        reason: CO-CO2 ratio is referred to Deines et al. (1976), not reproduced
+  bench_id: 10.5287/ora-qmdvbxydr::bench::stirred-gas-mixing-furnace
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '1800'
+          approximate: false
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+- experiment_id: 10.5287/ora-qmdvbxydr::experiment::volatile-loss-run-f010
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.003'
+          approximate: false
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+        note: Printed 3 g charge; converted to 0.003 kg.
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5226508780512647327686871688'
+          - - TiO2
+            - '0.007450970521666675864658847771'
+          - - Al2O3
+            - '0.09186126415983606031527388527'
+          - - FeO
+            - '0.08360483248003905551512051168'
+          - - MnO
+            - '0.001747652234872601342381195539'
+          - - MgO
+            - '0.1368799899499452779858934599'
+          - - CaO
+            - '0.1357412059451461588276430933'
+          - - Na2O
+            - '0.01960256253777322478085063111'
+          - - K2O
+            - '0.0004606441194562125994912063457'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50.66'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.11'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '9.69'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '8.9'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.28'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '1.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '0.07'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '50.66'
+          TiO2: '0.96'
+          Al2O3: '15.11'
+          FeO: '9.69'
+          MnO: '0.20'
+          MgO: '8.90'
+          CaO: '12.28'
+          Na2O: '1.96'
+          K2O: '0.07'
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+    form:
+      state:
+        tag: value
+        value: 3 g EBT1 pressed into a 1 cm diameter pellet; pellet thickness not stated
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+  conditions:
+    total_gas_flow_mL_min:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '300'
+          approximate: false
+      locator:
+        page: 230
+        published_page: 200
+        pdf_page_index: 229
+        section: 5.5.5 Time Series Results
+        note: Printed total CO + CO2 flow; component flows are not stated per run.
+    T_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    duration_min:
+      state:
+        tag: value
+        value: '180'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '101325'
+          approximate: false
+      locator:
+        page: 196
+        published_page: 166
+        pdf_page_index: 195
+        section: 5.2 Furnace Design
+      inference:
+        relation: extract_inference
+        inputs:
+        - inferred=true
+        - extract marks inferred; derivation not supplied
+        parameters: []
+        output_unit: as_published
+        references: []
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: CO and CO2 are named, but component proportions and individual flows are not given per run
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.5287/ora-qmdvbxydr
+  locator:
+    page: 224
+    published_page: 194
+    pdf_page_index: 223
+    table: '5.4'
+    note: row=F010
+  fO2_control:
+    channel:
+      tag: value
+      value: gas_mix
+    buffer:
+      state:
+        tag: unknown
+        reason: CO-CO2 ratio is referred to Deines et al. (1976), not reproduced
+  bench_id: 10.5287/ora-qmdvbxydr::bench::stirred-gas-mixing-furnace
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '10800'
+          approximate: false
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+- experiment_id: 10.5287/ora-qmdvbxydr::experiment::volatile-loss-run-f012
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.003'
+          approximate: false
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+        note: Printed 3 g charge; converted to 0.003 kg.
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5226508780512647327686871688'
+          - - TiO2
+            - '0.007450970521666675864658847771'
+          - - Al2O3
+            - '0.09186126415983606031527388527'
+          - - FeO
+            - '0.08360483248003905551512051168'
+          - - MnO
+            - '0.001747652234872601342381195539'
+          - - MgO
+            - '0.1368799899499452779858934599'
+          - - CaO
+            - '0.1357412059451461588276430933'
+          - - Na2O
+            - '0.01960256253777322478085063111'
+          - - K2O
+            - '0.0004606441194562125994912063457'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50.66'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.11'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '9.69'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '8.9'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.28'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '1.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '0.07'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '50.66'
+          TiO2: '0.96'
+          Al2O3: '15.11'
+          FeO: '9.69'
+          MnO: '0.20'
+          MgO: '8.90'
+          CaO: '12.28'
+          Na2O: '1.96'
+          K2O: '0.07'
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+    form:
+      state:
+        tag: value
+        value: 3 g EBT1 pressed into a 1 cm diameter pellet; pellet thickness not stated
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+  conditions:
+    total_gas_flow_mL_min:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '300'
+          approximate: false
+      locator:
+        page: 230
+        published_page: 200
+        pdf_page_index: 229
+        section: 5.5.5 Time Series Results
+        note: Printed total CO + CO2 flow; component flows are not stated per run.
+    T_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    duration_min:
+      state:
+        tag: value
+        value: '5'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '101325'
+          approximate: false
+      locator:
+        page: 196
+        published_page: 166
+        pdf_page_index: 195
+        section: 5.2 Furnace Design
+      inference:
+        relation: extract_inference
+        inputs:
+        - inferred=true
+        - extract marks inferred; derivation not supplied
+        parameters: []
+        output_unit: as_published
+        references: []
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: CO and CO2 are named, but component proportions and individual flows are not given per run
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.5287/ora-qmdvbxydr
+  locator:
+    page: 224
+    published_page: 194
+    pdf_page_index: 223
+    table: '5.4'
+    note: row=F012
+  fO2_control:
+    channel:
+      tag: value
+      value: gas_mix
+    buffer:
+      state:
+        tag: unknown
+        reason: CO-CO2 ratio is referred to Deines et al. (1976), not reproduced
+  bench_id: 10.5287/ora-qmdvbxydr::bench::stirred-gas-mixing-furnace
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '300'
+          approximate: false
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+- experiment_id: 10.5287/ora-qmdvbxydr::experiment::volatile-loss-run-f013
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.003'
+          approximate: false
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+        note: Printed 3 g charge; converted to 0.003 kg.
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5226508780512647327686871688'
+          - - TiO2
+            - '0.007450970521666675864658847771'
+          - - Al2O3
+            - '0.09186126415983606031527388527'
+          - - FeO
+            - '0.08360483248003905551512051168'
+          - - MnO
+            - '0.001747652234872601342381195539'
+          - - MgO
+            - '0.1368799899499452779858934599'
+          - - CaO
+            - '0.1357412059451461588276430933'
+          - - Na2O
+            - '0.01960256253777322478085063111'
+          - - K2O
+            - '0.0004606441194562125994912063457'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50.66'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.11'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '9.69'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '8.9'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.28'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '1.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '0.07'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '50.66'
+          TiO2: '0.96'
+          Al2O3: '15.11'
+          FeO: '9.69'
+          MnO: '0.20'
+          MgO: '8.90'
+          CaO: '12.28'
+          Na2O: '1.96'
+          K2O: '0.07'
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+    form:
+      state:
+        tag: value
+        value: 3 g EBT1 pressed into a 1 cm diameter pellet; pellet thickness not stated
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+  conditions:
+    total_gas_flow_mL_min:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '300'
+          approximate: false
+      locator:
+        page: 230
+        published_page: 200
+        pdf_page_index: 229
+        section: 5.5.5 Time Series Results
+        note: Printed total CO + CO2 flow; component flows are not stated per run.
+    T_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    duration_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '101325'
+          approximate: false
+      locator:
+        page: 196
+        published_page: 166
+        pdf_page_index: 195
+        section: 5.2 Furnace Design
+      inference:
+        relation: extract_inference
+        inputs:
+        - inferred=true
+        - extract marks inferred; derivation not supplied
+        parameters: []
+        output_unit: as_published
+        references: []
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: CO and CO2 are named, but component proportions and individual flows are not given per run
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.5287/ora-qmdvbxydr
+  locator:
+    page: 224
+    published_page: 194
+    pdf_page_index: 223
+    table: '5.4'
+    note: row=F013
+  fO2_control:
+    channel:
+      tag: value
+      value: gas_mix
+    buffer:
+      state:
+        tag: unknown
+        reason: CO-CO2 ratio is referred to Deines et al. (1976), not reproduced
+  bench_id: 10.5287/ora-qmdvbxydr::bench::stirred-gas-mixing-furnace
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '1800'
+          approximate: false
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+- experiment_id: 10.5287/ora-qmdvbxydr::experiment::volatile-loss-run-f015
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.003'
+          approximate: false
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+        note: Printed 3 g charge; converted to 0.003 kg.
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5226508780512647327686871688'
+          - - TiO2
+            - '0.007450970521666675864658847771'
+          - - Al2O3
+            - '0.09186126415983606031527388527'
+          - - FeO
+            - '0.08360483248003905551512051168'
+          - - MnO
+            - '0.001747652234872601342381195539'
+          - - MgO
+            - '0.1368799899499452779858934599'
+          - - CaO
+            - '0.1357412059451461588276430933'
+          - - Na2O
+            - '0.01960256253777322478085063111'
+          - - K2O
+            - '0.0004606441194562125994912063457'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50.66'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_TiO2_wt_pct
+          - state:
+              tag: value
+              value: '0.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_TiO2_g_mol
+          - state:
+              tag: value
+              value: '79.865'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '15.11'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '9.69'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MnO_wt_pct
+          - state:
+              tag: value
+              value: '0.2'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MnO_g_mol
+          - state:
+              tag: value
+              value: '70.937044'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '8.9'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.28'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_Na2O_wt_pct
+          - state:
+              tag: value
+              value: '1.96'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_Na2O_g_mol
+          - state:
+              tag: value
+              value: '61.978538560000004'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - original_K2O_wt_pct
+          - state:
+              tag: value
+              value: '0.07'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        - - M_K2O_g_mol
+          - state:
+              tag: value
+              value: '94.1956'
+            locator:
+              page: 220
+              published_page: 190
+              pdf_page_index: 219
+              table: '5.2'
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '50.66'
+          TiO2: '0.96'
+          Al2O3: '15.11'
+          FeO: '9.69'
+          MnO: '0.20'
+          MgO: '8.90'
+          CaO: '12.28'
+          Na2O: '1.96'
+          K2O: '0.07'
+      locator:
+        page: 220
+        published_page: 190
+        pdf_page_index: 219
+        table: '5.2'
+    form:
+      state:
+        tag: value
+        value: 3 g EBT1 pressed into a 1 cm diameter pellet; pellet thickness not stated
+      locator:
+        page: 221
+        published_page: 191
+        pdf_page_index: 220
+        section: 5.4.2 Experiment Preparation
+  conditions:
+    total_gas_flow_mL_min:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '300'
+          approximate: false
+      locator:
+        page: 230
+        published_page: 200
+        pdf_page_index: 229
+        section: 5.5.5 Time Series Results
+        note: Printed total CO + CO2 flow; component flows are not stated per run.
+    T_C:
+      state:
+        tag: value
+        value: '1300'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    duration_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '101325'
+          approximate: false
+      locator:
+        page: 196
+        published_page: 166
+        pdf_page_index: 195
+        section: 5.2 Furnace Design
+      inference:
+        relation: extract_inference
+        inputs:
+        - inferred=true
+        - extract marks inferred; derivation not supplied
+        parameters: []
+        output_unit: as_published
+        references: []
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: CO and CO2 are named, but component proportions and individual flows are not given per run
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.5287/ora-qmdvbxydr
+  locator:
+    page: 224
+    published_page: 194
+    pdf_page_index: 223
+    table: '5.4'
+    note: row=F015
+  fO2_control:
+    channel:
+      tag: value
+      value: gas_mix
+    buffer:
+      state:
+        tag: unknown
+        reason: CO-CO2 ratio is referred to Deines et al. (1976), not reproduced
+  bench_id: 10.5287/ora-qmdvbxydr::bench::stirred-gas-mixing-furnace
+  thermal_schedule:
+    total_duration_s:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '1800'
+          approximate: false
+      locator:
+        page: 224
+        published_page: 194
+        pdf_page_index: 223
+        table: '5.4'
 benches:
 - id: 10.5287/ora-qmdvbxydr::bench::stirred-gas-mixing-furnace
   work_id: 10.5287/ora-qmdvbxydr

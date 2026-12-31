@@ -32,7 +32,7 @@ from simulator.optimize.objective import (
     ObjectiveValue,
     ObjectiveVector,
 )
-from simulator.optimize.pool import DEFAULT_EVAL_TIMEOUT_SECONDS
+from simulator.supervised_process_pool import DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS
 from simulator.optimize.recipe import KnobSpec, RecipePatch, RecipeSchema
 from simulator.optimize.worker_runtime import WARM_WORKERS_ENV
 
@@ -1135,7 +1135,7 @@ def test_cached_real_all_ok_arm_without_inherited_evidence_degrades_without_cras
         top_k=(3,),
         # The production timeout is a hang guard, not a performance budget: these use test
         # evaluators, and the 1 s timing branch is forced by the injected clock above.
-        per_eval_timeout_s=DEFAULT_EVAL_TIMEOUT_SECONDS,
+        per_eval_timeout_s=DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS,
         feedstock_id=FEEDSTOCK_ID,
         profile={
             "fidelities": {
@@ -1651,7 +1651,7 @@ def test_missing_declared_objective_in_arm_withholds_inconclusive_and_names_metr
         top_k=(3,),
         # The production timeout is a hang guard, not a performance budget: these use test
         # evaluators, and the 1 s timing branch is forced by the injected clock above.
-        per_eval_timeout_s=DEFAULT_EVAL_TIMEOUT_SECONDS,
+        per_eval_timeout_s=DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS,
         feedstock_id=FEEDSTOCK_ID,
         profile={"fidelities": {"fast": {"backend_name": "internal-analytical"}, "high": {"backend_name": "alphamelts"}}},
         objective_names=("oxygen_kg", "energy_kWh"),

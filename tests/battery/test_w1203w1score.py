@@ -187,7 +187,10 @@ def test_huang_2003_vapour_row_reaches_openimcc_with_the_stated_default(
 
     assert residual.status is ResidualStatus.NO_BAND
     assert residual.numeric is not None
-    assert residual.numeric.value == Decimal("-6.839723889433988")
+    # Was -6.839723889433988 dex under OpenIMCC 66ec4a3d. Na2O(l) now uses the
+    # Richet, Bottinga & Tequi (1984) heat capacity; restoring only that row gives
+    # -6.839724 dex. 590.6 K is far below the row's range, so this stays flagged.
+    assert residual.numeric.value == Decimal("-6.84841446017966")
     notice = _apparatus_notice(residual)
     assert notice.reason.startswith(
         "apparatus_unverified:in_cell_partial_pressure_sum; original_reason="

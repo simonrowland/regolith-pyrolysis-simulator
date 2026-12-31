@@ -1,11 +1,11 @@
 # Battery v2.1 migration report
 
-rows in: 96722
-records out (observations): 196785
+rows in: 96882
+records out (observations): 196945
 works: 876
-experiments: 8218
-queue size: 123891
-queue backlog: 99617
+experiments: 8224
+queue size: 124211
+queue backlog: 99937
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
@@ -205,7 +205,7 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | citations | 147 | 869 (mismatch) |
 | doi_works | 56 | 466 (mismatch) |
 | no_doi_works | 91 | 410 (mismatch) |
-| admission_statuses | 374 | 32989 (mismatch) |
+| admission_statuses | 374 | 33149 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2990 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
@@ -216,7 +216,7 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | absent_admissions | 3511 | 20198 (mismatch) |
 | absent_classes | 2174 | 2136 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
-| system_like_phases | 1065 | 2957 (mismatch) |
+| system_like_phases | 1065 | 3117 (mismatch) |
 | missing_phases | 237 | 1544 (mismatch) |
 | tabulated_lists | — | 6 |
 
@@ -19544,7 +19544,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/nist-srd69-p4.yaml` | 2 | 2 | 10 | 0 |
 | `data/literature/extracts/nist-webbook.yaml` | 46 | 46 | 181 | 0 |
 | `data/literature/extracts/no27-fegley-cameron-1987-epsl.yaml` | 8 | 97 | 112 | 0 |
-| `data/literature/extracts/norris-2016-trace-volatility-thesis.yaml` | 64 | 64 | 64 | 0 |
+| `data/literature/extracts/norris-2016-trace-volatility-thesis.yaml` | 224 | 224 | 384 | 0 |
 | `data/literature/extracts/norris-2017-earth-volatiles-nature.yaml` | 9 | 9 | 37 | 0 |
 | `data/literature/extracts/ntrs-19650014783.yaml` | 8 | 52 | 27 | 0 |
 | `data/literature/extracts/ntrs-19730008085.yaml` | 2 | 30 | 66 | 0 |
@@ -20006,11 +20006,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311312
+advisory issues: 312272
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311312 |
+| `identity_incomplete` | 312272 |
 
 ## Notices
 

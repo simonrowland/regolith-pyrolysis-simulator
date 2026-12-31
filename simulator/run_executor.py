@@ -602,6 +602,14 @@ class RunExecutor:
                     ):
                         crown_notice = notice
                 steps_run += 1
+                marker = getattr(self, "_hour_marker", None)
+                if marker is not None:
+                    try:
+                        pending = marker.with_suffix(".tmp")
+                        pending.write_text(str(sim.melt.hour))
+                        pending.replace(marker)
+                    except OSError:
+                        pass
                 o2_bubbler_refusal = getattr(
                     result.snapshot,
                     "o2_bubbler_diagnostic",

@@ -327,7 +327,7 @@ wheels = [
 [[package]]
 name = "openimcc"
 version = "0.1.0.dev0"
-source = { git = "https://github.com/simonrowland/openimcc?rev=66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84#66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84" }
+source = { git = "https://github.com/simonrowland/openimcc?rev=6baec5da023520ac571ca5a08c293c7d9c80fe12#6baec5da023520ac571ca5a08c293c7d9c80fe12" }
 dependencies = [
     { name = "numpy" },
     { name = "scipy" },
@@ -736,9 +736,9 @@ requires-dist = [
     { name = "flask", specifier = ">=3.0" },
     { name = "flask-socketio", specifier = ">=5.3" },
     { name = "numpy", specifier = ">=1.26,<2" },
-    { name = "openimcc", git = "https://github.com/simonrowland/openimcc?rev=66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84" },
+    { name = "openimcc", git = "https://github.com/simonrowland/openimcc?rev=6baec5da023520ac571ca5a08c293c7d9c80fe12" },
     { name = "optuna", specifier = "==4.8.0" },
-    { name = "pandas" },
+    { name = "pandas", specifier = ">=2.2.2" },
     { name = "playwright", marker = "extra == 'e2e'", specifier = ">=1.61,<2" },
     { name = "plotly", specifier = ">=5.18" },
     { name = "psutil" },

@@ -102,9 +102,6 @@ DEFAULT_TIME_BOX_SECONDS = 2 * 60 * 60
 # Final-long children are bounded above the normal 2 h epoch box; this is a
 # supervisor backstop, not an eval-numerics knob.
 DEFAULT_FINAL_LONG_TIMEOUT_SECONDS = 6 * 60 * 60
-# Matches simulator.optimize.pool.DEFAULT_EVAL_TIMEOUT_SECONDS; live
-# AlphaMELTS notes cite ~7 min evals and a prior 900 s cap as too tight.
-DEFAULT_OPTIMIZER_EVAL_TIMEOUT_SECONDS = 45 * 60
 DEFAULT_DUP_THRESHOLD = 0.02
 DEFAULT_LOW_DUP_EPOCHS = 2
 DEFAULT_CALIBRATION_FRACTION = 0.10
@@ -181,7 +178,7 @@ class DriverConfig:
     job_concurrency: int = 1
     ioreg_sample_every_evals: int = 0
     final_long_timeout_seconds: int = DEFAULT_FINAL_LONG_TIMEOUT_SECONDS
-    optimizer_eval_timeout_seconds: float = DEFAULT_OPTIMIZER_EVAL_TIMEOUT_SECONDS
+    optimizer_eval_timeout_seconds: float | None = None
     control_quantization: str | Mapping[str, Any] | None = None
 
 
@@ -778,7 +775,7 @@ def build_optimizer_command(
     out_dir: Path,
     python: str,
     nice: int,
-    per_eval_timeout_seconds: float,
+    per_eval_timeout_seconds: float | None,
 ) -> list[str]:
     return [
         "nice",
@@ -803,9 +800,9 @@ def build_optimizer_command(
         str(job.seed),
         "--out",
         str(out_dir),
-        "--per-eval-timeout-seconds",
-        f"{float(per_eval_timeout_seconds):g}",
-    ]
+    ] + ([] if per_eval_timeout_seconds is None else [
+        "--per-eval-timeout-seconds", f"{per_eval_timeout_seconds:g}",
+    ])
 
 
 def dry_run_plan(manifest: Manifest, config: DriverConfig, journal: Mapping[str, Any]) -> dict[str, Any]:
@@ -2826,11 +2823,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--per-eval-timeout-seconds",
         type=_positive_float,
-        default=DEFAULT_OPTIMIZER_EVAL_TIMEOUT_SECONDS,
-        help=(
-            "per-candidate optimizer process-pool timeout forwarded to child "
-            f"(default {DEFAULT_OPTIMIZER_EVAL_TIMEOUT_SECONDS:g}s)"
-        ),
+        help="optional per-candidate wall limit forwarded to the optimizer",
     )
     parser.add_argument("--dup-threshold", type=float, default=DEFAULT_DUP_THRESHOLD)
     parser.add_argument("--low-dup-epochs", type=int, default=DEFAULT_LOW_DUP_EPOCHS)

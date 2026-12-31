@@ -365,11 +365,11 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
         oxide: value.hex()
         for oxide, value in primary.primary_oxide_wt_pct.items()
     } == {
-        "SiO2": "0x1.5f0cdac992197p+5",
-        "Al2O3": "0x1.1b3cb0566fbffp+2",
-        "FeO": "0x1.10ec3b5604051p+4",
-        "MgO": "0x1.f179bb173dc7fp+4",
-        "CaO": "0x1.c5893f4ff0809p+1",
+        "SiO2": "0x1.6c50f5bb5f4b0p+5",
+        "Al2O3": "0x1.24633181affbbp+2",
+        "FeO": "0x1.c2007007284d8p+3",
+        "MgO": "0x1.015f8841e78e4p+5",
+        "CaO": "0x1.d42ffd0b913dfp+1",
     }
     printed_values = {
         row["identity"]["species"]["formula"]: float(row["value"]["point"])
@@ -388,11 +388,11 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
     # No oxide-composition sigma is printed there (n.a. is analysis count).
     assert residuals == pytest.approx(
         {
-            "SiO2": 4.791276678820704,
-            "Al2O3": 0.8555791515452065,
-            "FeO": -10.86232622528187,
-            "MgO": 4.772219439302877,
-            "CaO": 0.4532509556130793,
+            "SiO2": 6.449531196446998,
+            "Al2O3": 0.9985542837599612,
+            "FeO": -13.857446580906526,
+            "MgO": 5.851646609190958,
+            "CaO": 0.5677144915085992,
         },
         abs=1e-12,
     )
@@ -454,9 +454,6 @@ def test_hashimoto_cohort_has_complete_vectors_bands_and_value_provenance(
     import simulator.battery.residue as residue
     from simulator.melt_backend import openimcc_bridge
 
-    monkeypatch.setattr(
-        openimcc_bridge, "DEFAULT_BACKEND_PACK_NAME", "published-core"
-    )
     from openimcc import load_gas_datapack
 
     # Keep the 24-vector provenance/arm mapping test fast; real refined physics
@@ -502,6 +499,15 @@ def test_hashimoto_cohort_has_complete_vectors_bands_and_value_provenance(
     )
 
     assert len(predictions) == 48
+    for prediction in predictions:
+        omitted = {
+            row["channel"] for row in prediction.provenance["runtime_catalog_omissions"]
+            if row["reason"] == "hashimoto_runtime_catalog_channel_missing"
+        }
+        assert {"Si2O2", "AlSiO"} <= omitted
+        assert omitted.isdisjoint(
+            row["channel"] for row in prediction.provenance["alpha_by_channel"]
+        )
     primary = [row for row in predictions if row.alpha_arm == _HASHIMOTO_PRIMARY_ALPHA_ARM]
     runtime = [row for row in predictions if row.alpha_arm == "alpha_runtime_catalog"]
     assert len(primary) == len(runtime) == 24
@@ -510,7 +516,7 @@ def test_hashimoto_cohort_has_complete_vectors_bands_and_value_provenance(
     )
 
     residue_identity = primary[0].provenance["engine_binding_identity"]
-    expected_pack = openimcc_bridge._load_pack("published-core")
+    expected_pack = openimcc_bridge._load_pack("default")
     expected_package_identity = openimcc_bridge.engine_binding_identity(
         expected_pack, load_gas_datapack()
     )

@@ -17,7 +17,6 @@ from simulator.optimize.profiles import (
 )
 from simulator.optimize.study import (
     COMPLETED_NO_FEASIBLE_WINNER_STATUS,
-    DEFAULT_EVAL_TIMEOUT_SECONDS,
     DEFAULT_PROFILE_NAME,
     STRATEGY_CLASS_NAMES,
     VALID_FIDELITIES,
@@ -97,7 +96,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.exit(2, f"error: {exc}\n")
     winner_candidate_id = result.winner.candidate_id if result.winner else None
     print(f"out_dir: {result.out_dir}")
-    print(f"winner: {winner_candidate_id or '<none>'}")
+    reason = getattr(result, "reason", "completed")
+    print(f"winner: {winner_candidate_id or '<none>'}" + (f" ({reason})" if reason != getattr(result, "status", "completed") else ""))
     print(f"strategy: {args.strategy}->{STRATEGY_CLASS_NAMES[args.strategy]}")
     study_status = getattr(result, "status", "completed")
     # A completed all-infeasible study is a successful CLI run; the distinct
@@ -105,7 +105,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     _write_job_status(
         result.out_dir,
         status=_job_status_for_study(study_status),
-        reason=getattr(result, "reason", "completed"),
+        reason=reason,
         winner_candidate_id=winner_candidate_id,
         study_status=study_status,
     )
@@ -149,7 +149,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "per-candidate wall-clock timeout for optimizer evals "
-            f"(default {DEFAULT_EVAL_TIMEOUT_SECONDS:g}s; env "
+            "(unlimited by default; env "
             "REGOLITH_OPTIMIZER_EVAL_TIMEOUT_SECONDS)"
         ),
     )

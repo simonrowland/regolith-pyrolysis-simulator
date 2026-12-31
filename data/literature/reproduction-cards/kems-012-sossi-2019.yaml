@@ -14,13 +14,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=e081d8cbddab
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=b045759d8df6
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=d223e44d4060
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=a3dc0ca35b56
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=41476d031406
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=898de3cf3b5c
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=6dc2aeae9ecb
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=8b3f6cddd721
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=bf175d272659
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=4710404bfc4e
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=1909927a179e
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=83f2cd24dfa2
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=7511fb0b3734
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=94f4251cc9d5
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=087d34520a76
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=cecd82c03eee
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=f33af75bed4c
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=ba4ded0ac42f
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=7ac9738c97c0
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-15-07-16c::T=1573.15:h=ab5e2e8ba2ae
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=a6a6630cfab6
     required_coordinates: 21
     comparator: battery_point
@@ -77,28 +90,28 @@ runs:
     absent_components:
     - Ni
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
-    - Zr
-    unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
-    - Cu
     - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
+    - Zr
+    unadopted_components: []
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -129,13 +142,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=a8e06ab292a3
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=d512d2ad343e
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=222b5505a014
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=f71a058454dd
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=abfe31ce4e43
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=63c3df853f62
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=72048cf3381b
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=3d9ed71d5a7b
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=07580934a1a1
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=2da2fadee7c3
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=3676acdd36d1
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=557a884b20b4
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=ef306096b788
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=98049347ebbd
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=e4865cc1561b
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=8fb91e80d427
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=2426b423f4ab
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=197a1f1d2d83
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=274a70654730
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-15-07-16d::T=1573.15:h=2652fa35a5ee
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=a8799d18e0e0
     required_coordinates: 22
     comparator: battery_point
@@ -185,29 +211,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -219,13 +245,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=058e5b8e3ec6
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=5c8c57aca9a4
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=5d0835797e52
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=8a3b74ba90f0
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=babff6ad7861
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=248b06b540a9
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=419751876823
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=96e374286f58
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=85a976c1d58a
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=c7df366d78c2
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=d3dec310dc7f
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=ed3caf9de4a7
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=3f60e026c2a0
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=4f27fa918b80
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=40f710863e8e
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=0db950fdc8a2
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=c931b13f2088
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=2369e7102282
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=97446e9fa312
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-15-07-16g::T=1573.15:h=87f7f596127c
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=827dba70bddb
     required_coordinates: 21
     comparator: battery_point
@@ -275,28 +314,28 @@ runs:
     absent_components:
     - Ni
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
-    - Zr
-    unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
-    - Cu
     - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
+    - Zr
+    unadopted_components: []
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -308,13 +347,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=b66b9835496b
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=1f8d7664b4be
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=613af4342ff8
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=610627074055
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=645dfc4f8eae
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=3075b68a2c35
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=8dfeb9751f83
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=2004985b9e3b
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=f731f6632099
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=035d1f0f64e8
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=d626b2434c0f
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=444ee7c1f56e
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=dc8ad2fe5614
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=fcf9ab941dd6
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=864dcac16763
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=77851cd3660d
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=2f4d2288e092
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=fab000a27158
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=089d72755167
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-15-07-16h::T=1573.15:h=f8781e86f5e5
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=579562534edb
     required_coordinates: 22
     comparator: battery_point
@@ -364,29 +416,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -437,13 +489,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=64781c2f56df
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=01f1e72c9b15
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=d9bc2b51d9e5
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=91203099e545
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=52b1b401f56b
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=35e41160c46f
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=637b1535f92f
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=b91743f83292
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=29dcc88d1ec6
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=53e5813047a7
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=35f49b7921fb
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=fe9ae1180e8a
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=2984e1595cf5
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=50b879110593
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=4afefb8f372b
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=ecdc43d28926
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=0ab483251552
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=08b408ecd9e6
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=a586b8887587
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_p11-06-18a::T=1573.15:h=ec51a7b79151
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=a7b818e31665
     required_coordinates: 22
     comparator: battery_point
@@ -493,29 +558,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -527,13 +592,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=04fc280c6702
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=25e594fb56d1
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=1ec518f8bf5e
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=73474901cefd
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=5272c1d56418
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=c8cc40e32937
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=5bc2c481d02e
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=29e513aa3eb8
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=821172723028
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=b8f9a424551c
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=998f9438a8fa
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=5dc2cd849f42
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=72aa62c50d98
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=534327f1fd8d
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=7f4dfba5db18
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=50cef18e4a25
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=809088767cb1
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=9f133d6f415d
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=125685358584
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-15-07-16a::T=1573.15:h=a075484c4ee5
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=6b1ff9594286
     required_coordinates: 22
     comparator: battery_point
@@ -583,29 +661,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -617,13 +695,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=ed97d586ffa3
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=2235ddae9497
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=318abfd664f9
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=cd9307b15b52
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=8170eb178078
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=12ead2a8bbed
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=f61b963ccba6
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=9d6072a74af2
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=784b930cd710
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=f67efed3a310
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=99c8e046bd49
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=2e1dcff2b862
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=c3ae69985ab1
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=0fc6d17798ba
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=bb1801bf204e
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=3fb84b753a42
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=ccc5a6c27230
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=7f3ae7b1a57b
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=daa5b8604f9a
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-15-07-16b::T=1573.15:h=b1c0be2a1733
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=9d2cb50efe20
     required_coordinates: 22
     comparator: battery_point
@@ -673,29 +764,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -707,13 +798,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=d0f15eea1b0c
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=5d10ee8d9977
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=df4a5ddb1d1f
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=d318a2bee13c
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=c10609aa9ea7
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=7fdf9c935469
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=e435566f93eb
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=27941bcb03da
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=907436192e8d
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=e4c67545e60f
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=78af0f8b5f8a
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=b86533168e55
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=a92752881203
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=20ef91cb4416
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=704ed8d2283b
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=a5412b47ed3d
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=73f528e1aaba
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=64a8e7000b16
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=9caf4e7413cf
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-ps6::T=1573.15:h=8ea0c4632a8e
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=9a757708aa8c
     required_coordinates: 22
     comparator: battery_point
@@ -763,29 +867,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -797,13 +901,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=2e5d6ebc8be6
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=a34e51f28e65
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=49443f22cf09
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=c96b8e60211a
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=abc8d2ba2b6d
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=bbeac9e25da4
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=b37398cfaa0d
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=1d174965a1e1
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=2ad0b1f37260
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=c8ae60d09b9c
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=07be49bb2647
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=e70ab5f0f9df
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=a187bfae8d07
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=56d62b870b64
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=82e1da3ee569
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=a8752d57c76b
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=b8726da7e007
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=28bbfcab6f2e
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=0314c9eea417
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_3m-18-07-16b::T=1573.15:h=d7005a5b0c39
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=dedcf6a0d99e
     required_coordinates: 22
     comparator: battery_point
@@ -853,29 +970,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -887,13 +1004,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=0075a3ce68ac
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=fb804e1106b4
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=63d0ed0cef98
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=6825ec7656d4
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=437753887fb0
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=59fe027533e4
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=4186af6b49d1
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=26664223d3ff
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=d7a2878d4dcb
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=3a864ae6a4cc
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=90e5add708c7
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=a0eb2df0c7b8
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=dc65e90e6e26
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=f3cd5aad42ae
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=584eaf1683a9
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=b6c198c7c092
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=0d76903c66e1
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=8da1f1e079e2
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=d67c9c276be6
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-18-07-16a::T=1573.15:h=144fd77a2741
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=1a6afd51abdf
     required_coordinates: 22
     comparator: battery_point
@@ -943,29 +1073,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -977,13 +1107,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=77b49b821e54
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=471833f67104
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=d1f1444688e4
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=f11f60d18292
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=de0095a1d401
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=1edeb9a30b1e
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=cf132406877f
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=04c1214404e6
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=c2527de24f03
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=491e44277d7d
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=9b18699febf8
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=f845fb2194bf
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=4b8b3e8206be
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=fca2432d2a2e
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=5522dda50f7b
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=b6ccf1e686bd
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1573.15:h=44045fbbcf01
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=1bf0ecc5a793
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=5f4b234c57a0
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-18-07-16c::T=1573.15:h=002e97c7f81e
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1573.15:h=456944eb56a7
     required_coordinates: 22
     comparator: battery_point
@@ -1040,29 +1183,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1093,13 +1236,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=541a7113d577
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=def479d64080
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=fb1546002518
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=015be67358ef
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=b580a43ceaab
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=27178d315b71
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=6406af730cf1
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=e058261ff744
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=5c3d147099e5
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=9a365d90e08c
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=7427b800cb51
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=997b695f8594
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=b6ec00795249
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=f39206da3bcd
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=6d8faff62e7d
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=0ebdd855a790
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=023cb7d12eb6
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=bcbaacaa07d1
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=2f74584d75b2
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-ps3::T=1673.15:h=f250b7fb7789
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f4cce4bf7f38
     required_coordinates: 22
     comparator: battery_point
@@ -1149,29 +1305,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1183,13 +1339,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=38b177ba80ff
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=bfbb60e9af4d
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=2cf67036ac83
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=bbceb10c37c2
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=5a6a980a6d09
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=ac187e141337
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=bfe4ed89e08c
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=e836c85c72f8
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=d84f20739c78
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=9676c9b5b852
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=5360ab67b645
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=285449fc4005
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=3a3834f0299d
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=944edfbbcc8e
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=aa8a5ec790a5
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=84a2163f844a
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=3500b97d0587
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=de312680f2c4
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=066154a3da00
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-ps2::T=1673.15:h=5ce0978ef6e0
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=dc9a5cfc01ef
     required_coordinates: 22
     comparator: battery_point
@@ -1239,29 +1408,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1273,13 +1442,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=d037ecdaada9
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=4a44bcfdefb8
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=f49b8e2bce02
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=5ab03b3cb688
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=442773ea5ae6
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=b71974c2cddf
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=3ac204de0fe3
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=81452841b918
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=0291f910f4b1
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=90aadc472dcf
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=7f8dbdafa03f
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=2aa5f4b663cf
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=ccd87766a201
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=1c2ae54dbcf1
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=dbb848b7cc9d
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=af3bc14cf85e
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=f89a07035c64
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=73e66605acd5
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=2a25a1e700fa
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-ps4::T=1673.15:h=ce11f96b1f17
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=ea709ac7f138
     required_coordinates: 22
     comparator: battery_point
@@ -1336,29 +1518,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1389,13 +1571,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=0e43f517a366
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=edc0a2b0e846
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=787afe39873d
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=36be3263b678
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=ec085d5c2dfe
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=c860f29b5236
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=295415ee9165
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=09644eabaf10
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=07558c9e98a0
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=ac04c0648256
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=6384e03246d0
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=790055add2b6
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=2f1fad3daf50
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=d5a77960894d
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=3cd25f1b5165
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f35cb9b653bc
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=a895b1e1abd5
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=69f3d5810dcb
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=7547a6a7dfe8
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_p09-06-18b::T=1673.15:h=045fb5341a2d
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=155cde545036
     required_coordinates: 22
     comparator: battery_point
@@ -1445,29 +1640,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1479,13 +1674,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=5bb459eff1ab
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=d9f4ca44c29b
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=7df7d00e88a7
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=ee3ff10177e3
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=9c3415562498
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=e06c001f3436
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=5d70a79d744d
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=2b2f6828415d
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=2f59a1523d89
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=557b11c62907
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=9381dcfcb4a9
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=5adef8b27b1c
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=27da033920cd
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=2401c2191c69
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=6254cc85c96c
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=d1fac25bd60f
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=679076b98b6d
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=d30027fd1a0e
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=036efacefa32
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_p09-06-18a::T=1673.15:h=c2603a9111ba
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f44a4e85386e
     required_coordinates: 22
     comparator: battery_point
@@ -1535,29 +1743,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1569,13 +1777,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=d99e1d254c82
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=c90caf9f6ccb
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=d031e0ca1c99
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=2e38ad61437c
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=4256e365eb7d
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=ca8d52cb8510
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=ce552845872e
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=2c92593548c3
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=4f8d752c6b86
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=5e8483d14321
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=725209a4388c
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=b424dac11b76
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=14812cf2a44b
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=edfa0e921406
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=c63449da09eb
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=599338e3f1b1
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=1725165acc72
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=63ee9877b753
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=80486c4bae7e
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-ps5::T=1673.15:h=d58158ce2704
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=04bff729c8c5
     required_coordinates: 22
     comparator: battery_point
@@ -1632,29 +1853,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1685,13 +1906,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=d32322198194
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=28f5d18b8a63
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=8d1a952443c9
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=72a9be51c600
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=061a145f6269
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=b67397c68ca9
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=a7e5da13e7b3
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=fb100d41039f
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=1efb83d75df5
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=3ea8a79e3d40
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=39f1b37222c6
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=23ac25b1d292
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=cf094da7701e
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=a30f12d0feb4
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=d414f9d92faf
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=693e8e2c85df
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=e1e10fdea973
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=45b901adb75b
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=46cc6e11c19f
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_p08-02-17b::T=1673.15:h=238173ee1f40
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f5c31d8669b3
     required_coordinates: 22
     comparator: battery_point
@@ -1741,29 +1975,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1775,13 +2009,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=fc0e8f30e323
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=417ec2c1f70c
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=9f7641b8e910
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=4a50c19f1655
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=f63684b70478
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=78327222756c
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=902a3cd4cb61
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=e3450aa06aa1
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=5944965f8ebf
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=ecbb342985b6
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=1f8189e19c7b
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=d2a7e1b75fa0
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=f7c642ef47d5
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=a1e67ffcc8a8
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=aae44d467679
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=1602ca8506e2
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=4714834b9ce0
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=a02cef5aec30
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=08374a241704
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_3m-29-2-16::T=1673.15:h=31d339f06b5f
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=afb1511c0329
     required_coordinates: 22
     comparator: battery_point
@@ -1838,29 +2085,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1891,13 +2138,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=e44b4dc80263
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=393999c15d9f
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=1db883e18016
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=0b47ca5ccd97
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=07cae6721d35
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=a37162bc7b5d
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=b71e625aba90
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=c1865757edc5
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=e22c972aae51
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=af35d622d281
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=f23ab8f2d1c7
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=c2b6c0c1e29a
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=9c50e85dbf06
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=be4a284dcf78
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=58b9e5b53708
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=93af4b21bd23
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=5a9241a6df35
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=72d3e3856d10
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=65175305c8b9
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-2-3-16::T=1673.15:h=b5d4dd10594b
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=b051bc4b47e8
     required_coordinates: 22
     comparator: battery_point
@@ -1947,29 +2207,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -1981,13 +2241,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=f2d5a1538123
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=493130372c95
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=a262b1d3307c
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=05a3ca5a3032
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=32615b596ce7
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=5c23d4fb8c7f
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=6530e36332cb
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=b1ac0b8830ac
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=bdb5edc5b046
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=d4a0f0ffce6a
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=82ec21e6d684
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=e173779c11d4
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=c8ae4a7c120b
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=9b7d66826858
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=04eceebe29b6
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=29bb1b90366a
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=14027d8afcb3
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=29d92fda9f7f
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=d10779d974e5
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_c18-12-15::T=1673.15:h=2bf25be4af9d
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=7fc40efcdb34
     required_coordinates: 22
     comparator: battery_point
@@ -2037,29 +2310,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2071,13 +2344,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=d9bebf5fca32
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=3baf6de0c8e2
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=1e284a9867f2
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=0edc9781609e
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=b17845b5459c
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=3ce834a4567c
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=f1295ccf67b3
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=adfeba0db286
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=18c84f98946f
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=55e7069b0478
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=325eb23ef60b
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=88b864afea02
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=7219557e8d4d
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=9254a989afb7
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=6adc46c61026
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=bb3cf1b65ecd
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=be3ba9e1a8b6
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=24c345d61402
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=54d7f38188e0
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-ps1::T=1673.15:h=1a7467e85c66
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=73fcac04a687
     required_coordinates: 22
     comparator: battery_point
@@ -2134,29 +2420,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2187,13 +2473,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=ff6ab7685934
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=be5b3d8abf57
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=190bcea9acbd
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=5dd99027a6a4
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=10e60cd4a814
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=2533d38ba316
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=297d7a024f2f
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=0e2ed718028f
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=996d9be70867
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=682551375dd4
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=9a1d291bdd9d
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=c14b50a3c8a5
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=9fbf45793a1c
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=764159b6ecaa
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=2fea27c38ccb
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f75418e8ba26
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=e9ef6536c11d
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=bef15936eec6
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f3fadbde14e8
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_p09-06-18c::T=1673.15:h=ea23ad03247f
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=b51b6832e0ee
     required_coordinates: 22
     comparator: battery_point
@@ -2243,29 +2542,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2277,13 +2576,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=e36dd4043caf
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=b9bb267f758b
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=939f83b94d5e
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=aec8721fb148
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=a72daa9192e3
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=785ce69e5da2
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=18c9fe2020f5
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=1d30cbc67698
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=027cf4b71df0
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=4c65713cf0b0
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=3dab9ba2475f
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=127e9e5d3d6a
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=395df9305405
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=61cd33c4e23f
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=9b5d4af085fd
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=33023ba00a5f
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=89e4eb2f4931
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=ab63afa2f45b
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=4cca68bc31e5
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_c17-12-15a::T=1673.15:h=e8f9762d0a18
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=52721fedba87
     required_coordinates: 22
     comparator: battery_point
@@ -2333,29 +2645,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2367,13 +2679,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=68bf1632821f
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=fc2c340d163e
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=f877caef19eb
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=3ffa18b68f7e
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=434ed91c9337
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=8fd73ee10996
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=924a91dabca8
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=a30b9fa4dfde
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=b8206ed7a564
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=14927bc31589
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=5463f433fe5e
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=841b4ed1bab0
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=75ed0a15d53b
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=d7da699dbe60
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=a8d165af677f
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=c435c3dd4a9c
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=a01de3992ce5
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f3323ea26fd4
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=96e37aef82ed
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-1-3-16::T=1673.15:h=e6bf0d65d2ef
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=be8fc7ed6435
     required_coordinates: 22
     comparator: battery_point
@@ -2430,29 +2755,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2483,13 +2808,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=377e51d640dd
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=954eda3738dc
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=32a76de47700
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=7d4614a2219b
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=14958ed0d0c3
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=79ee615138fc
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=8467558204b5
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=e07893173f7a
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=147248bad5d7
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=baec0e460a58
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=960bf9faf692
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=0bbacc710771
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=33e3fb23f0ff
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=0c4635a1d81a
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=adcec6b4ffaf
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=2b53dee03a98
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=40607392acb0
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=4f4dafe5f43b
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f0de0da46afe
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_3m-1-3-16::T=1673.15:h=57910ed585fe
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=c4f343bc133b
     required_coordinates: 22
     comparator: battery_point
@@ -2539,29 +2877,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2573,13 +2911,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=c5de89695353
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=ba4cbd9ef128
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=3be8ea86e4d3
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=179fd7b4e9ec
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=9a9506b681fd
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=79df7f799c85
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=4f3d3595e8dc
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=41da90b439e3
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=59574b80ad1b
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=f98ee12c9035
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=6a082abb59b7
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=f3e1dbac870e
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=069269eb3deb
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=0dc597bbe746
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=cb43d4f3934e
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=3ff636883144
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=a0c3c0f774ab
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=019f7da488a5
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=905cc156ff47
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_c17-12-15b::T=1673.15:h=6c8af60a6013
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=a986c2a921f2
     required_coordinates: 22
     comparator: battery_point
@@ -2629,29 +2980,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2663,13 +3014,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=af76b743256d
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=b96348adc46b
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=a7475743dfea
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=cf59aee14d51
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=fb932b42a2f4
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=523b7459614c
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=39c75352a0bb
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=9d608247c8bc
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=a33d72fe91c8
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=976d45889a66
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=99169a8a97e0
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=e3b62d6a68c2
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=ac775716bd93
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=707f254499b8
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=b522b4cfac8c
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=0b42c5e7f23f
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=f8d91ff1a49d
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=373c11d1134b
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=88b686ad5bf2
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_1m-1-3-16b::T=1673.15:h=503d3cd659c8
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=ebb36a71c5e7
     required_coordinates: 22
     comparator: battery_point
@@ -2726,29 +3090,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2779,13 +3143,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=84b5fb3205f7
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=b0e6d79033b4
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=1fe93e5fd4c2
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=b2ceb4591a46
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=985d3532eddc
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=b4a27d49d53b
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=55177e217084
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=1a4f1f98d76d
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=a99e759ae525
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=8abc900dda34
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=388342bd7c8f
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=dc2ed63b705f
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=4db066e0d6cb
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=6df5e7816330
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=f965823747bf
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=11eab6942a9f
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=a36427f65297
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=117ceb13fc33
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=da23173ed9e7
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_3m-29-2-16b::T=1673.15:h=03f15d578a22
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=4a751c101fec
     required_coordinates: 22
     comparator: battery_point
@@ -2835,29 +3212,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -2869,13 +3246,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=75a85bab36b4
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=f26e2e31f08b
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=74b753a1dc21
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=aa1b39802297
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=8c429693efea
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=d27399d58f1f
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=c2ca62ab9819
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=73d00a20e5ef
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=9a57ac024725
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=0e0a67f49918
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=9264e569eece
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=ff80ab222227
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=8682a15eb2bb
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=1d99ca164ebf
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=a616779d1b38
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=7d3d49680b9f
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1673.15:h=3f32e7158584
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=f2a29841e94b
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=63ab13eafb3f
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_c17-12-15c::T=1673.15:h=23d305e6a34a
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1673.15:h=3fb2a89dd206
     required_coordinates: 22
     comparator: battery_point
@@ -2939,29 +3329,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3011,13 +3401,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=a29eb11eed52
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=a87472e12d04
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=671163dd87ab
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=4b008f8a9f20
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=eb4722ed3da8
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=748fc3aa8fa0
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=7ff4dbb60be0
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=054f177d8fbd
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=f54abd7b291b
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=41158267a460
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=d4ec511e8610
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=3610150daa9c
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=6f1ee7115216
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=8be0f9431021
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=cb9323278470
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=51372c900f6b
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=2ee2e6a27e7f
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=019f63611ea3
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=5f8f307ef30f
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16e::T=1773.15:h=1fcf1ed09de3
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=98563fbab2e6
     required_coordinates: 22
     comparator: battery_point
@@ -3067,29 +3470,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3101,13 +3504,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=e88113682458
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=9ba9a2e26c8d
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=c0a8eee015d0
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=6fa73e845f0c
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=bd72f32ed921
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=6ec695daf492
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=7eb354feb8c8
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=aa63d764cd3b
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=2a8dcac26399
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=e02194437f2d
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=df4c645698e3
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=da34d639aaac
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=8d5b84d04032
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=7153a49e7eca
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=355c655652fa
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=cb1bb5227a84
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=84319ca19bce
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=a238c26721ce
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=0204ddd4d0fa
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16a::T=1773.15:h=458d497f78cd
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=70e70ba2806f
     required_coordinates: 22
     comparator: battery_point
@@ -3157,29 +3573,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3191,13 +3607,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=42ebfef8163a
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=e6d58b811157
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=8bdea21b29cb
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=ac376434b7a3
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=fbbbd139cd51
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=62502ba2c527
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=861df5f7076e
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=7c67867e8bda
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=490e26ad199f
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=bb1523c6daf8
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=b83f9858d54c
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=83bde5698de9
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=15442b285186
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=f584f9c7e440
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=63eede95abdc
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=96baaaf42a44
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=613d9fc0065b
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=665b795e761f
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=aad394e032b3
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16b::T=1773.15:h=037111169b0b
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=98f277d15694
     required_coordinates: 22
     comparator: battery_point
@@ -3247,29 +3676,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3281,13 +3710,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=26c66e3c970d
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=68c6046d6e72
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=08337b85d683
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=bbf2f4058b11
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=3ac99fd60fd0
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=84b16886f4bc
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=00b783e65127
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=7bee4a40ad34
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=122e8225f26b
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=ab1afb51a55c
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=c082a69b7442
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=852842bce197
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=07206c6683dd
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=086578478be2
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=3fc71c5233fd
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=d4666ddcd5ed
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=128ec8b511d1
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=474f6e0973a8
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=ca613ddac31c
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16c::T=1773.15:h=f0de75903c37
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=4cc769d18677
     required_coordinates: 22
     comparator: battery_point
@@ -3344,29 +3786,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3397,13 +3839,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=2bbb90f06318
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=b3337fa7736b
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=4d54d5b2418c
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=a400f2e2ca59
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=6798aabc14ed
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=c8b7ed75f870
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=bd9f5bc3e8f0
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=608e50e8053e
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=72a5d57a4708
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=890e692d68f4
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=1f1de7551673
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=522388b2c3c5
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=02fc4d10d353
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=0ddf97c28722
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=267eb75af456
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=fe1a4911d4f0
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=be569ecfc515
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=7f5c715d8ba6
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=d9ab22ca5c17
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_3m-2-3-16::T=1773.15:h=e090240d771a
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=b5f6ade33b00
     required_coordinates: 22
     comparator: battery_point
@@ -3453,29 +3908,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3487,13 +3942,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=64fa62d5ed71
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=62a0120b0698
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=7fb9712487cd
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=743f527dfd0d
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=a8c6890151fd
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=8c2abcabc6c4
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=645e4e21b1d4
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=a216b7cfbddd
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=b6f8d4f9a6c7
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=a0582bd7cabe
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=c01b95aec9a7
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=b2ac00c9acf8
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=781cdb5d57d0
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=f33460c6c777
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=2dd957439f9e
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=bffeef5092c4
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=b30e8ce84604
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=373debd8d009
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=1cd0732bd72b
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-17-07-16a::T=1773.15:h=ccb40c6d4cca
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=3640b8ad0da8
     required_coordinates: 22
     comparator: battery_point
@@ -3550,29 +4018,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3603,13 +4071,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=798b9786c069
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=56bceba81836
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=d85b98417900
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=c27a265b2668
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=2a0ab7e408e8
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=cf8866c9fe83
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=8a3622500e31
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=dd5a9627f0a5
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=ebb49138b931
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=17ff9e1ae5f9
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=8ad044b0f77b
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=c7bbc42cb314
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=2f61c46b2a77
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=b0c10782bea4
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=fecb00f4043c
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=7a2cf5e18c53
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=3b8c0eaed66f
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=2918874cf098
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=f0a49adbdf36
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-17-07-16b::T=1773.15:h=5599532d771c
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=05b5414b0bf0
     required_coordinates: 22
     comparator: battery_point
@@ -3666,29 +4147,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3719,13 +4200,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=4d4e8cf1c567
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=36bac5cb5ac4
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=b6b8503313d2
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=bd347c5e31d4
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=308052301c5d
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=9e2ef97963fe
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=f284b0285d9e
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=2e66014336af
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=c51970e45ac0
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=62e6928ae66a
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=c373b58fca2a
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=e675312dae79
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=9f555234815c
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=8bad6022889c
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=6ba50e845bbc
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=500ef6a40960
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1773.15:h=c1dba7f9e7bb
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=c9066b7946b8
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=a70550915cde
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-17-07-16c::T=1773.15:h=b4a03e96a8c0
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1773.15:h=fc5ceb7b4565
     required_coordinates: 22
     comparator: battery_point
@@ -3782,29 +4276,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3835,13 +4329,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=e9639900a700
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=97994036390c
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=859882a3c22a
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=d35edc304d95
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=dec63368739a
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=52cccce19436
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=d03693f02d4e
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=ff57b9d7f255
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=fdbf0e1ae51b
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=08669e2bdaf3
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=3968589ce6a1
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=d5e7e6728465
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=7e52da1f7882
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=1e2d85f5c08e
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=feaf9dbf284f
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=f0ecb2a60631
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=674d41af5506
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=ddbbebf27f4c
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=44d6196feb21
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16f::T=1823.15:h=2968bd0cdca9
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=e466fe933355
     required_coordinates: 22
     comparator: battery_point
@@ -3891,29 +4398,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -3925,13 +4432,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=2e9dd269545d
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=275654d70308
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=d226e1114947
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=1e425b6c9f41
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=b09e50ce71fc
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=4d11a33a03a0
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=09ebbf372665
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=6e6cf214a8f2
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=4ffe9d31657c
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=7b5be424eada
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=734219389a54
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=456e5ea6072f
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=f2f1ff70b145
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=1e10ad910f1c
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=9de921626c0a
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=6e333fa92641
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=d56f67efde15
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=704c218a0e95
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=0a0ff0693537
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16g::T=1823.15:h=13acb0285506
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=7c7ef7a1e69c
     required_coordinates: 22
     comparator: battery_point
@@ -3981,29 +4501,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -4015,13 +4535,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=4ae8d6de8e59
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=19581619f9c4
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=d607e7e93a66
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=a5ad60427fbb
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=7d0450982e60
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=095e121ef8f4
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=841c57a5af7c
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=9b1c8456323c
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=f1aefd6b4abc
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=154736803cac
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=cbaf506c43ec
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=de906f287daa
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=026bd19a6053
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=60556b78e676
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=c5e826f67205
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=8950be557d05
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=9b317bade4f4
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=95719da3cdab
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=371edb21ed69
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_p11-06-18b::T=1823.15:h=7c4c6935190c
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=0c441b9c26f8
     required_coordinates: 22
     comparator: battery_point
@@ -4071,29 +4604,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -4105,13 +4638,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=97954939d601
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=aa57b8891de3
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=f8751df9d3f0
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=7c857ff779d8
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=196225ba2d96
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=242c1cc56a44
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=a81a0f8522ef
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=9f9b5077ce52
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=a09f21ac53f6
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=4b7fd0dcfebd
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=cc938a22cf74
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=96cb9dca2998
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=0b5377c8c1f9
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=e934acd08732
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=5062ab4d3b39
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=fbff004b895d
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=19f6bcd07899
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=1a1d30b5c849
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=2b6ddd4db11e
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16h::T=1823.15:h=5ba016ccecff
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=4634e781d12d
     required_coordinates: 22
     comparator: battery_point
@@ -4175,29 +4721,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -4247,13 +4793,26 @@ runs:
   outcomes:
   - group_id: residue-element-vector
     observation_ids:
+    - kems-012-sossi-2019::sossi_2019_ag_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=d68c2e38224a
+    - kems-012-sossi-2019::sossi_2019_cd_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=3eeb4545180f
+    - kems-012-sossi-2019::sossi_2019_cr_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=5590798de8aa
+    - kems-012-sossi-2019::sossi_2019_cu_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=e3794eb4960f
+    - kems-012-sossi-2019::sossi_2019_ga_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=b118847fe390
     - kems-012-sossi-2019::sossi_2019_gd_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=f1d3229260fb
+    - kems-012-sossi-2019::sossi_2019_ge_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=300bd1ef2861
+    - kems-012-sossi-2019::sossi_2019_k_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=4088004a154e
     - kems-012-sossi-2019::sossi_2019_la_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=a885cbef3e6f
+    - kems-012-sossi-2019::sossi_2019_li_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=aa31e0fae805
     - kems-012-sossi-2019::sossi_2019_mn_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=4cdc018649ea
+    - kems-012-sossi-2019::sossi_2019_mo_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=b99260639bd0
+    - kems-012-sossi-2019::sossi_2019_na_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=c82eede2074c
+    - kems-012-sossi-2019::sossi_2019_pb_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=484fd9bdf3d7
+    - kems-012-sossi-2019::sossi_2019_rb_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=c8d79044f010
     - kems-012-sossi-2019::sossi_2019_sc_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=1f93eeabae06
     - kems-012-sossi-2019::sossi_2019_ti_table2_open_furnace_residue_ppm_quoted_20260906::T=1823.15:h=a22b502d74e7
     - kems-012-sossi-2019::sossi_2019_v_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=6e14e65c8ae3
     - kems-012-sossi-2019::sossi_2019_yb_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=d08ec8e99b86
+    - kems-012-sossi-2019::sossi_2019_zn_table2_open_furnace_residue_ppm_run_2m-16-07-16d::T=1823.15:h=a3f3bebcdf1f
     - kems-012-sossi-2019::sossi_2019_zr_table1_2_nonvolatile_residue_quoted_20260906::T=1823.15:h=457fe87393e2
     required_coordinates: 22
     comparator: battery_point
@@ -4303,29 +4862,29 @@ runs:
     - Pb
     absent_components: []
     typed_components:
+    - Ag
+    - Cd
+    - Cr
+    - Cu
+    - Ga
     - Gd
+    - Ge
+    - K
     - La
+    - Li
     - Mn
+    - Mo
+    - Na
+    - Pb
+    - Rb
     - Sc
     - Ti
     - V
     - Yb
+    - Zn
     - Zr
     unadopted_components:
-    - Li
-    - Na
-    - K
-    - Cr
     - Ni
-    - Cu
-    - Zn
-    - Ga
-    - Ge
-    - Rb
-    - Mo
-    - Ag
-    - Cd
-    - Pb
     blocker: unsupported
     note: Table 2 full row is retained in locator quote; blank Ni cells are absence, not zero. No starting SD is
       transferred to the residue.
@@ -4335,3 +4894,4 @@ run_basis: One card per Table 2 physical run, including 2M-15-07-16f (profile an
 regime: one_atmosphere_open_furnace_flowing_CO_CO2
 regime_note: Owner inclusion of atmospheric runs; paper also uses 1 bar. Exact pressure history remains a source/typed-input
   blocker, never a vacuum exclusion.
+adoption_note: "2026-12-31: the 13 remaining printed elements of Table 2 (Ag, Cd, Cr, Cu, Ga, Ge, K, Li, Mo, Na, Pb, Rb, Zn) are required outcomes. The residue scorer does not model them yet, so they count as refused, not as reproduced. Ni is printed for 41 runs and is not transcribed yet."
