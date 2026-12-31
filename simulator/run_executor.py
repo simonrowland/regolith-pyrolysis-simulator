@@ -58,7 +58,8 @@ from simulator.run_diagnostics import (
 )
 from simulator.state import CampaignPhase, HourSnapshot
 from simulator.trace import PhysicsTrace
-from simulator.transport_regime import TransportRegimeRefusal
+from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+from simulator.transport_regime import TransportRegimeRefusal, single_species_mean_free_path_m
 
 
 from simulator.chemistry.kernel import select_backend_status
@@ -338,6 +339,38 @@ def _publish_session_law_disclosure(method):
     return wrapper
 
 
+def _crown_collisionless_upper_bound(sim, snapshot):
+    # Hard spheres, d=0.36 nm. At 1850 K and 20 Pa λ=2.2 mm.
+    # Kn=λ/D for a circular melt of diameter D=2 sqrt(A/π) [m].
+    # As P tends to zero the collisionless approximation recovers.
+    pressure = snapshot._crown_cover_Pa
+    path = single_species_mean_free_path_m(
+        pressure, snapshot.temperature_C + CELSIUS_TO_KELVIN_OFFSET, 3.6e-10,
+    )
+    diameter = 2 * math.sqrt(snapshot.evap_flux.melt_surface_area_m2 / math.pi)
+    kn = path / diameter
+    if kn >= 1:
+        return None
+
+    # D_ab varies as 1/P, so R_gas(P)=R_ref P/P_ref. At fixed driving
+    # pressure the collisionless/filmed rate ratio tends to one in vacuum.
+    ratios = (
+        1 + record["r_gas"] * pressure / record["reference_film_pressure_Pa"]
+        / record["r_interface"]
+        for record in sim._surface_equilibrium_species_records
+        if snapshot.evap_flux.species_kg_hr.get(record["species"], 0.) > 0.
+        and record["r_gas"] > 0.
+    )
+    return {
+        "kind": "run_diagnostic",
+        "code": "crown_collisionless_upper_bound",
+        "detail": {
+            "hour": snapshot.hour, "cover_Pa": pressure, "mean_free_path_m": path,
+            "knudsen_number": kn, "max_film_ratio": max(ratios, default=1.),
+        },
+    }
+
+
 class RunExecutor:
     """Drive a configured session and return structured execution data."""
 
@@ -419,6 +452,7 @@ class RunExecutor:
         )
         campaign_stops: list[dict[str, Any]] = []
         run_flags: list[dict[str, Any]] = []
+        crown_notice = None
         driver_return_reason: Any = None
         driver_finished = False
         steps_run = 0
@@ -473,6 +507,17 @@ class RunExecutor:
                             **sim._surface_backpressure_diagnostic["overpressure"],
                         },
                     }))
+                if getattr(result.snapshot, "campaign", None) == CampaignPhase.C4:
+                    notice = guard_run_diagnostic(
+                        lambda: _crown_collisionless_upper_bound(sim, result.snapshot)
+                    )
+                    # Report the most affected hour once, with its own P and Kn.
+                    if notice and (
+                        crown_notice is None
+                        or notice.get("detail", {}).get("max_film_ratio", 0.)
+                        > crown_notice.get("detail", {}).get("max_film_ratio", 0.)
+                    ):
+                        crown_notice = notice
                 steps_run += 1
                 o2_bubbler_refusal = getattr(
                     result.snapshot,
@@ -641,6 +686,8 @@ class RunExecutor:
             status = "failed"
             error_message = _safe_exception_text(exc)
 
+        if crown_notice:
+            run_flags.append(crown_notice)
         driver_return_is_hour_limit = guard_run_diagnostic(
             lambda: (
                 type(driver_return_reason) is str

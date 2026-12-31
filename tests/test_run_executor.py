@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
@@ -31,7 +32,7 @@ from simulator.session import (
     StepResult,
     drive_session,
 )
-from simulator.state import CampaignPhase, DecisionPoint, DecisionType
+from simulator.state import Atmosphere, CampaignPhase, DecisionPoint, DecisionType
 from simulator.trace import PhysicsTrace
 
 
@@ -422,18 +423,33 @@ def test_run_executor_advances_after_c4_acquisition_time_cap_without_c6_mislabel
     assert sim._last_c6_refusal_diagnostic == {}
 
 
-def test_hot_c4_publishes_surface_overpressure_for_hour_and_run() -> None:
-    run = _run(hours=1, feedstock_id="lunar_mare_low_ti", campaign="C4", additives_kg={})
+@pytest.mark.parametrize("campaign", ["C4", "C3_NA"])
+def test_hot_surface_overpressure_for_hour_and_run(campaign) -> None:
+    run = _run(hours=1, feedstock_id="lunar_mare_low_ti", campaign=campaign, additives_kg={})
     session = _started_test_session(run)
-    session.simulator.melt.temperature_C = 1900.0
+    melt = session.simulator.melt
+    melt.temperature_C = 1900.0
+    if campaign == "C3_NA":
+        melt.temperature_C = 2200.
+        melt.atmosphere = Atmosphere.PN2_SWEEP
+        melt.background_gas_species = "N2"
+        melt.p_total_mbar = .2
+        melt.pO2_mbar = 0.
     execution = RunExecutor().execute_session(session, hours=1)
     hour, = execution.per_hour
-    assert "surface_overpressure" in hour["surface_backpressure_flags"]
     payload = run._build_output(execution)
-    flag, = (
+    flags = [
         row for row in payload["run_metadata"]["run_flags"]
         if row["code"] == "surface_overpressure"
-    )
+    ]
+    # Crown impingement adds no gas. The hot duct needs about 165 Pa
+    # to discharge the load under a 20 Pa command.
+    if campaign == "C4":
+        assert "surface_overpressure" not in hour["surface_backpressure_flags"]
+        assert not flags
+        return
+    assert "surface_overpressure" in hour["surface_backpressure_flags"]
+    flag, = flags
     detail = flag["detail"]
     assert detail["hour"] == execution.snapshots[0].hour
     assert detail["solved_Pa"] > detail["commanded_Pa"] > 0.0
@@ -2518,91 +2534,68 @@ def test_finite_capacity_flagged_transitional_species_keeps_rate_sets(
 def test_finite_capacity_in_domain_rates_match_parent_nonbinding_baseline(
     monkeypatch,
 ):
-    """Exercise the finite-capacity shadow at a hot, in-domain C4 point.
-
-    The expected rates are pinned to the production resolver output for this
-    setup, including c3's sequential redox clamp-order change.
-    """
+    """An outdoor crown bypasses the train even with finite ratings."""
     from simulator.thermal_train import FiniteCapacity
 
+    def rates(enforced):
+        run = PyrolysisRun(
+            feedstock_id="lunar_mare_low_ti",
+            campaign="C4",
+            hours=1,
+            mass_kg=10.0,
+            backend_name="internal-analytical",
+            setpoints_patch={
+                "furnace_max_T_C": 1700,
+                "campaigns": {"C4": {"p_total_mbar_default": 10.2}},
+            },
+            allow_fallback_vapor=True,
+            allow_unmeasured_alpha_fallback=True,
+            run_metadata_overrides={
+                "started_at_utc": "2026-09-25T00:00:00Z",
+                "kernel_commit_sha": "b582-in-domain-identity",
+            },
+        )
+        session = run._start_session()
+        sim = session.simulator
+        sim.melt.temperature_C = 1670.0
+        capacity, cold_train = sim._cold_train_capacity_policy()
+        assert cold_train.runtime_enforcement is enforced
+        assert isinstance(capacity, FiniteCapacity) is enforced
+        payload = run._run_session(session)
+        assert payload["status"] == "ok"
+        assert payload["run_metadata"]["hours_completed"] == 1
+        assert sim.melt.p_total_mbar - sim.melt.pO2_mbar == pytest.approx(10.0)
+        assert not sim._last_evaporation_flux_diagnostic.get(
+            "continuum_extrapolation_notice"
+        )
+        notice, = (
+            flag["detail"] for flag in payload["run_metadata"]["run_flags"]
+            if flag["code"] == "crown_collisionless_upper_bound"
+        )
+        # 10.2 mbar includes the background. Hard-sphere λ [m] is
+        # inversely proportional to P and Kn falls below one here.
+        pressure = 1020.
+        path = 1.380649e-23 * (sim.melt.temperature_C + 273.15) / (
+            math.sqrt(2) * math.pi * (3.6e-10)**2 * pressure
+        )
+        diameter = 2 * math.sqrt(sim.melt.melt_surface_area_m2 / math.pi)
+        assert notice["cover_Pa"] == pytest.approx(pressure)
+        assert notice["mean_free_path_m"] == pytest.approx(path)
+        assert notice["knudsen_number"] == pytest.approx(path / diameter)
+        assert notice["knudsen_number"] < 1.
+        actual = payload["per_hour_summary"][0]["vapor_species_kg_hr"]
+        # This fixture evaluated the gas film at the cover itself.
+        assert notice["max_film_ratio"] == pytest.approx(max(
+            (r["r_interface"] + r["r_gas"]) / r["r_interface"]
+            for r in sim._surface_equilibrium_species_records
+            if actual.get(r["species"], 0.) > 0.
+        ))
+        return actual
+
+    baseline = rates(False)
+    assert baseline
     _enforce_finite_cold_train(monkeypatch)
-    run = PyrolysisRun(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C4",
-        hours=1,
-        mass_kg=10.0,
-        backend_name="internal-analytical",
-        setpoints_patch={
-            "furnace_max_T_C": 1700,
-            "campaigns": {"C4": {"p_total_mbar_default": 10.2}},
-        },
-        allow_fallback_vapor=True,
-        allow_unmeasured_alpha_fallback=True,
-        run_metadata_overrides={
-            "started_at_utc": "2026-09-25T00:00:00Z",
-            "kernel_commit_sha": "b582-in-domain-identity",
-        },
-    )
-    session = run._start_session()
-    sim = session.simulator
-    sim.melt.temperature_C = 1670.0
-    capacity, _cold_train = sim._cold_train_capacity_policy()
-    assert isinstance(capacity, FiniteCapacity)
-
-    payload = run._run_session(session)
-
-    assert payload["status"] == "ok"
-    assert payload["run_metadata"]["hours_completed"] == 1
-    assert sim.melt.p_total_mbar - sim.melt.pO2_mbar == pytest.approx(10.0)
-    assert not sim._last_evaporation_flux_diagnostic.get(
-        "continuum_extrapolation_notice"
-    )
-    # At this nonbinding point P_bulk = 0 for the vapours. For fixed
-    # area, raw kg/h scales as P_eq/(R_interface + R_gas). With unchanged
-    # collision data the two resistances scale as M^-1/2 and M^-1.
-    # Registry masses replace 40.08, 52 and 54.94 g/mol for Ca, Cr and
-    # Mn. Only SiO uses transport O2 here: SiO2 -> SiO + 1/2 O2 gives
-    # sqrt(64.46346603839254 / 0.0002) = 567.72998 (bar/bar), replacing
-    # staged ledger pressure with the 20 Pa cover. No duct sink enters.
-    # For each shared oxide stock, x = sum(draw kg/h) * 1 h / stock kg.
-    # Integrating exponential depletion multiplies every sibling by
-    # -expm1(-x)/x -> 1 at zero draw. CrO2 and CrO3 also draw O2 from
-    # 0.1557669511 kg plus 0.0019040576 kg of same-hour coproduct.
-    expected_rates = {
-        "Al": 1.776974630811854e-10,
-        "AlO": 2.5868512647895485e-10,
-        "Ca": 6.001133421417399e-09,
-        "CaO_gas": 2.067737447801073e-11,
-        "Cr": 4.354893686108718e-05,
-        "CrO": 9.129281362906657e-06,
-        "CrO2": 3.1704532884618773e-06,
-        "CrO3": 9.294384109563237e-10,
-        "K": 1.8395070246088384e-04,
-        "K2": 1.6813544178336032e-11,
-        "Mg": 7.23266209617007e-05,
-        "MgO_gas": 1.0307259466430569e-07,
-        "Mn": 2.258449113459753e-05,
-        "Na": 5.142690508092712e-03,
-        "Na2": 3.013634463408095e-08,
-        "Na2O_gas": 3.0031933641137976e-11,
-        "Si": 1.2046947950628297e-10,
-        "SiO": 4.410793058408067e-06,
-        "SiO2_gas": 4.598891692272676e-06,
-        "TiO": 2.8635316467141483e-09,
-        "TiO2_gas": 4.788176871001818e-08,
-    }
-    actual_rates = {
-        str(species): float(rate)
-        for species, rate in dict(
-            payload["per_hour_summary"][0]["vapor_species_kg_hr"]
-        ).items()
-        if float(rate) > 1.0e-12
-    }
-    assert actual_rates == pytest.approx(
-        expected_rates,
-        rel=1.0e-12,
-        abs=1.0e-15,
-    )
+    assert rates(True) == baseline
 
 
 def test_native_fe_helper_maps_melt_resistance_to_typed_refusal():

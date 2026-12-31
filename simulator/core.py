@@ -18312,6 +18312,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if math.isfinite(area_m2) and area_m2 > 0.0:
                 evap_flux.melt_surface_area_m2 = area_m2
         snapshot.evap_flux = evap_flux
+        if snapshot.campaign == CampaignPhase.C4:
+            # Freeze the full cover before a campaign transition. Its
+            # named components can omit the background (20 of 1020 Pa).
+            snapshot._crown_cover_Pa = self.melt.p_total_mbar * 100.
         snapshot.melt_headspace_composition_mbar = dict(
             self._melt_headspace_composition_mbar
         )
