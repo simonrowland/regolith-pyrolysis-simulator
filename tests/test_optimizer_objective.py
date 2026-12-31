@@ -14139,6 +14139,27 @@ def _d424_real_catalog():
     return compile_vapour_rail_catalog(payload)
 
 
+def test_supply_ceiling_rejects_a_missing_oxygen_order():
+    catalog = _m025_catalog()
+    del catalog.evaluator_for_hot_train("M025").pO2_exponent
+    with pytest.raises(physics_module.CoatingFeasibilityReportError, match="M025"):
+        physics_module._catalog_activity_one_ceiling_pa(catalog, "M025", 1500.0, 0.01)
+
+
+def test_fe_supply_ceiling_uses_ferrous_dissociation(_d424_real_catalog):
+    ceiling = physics_module._catalog_activity_one_ceiling_pa
+    catalog = _d424_real_catalog
+    assert ceiling(catalog, "Fe", 2000.0, None) == (None, "missing_recorded_pO2")
+    # At 1 and 0.25 bar the FeO dissociation root is below saturation.
+    # Four times less O2 doubles Fe pressure, halving a_FeO cancels it.
+    high, _ = ceiling(catalog, "Fe", 2000.0, 1.0)
+    low, _ = ceiling(catalog, "Fe", 2000.0, 0.25)
+    dilute, _ = ceiling(catalog, "Fe", 2000.0, 0.25, source_activity=0.5)
+    assert high > 0.0
+    assert low == pytest.approx(2 * high)
+    assert dilute == pytest.approx(high)
+
+
 @pytest.mark.parametrize("temperature_K", [313.15, 1773.15])
 @pytest.mark.parametrize("oxygen_bar", [None, 1.0e-8])
 def test_d424_every_source_reaction_carrier_uses_the_existing_supply_owner(
