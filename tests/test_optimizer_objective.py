@@ -8214,6 +8214,25 @@ def _m025_hk_at(pO2_bar: float) -> float:
     return _literal_hk_kg_hr(pressure_pa, resolve_species_formula("CrO2").molar_mass_kg_per_mol())
 
 
+def test_supply_ceiling_uses_committed_interface_oxygen():
+    host = SimpleNamespace(_surface_backpressure_diagnostic={
+        "committed_flux_balance": True,
+        "interface_oxygen_Pa": 1600.0,
+    })
+    remember_evaluated_transport_pO2(host, 0.001)
+    flux = SimpleNamespace(
+        published_species_kg_hr={},
+        species_kg_hr={},
+        melt_surface_area_m2=_CEILING_AREA_M2,
+        carrier_authority_by_species={"M025": _transport_refusal_channel("M025")},
+    )
+    attach_evaluated_transport_pO2(flux, host)
+    snapshot = _m025_refused_hour(flux, 0.0001)
+    # 1600 Pa / 100 Pa = 16, so the fourth-root pressure and rate double.
+    interval = _classify_wall_supply_interval(snapshot, "M025")
+    assert interval.rate_kg_hr == _approx_kg(2 * _m025_hk_at(0.001))
+
+
 def test_post_bleed_reservoir_does_not_shrink_the_activity_one_ceiling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

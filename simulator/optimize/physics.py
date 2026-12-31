@@ -736,7 +736,10 @@ def _positive_pressure_bar(raw: Any) -> float | None:
 
 
 def _snapshot_transport_pO2_bar(snapshot: Any) -> float | None:
-    """Transport pO2 this hour's vapour evaluation consumed, in bar.
+    """Mass-action pO2 for this interval's supply ceiling, in bar.
+
+    A committed interface pressure supersedes the provider input.
+    Without a surface solve, use the transport pressure as before.
 
     The interval carries that pressure on
     ``evap_flux.evaluated_transport_pO2`` when vapour evaluation ran.
@@ -751,6 +754,8 @@ def _snapshot_transport_pO2_bar(snapshot: Any) -> float | None:
     """
 
     flux = getattr(snapshot, "evap_flux", None)
+    if hasattr(flux, "_interface_pO2_bar"):
+        return _positive_pressure_bar(flux._interface_pO2_bar)
     record = getattr(flux, EVALUATED_TRANSPORT_PO2_ATTR, None)
     if (
         isinstance(record, MappingABC)
@@ -798,7 +803,7 @@ def _oxygen_bar_for_activity_one_ceiling(
     Activity is at most 1 (d-369). This function chooses only pO2.
     d-401:
 
-    (a) The hour's own transport/overhead pO2 is the oxygen potential
+    (a) The hour's interface or transport pO2 is the oxygen potential
     its flux used. ``P(a=1, p_ref)`` is not a ceiling when ``e < 0``:
     a lower pO2 raises P, and ``p_ref`` of 1 bar understates it.
 
@@ -1289,8 +1294,8 @@ def _classify_wall_supply_interval(
       is the Hertz-Knudsen flux at that ceiling. A computed activity on
       the interval replaces activity 1. The ceiling is an explicit
       ``activity_one_psat_pa`` or the run catalog. An oxygen-dependent
-      law uses the transport pO2 this hour's
-      vapour evaluation consumed, preserved on the interval. The
+      law uses this hour's interface pO2 when solved, otherwise the
+      recorded vapour evaluation pressure. The
       snapshot reservoir is a later state and is not that pressure.
       When this hour recorded none, the run pO2 that maximises P is
       used (d-401). A missing rate map and an absent carrier record

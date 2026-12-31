@@ -745,6 +745,12 @@ def attach_evaluated_transport_pO2(flux: Any, host: Any) -> None:
     the record even when the pressure is absent.
     """
 
+    # Preserve the provider stamp below, but carry the committed boundary
+    # separately for wall supply. Mass action uses p_s = p_bulk + q RT/(k A)
+    # in Pa (or the crown return boundary), already solved for this hour.
+    surface = getattr(host, "_surface_backpressure_diagnostic", None) or {}
+    if surface.get("committed_flux_balance") and "interface_oxygen_Pa" in surface:
+        flux._interface_pO2_bar = surface["interface_oxygen_Pa"] / PA_PER_BAR
     if not getattr(host, "_evaluated_transport_pO2_recorded", False):
         return
     pressure = getattr(host, "_evaluated_transport_pO2_bar", None)
