@@ -32378,6 +32378,8 @@ def notice_backlog_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, i
 
 
 def _fallback_report(report: str, incomplete: Counter[str]) -> str:
+    if not incomplete:
+        return report
     lines = [f"Fallback notices missing from/to: {sum(incomplete.values())}"]
     lines.extend(f"- {reason}: {n}" for reason, n in sorted(incomplete.items()))
     return report.rstrip() + "\n\n" + "\n".join(lines) + "\n"

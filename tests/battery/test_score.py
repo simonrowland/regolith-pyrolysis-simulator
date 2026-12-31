@@ -17492,7 +17492,7 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
         _aggregate=metadata.aggregate,
     )
     assert streamed_report.encode("utf-8") == old_report.encode("utf-8")
-    assert "Fallback notices missing from/to: 0" in streamed_report
+    assert "Fallback notices missing from/to" not in streamed_report
     assert "### Unrouted compilation engine pairs" in streamed_report
 
     rows = score_mod.load_residuals_jsonl(partial_path)
