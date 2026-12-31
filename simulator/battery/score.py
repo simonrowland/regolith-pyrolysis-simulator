@@ -3251,13 +3251,6 @@ _REFERENCE_POLYMORPH_REFUSAL_REASONS = frozenset(
         FEO1_5_OUTSIDE_HEMATITE_FIELD_REASON,
     }
 )
-# a(MO1.5) = a(M2O3)^(1/2) on the dimer's crystal. NaO0.5 is not in this
-# map: the ruling names Al, Cr, and Fe only.
-_ONE_CATION_OXIDE_DIMER = {
-    "AlO1.5": "Al2O3",
-    "CrO1.5": "Cr2O3",
-    "FeO1.5": "Fe2O3",
-}
 _QUENCH_OR_METASTABLE_WORD = re.compile(
     r"\b(?:quench(?:ed|ing)?|metastable)\b",
     re.IGNORECASE,
@@ -3388,6 +3381,51 @@ def _feo1_5_hematite_field_refusal(
     return None
 
 
+_DIMER_ACTIVITY_COMPONENTS = frozenset({"AlO1.5", "CrO1.5", "FeO1.5"})
+
+
+def _dimer_activity_reference(
+    reference: Observation, identity: Identity, standard: StandardState
+) -> Observation:
+    """Express the same pure-component activity per two one-cation units.
+
+    Both chemical potentials (sample and pure standard) double per mole
+    of M2O3, so RT ln(a_parent) = 2 RT ln(a_single). Thus the dimensionless
+    activity squares and the signed shift in dex is log10(a_single).
+    CrO1.5 at 0.2 gives Cr2O3 at 0.04, AlO1.5 at 0.0253 gives 0.00064009.
+    This is not a gamma conversion because the mole fractions also change.
+    """
+    from simulator.chemistry.structural_activity import normalize_formula_unit_moles
+
+    parents, _ = normalize_formula_unit_moles({standard.endmember.formula: 1.0})
+    ((formula, factor),) = parents.items()
+    assert factor == 0.5 and reference.value.point is not None
+    endmember = replace(standard.endmember, formula=formula)
+    standard = replace(standard, endmember=endmember, component_basis=formula)
+    species = identity.species
+    assert species is not None
+    phase = phase_token(endmember)
+    notice = Notice(
+        kind=NoticeKind.DERIVATION_USES_COMPILATION,
+        affected_quantities=(Quantity.ACTIVITY,),
+        reason=(
+            f"activity formula unit {species.formula}({phase}) to {formula}({phase}); "
+            f"offset_dex={reference.value.point.log10()}"
+        ),
+        origin=reference.observation_id,
+        band="exact pure-component formula-unit change",
+    )
+    return replace(
+        reference,
+        identity=replace(
+            identity, species=replace(species, formula=formula),
+            reference_state=State.of(standard),
+        ),
+        notices=union_notices(reference.notices, (notice,)),
+        value=replace(reference.value, point=reference.value.point ** 2),
+    )
+
+
 def _decide_omitted_reference_polymorph(
     reference: Observation,
     identity: Identity,
@@ -3442,12 +3480,7 @@ def _decide_omitted_reference_polymorph(
     # FeO1.5 is hematite only inside the Fe-030/Fe-032 fO2 field; otherwise
     # the printed point is kept and the refusal names that field.
     mapped_from: str | None = None
-    dimer = (
-        _ONE_CATION_OXIDE_DIMER.get(formula)
-        if identity_axis == "reference_state"
-        else None
-    )
-    if dimer is not None:
+    if identity_axis == "reference_state" and formula in _DIMER_ACTIVITY_COMPONENTS:
         if formula == "FeO1.5":
             field_refusal = _feo1_5_hematite_field_refusal(
                 reference, identity, temperature_K
@@ -3455,19 +3488,12 @@ def _decide_omitted_reference_polymorph(
             if field_refusal is not None:
                 return None, field_refusal
         mapped_from = formula
-        formula = dimer
-        assert reference.value.point is not None
-        endmember = replace(endmember, formula=formula)
         assert standard_state is not None
-        standard_state = replace(
-            standard_state, endmember=endmember, component_basis=formula
-        )
-        identity = replace(identity, reference_state=State.of(standard_state))
-        reference = replace(
-            reference,
-            identity=identity,
-            value=replace(reference.value, point=reference.value.point ** 2),
-        )
+        reference = _dimer_activity_reference(reference, identity, standard_state)
+        identity = reference.identity
+        standard_state = identity.reference_state.value
+        endmember = standard_state.endmember
+        formula = endmember.formula
 
     def missing(detail: str) -> Notice:
         return _reference_polymorph_notice(
@@ -5879,7 +5905,7 @@ def _fusion_comparison_bridge_block(
     in the owner; they are not these gates. The verdict still lets a
     temperature notice and an omitted-polymorph refusal run before the
     MAGEMin native return. After a rewrite that return is membership of the
-    rewritten formula, not this token: the printed species no longer matches.
+    rewritten formula, not the original endmember.
     """
 
     identity = reference.identity
@@ -5921,6 +5947,7 @@ def _fusion_comparison_bridge_block(
     # still blocks.
     if not (
         observed_reference_phase is Phase.CR
+        or (observed_reference_phase is Phase.L and formula in _DIMER_ACTIVITY_COMPONENTS)
         or _unprinted_pure_condensed_reference(standard_state.endmember)
         or (
             engine is Engine.MAGEMIN
@@ -6036,6 +6063,15 @@ def _fusion_comparison_reference_with_verdict(
     standard_state = identity.reference_state.value
     formula = standard_state.endmember.formula
     observed_reference_phase = phase_token(standard_state.endmember)
+    if observed_reference_phase is Phase.L and formula in _DIMER_ACTIVITY_COMPONENTS:
+        from simulator.battery.generators.bench import _engine_reports_formula
+
+        comparison = _dimer_activity_reference(reference, identity, standard_state)
+        parent = comparison.identity.species.formula
+        if engine is not None and not _engine_reports_formula(engine.value, parent)[0]:
+            return reference, None
+        return comparison, None
+
     magemin_native_reference = any(
         _is_magemin_native_solid_reference_conversion(
             notice.kind.value, notice.reason
@@ -6170,9 +6206,9 @@ def _fusion_comparison_reference_with_verdict(
     if engine is Engine.MAGEMIN:
         from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
 
-        # AlO1.5 and CrO1.5 rewrite to Al2O3 and Cr2O3 while species stays
-        # on the printed formula. The block token is then "species", so it
-        # is not the native-absence test. Membership is.
+        # AlO1.5 and CrO1.5 rewrite to Al2O3 and Cr2O3 on the working
+        # observation. Check native support for that parent
+        # before indexing the table.
         native = MAGEMIN_NATIVE_MELT_ACTIVITIES.get(formula)
         if native is None:
             return reference, None
@@ -8780,6 +8816,7 @@ def _printed_uncertainty_band(
     reference: Decimal,
     *,
     source_observation: Observation | None = None,
+    dimerized: bool = False,
     method: MethodToken | None = None,
     band_basis: str = "row_printed",
     confidence_level_override: str | None = None,
@@ -9124,6 +9161,11 @@ def _printed_uncertainty_band(
             converted = sigma_log10_r * confidence_width_scale
             converted_unit = "dex"
 
+    if dimerized:
+        # An absolute width belongs to the printed point, before squaring
+        # or changing phase. 0.20 ± 0.01 maps to [0.0361, 0.0441].
+        assert source_observation is not None and source_observation.value.point is not None
+        reference = source_observation.value.point
     ticket = _metric_uncertainty_width(
         operation,
         quantity,
@@ -9139,6 +9181,11 @@ def _printed_uncertainty_band(
                 "original": raw_text,
             }
     )
+    if dimerized:
+        # ln(a_parent) = 2 ln(a_single), so double the resolved dex width
+        # before confidence scaling and quadrature with the phase uncertainty.
+        assert operation is MetricOperation.DEX
+        ticket *= 2
     if confidence_level == "one_sigma" and kind == "printed_1sigma":
         ticket *= NORMAL_95_TICKET_MULTIPLIER
     unit = (
@@ -18127,6 +18174,24 @@ def _predict_with_engine(
             activity_sources = tuple(
                 dict.fromkeys((*sources, activity.citation))
             )
+            if activity.parent_oxide == "Cr2O3":
+                # The fixed gamma is the midpoint of the range compiled
+                # from Pretorius & Muan (1992). Retain the primary work DOI
+                # alongside the compilation citation for the overlap check.
+                activity_sources += ("10.1111/j.1151-2916.1992.tb04196.x",)
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                        affected_quantities=(Quantity.ACTIVITY,),
+                        reason=(
+                            "Bulk chromium: all Cr counted as Cr2O3, not divided "
+                            "between Cr(II) and Cr(III) at the imposed oxygen "
+                            "pressure. Composition is the starting charge, "
+                            "not the equilibrated liquid."
+                        ),
+                        origin="simulator.chemistry.melt_activity.melt_oxide_activity",
+                    )
+                )
             activity_lineage_complete = lineage_complete_for(activity_sources)
             prediction = EnginePrediction(
                 engine=engine,
@@ -23809,6 +23874,15 @@ def _compile_residual_with_lineage(
         and source_relation is SourceRelation.SAME_INPUT
     ):
         source_relation = SourceRelation.TRAINING
+    if (
+        quantity is Quantity.ACTIVITY
+        and engine is Engine.INTERNAL_ANALYTICAL
+        and experiment is not None
+        and experiment.work_id in prediction_sources
+    ):
+        # A directly cited calibration work proves overlap even when other
+        # ancestors are unresolved. Leave lineage_complete unchanged.
+        source_relation = SourceRelation.TRAINING
     compilation = is_compilation_evidence(reference) or is_compilation_source(
         reference.source_id, origin
     )
@@ -24250,6 +24324,13 @@ def _compile_residual_with_lineage(
                 band_uncertainty,
                 ref_point,
                 source_observation=source_reference,
+                dimerized=(
+                    quantity is Quantity.ACTIVITY
+                    and isinstance(source_identity, Identity)
+                    and source_identity.species is not None
+                    and source_identity.species.formula in _DIMER_ACTIVITY_COMPONENTS
+                    and reference.identity.species.formula != source_identity.species.formula
+                ),
                 method=(
                     experiment.method.value
                     if experiment is not None and experiment.method.is_value
