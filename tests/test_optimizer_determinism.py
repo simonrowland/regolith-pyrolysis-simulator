@@ -552,7 +552,7 @@ def test_thread_env_vars_have_one_production_literal_owner() -> None:
     root = Path(__file__).resolve().parents[1]
     production_files = [
         *root.glob("*.py"),
-        *(path for directory in ("simulator", "engines", "scripts", "tools", "web", "benchmarks")
+        *(path for directory in ("simulator", "engines", "openvapour", "scripts", "tools", "web", "benchmarks")
           for path in (root / directory).rglob("*.py")),
     ]
     thread_names = set(_blas_policy.THREAD_ENV_VARS)

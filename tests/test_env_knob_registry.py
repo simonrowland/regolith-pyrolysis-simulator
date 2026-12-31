@@ -19,7 +19,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCTION_ROOTS = ("simulator/", "engines/", "web/", "tools/", "scripts/")
+PRODUCTION_ROOTS = ("simulator/", "engines/", "openvapour/", "web/", "tools/", "scripts/")
 PRODUCTION_FILES = ("app.py",)
 OPERATOR_DOC = ROOT / "docs" / "configuration.md"
 # t-1747 adds two reviewed sites to the 94-token count after removing two

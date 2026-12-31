@@ -1,4 +1,4 @@
-"""Check the simulator/ and web/ Python trees for undefined names with Pyflakes.
+"""Check the simulator/, openvapour/ and web/ Python trees for undefined names with Pyflakes.
 
 Pyflakes checks files independently and misses dynamically created runtime names.
 """
@@ -14,7 +14,7 @@ def test_no_undefined_names():
     repo_root = Path(__file__).resolve().parents[1]
     failures = []
     undefined_types = (UndefinedName, UndefinedExport, UndefinedLocal)
-    for root in (repo_root / "simulator", repo_root / "web"):
+    for root in (repo_root / "simulator", repo_root / "web", repo_root / "openvapour"):
         for path in sorted(root.rglob("*.py")):
             relative_path = path.relative_to(repo_root)
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

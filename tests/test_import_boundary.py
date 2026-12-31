@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-SCOPE = ("simulator/", "engines/", "web/", "tools/", "scripts/")
+SCOPE = ("simulator/", "engines/", "openvapour/", "web/", "tools/", "scripts/")
 LAYERS_PATH = Path(__file__).with_name("import_layers.toml")
 BASELINE_PATH = Path(__file__).with_name("import_boundary_baseline.json")
 REMEDIATION = "move the dependency to the caller; never add a baseline entry"

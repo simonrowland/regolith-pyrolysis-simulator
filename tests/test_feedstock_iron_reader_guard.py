@@ -7,7 +7,7 @@ import pytest
 
 
 _ROOT = Path(__file__).resolve().parents[1]
-_SCANNED_ROOTS = ("simulator", "web", "tools", "scripts")
+_SCANNED_ROOTS = ("simulator", "openvapour", "web", "tools", "scripts")
 _IRON_MAP_KEYS = {
     "composition_wt_pct": {"FeO", "Fe2O3", "Fe", "Fe0", "Fe_metal"},
     "elemental_composition_wt_pct": {"Fe"},

@@ -47,6 +47,7 @@ def test_internal_analytical_implementation_has_no_legacy_stub_symbols():
     for root in (
         repo / "simulator",
         repo / "engines",
+        repo / "openvapour",
         repo / "scripts",
         repo / "web",
     ):
@@ -78,7 +79,7 @@ def test_production_source_does_not_sniff_the_test_runner():
     repo = Path(__file__).parent.parent
     forbidden = "PYTEST_" + "CURRENT_TEST"
     violations = []
-    for root_name in ("simulator", "engines", "tools", "scripts"):
+    for root_name in ("simulator", "engines", "openvapour", "tools", "scripts"):
         for path in (repo / root_name).rglob("*"):
             if not path.is_file() or "__pycache__" in path.parts:
                 continue
@@ -116,7 +117,7 @@ def test_composition_projection_has_no_literal_oxide_molar_mass_tables():
         missing_callers
     )
 
-    roots = ("simulator", "engines", "benchmarks", "scripts", "tests")
+    roots = ("simulator", "engines", "openvapour", "benchmarks", "scripts", "tests")
     violations = []
     for root_name in roots:
         for path in (repo / root_name).rglob("*.py"):
@@ -387,6 +388,7 @@ def test_melt_regime_guard_roots_include_engine_and_script_layers():
     assert {root.relative_to(repo).as_posix() for root in _melt_regime_guard_roots(repo)} == {
         "simulator",
         "engines",
+        "openvapour",
         "scripts",
     }
 
@@ -416,6 +418,7 @@ def test_pressure_channel_consumers_declare_intent():
     for root in (
         repo / "simulator",
         repo / "engines",
+        repo / "openvapour",
         repo / "web",
         repo / "tools",
         repo / "scripts",
@@ -475,7 +478,7 @@ def _melt_regime_membership_ast_violations(
 
 
 def _melt_regime_guard_roots(repo: Path) -> tuple[Path, ...]:
-    return (repo / "simulator", repo / "engines", repo / "scripts")
+    return (repo / "simulator", repo / "engines", repo / "openvapour", repo / "scripts")
 
 
 def _melt_regime_membership_ast_violations_from_source(
@@ -695,7 +698,7 @@ def test_ok_equilibrium_result_constructors_do_not_hardcode_liquid_fraction():
     repo = Path(__file__).parent.parent
     violations = []
 
-    for root in (repo / "simulator", repo / "engines"):
+    for root in (repo / "simulator", repo / "engines", repo / "openvapour"):
         for path in root.rglob("*.py"):
             tree = ast.parse(path.read_text())
             for node in ast.walk(tree):
@@ -772,6 +775,7 @@ def test_volatiles_lane_import_boundaries_remain_detached():
         repo / "regolith-pyrolysis-run.py",
         *(repo / "simulator").rglob("*.py"),
         *(repo / "engines").rglob("*.py"),
+        *(repo / "openvapour").rglob("*.py"),
         *(repo / "web").rglob("*.py"),
     ]
     test_source_imports = []
