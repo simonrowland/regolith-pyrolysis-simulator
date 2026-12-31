@@ -727,10 +727,9 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # output is fixed.
         # b776 merge 2b4fd5b650: ferric-first C3 shuttle. produce_coating_golden
         # is the live lunar C0 24 h run. Parent 11ea5041 still hashes to
-        # 0fa6a284 (studio 256-2, the golden passed). 2b4fd5b650 and HEAD
-        # both hash to the digest below (studio 256-1 at the merge; studio
-        # 256-1 and 256-2 at HEAD), so no later merge moves it.
-        "d801a1a018aac3bc2608853f7930cc468022d30b9b7b94027a828c565a39c238"
+        # 0fa6a284 (studio 256-2, the golden passed). The merged C0 payload
+        # includes native trace activities and train vapour disclosures.
+        "2442ae8be1fd5ceb9f793539c30784875f20e534bda93aa84193757269f3441a"
     )
 
 
