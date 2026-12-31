@@ -1247,7 +1247,7 @@ def test_dry_run_plan_prints_optimizer_commands(
     command = payload["jobs"][0]["command"]
     profile_arg = command[command.index("--profile") + 1]
     assert profile_arg.endswith("epoch-0001/profiles/job-a.profile.json")
-    assert command[command.index("--per-eval-timeout-seconds") + 1] == "2700"
+    assert "--per-eval-timeout-seconds" not in command
     assert not Path(profile_arg).exists()
     assert payload["jobs"][0]["would_write_profile"]["path"] == profile_arg
     assert payload["jobs"][0]["would_write_profile"]["content"]["run"][
