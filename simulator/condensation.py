@@ -6084,6 +6084,12 @@ CONDENSATION_FLUX_DORMANT_REFUSAL = "flux_dormant_never_inventory_debit"
 class _FrozenCatalogDict(dict):
     """Schema-compatible mapping that refuses all in-place mutation."""
 
+    __slots__ = ()
+
+    def __init__(self):
+        # Only the freezer and pickle rebuilder populate the base container.
+        pass
+
     def __setitem__(self, key, value):
         raise TypeError("condensation catalog payload is immutable")
 
@@ -6109,19 +6115,7 @@ class _FrozenCatalogDict(dict):
         raise TypeError("condensation catalog payload is immutable")
 
     def __deepcopy__(self, memo):
-        clone = _FrozenCatalogDict()
-        memo[id(self)] = clone
-        dict.__init__(
-            clone,
-            (
-                (
-                    copy.deepcopy(key, memo),
-                    copy.deepcopy(value, memo),
-                )
-                for key, value in self.items()
-            ),
-        )
-        return clone
+        return self
 
     def __reduce__(self):
         return (_rebuild_frozen_catalog_dict, (tuple(self.items()),))
@@ -6129,6 +6123,12 @@ class _FrozenCatalogDict(dict):
 
 class _FrozenCatalogList(list):
     """Schema-compatible sequence that refuses all in-place mutation."""
+
+    __slots__ = ()
+
+    def __init__(self):
+        # Only the freezer and pickle rebuilder populate the base container.
+        pass
 
     def __setitem__(self, index, value):
         raise TypeError("condensation catalog payload is immutable")
@@ -6167,13 +6167,7 @@ class _FrozenCatalogList(list):
         raise TypeError("condensation catalog payload is immutable")
 
     def __deepcopy__(self, memo):
-        clone = _FrozenCatalogList()
-        memo[id(self)] = clone
-        list.__init__(
-            clone,
-            (copy.deepcopy(value, memo) for value in self),
-        )
-        return clone
+        return self
 
     def __reduce__(self):
         return (_rebuild_frozen_catalog_list, (tuple(self),))
@@ -6209,7 +6203,8 @@ def _freeze_catalog_value(value):
         frozen = _FrozenCatalogDict()
         dict.__init__(
             frozen,
-            ((key, _freeze_catalog_value(item)) for key, item in value.items()),
+            ((_freeze_catalog_value(key), _freeze_catalog_value(item))
+             for key, item in value.items()),
         )
         return frozen
     if isinstance(value, list):
@@ -6218,9 +6213,9 @@ def _freeze_catalog_value(value):
         return frozen
     if isinstance(value, tuple):
         return tuple(_freeze_catalog_value(item) for item in value)
-    # Scalar leaves (including bool/int/float) retain their exact Python type;
-    # they are immutable, so 1.0 and True cannot be changed into one another.
-    return value
+    if value is None or isinstance(value, (bool, int, float, str, bytes)):
+        return value
+    raise TypeError(f"unsupported condensation catalog value: {type(value).__name__}")
 
 
 def _condensation_catalog(vapor_pressure_data, catalog_payload):
