@@ -668,13 +668,14 @@ def test_unverified_engine_keeps_native_activity_with_source_reference():
 
 
 @pytest.mark.parametrize("declaration", [
+    {}, None, "invalid",
     {"equation": "unknown", "coefficients": [1, 2]},
     {"equation": "formation_J_mol"},
     {"equation": "formation_J_mol", "coefficients": [1, 2], "pressure_coefficients": [1, 2, 3]},
 ])
 def test_unusable_declaration_predicts_and_flags(declaration):
     context, _, row, prediction = _case(Engine.INTERNAL_ANALYTICAL, ())
-    if "pressure_coefficients" in declaration:
+    if isinstance(declaration, dict) and "pressure_coefficients" in declaration:
         row = replace(row, identity=replace(row.identity, total_pressure_Pa=None))
     row = replace(row, provenance={"feo_activity_reference": declaration})
     residual, _ = compile_residual(
@@ -762,3 +763,47 @@ def test_hayashi_direct_and_store_scope_reference_to_feo(tmp_path):
             and row.identity.species.formula == "FeO"
         )
         assert ("feo_activity_reference" in (row.provenance or {})) == matches
+
+
+@pytest.mark.parametrize("source,shift", [
+    ("basu-2008-feo-steelmaking", -0.1882),
+    ("shornikov-2008-redox-oxide-evaporation", 0.0),
+])
+def test_diagnostic_only_source_probes_engine(monkeypatch, source, shift):
+    engine = Engine.INTERNAL_ANALYTICAL
+    context, _, row, prediction = _case(engine, (), temperature_K=Decimal(1873))
+    doc = score_module.load_yaml(REPO_ROOT / f"data/literature/extracts/{source}.yaml")
+    row = replace(row, provenance=doc["provenance"])
+    context = replace(context, observations={row.observation_id: row})
+    monkeypatch.setattr(score_module, "comparison_candidates", lambda context: ())
+    monkeypatch.setattr(score_module, "diagnostic_references", lambda context: (row,))
+    calls = []
+
+    def probe(engine, obs, **kwargs):
+        calls.append(obs.value)
+        return replace(prediction, identity=obs.identity)
+
+    monkeypatch.setattr(score_module, "_score_predict_with_engine", probe)
+    residuals, _ = score_module.score_store(context, engines=(engine,), include_diagnostics=True)
+    # The internal engine scores both shared-ladder and intrinsic oxygen fugacity.
+    assert calls == [row.value, row.value]
+    assert len(residuals) == 2
+    for residual in residuals:
+        assert float(residual.numeric.value) == pytest.approx(shift, abs=0.0001)
+
+
+@pytest.mark.parametrize("source,temperature,shift", [
+    ("di-donato-granati-2000", "1873.15", -0.1688),
+    ("kems-021-plante-1992-feo", "1973", -0.1347),
+])
+def test_iron_boundary_proxy_flags_extrapolation(source, temperature, shift):
+    engine = Engine.INTERNAL_ANALYTICAL
+    context, _, row, prediction = _case(engine, (), temperature_K=Decimal(temperature))
+    doc = score_module.load_yaml(REPO_ROOT / f"data/literature/extracts/{source}.yaml")
+    residual, _ = compile_residual(
+        replace(row, provenance=doc["provenance"]), engine, context=context, prediction=prediction,
+    )
+    assert float(residual.numeric.value) == pytest.approx(shift, abs=0.0001)
+    assert score_module.FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in score_module.flagged_strata(
+        residual.notices
+    )

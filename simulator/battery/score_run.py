@@ -65,7 +65,7 @@ class _PreparedScoreRun:
     context: ScoreContext
     engine_set: tuple[Engine, ...]
     refs: tuple[Observation, ...]
-    fusion_diagnostic_ids: frozenset[str]
+    prediction_diagnostic_ids: frozenset[str]
     comparison_ids: frozenset[str]
     observations: Mapping[str, Observation]
     origins: Mapping[str, str]
@@ -150,19 +150,19 @@ def _prepare_score_run(
     comparison_observations = comparison_candidates(context)
     refs = list(comparison_observations)
     seen = {o.observation_id for o in refs}
-    fusion_diagnostic_ids: set[str] = set()
+    prediction_diagnostic_ids: set[str] = set()
     if include_diagnostics:
         for obs in diagnostic_references(context):
             if obs.observation_id not in seen:
                 refs.append(obs)
                 seen.add(obs.observation_id)
         for obs in context.observations.values():
-            converted, *_ = _prepare_activity_comparison(obs)
+            converted, source_offset, _, _ = _prepare_activity_comparison(obs)
             if converted is not obs:
-                if any(
+                if source_offset is not None or any(
                     _is_fusion_conversion_notice(notice) for notice in converted.notices
                 ):
-                    fusion_diagnostic_ids.add(obs.observation_id)
+                    prediction_diagnostic_ids.add(obs.observation_id)
                 if obs.observation_id not in seen:
                     refs.append(obs)
                     seen.add(obs.observation_id)
@@ -266,7 +266,7 @@ def _prepare_score_run(
         context=context,
         engine_set=tuple(engine_set),
         refs=tuple(refs),
-        fusion_diagnostic_ids=frozenset(fusion_diagnostic_ids),
+        prediction_diagnostic_ids=frozenset(prediction_diagnostic_ids),
         comparison_ids=frozenset(o.observation_id for o in comparison_observations),
         observations=observations,
         origins=origins,
@@ -394,7 +394,7 @@ def _score_store_with_decisions(
         engine: index for index, engine in enumerate(prepared.engine_set)
     }
     refs = prepared.refs if _refs is None else tuple(_refs)
-    fusion_diagnostic_ids = prepared.fusion_diagnostic_ids
+    prediction_diagnostic_ids = prepared.prediction_diagnostic_ids
     comparison_ids = prepared.comparison_ids
     observations = prepared.observations
     origins = prepared.origins
@@ -602,7 +602,7 @@ def _score_store_with_decisions(
                         diagnostic_prediction = (
                             duplicate_detail is None
                             and diagnostic
-                            and point.observation_id not in fusion_diagnostic_ids
+                            and point.observation_id not in prediction_diagnostic_ids
                             and predict is None
                             and not compilation_thermo
                         )

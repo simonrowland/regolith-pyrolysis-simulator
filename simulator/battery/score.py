@@ -884,15 +884,18 @@ def _resolve_activity_standard(
 
 def _feo_source_offset(reference: Observation) -> Decimal | None:
     """JANAF Fe-019 minus the extract's FeO unit-activity potential, J/mol."""
-    record = (reference.provenance or {}).get("feo_activity_reference")
+    provenance = reference.provenance or {}
     identity = reference.identity
     if (
-        not record or not isinstance(identity, Identity)
+        "feo_activity_reference" not in provenance or not isinstance(identity, Identity)
         or quantity_token(identity) is not Quantity.ACTIVITY
         or identity.species is None or identity.species.formula != "FeO"
         or identity.reference_state is None or not identity.reference_state.is_value
     ):
         return None
+    record = provenance["feo_activity_reference"]
+    if not isinstance(record, Mapping) or not record:
+        raise ValueError("expected a nonempty FeO activity reference mapping")
     standard = identity.reference_state.value
     if (
         phase_token(standard.endmember) is Phase.CR
@@ -5245,6 +5248,23 @@ def _iron_saturated_feo_calibration() -> tuple[
     return calibration, delta_g_w
 
 
+def _iron_boundary_notices(reference: Observation) -> tuple[Notice, ...]:
+    """Flag use of the Darken–Gurry line outside its measured interval."""
+    calibration, _ = _iron_saturated_feo_calibration()
+    temperature_K = temperature_of(reference.identity)
+    if calibration.window_low_K <= temperature_K <= calibration.window_high_K:
+        return ()
+    return (
+        Notice(
+            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+            affected_quantities=(quantity_token(reference.identity),),
+            reason="D&G iron-boundary line extrapolated",
+            origin=reference.observation_id,
+            band=f"{calibration.window_low_K}-{calibration.window_high_K} K",
+        ),
+    )
+
+
 def _iron_saturated_feo_comparison(
     reference: Observation, *, engine: Engine | None
 ) -> Observation | None:
@@ -5426,22 +5446,7 @@ def _iron_saturated_feo_comparison(
         ),
         origin=reference.observation_id,
     )
-    notices: tuple[Notice, ...] = (conversion_notice,)
-    if (
-        temperature_K < calibration.window_low_K
-        or temperature_K > calibration.window_high_K
-    ):
-        notices += (
-            Notice(
-                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
-                affected_quantities=(quantity,),
-                reason="D&G iron-boundary line extrapolated",
-                origin=reference.observation_id,
-                band=(
-                    f"{calibration.window_low_K}-{calibration.window_high_K} K"
-                ),
-            ),
-        )
+    notices = (conversion_notice,) + _iron_boundary_notices(reference)
     row_band = _printed_uncertainty_band(
         quantity,
         reference.uncertainty,
@@ -23275,10 +23280,10 @@ def _prepare_activity_comparison(reference: Observation, *, engine: Engine | Non
             ),
             origin=reference.observation_id,
         )
-        reference = replace(
-            reference,
-            notices=union_notices(reference.notices, (notice,)),
-        )
+        notices = (notice,)
+        if record["equation"] == "iron_boundary":
+            notices += _iron_boundary_notices(reference)
+        reference = replace(reference, notices=union_notices(reference.notices, notices))
         if standard.endmember.formula == _FEO_WUSTITE_FORMULA:
             reference = replace(
                 reference,
