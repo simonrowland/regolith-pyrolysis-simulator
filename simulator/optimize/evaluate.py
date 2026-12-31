@@ -66,7 +66,11 @@ from simulator.cost_ledger import run_pumping_input_cost
 from simulator.cost_parameters import default_cost_parameters_block
 from simulator.corpus_version import current_corpus_version
 from simulator.electrolysis import min_decomposition_voltage
-from simulator.engine_pool import EngineWorkerTimeout, EngineWorkerUnavailable
+from simulator.engine_pool import (
+    EngineWorkerTimeout,
+    EngineWorkerUnavailable,
+    _EngineSlotUnavailable,
+)
 from simulator.lab_schedule import (
     LAB_SCHEDULE_OVERRIDE_KEY,
     LAB_SCHEDULE_PO2_SETPOINT_KEY,
@@ -5488,7 +5492,16 @@ def _out_of_domain_result(
         eval_spec=spec,
         key=key,
     )
-    assessment = _assess_rump_terminal(run_execution)
+    try:
+        assessment = _assess_rump_terminal(run_execution)
+    except _EngineSlotUnavailable as exc:
+        raise BackendUnavailableAbort(
+            str(exc),
+            patch=patch,
+            candidate_id=candidate_id,
+            eval_spec=spec,
+            cache_key_value=key,
+        ) from exc
     if assessment.earned:
         feasibility = _evaluate_physics_constraints(
             constraints,
@@ -5748,6 +5761,8 @@ def _assess_rump_terminal(run_execution: Any) -> RumpTerminalAssessment:
             pressure_bar=pressure_bar,
             composition_mol_by_account=composition_mol_by_account,
         )
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # noqa: BLE001 - proof source unavailable, not earned
         return _rump_terminal_not_earned(
             run_execution,

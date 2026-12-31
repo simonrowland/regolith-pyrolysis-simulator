@@ -14,6 +14,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from simulator.engine_pool import _EngineSlotUnavailable
 from simulator.fe_redox import _non_absolute_redox_state_kwargs
 from simulator.state_types import State
 
@@ -298,6 +299,8 @@ def publish_live_backend_admission(backend: Any) -> None:
         provenance = current_backend_provenance(identity, backend)
         authorize_binding(identity, provenance)
         fingerprint = admission_fingerprint(identity, provenance)
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # noqa: BLE001 - an unadmitted backend still computes live
         try:
             # MAGEMin's finalizer retains backend.close. Keeping this live
@@ -631,6 +634,8 @@ def _live_binding_cache_evidence(
         )
         try:
             provenance = current_cached_real_provenance(sim, identity)
+        except _EngineSlotUnavailable:
+            raise
         except Exception:  # noqa: BLE001 - live compute stays fail-open
             _record_live_cache_refusal(
                 sim,
@@ -744,6 +749,8 @@ def _live_binding_cache_evidence(
             return unresolved_evidence_with_selected_bindings()
         try:
             provenance = current_backend_provenance(identity, live_backend)
+        except _EngineSlotUnavailable:
+            raise
         except Exception:  # noqa: BLE001 - live compute stays fail-open
             _record_live_cache_refusal(
                 sim,
@@ -810,6 +817,8 @@ def _live_binding_cache_evidence(
         return unresolved_evidence_with_selected_bindings()
     try:
         provenance = current_backend_provenance(identity, backend)
+    except _EngineSlotUnavailable:
+        raise
     except Exception:  # noqa: BLE001 - live compute stays fail-open
         _record_live_cache_refusal(
             sim,
@@ -1200,6 +1209,8 @@ def authorize_cached_real_replay(
     )
     try:
         provenance = current_cached_real_provenance(sim, identity)
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # noqa: BLE001 - replay refusal is typed
         raise EngineBindingAdmissionError(
             identity,
@@ -1253,6 +1264,8 @@ def authorize_sim_binding_replay(
         return
     try:
         provenance = current_backend_provenance(identity, backend)
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # noqa: BLE001 - replay refusal is typed
         raise EngineBindingAdmissionError(
             identity,
@@ -1963,6 +1976,8 @@ def _version_getter_state(getter: Any) -> State[str]:
         ):
             raise ValueError("empty version")
         return State.of(str(value).strip())
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # noqa: BLE001 - version is provenance only
         return State.unknown(f"version getter failed: {type(exc).__name__}")
 

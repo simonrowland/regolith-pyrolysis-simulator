@@ -96,7 +96,7 @@ from __future__ import annotations
 import builtins
 import copy
 from concurrent.futures import TimeoutError as FutureTimeoutError
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from decimal import Decimal, InvalidOperation
 import fcntl
 import json
@@ -146,9 +146,9 @@ from simulator.engine_pool import (
     EngineWorkerTimeout,
     EngineWorkerUnavailable,
     WarmEngineWorker,
+    _EngineSlotUnavailable,
 )
 from simulator.melt_backend.liquidus import (
-    DEFAULT_LIQUIDUS_FINDER_BUDGET_S,
     DEFAULT_LIQUIDUS_FINDER_MAX_T_C,
     LiquidusSampleError,
     LiquidusSolidusResult,
@@ -244,68 +244,95 @@ def _magemin_subprocess_env() -> Dict[str, str]:
     return env
 
 
+class MAGEMinSubprocessSlotWaitExceeded(_EngineSlotUnavailable):
+    """All MAGEMin slots remained occupied beyond their holder limits."""
+
+
 @contextmanager
 def _magemin_subprocess_slot(timeout_s: float) -> Iterator[None]:
-    """Acquire one of K machine-wide MAGEMin launch slots (see above)."""
-    deadline = time.monotonic() + max(0.001, float(timeout_s))
+    """Wait for a host slot. Only unchanged, overdue holders can stall us."""
     lock_files = []
-    acquired_index = -1
     try:
         try:
             _MAGEMIN_SUBPROCESS_LOCK_DIR.mkdir(parents=True, exist_ok=True)
-        except OSError as exc:
-            raise _MAGEMinEngineLifecycleError(
-                'MAGEMinSubprocessSlotUnavailable',
-                f'MAGEMin subprocess slot is unavailable: {exc}',
-            ) from exc
-        slots = _magemin_subprocess_slot_count()
-        try:
-            for index in range(slots):
+            for index in range(_magemin_subprocess_slot_count()):
                 path = (
                     _MAGEMIN_SUBPROCESS_LOCK if index == 0
                     else _MAGEMIN_SUBPROCESS_LOCK.with_suffix(f'.slot{index}')
                 )
-                lock_files.append(path.open('a+b'))
-        except OSError as exc:
-            raise _MAGEMinEngineLifecycleError(
-                'MAGEMinSubprocessSlotUnavailable',
-                f'MAGEMin subprocess slot is unavailable: {exc}',
-            ) from exc
-        while True:
-            for index, lock_file in enumerate(lock_files):
-                try:
-                    fcntl.flock(
-                        lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB
+                lock_files.append(path.open('a+b', buffering=0))
+            # Cold calls share one timeout across both buffer attempts. Warm
+            # callers pass the pool envelope (spawn slack + handshake + job +
+            # watchdog and cleanup). Allow twice the longest limit, ours
+            # included: an older checkout may hold the slot behind the record
+            # of a short call. Never time the queue as a whole.
+            previous = None
+            unchanged_since = time.monotonic()
+            while True:
+                # Equal records prove one holder from the end of the scan that
+                # first saw it to the start of this one. A waiter paused around
+                # either scan must not count its own pause.
+                scan_started = time.monotonic()
+                holders = []
+                for lock_file in lock_files:
+                    fd = lock_file.fileno()
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        record = os.pread(fd, 128, 0)
+                        # A legacy holder can inherit a killed writer's record.
+                        # A dead PID cannot prove a stall on a mixed-version host.
+                        try:
+                            pid = int(record.split()[0]) if record.endswith(b'\n') else 0
+                            if pid > 0:
+                                os.kill(pid, 0)
+                            else:
+                                record = b''
+                        except (OSError, ValueError, IndexError, OverflowError):
+                            record = b''
+                        holders.append(record)
+                        continue
+                    lock_file.truncate(0)
+                    lock_file.write(
+                        f'{os.getpid()} {time.monotonic()} {timeout_s}\n'.encode()
                     )
-                    acquired_index = index
                     break
-                except BlockingIOError:
+                else:
+                    if holders != previous:
+                        previous = holders
+                        unchanged_since = time.monotonic()
+                    try:
+                        limits = [float(record.split()[2]) for record in holders]
+                    except (IndexError, ValueError):
+                        pass
+                    else:
+                        if scan_started - unchanged_since > 2 * max(timeout_s, *limits):
+                            raise MAGEMinSubprocessSlotWaitExceeded(
+                                f'MAGEMin stalled subprocess slots: {holders!r}'
+                            )
+                    time.sleep(0.01)
                     continue
-                except OSError as exc:
-                    raise _MAGEMinEngineLifecycleError(
-                        'MAGEMinSubprocessSlotUnavailable',
-                        f'MAGEMin subprocess slot is unavailable: {exc}',
-                    ) from exc
-            if acquired_index >= 0:
                 break
-            remaining = deadline - time.monotonic()
-            if remaining <= 0.0:
-                raise _MAGEMinEngineLifecycleError(
-                    'MAGEMinSubprocessSlotTimeout',
-                    f'MAGEMin subprocess slot timed out after '
-                    f'{timeout_s:g}s',
-                )
-            time.sleep(min(0.01, remaining))
-        yield
-    finally:
+        except OSError as exc:
+            raise _EngineSlotUnavailable(
+                f'MAGEMinSubprocessSlotUnavailable: {exc}'
+            ) from exc
         try:
-            if lock_files and acquired_index >= 0:
-                fcntl.flock(
-                    lock_files[acquired_index].fileno(), fcntl.LOCK_UN
-                )
+            yield
         finally:
-            for lock_file in lock_files:
-                lock_file.close()
+            # Older checkouts acquire the lock without publishing a record.
+            try:
+                try:
+                    lock_file.truncate(0)
+                finally:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            except OSError as exc:
+                raise _EngineSlotUnavailable(
+                    f'MAGEMin subprocess slot release failed: {exc}'
+                ) from exc
+    finally:
+        for lock_file in lock_files:
+            lock_file.close()
 
 
 @dataclass(frozen=True)
@@ -340,6 +367,7 @@ def _bootstrap_magemin_subprocess_worker(
 
 def _handle_magemin_subprocess_request(backend, request, _errlog):
     return backend._call_magemin_subprocess(
+        slot_held=True,
         bulk_projection=request['bulk_projection'],
         temperature_C=request['temperature_C'],
         pressure_kbar=request['pressure_kbar'],
@@ -417,7 +445,7 @@ class _MAGEMinDeclaredInputError(_MAGEMinEngineCallError):
 
 
 class _MAGEMinEngineLifecycleError(_MAGEMinEngineCallError):
-    """A MAGEMin worker, budget, or subprocess slot lifecycle failure."""
+    """A MAGEMin worker or budget lifecycle failure."""
 
 
 def _magemin_bridge_failure_error(exc: Exception) -> _MAGEMinEngineCallError:
@@ -442,8 +470,6 @@ def _magemin_bridge_failure_error(exc: Exception) -> _MAGEMinEngineCallError:
 
 
 _MAGEMIN_FAILURE_REASON_BY_EXCEPTION = {
-    'MAGEMinSubprocessSlotTimeout': 'magemin_subprocess_slot_timeout',
-    'MAGEMinSubprocessSlotUnavailable': 'magemin_subprocess_slot_unavailable',
     # Existing gate and battery readers classify on the ``timeout`` token.
     'MAGEMinAggregateBudgetExceeded': 'magemin_aggregate_budget_timeout',
     'EngineWorkerDied': 'magemin_engine_worker_died',
@@ -459,7 +485,6 @@ _MAGEMIN_FAILURE_REASON_BY_EXCEPTION = {
 _MAGEMIN_WORKER_LIFECYCLE_EXCEPTION_PREFIXES = (
     'EngineWorker',
     'MAGEMinAggregateBudget',
-    'MAGEMinSubprocessSlot',
 )
 MAGEMIN_WORKER_LIFECYCLE_REASONS = frozenset(
     reason
@@ -2848,18 +2873,14 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         renormalised_notices: list[dict] = []
         evaluated_domain_diagnostic: dict[str, object] = {}
 
-        # MAGEMin uses a finite hang guard; sample count, not wall time,
-        # bounds the search work. A per-call engine timeout remains separate.
-        raw_budget = self._config.get(
-            'liquidus_finder_budget_s',
-            DEFAULT_LIQUIDUS_FINDER_BUDGET_S,
-        )
-        if raw_budget is None:
+        # The opt-in wall limit also counts time waiting for a host slot.
+        raw_budget = self._config.get('liquidus_finder_budget_s')
+        if raw_budget is None and 'liquidus_finder_budget_s' in self._config:
             return LiquidusSolidusResult(
                 status='refused',
                 warnings=(
                     'liquidus_finder_budget_s=None is rejected; '
-                    'MAGEMin requires a finite liquidus hang guard',
+                    'omit the setting to disable the wall limit',
                 ),
                 diagnostics={
                     'reason': 'invalid_input',
@@ -2867,21 +2888,23 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     'liquidus_finder_budget_s': None,
                 },
             )
-        if not is_declared_real_scalar(raw_budget, allow_numeric_str=True):
+        if raw_budget is not None and not is_declared_real_scalar(
+            raw_budget, allow_numeric_str=True,
+        ):
             return LiquidusSolidusResult(
                 status='refused',
                 warnings=('invalid liquidus_finder_budget_s: must be numeric',),
                 diagnostics={'reason': 'invalid_input'},
             )
         try:
-            budget_s = float(raw_budget)
+            budget_s = None if raw_budget is None else float(raw_budget)
         except (TypeError, ValueError) as exc:
             return LiquidusSolidusResult(
                 status='refused',
                 warnings=(f'invalid liquidus_finder_budget_s: {exc}',),
                 diagnostics={'reason': 'invalid_input'},
             )
-        if not math.isfinite(budget_s) or budget_s <= 0.0:
+        if budget_s is not None and (not math.isfinite(budget_s) or budget_s <= 0.0):
             return LiquidusSolidusResult(
                 status='refused',
                 warnings=(
@@ -3207,8 +3230,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 legacy = self._locked_binary_version(resolved_binary_path)
             if legacy is None:
                 try:
+                    probe_timeout_s = 5
                     with (
-                        _magemin_subprocess_slot(60),
+                        _magemin_subprocess_slot(probe_timeout_s),
                         tempfile.TemporaryDirectory() as tmpdir,
                     ):
                         result = subprocess.run(
@@ -3221,14 +3245,13 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                             cwd=tmpdir,
                             capture_output=True,
                             text=True,
-                            timeout=5,
+                            timeout=probe_timeout_s,
                             env=_magemin_subprocess_env(),
                         )
                     lines = (result.stdout or result.stderr).strip().splitlines()
                     if result.returncode == 0 and lines:
                         legacy = lines[0].strip()
                 except (
-                    _MAGEMinEngineLifecycleError,
                     OSError,
                     subprocess.TimeoutExpired,
                 ):
@@ -3842,7 +3865,6 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     timeout_s = warm_timeout_s
                 else:
                     timeout_s = min(warm_timeout_s, float(call_timeout_s))
-                self._magemin_pool_job_admitted = True
                 future_timeout_s = WarmEngineWorker._caller_future_timeout_s(
                     timeout_s,
                     startup_timeout_s,
@@ -3853,23 +3875,29 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         float(call_timeout_s),
                     )
                 try:
-                    future = self._subprocess_pool.submit({
-                        'bulk_projection': bulk_projection,
-                        'temperature_C': temperature_C,
-                        'pressure_kbar': pressure_kbar,
-                        'fO2_log': fO2_log,
-                        # The pool's job wall starts after worker startup;
-                        # Future.result below also bounds queue/startup waits.
-                        # This subprocess wall is secondary containment for
-                        # platforms without process-group cleanup.
-                        'call_timeout_s': timeout_s + 0.5,
-                        'capture_native_activities': capture_native_activities,
-                    }, timeout_s=timeout_s)
-                    try:
-                        return future.result(timeout=future_timeout_s)
-                    except EngineWorkerTimeout as timeout:
-                        diagnostic_detail = (
-                            self._magemin_timeout_diagnostic_detail_safely(
+                    # The parent owns the slot across submission and abort.
+                    # Neither the job nor Future watchdog runs in the queue.
+                    with _magemin_subprocess_slot(future_timeout_s):
+                        self._magemin_pool_job_admitted = True
+                        future = self._subprocess_pool.submit({
+                            'bulk_projection': bulk_projection,
+                            'temperature_C': temperature_C,
+                            'pressure_kbar': pressure_kbar,
+                            'fO2_log': fO2_log,
+                            # The pool's job wall starts after worker startup;
+                            # Future.result below also bounds queue/startup waits.
+                            # This subprocess wall is secondary containment for
+                            # platforms without process-group cleanup.
+                            'call_timeout_s': timeout_s + 0.5,
+                            'capture_native_activities': capture_native_activities,
+                        }, timeout_s=timeout_s)
+                        try:
+                            return future.result(timeout=future_timeout_s)
+                        except FutureTimeoutError as exc:
+                            worker_timeout = isinstance(exc, EngineWorkerTimeout)
+                            if not worker_timeout:
+                                future.cancel()
+                            detail = self._magemin_timeout_diagnostic_detail_safely(
                                 bulk_projection=bulk_projection,
                                 composition_mol=composition_mol,
                                 temperature_C=temperature_C,
@@ -3877,53 +3905,24 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 pressure_kbar=pressure_kbar,
                                 fO2_log=fO2_log,
                             )
-                        )
-                        self._subprocess_pool._abort_request(
-                            future,
-                            diagnostic_detail=diagnostic_detail,
-                        )
-                        self._attach_magemin_timeout_diagnostic(
-                            timeout,
-                            diagnostic_detail,
-                        )
-                        raise
-                    except FutureTimeoutError as exc:
-                        future.cancel()
-                        diagnostic_detail = (
-                            self._magemin_timeout_diagnostic_detail_safely(
-                                bulk_projection=bulk_projection,
-                                composition_mol=composition_mol,
-                                temperature_C=temperature_C,
-                                pressure_bar=pressure_bar,
-                                pressure_kbar=pressure_kbar,
-                                fO2_log=fO2_log,
+                            self._subprocess_pool._abort_request(
+                                future, diagnostic_detail=detail,
                             )
-                        )
-                        self._subprocess_pool._abort_request(
-                            future,
-                            diagnostic_detail=diagnostic_detail,
-                        )
-                        timeout = EngineWorkerTimeout(
-                            'MAGEMin subprocess pool',
-                            future_timeout_s,
-                            phase='job',
-                        )
-                        self._attach_magemin_timeout_diagnostic(
-                            timeout,
-                            diagnostic_detail,
-                        )
-                        raise timeout from exc
-                    except (
-                        OSError,
-                        subprocess.SubprocessError,
-                        MemoryError,
-                    ) as exc:
-                        raise _MAGEMinEngineCallError(
-                            type(exc).__name__,
-                            f'MAGEMin warm worker could not be started: {exc}',
-                            failure_disposition='environment',
-                        ) from exc
-                except EngineWorkerTimeout:
+                            if worker_timeout:
+                                self._attach_magemin_timeout_diagnostic(exc, detail)
+                                raise
+                            timeout = EngineWorkerTimeout(
+                                'MAGEMin subprocess pool', future_timeout_s, phase='job',
+                            )
+                            self._attach_magemin_timeout_diagnostic(timeout, detail)
+                            raise timeout from exc
+                        except (OSError, subprocess.SubprocessError, MemoryError) as exc:
+                            raise _MAGEMinEngineCallError(
+                                type(exc).__name__,
+                                f'MAGEMin warm worker could not be started: {exc}',
+                                failure_disposition='environment',
+                            ) from exc
+                except (_EngineSlotUnavailable, EngineWorkerTimeout):
                     raise
                 except (
                     EngineWorkerDied,
@@ -4097,6 +4096,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         fO2_log: float,
         call_timeout_s: Optional[float] = None,
         capture_native_activities: bool = False,
+        slot_held: bool = False,
     ) -> Dict[str, Any]:
         """
         Drive the compiled MAGEMin binary for one single-point call.
@@ -4139,17 +4139,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     'MAGEMin call cancelled: aggregate liquidus budget exhausted',
                 )
             timeout_s = min(configured_timeout_s, remaining)
-        call_started = time.monotonic()
         matlab_text = ''
-        with _magemin_subprocess_slot(timeout_s):
-            remaining_timeout_s = timeout_s - max(
-                0.0, time.monotonic() - call_started
-            )
-            if remaining_timeout_s <= 0.0:
-                raise _MAGEMinEngineLifecycleError(
-                    'MAGEMinSubprocessSlotTimeout',
-                    'MAGEMin call cancelled while waiting for subprocess slot',
-                )
+        with nullcontext() if slot_held else _magemin_subprocess_slot(timeout_s):
+            call_started = time.monotonic()
             with tempfile.TemporaryDirectory() as tmpdir:
                 for attempt in range(2):
                     remaining_timeout_s = self._residual_call_timeout_s(
