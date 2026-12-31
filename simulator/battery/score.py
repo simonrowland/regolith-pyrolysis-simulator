@@ -20215,8 +20215,8 @@ def _is_residue_worker_infrastructure_failure(reason: object) -> bool:
 def _residue_prediction_cache_key(
     source_id: str,
     engine: Engine,
-    selected_experiment_ids: frozenset[str] | None = None,
-) -> tuple[str, Engine, frozenset[str] | None]:
+    selected_experiment_ids: frozenset[str] | tuple[object, ...] | None = None,
+) -> tuple[str, Engine, frozenset[str] | tuple[object, ...] | None]:
     """The one selection-scoped key for a residue cohort or Knudsen result.
 
     Disclosure replay and the cache accessor both use this tuple. A second
@@ -20228,11 +20228,11 @@ def _residue_prediction_cache_key(
 
 def _residue_prediction_cache_entry(
     cache: dict[
-        tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
+        tuple[str, Engine, frozenset[str] | tuple[object, ...] | None], Mapping[str, object]
     ],
     source_id: str,
     engine: Engine,
-    selected_experiment_ids: frozenset[str] | None = None,
+    selected_experiment_ids: frozenset[str] | tuple[object, ...] | None = None,
     *,
     value: Mapping[str, object] | None = None,
 ) -> Mapping[str, object] | None:
@@ -22565,40 +22565,32 @@ def _langmuir_residue_prediction(
             raise ResidueInventoryRefusal(
                 "sample_row_not_stated", "locator.note row="
             )
+        if experiment is None:
+            raise ResidueInventoryRefusal(
+                "experiment_not_stated", reference.experiment_id
+            )
+        mass_kg, mass_locator, mass_field = _resolved_mass_kg(
+            reference, sample_token, experiment
+        )
         temperature = temperature_of(reference.identity)
         printed_oxygen = _printed_oxygen_input(reference)
-        selection = frozenset(
-            {
-                "|".join(
-                    (
-                        reference.experiment_id,
-                        sample_token,
-                        "" if temperature is None else format(temperature, "f"),
-                        _condition_point_token(reference, "duration_s"),
-                        _condition_point_token(reference, "duration_h"),
-                        _condition_point_token(reference, "time_min"),
-                        _condition_point_token(reference, "duration_min"),
-                        "congruent" if congruent_vacuum_preset else "printed-method",
-                        str(printed_oxygen[1]) if printed_oxygen is not None
-                        else _condition_point_token(reference, "fO2_log"),
-                        _condition_point_token(reference, "fO2_Pa"),
-                        _condition_point_token(reference, "oxygen_partial_pressure_Pa"),
-                        _condition_point_token(reference, "total_pressure_Pa"),
-                    )
-                )
-            }
+        selection = (
+            reference.experiment_id, sample_token, composition_field,
+            tuple(sorted(weights.items())), omitted_ppm, mass_kg, mass_field,
+            temperature, congruent_vacuum_preset,
+            *(_condition_point_token(reference, name) for name in (
+                "duration_s", "duration_h", "time_min", "duration_min",
+            )),
+            printed_oxygen[1] if printed_oxygen is not None
+            else _condition_point_token(reference, "fO2_log"),
+            *(_condition_point_token(reference, name) for name in (
+                "fO2_Pa", "oxygen_partial_pressure_Pa", "total_pressure_Pa",
+            )),
         )
         cached = _residue_prediction_cache_entry(
             cache, reference.source_id or "", engine, selection
         )
         if cached is None:
-            if experiment is None:
-                raise ResidueInventoryRefusal(
-                    "experiment_not_stated", reference.experiment_id
-                )
-            mass_kg, mass_locator, mass_field = _resolved_mass_kg(
-                reference, sample_token, experiment
-            )
             input_notices = _residue_input_field_notices(
                 quantity, composition_field, mass_field
             )

@@ -396,7 +396,7 @@ def test_zhang_point_alpha_and_unity_default_reach_integrator_flagged(
         "Na2O": 50.0, "FeO": 50.0,
     })
     monkeypatch.setattr(residue, "_make_residue_pressure_model", lambda *_args, **_kwargs: (
-        lambda *_pressure_args: {}
+        lambda *_pressure_args: {"Na": 1.0, "Fe": 1.0, "O2": 1.0}
     ))
     integration_channels = []
 

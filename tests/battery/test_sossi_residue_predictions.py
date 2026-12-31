@@ -218,7 +218,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     ("engine", "mn_ppm", "ti_ppm"),
     [
         ("openimcc", "0x1.4993324a9f7d6p+9", "0x1.032f06121ac17p+10"),
-        ("internal-analytical", "0x1.53201472bd0a7p+9", "0x1.0339bd07a4e86p+10"),
+        ("internal-analytical", "0x1.532040cf0d3f8p+9", "0x1.0339df16737fap+10"),
     ],
 )
 def test_sossi_channel_selection_preserves_primary_ppm(engine, mn_ppm, ti_ppm, monkeypatch):
@@ -1327,4 +1327,152 @@ def test_hashimoto_below_liquid_floor_reaches_the_scored_notice(
     assert unflagged.numeric is not None
     assert all(
         notice.reason != "extrapolated_below_floor" for notice in unflagged.notices
+    )
+
+
+# engine_cache_off: mutate the gas response after the real OpenIMCC solve.
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize("missing_call", [1, 2, "residue_pressure_channels_ambiguous", "sossi_residue_mass_invalid"])
+def test_sossi_openimcc_pressure_absence_is_local_to_experiment(monkeypatch, missing_call):
+    from simulator.battery import score
+    from simulator.battery.enums import Engine, NoticeKind, Quantity
+    from simulator.melt_backend import openimcc_bridge
+
+    context = score.load_score_context(sources=(SOURCE.stem,))
+    rows = {
+        row.experiment_id.rsplit("::", 1)[-1]: row
+        for row in context.observations.values()
+        if score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "Ti" and row.admission.status.value == "admitted"
+    }
+    runs = sorted(rows)[:2]
+    original = openimcc_bridge.evaluate_gas
+    calls = 0
+
+    def remove_pressure(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        pressures = dict(original(*args, **kwargs))
+        if calls == missing_call:
+            del pressures["SiO"]
+        return pressures
+
+    monkeypatch.setattr(openimcc_bridge, "evaluate_gas", remove_pressure)
+    engine = Engine.OPENIMCC
+    if missing_call == "residue_pressure_channels_ambiguous":
+        from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+        engine = Engine.INTERNAL_ANALYTICAL
+        analytical = battery.internal_analytical_residue_vapor_pressure
+
+        def collide_once(**kwargs):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return SimpleNamespace(vapor_pressures_Pa={"TiO2": 1e-4, "TiO2_gas": 2e-4})
+            return analytical(**kwargs)
+
+        monkeypatch.setattr(battery, "internal_analytical_residue_vapor_pressure", collide_once)
+    elif missing_call == "sossi_residue_mass_invalid":
+        import simulator.battery.residue as residue
+
+        bulk = residue._inventory_bulk_and_element_masses_kg
+
+        def invalid_mass_once(*args):
+            monkeypatch.setattr(residue, "_inventory_bulk_and_element_masses_kg", bulk)
+            return bulk({}, 0.0, args[2])
+
+        monkeypatch.setattr(residue, "_inventory_bulk_and_element_masses_kg", invalid_mass_once)
+    cache = {}
+    first, second = [
+        score._sossi_residue_prediction(
+            context, rows[run], engine, cache,
+            selected_experiment_ids=frozenset(runs),
+        )
+        for run in runs
+    ]
+    assert second.value is not None, second.refusal_detail
+    if missing_call == 1:
+        assert first.value is not None, first.refusal_detail
+        assert any(
+            notice.kind is NoticeKind.INPUT_OMITTED and "SiO omitted" in notice.reason
+            for notice in first.notices
+        )
+    else:
+        assert first.value is None
+        assert first.refusal_detail["reason"] == ("channel_missing" if missing_call == 2 else missing_call)
+
+
+def _sossi_internal_prediction(monkeypatch, response):
+    import simulator.battery.residue as residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    source = yaml.safe_load(SOURCE.read_text())
+    experiment = source["experiments"][0]
+    experiment_id = experiment["experiment_id"]
+    monkeypatch.setattr(
+        battery, "internal_analytical_residue_vapor_pressure",
+        lambda **kwargs: response,
+    )
+    prediction, = residue._predict_sossi_residue_cohort(
+        [experiment], yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text()),
+        starting_trace_ppm_by_experiment={experiment_id: _starting_trace_ppm(source)},
+        buffered_fO2_log_by_experiment={experiment_id: -10.0},
+        engine="internal-analytical",
+    )
+    return prediction
+
+
+def test_sossi_internal_catalog_id_supplies_tio2_pressure(monkeypatch):
+    # Keep the congruent carrier above the separate HKL flux reporting floor.
+    prediction = _sossi_internal_prediction(monkeypatch, SimpleNamespace(
+        vapor_pressures_Pa={"Ti": 1.0e-8, "TiO": 1.0e-8, "TiO2_gas": 1.0e-4},
+    ))
+    provenance = prediction.provenance
+    assert provenance["evaporated_inventory_mol"]["TiO2"] > 0
+    assert "Ti" in provenance["element_ppm_intervals"]
+
+
+def test_sossi_scored_ti_keeps_proven_below_threshold_pressure(monkeypatch):
+    from simulator.battery.enums import Engine, NoticeKind, Quantity
+    from simulator.battery.score import (
+        _sossi_residue_prediction, load_score_context, quantity_token,
+    )
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    context = load_score_context(sources=("kems-012-sossi-2019",))
+    reference = next(
+        row for row in context.observations.values()
+        if quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "Ti"
+        and row.admission.status.value == "admitted"
+    )
+    response = SimpleNamespace(
+        vapor_pressures_Pa={"TiO": 1.0e-8, "TiO2_gas": 1.0e-8},
+        diagnostics={"vapor_pressure_diagnostic": {
+            "below_reporting_threshold_omissions": {
+                "Ti": {
+                    "species": "Ti", "reporting_threshold_Pa": 1.0e-15,
+                    "computed_pressure_Pa": 2.0e-17,
+                }
+            }
+        }},
+    )
+    monkeypatch.setattr(
+        battery, "internal_analytical_residue_vapor_pressure", lambda **kwargs: response,
+    )
+
+    def predict():
+        return _sossi_residue_prediction(
+            context, reference, Engine.INTERNAL_ANALYTICAL, {},
+            selected_experiment_ids=frozenset({reference.experiment_id.rsplit("::", 1)[-1]}),
+        )
+
+    prediction = predict()
+    assert prediction.value is not None, prediction.refusal_detail
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and "below reporting threshold" in notice.reason
+        and "computed_pressure_Pa=2e-17" in notice.reason
+        for notice in prediction.notices
     )

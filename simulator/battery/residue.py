@@ -244,6 +244,12 @@ class ResidueEngineNonconvergence(RuntimeError):
         }
 
 
+def _run_refusal_record(exc: ResidueEngineNonconvergence | ResidueInventoryRefusal):
+    if isinstance(exc, ResidueInventoryRefusal):
+        return {"reason": exc.reason, "message": exc.detail}
+    return exc.as_record()
+
+
 class IsolatedOpenImccWorkerError(RuntimeError):
     """OpenIMCC exception reported across the residue worker pipe.
 
@@ -1230,7 +1236,11 @@ def integrate_residue_inventory(
                 for species, amount in inventory.items()
                 if amount > 0.0
             }
-            return pressure_model(engine_inventory, float(log10_pO2_bar))
+            pressures = pressure_model(engine_inventory, float(log10_pO2_bar))
+            for species in sorted(term_by_species.keys() - pressures.keys()):
+                if buffered_logp is not None or term_by_species[species].is_active(inventory):
+                    raise ResidueInventoryRefusal("channel_missing", species)
+            return pressures
 
         def accepted_pressure_evaluation(log10_pO2_bar: float) -> None:
             accepted_callback = getattr(
@@ -1273,10 +1283,6 @@ def integrate_residue_inventory(
         else:
             pressures = pressure_at(buffered_logp)
             for term in terms:
-                if term.source.species not in pressures:
-                    raise ResidueInventoryRefusal(
-                        "channel_missing", f"no buffered pressure for {term.source.species}"
-                    )
                 pressure = float(pressures[term.source.species])
                 if not math.isfinite(pressure) or pressure < 0.0:
                     raise ResidueInventoryRefusal(
@@ -1647,6 +1653,22 @@ def _omission_proof(record: object) -> tuple[float, float] | None:
     return threshold_pa, computed_pa
 
 
+def _residue_pressures_by_formula(published, catalog_formulas=None) -> dict[str, float]:
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    pressures = {}
+    for channel, pressure in published.items():
+        try:
+            formula = (catalog_formulas.get(channel, channel) if catalog_formulas is not None
+                       else battery._gas_formula_for_oxygen_balance(channel))
+        except battery._OxygenBalanceRefusal as exc:
+            raise ResidueInventoryRefusal(exc.reason_code, str(exc)) from exc
+        if formula in pressures:
+            raise ResidueInventoryRefusal("residue_pressure_channels_ambiguous", formula)
+        pressures[formula] = float(pressure)
+    return pressures
+
+
 def _translate_recorded_pressure_omissions(
     pressures: dict[str, float],
     response: object,
@@ -1843,6 +1865,33 @@ def _residue_flux_channels(
     return tuple(selected)
 
 
+def _opening_residue_species(parents, pressures, notices, quantity):
+    supported = {name for name, p in pressures.items() if 0.0 <= float(p) < math.inf}
+    supported_parents = {parents[name] for name in parents.keys() & supported}
+    for species in sorted(parents.keys() - supported):
+        parent = parents[species]
+        effect = (
+            "no parent oxide, so no bound" if parent is None else
+            f"loss of {parent} excludes {species} gas"
+            if parent in supported_parents else
+            f"loss of {parent} is a lower bound and retained {parent} is an upper bound; "
+            "other species are not bounded"
+        )
+        notices.append(_residue_flux_notice(
+            {"channel": species, "reason": f"no opening pressure for {species}; {effect}"},
+            quantity, "residue flux channel selection",
+        ))
+    return supported
+
+
+def _openimcc_residue_pressures(base, exponents, log10_pO2_bar):
+    pO2_bar = 10.0**float(log10_pO2_bar)
+    return {
+        species: float(base[species]) * pO2_bar ** exponent * PA_PER_BAR
+        for species, exponent in exponents.items() if species in base
+    }
+
+
 def _make_residue_pressure_model(
     engine: str,
     gas_channels: Sequence[tuple[str, Sequence[Any]]],
@@ -1954,15 +2003,7 @@ def _make_residue_pressure_model(
                     base_pressure_bar,
                     disclosure_before,
                 )
-            pO2_bar = 10.0**float(log10_pO2_bar)
-            return {
-                str(species): (
-                    float(base_pressure_bar.get(species, 0.0))
-                    * pO2_bar ** pressure_exponents[str(species)]
-                    * PA_PER_BAR
-                )
-                for species, _reaction in gas_channels
-            }
+            return _openimcc_residue_pressures(base_pressure_bar, pressure_exponents, log10_pO2_bar)
 
         return pressure_model
 
@@ -1971,8 +2012,6 @@ def _make_residue_pressure_model(
             PO2_COMMANDED,
             Po2Request,
             _InternalAnalyticalInputRefusal,
-            _OxygenBalanceRefusal,
-            _gas_formula_for_oxygen_balance,
             internal_analytical_residue_vapor_pressure,
             _new_internal_analytical_core,
         )
@@ -1995,9 +2034,12 @@ def _make_residue_pressure_model(
         omission_notices: list[Any] = []
         omission_records: dict[str, dict[str, Any]] = {}
         noticed_omissions: set[str] = set()
+        opened = False
+
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
         ) -> Mapping[str, float]:
+            nonlocal opened
             try:
                 response = internal_analytical_residue_vapor_pressure(
                     core=analytical_core,
@@ -2014,16 +2056,9 @@ def _make_residue_pressure_model(
                 )
             except _InternalAnalyticalInputRefusal as exc:
                 raise ResidueInventoryRefusal(exc.code, str(exc)) from exc
-            pressures: dict[str, float] = {}
-            for channel, pressure in response.vapor_pressures_Pa.items():
-                try:
-                    formula = _gas_formula_for_oxygen_balance(channel)
-                except _OxygenBalanceRefusal as exc:
-                    raise ResidueInventoryRefusal(exc.reason_code, str(exc)) from exc
-                if formula in pressures:
-                    raise ResidueInventoryRefusal("residue_pressure_channels_ambiguous", formula)
-                pressures[formula] = float(pressure)
+            pressures = _residue_pressures_by_formula(response.vapor_pressures_Pa)
             required = {str(species) for species, _reaction in gas_channels}
+            returned_required = not required.isdisjoint(pressures)
             pO2_bar = 10.0**float(log10_pO2_bar)
             if "O2" in required and "O2" not in pressures:
                 pressures["O2"] = pO2_bar * PA_PER_BAR
@@ -2081,6 +2116,11 @@ def _make_residue_pressure_model(
                 if str(species) not in pressures
             ]
             if missing:
+                # Only an engine that never answered for this run refuses the cohort.
+                if (opened or returned_required) and (
+                    missing_channels_reason == "hashimoto_internal_analytical_channels_missing"
+                ):
+                    raise ResidueInventoryRefusal("channel_missing", ", ".join(missing))
                 if floor_inversion_diagnostics is None:
                     detail = ", ".join(missing)
                 else:
@@ -2096,6 +2136,7 @@ def _make_residue_pressure_model(
                         separators=(",", ":"),
                     )
                 raise ResidueInventoryRefusal(missing_channels_reason, detail)
+            opened = True
             selected = _ResiduePressures(
                 (str(species), float(pressures[str(species)]))
                 for species, _reaction in gas_channels
@@ -4540,6 +4581,23 @@ def _predict_mass_loss_fraction_after_duration(
         experiment, float(temperature_K), duration_s
     )
     metadata: dict[str, str] = {}
+
+    def segment_pressure_model(at_K):
+        return _make_residue_pressure_model(
+            engine, gas_channels, gas_pack, temperature_K=at_K,
+            total_pressure_Pa=total_pressure_Pa, engine_metadata=metadata,
+            engine_flags=flags, missing_channels_reason="residue_pressure_channels_missing",
+            caller="Mass-loss residue prediction",
+        )
+
+    # Only parents without a configured channel trigger the scorer's refusal.
+    unconfigured = _unmodelled_residue_parents(initial_inventory_mol, gas_channels)
+    if engine == "openimcc":
+        opening = segment_pressure_model(segments[0][0])(initial_inventory_mol, 0.0)
+        supported = _opening_residue_species(
+            {name: reaction[0] for name, reaction in gas_channels}, opening, omission_notices, Quantity.MASS_LOSS_FRACTION
+        )
+        gas_channels = tuple(row for row in gas_channels if row[0] in supported)
     unmodelled = _unmodelled_residue_parents(initial_inventory_mol, gas_channels)
     not_modelled = {
         oxide: amount * _formula_terms(oxide)[1]
@@ -4710,12 +4768,7 @@ def _predict_mass_loss_fraction_after_duration(
                 assumed_alpha_species.add(species)
             channels.append(channel)
             alpha_records[(species, at_K)] = record
-        pressure_model = _make_residue_pressure_model(
-            engine, gas_channels, gas_pack, temperature_K=at_K,
-            total_pressure_Pa=total_pressure_Pa, engine_metadata=metadata,
-            engine_flags=flags, missing_channels_reason="residue_pressure_channels_missing",
-            caller="Mass-loss residue prediction",
-        )
+        pressure_model = segment_pressure_model(at_K)
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
                 channel.species for channel in active_channels
@@ -5016,8 +5069,8 @@ def _predict_mass_loss_fraction_after_duration(
         payload = omission_payload()
         if payload is not None:
             metadata["below_threshold_omissions"] = payload
-        if not_modelled:
-            metadata["not_modelled_oxides"] = json.dumps(sorted(not_modelled))
+        if unconfigured:
+            metadata["not_modelled_oxides"] = json.dumps(sorted(unconfigured))
         for key in ("input_field", "composition_field", "mass_field"):
             name = provenance.get(key)
             if isinstance(name, str) and name:
@@ -5825,22 +5878,32 @@ def _predict_hashimoto_residue_cohort(
                     values: dict[str, float] = {}
                     pO2_steps: tuple[float, ...] = ()
                     exhaustions: tuple[dict[str, float | int | str], ...] = ()
-                    refusal: ResidueEngineNonconvergence | None = None
+                    refusal: ResidueEngineNonconvergence | ResidueInventoryRefusal | None = None
                     atom_closure: dict[str, float] = {}
                     pO2_balance_floor: dict[str, float | int | None] = {}
                     trajectory: tuple[ResidueTrajectoryPoint, ...] = ()
                     refinement_status = "unconverged_at_cap"
                     while True:
-                        integration_result = _hashimoto_integrate_geometry(
-                            run_initial_mol,
-                            channels,
-                            pressure_model,
-                            temperature_K=temperature_K,
-                            duration_s=duration_s,
-                            steps=steps,
-                            geometry_policy_id=geometry,
-                            initial_area_m2=geometry_areas[geometry],
-                        )
+                        try:
+                            integration_result = _hashimoto_integrate_geometry(
+                                run_initial_mol,
+                                channels,
+                                pressure_model,
+                                temperature_K=temperature_K,
+                                duration_s=duration_s,
+                                steps=steps,
+                                geometry_policy_id=geometry,
+                                initial_area_m2=geometry_areas[geometry],
+                            )
+                        except ResidueInventoryRefusal as exc:
+                            if exc.reason != "channel_missing":
+                                raise
+                            refusal = exc
+                            refinement_status = exc.reason
+                            tried_steps.append(steps)
+                            geometry_inventory_mol[geometry] = None
+                            values = {}
+                            break
                         (
                             values,
                             pO2_steps,
@@ -5898,7 +5961,7 @@ def _predict_hashimoto_residue_cohort(
                     pO2_balance_floor_by_geometry[geometry] = pO2_balance_floor
                     geometry_refusals[geometry] = (
                         {
-                            **refusal.as_record(),
+                            **_run_refusal_record(refusal),
                             "geometry_policy_id": geometry,
                         }
                         if refusal is not None
@@ -5918,6 +5981,7 @@ def _predict_hashimoto_residue_cohort(
                         max(values[oxide] for values in geometry_predictions.values()),
                     )
                     for oxide in run_initial_mol
+                    if all(oxide in values for values in geometry_predictions.values())
                 }
                 primary_area = geometry_areas[primary_geometry]
                 geometry_provenance = {
@@ -6510,14 +6574,7 @@ def _sossi_openimcc_pressure_model(
             _remember_cached_pressures(
                 pressure_cache, key, base, disclosure_before
             )
-        pO2_bar = 10.0**log10_pO2_bar
-        return {
-            species: float(base.get(species, 0.0))
-            * pO2_bar ** pO2_exponents[species]
-            * PA_PER_BAR
-            for species, _parent, _n, _o2 in gas_channels
-            if species in pO2_exponents
-        }
+        return _openimcc_residue_pressures(base, pO2_exponents, log10_pO2_bar)
 
     return pressure_model
 
@@ -6566,6 +6623,7 @@ def _predict_sossi_residue_cohort(
 
     legacy_catalog = vapor_pressure_legacy_view(runtime_catalog)
     catalog_rows = _residue_catalog_rows(legacy_catalog)
+    catalog_formulas = {name: str(row["formula"]) for name, row in catalog_rows}
     alpha_specs = _load_evaporation_alpha_by_species(legacy_catalog)
     experiment_ids = {
         str(experiment.get("experiment_id") or "") for experiment in experiments
@@ -6692,6 +6750,9 @@ def _predict_sossi_residue_cohort(
                 ResidueChannel(species, species, parent, alpha, source)
                 for species, parent, alpha, source in selected_channels
             )
+            pressure_notices: list[Notice] = []
+            noticed: set[str] = set()
+            required = {channel.species for channel in channels}
             pressure_cache: dict[tuple[tuple[str, float], ...], Mapping[str, float]] = {}
             melt_pack_identity: dict[str, str] = {}
             melt_activity_input_policy: dict[str, Any] = {}
@@ -6740,35 +6801,40 @@ def _predict_sossi_residue_cohort(
                         ),
                         include_diagnostic_shadows=False,
                     )
-                    return response.vapor_pressures_Pa
+                    pressures = _residue_pressures_by_formula(response.vapor_pressures_Pa, catalog_formulas)
+                    _translate_recorded_pressure_omissions(
+                        pressures, response, required, pressure_notices, {}, noticed
+                    )
+                    return pressures
 
-            try:
-                initial_pressures = pressure_model(inventory, buffered_logp)
-            except ResidueEngineNonconvergence as exc:
+            geometry_predictions: dict[str, dict[str, float]] = {}
+
+            def record_refusal(exc):
                 prediction_rows.append(
                     _sossi_prediction(
                         experiment_id=experiment_id,
                         primary_element_ppm={},
-                        geometry_element_ppm={},
+                        geometry_element_ppm=geometry_predictions,
                         sensitivity_band_ppm={},
                         channel_missing_elements=tuple(missing_elements),
                         provenance={
                             "source_id": _SOSSI_SOURCE_ID,
                             "experiment_id": experiment_id,
                             "engine": engine,
-                            "run_refusal": {
-                                **exc.as_record(),
-                                "cohort": "sossi_residue_cohort",
-                            },
+                            "run_refusal": {**_run_refusal_record(exc), "cohort": "sossi_residue_cohort"},
                         },
                     )
                 )
+
+            try:
+                initial_pressures = pressure_model(inventory, buffered_logp)
+            except (ResidueEngineNonconvergence, ResidueInventoryRefusal) as exc:
+                record_refusal(exc)
                 continue
-            pressure_species = {
-                species
-                for species, pressure in initial_pressures.items()
-                if math.isfinite(float(pressure)) and float(pressure) >= 0.0
-            }
+            pressure_species = _opening_residue_species(
+                {c.species: c.parent_oxide for c in channels}, initial_pressures,
+                pressure_notices, Quantity.RESIDUE_COMPONENT_COMPOSITION
+            )
             channels = tuple(
                 channel for channel in channels if channel.species in pressure_species
             )
@@ -6806,16 +6872,11 @@ def _predict_sossi_residue_cohort(
             )
 
             areas = _sossi_geometry_areas(sample_mass_kg)
-            steps = min(
-                _HASHIMOTO_N_CAP,
-                max(8, math.ceil(duration_s / float(_SECONDS_PER_MINUTE))),
-            )
-            geometry_predictions: dict[str, dict[str, float]] = {}
             geometry_inventory_mol: dict[str, dict[str, float]] = {}
             geometry_evaporated_mol: dict[str, dict[str, float]] = {}
             geometry_buffer_exchange: dict[str, float] = {}
             geometry_refinement: dict[str, dict[str, Any]] = {}
-            run_refusal: ResidueEngineNonconvergence | None = None
+            run_refusal = None
             for geometry in _SOSSI_GEOMETRIES:
                 steps = min(
                     _HASHIMOTO_N_CAP,
@@ -6853,7 +6914,7 @@ def _predict_sossi_residue_cohort(
                                 area_evolution_m2=(area,),
                                 buffered_fO2_log=buffered_logp,
                             )
-                        except ResidueEngineNonconvergence as exc:
+                        except (ResidueEngineNonconvergence, ResidueInventoryRefusal) as exc:
                             run_refusal = exc
                             break
                         current_inventory = dict(step_result.residue_mol)
@@ -6864,9 +6925,13 @@ def _predict_sossi_residue_cohort(
                             evaporated_mol[str(species)] += float(amount)
                     if run_refusal is not None:
                         break
-                    accepted = _sossi_project_element_ppm(
-                        current_inventory, buffer_exchange, tracked_elements
-                    )
+                    try:
+                        accepted = _sossi_project_element_ppm(
+                            current_inventory, buffer_exchange, tracked_elements
+                        )
+                    except ResidueInventoryRefusal as exc:
+                        run_refusal = exc
+                        break
                     tried.append(steps)
                     if previous is not None:
                         difference = max(
@@ -6898,24 +6963,7 @@ def _predict_sossi_residue_cohort(
                 }
 
             if run_refusal is not None:
-                prediction_rows.append(
-                    _sossi_prediction(
-                        experiment_id=experiment_id,
-                        primary_element_ppm={},
-                        geometry_element_ppm=geometry_predictions,
-                        sensitivity_band_ppm={},
-                        channel_missing_elements=tuple(missing_elements),
-                        provenance={
-                            "source_id": _SOSSI_SOURCE_ID,
-                            "experiment_id": experiment_id,
-                            "engine": engine,
-                            "run_refusal": {
-                                **run_refusal.as_record(),
-                                "cohort": "sossi_residue_cohort",
-                            },
-                        },
-                    )
-                )
+                record_refusal(run_refusal)
                 continue
 
             bands = {
@@ -6927,11 +6975,15 @@ def _predict_sossi_residue_cohort(
             }
             primary_inventory = geometry_inventory_mol[_SOSSI_PRIMARY_GEOMETRY]
             primary_buffer_exchange = geometry_buffer_exchange[_SOSSI_PRIMARY_GEOMETRY]
-            primary_mass_kg, primary_element_masses_kg = (
-                _inventory_bulk_and_element_masses_kg(
-                    primary_inventory, primary_buffer_exchange, tracked_elements
+            try:
+                primary_mass_kg, primary_element_masses_kg = (
+                    _inventory_bulk_and_element_masses_kg(
+                        primary_inventory, primary_buffer_exchange, tracked_elements
+                    )
                 )
-            )
+            except ResidueInventoryRefusal as exc:
+                record_refusal(exc)
+                continue
             not_modelled_by_element: dict[str, dict[str, float | str]] = {}
             initial_moles = math.fsum(inventory.values())
             not_modelled_oxides = {
@@ -6980,7 +7032,8 @@ def _predict_sossi_residue_cohort(
                 }
             modelled_mass_at_zero_retention_kg = primary_mass_kg - not_modelled_mass_kg
             if modelled_mass_at_zero_retention_kg <= 0.0:
-                raise ResidueInventoryRefusal("sossi_residue_mass_invalid")
+                record_refusal(ResidueInventoryRefusal("sossi_residue_mass_invalid"))
+                continue
             element_ppm_intervals: dict[str, dict[str, float | bool | str]] = {}
             primary_element_ppm = dict(geometry_predictions[_SOSSI_PRIMARY_GEOMETRY])
             for element in tracked_elements:
@@ -7076,7 +7129,7 @@ def _predict_sossi_residue_cohort(
                         "gas_channel_omissions": tuple(omissions) + tuple(
                             {"kind": NoticeKind.INPUT_OMITTED.value, "reason": _residue_flux_reason(item)}
                             for item in flux_omissions
-                        ),
+                        ) + tuple({"reason": notice.reason} for notice in pressure_notices),
                         "channel_missing_elements": tuple(missing_elements),
                         "not_modelled": not_modelled_by_element,
                         "not_modelled_oxides": not_modelled_oxides,
