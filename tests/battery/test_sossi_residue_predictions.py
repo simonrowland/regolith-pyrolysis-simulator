@@ -689,6 +689,8 @@ def test_sossi_scorer_projects_channelled_and_missing_elements(monkeypatch) -> N
     )
     assert any(
         notice.reason == "trace_oxide_valence_default"
+        and notice.source == "Gd elemental ppm without oxide form"
+        and notice.destination == "Gd2O3"
         for notice in gadolinium_prediction.notices
     )
     geometry_notice = next(
