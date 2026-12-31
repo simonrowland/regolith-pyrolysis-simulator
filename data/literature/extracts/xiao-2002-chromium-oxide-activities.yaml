@@ -10314,7 +10314,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC1
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -10429,6 +10429,13 @@ species:
         note: Table I, sample CSC1; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: &coefficient_oxygen
+      - kind: engine_model_caveat
+        affected_quantities: [activity_coefficient]
+        origin: Table I, p. 4, Eqs. 4–6
+        reason: >-
+          Both activities share one EMF measurement. Oxygen pressure derived from this sample's own
+          rounded a(CrO) is not independent of the coefficients calculated from these activities.
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -10547,7 +10554,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC10
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -10662,6 +10669,7 @@ species:
         note: Table I, sample CSC10; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -10780,7 +10788,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC11
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -10895,6 +10903,7 @@ species:
         note: Table I, sample CSC11; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -11013,7 +11022,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC12
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -11128,6 +11137,7 @@ species:
         note: Table I, sample CSC12; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -11246,7 +11256,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC13
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -11361,6 +11371,7 @@ species:
         note: Table I, sample CSC13; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -11479,7 +11490,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC14
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -11594,6 +11605,7 @@ species:
         note: Table I, sample CSC14; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -11712,7 +11724,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC15
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -11827,6 +11839,7 @@ species:
         note: Table I, sample CSC15; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -11945,7 +11958,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC16
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -12060,6 +12073,7 @@ species:
         note: Table I, sample CSC16; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -12178,7 +12192,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC17
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -12293,6 +12307,7 @@ species:
         note: Table I, sample CSC17; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -12411,7 +12426,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC18
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -12526,6 +12541,7 @@ species:
         note: Table I, sample CSC18; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -12644,7 +12660,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC19
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -12759,6 +12775,7 @@ species:
         note: Table I, sample CSC19; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -12877,7 +12894,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC2
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -12992,6 +13009,7 @@ species:
         note: Table I, sample CSC2; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -13110,7 +13128,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC20
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -13225,6 +13243,7 @@ species:
         note: Table I, sample CSC20; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -13343,7 +13362,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC21
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -13458,6 +13477,7 @@ species:
         note: Table I, sample CSC21; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -13576,7 +13596,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC22
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -13691,6 +13711,7 @@ species:
         note: Table I, sample CSC22; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -13809,7 +13830,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC23
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -13924,6 +13945,7 @@ species:
         note: Table I, sample CSC23; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -14042,7 +14064,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC24
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -14157,6 +14179,7 @@ species:
         note: Table I, sample CSC24; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -14275,7 +14298,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC25
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -14390,6 +14413,7 @@ species:
         note: Table I, sample CSC25; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -14508,7 +14532,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC26
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -14623,6 +14647,7 @@ species:
         note: Table I, sample CSC26; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -14741,7 +14766,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC27
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -14856,6 +14881,7 @@ species:
         note: Table I, sample CSC27; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -14974,7 +15000,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC28
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -15089,6 +15115,7 @@ species:
         note: Table I, sample CSC28; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -15207,7 +15234,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC29
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -15322,6 +15349,7 @@ species:
         note: Table I, sample CSC29; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -15440,7 +15468,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC3
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -15555,6 +15583,7 @@ species:
         note: Table I, sample CSC3; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -15673,7 +15702,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC30
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -15788,6 +15817,7 @@ species:
         note: Table I, sample CSC30; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -15906,7 +15936,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC31
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -16021,6 +16051,7 @@ species:
         note: Table I, sample CSC31; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -16139,7 +16170,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC32
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -16254,6 +16285,7 @@ species:
         note: Table I, sample CSC32; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -16372,7 +16404,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC33
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -16487,6 +16519,7 @@ species:
         note: Table I, sample CSC33; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -16605,7 +16638,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC34
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -16720,6 +16753,7 @@ species:
         note: Table I, sample CSC34; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -16838,7 +16872,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC35
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -16953,6 +16987,7 @@ species:
         note: Table I, sample CSC35; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -17071,7 +17106,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC36
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -17186,6 +17221,7 @@ species:
         note: Table I, sample CSC36; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -17304,7 +17340,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC37
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -17419,6 +17455,7 @@ species:
         note: Table I, sample CSC37; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -17537,7 +17574,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC38
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -17652,6 +17689,7 @@ species:
         note: Table I, sample CSC38; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -17770,7 +17808,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC39
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -17885,6 +17923,7 @@ species:
         note: Table I, sample CSC39; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -18003,7 +18042,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC4
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -18118,6 +18157,7 @@ species:
         note: Table I, sample CSC4; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -18236,7 +18276,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC40
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -18351,6 +18391,7 @@ species:
         note: Table I, sample CSC40; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -18469,7 +18510,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC41
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -18584,6 +18625,7 @@ species:
         note: Table I, sample CSC41; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -18702,7 +18744,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC42
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -18817,6 +18859,7 @@ species:
         note: Table I, sample CSC42; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -18935,7 +18978,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC43
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -19050,6 +19093,7 @@ species:
         note: Table I, sample CSC43; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -19168,7 +19212,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC44
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -19283,6 +19327,7 @@ species:
         note: Table I, sample CSC44; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -19401,7 +19446,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC45
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -19516,6 +19561,7 @@ species:
         note: Table I, sample CSC45; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -19634,7 +19680,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC46
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -19749,6 +19795,7 @@ species:
         note: Table I, sample CSC46; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -19867,7 +19914,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC47
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -19982,6 +20029,7 @@ species:
         note: Table I, sample CSC47; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -20100,7 +20148,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC48
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -20215,6 +20263,7 @@ species:
         note: Table I, sample CSC48; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -20333,7 +20382,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC5
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -20448,6 +20497,7 @@ species:
         note: Table I, sample CSC5; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -20566,7 +20616,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC6
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -20681,6 +20731,7 @@ species:
         note: Table I, sample CSC6; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -20799,7 +20850,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC7
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -20914,6 +20965,7 @@ species:
         note: Table I, sample CSC7; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -21032,7 +21084,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC8
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -21147,6 +21199,7 @@ species:
         note: Table I, sample CSC8; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -21265,7 +21318,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC9
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -21380,6 +21433,7 @@ species:
         note: Table I, sample CSC9; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -21593,7 +21647,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC1
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -21711,6 +21765,7 @@ species:
         note: Table I, sample CSC1; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -21832,7 +21887,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC10
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -21950,6 +22005,7 @@ species:
         note: Table I, sample CSC10; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -22071,7 +22127,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC11
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -22189,6 +22245,7 @@ species:
         note: Table I, sample CSC11; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -22310,7 +22367,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC12
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -22428,6 +22485,7 @@ species:
         note: Table I, sample CSC12; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -22549,7 +22607,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC13
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -22667,6 +22725,7 @@ species:
         note: Table I, sample CSC13; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -22788,7 +22847,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC14
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -22906,6 +22965,7 @@ species:
         note: Table I, sample CSC14; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -23027,7 +23087,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC15
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -23145,6 +23205,7 @@ species:
         note: Table I, sample CSC15; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -23266,7 +23327,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC16
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -23384,6 +23445,7 @@ species:
         note: Table I, sample CSC16; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -23505,7 +23567,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC17
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -23623,6 +23685,7 @@ species:
         note: Table I, sample CSC17; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -23744,7 +23807,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC18
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -23862,6 +23925,7 @@ species:
         note: Table I, sample CSC18; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -23983,7 +24047,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC19
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -24101,6 +24165,7 @@ species:
         note: Table I, sample CSC19; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -24222,7 +24287,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC2
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -24340,6 +24405,7 @@ species:
         note: Table I, sample CSC2; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -24461,7 +24527,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC20
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -24579,6 +24645,7 @@ species:
         note: Table I, sample CSC20; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -24700,7 +24767,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC21
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -24818,6 +24885,7 @@ species:
         note: Table I, sample CSC21; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -24939,7 +25007,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC22
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -25057,6 +25125,7 @@ species:
         note: Table I, sample CSC22; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -25178,7 +25247,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC23
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -25296,6 +25365,7 @@ species:
         note: Table I, sample CSC23; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -25417,7 +25487,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC24
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -25535,6 +25605,7 @@ species:
         note: Table I, sample CSC24; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -25656,7 +25727,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC25
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -25774,6 +25845,7 @@ species:
         note: Table I, sample CSC25; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -25895,7 +25967,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC26
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -26013,6 +26085,7 @@ species:
         note: Table I, sample CSC26; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -26134,7 +26207,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC27
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -26252,6 +26325,7 @@ species:
         note: Table I, sample CSC27; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -26373,7 +26447,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC28
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -26491,6 +26565,7 @@ species:
         note: Table I, sample CSC28; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -26612,7 +26687,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC29
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -26730,6 +26805,7 @@ species:
         note: Table I, sample CSC29; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -26851,7 +26927,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC3
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -26969,6 +27045,7 @@ species:
         note: Table I, sample CSC3; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -27090,7 +27167,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC30
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -27208,6 +27285,7 @@ species:
         note: Table I, sample CSC30; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -27329,7 +27407,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC31
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -27447,6 +27525,7 @@ species:
         note: Table I, sample CSC31; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -27568,7 +27647,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC32
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -27686,6 +27765,7 @@ species:
         note: Table I, sample CSC32; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -27807,7 +27887,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC33
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -27925,6 +28005,7 @@ species:
         note: Table I, sample CSC33; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -28046,7 +28127,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC34
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -28164,6 +28245,7 @@ species:
         note: Table I, sample CSC34; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -28285,7 +28367,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC35
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -28403,6 +28485,7 @@ species:
         note: Table I, sample CSC35; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -28524,7 +28607,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC36
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -28642,6 +28725,7 @@ species:
         note: Table I, sample CSC36; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -28763,7 +28847,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC37
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -28881,6 +28965,7 @@ species:
         note: Table I, sample CSC37; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -29002,7 +29087,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC38
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -29120,6 +29205,7 @@ species:
         note: Table I, sample CSC38; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -29241,7 +29327,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC39
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -29359,6 +29445,7 @@ species:
         note: Table I, sample CSC39; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -29480,7 +29567,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC4
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -29598,6 +29685,7 @@ species:
         note: Table I, sample CSC4; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -29719,7 +29807,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC40
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -29837,6 +29925,7 @@ species:
         note: Table I, sample CSC40; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -29958,7 +30047,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC41
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -30076,6 +30165,7 @@ species:
         note: Table I, sample CSC41; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -30197,7 +30287,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC42
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -30315,6 +30405,7 @@ species:
         note: Table I, sample CSC42; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -30436,7 +30527,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC43
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -30554,6 +30645,7 @@ species:
         note: Table I, sample CSC43; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -30675,7 +30767,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC44
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -30793,6 +30885,7 @@ species:
         note: Table I, sample CSC44; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -30914,7 +31007,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC45
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -31032,6 +31125,7 @@ species:
         note: Table I, sample CSC45; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -31153,7 +31247,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC46
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -31271,6 +31365,7 @@ species:
         note: Table I, sample CSC46; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -31392,7 +31487,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC47
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -31510,6 +31605,7 @@ species:
         note: Table I, sample CSC47; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -31631,7 +31727,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC48
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -31749,6 +31845,7 @@ species:
         note: Table I, sample CSC48; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -31870,7 +31967,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC5
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -31988,6 +32085,7 @@ species:
         note: Table I, sample CSC5; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -32109,7 +32207,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC6
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. At zero EMF a(CrO1.5) = 1 by construction.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. At zero EMF a(CrO1.5) = 1 by construction.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -32227,6 +32325,7 @@ species:
         note: Table I, sample CSC6; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -32348,7 +32447,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC7
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input. The CrO1.5 discrepancy exceeds rounding of both activities and remains unresolved.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -32466,6 +32565,7 @@ species:
         note: Table I, sample CSC7; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -32587,7 +32687,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC8
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -32705,6 +32805,7 @@ species:
         note: Table I, sample CSC8; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced
@@ -32826,7 +32927,7 @@ species:
       - kind: engine_model_caveat
         affected_quantities: [activity]
         origin: Table I CSC9
-        reason: Both activities derive from one EMF measurement. pO2 reconstructed from rounded a(CrO) is not independent.
+        reason: Both activities share one EMF measurement. Oxygen pressure derived from this sample's own rounded a(CrO) is not an independent input.
       values:
         quantity: activity
         method_class: measured_reduced
@@ -32944,6 +33045,7 @@ species:
         note: Table I, sample CSC9; the printed values are bound by sample id.
       units: dimensionless activity coefficient
       mineru_flags: []
+      notices: *coefficient_oxygen
       values:
         quantity: activity_coefficient
         method_class: measured_reduced

@@ -13873,7 +13873,22 @@ def test_activity_standard_state_source_prose_lifts_typed_reference(tmp_path: Pa
     assert reference_state.value.reference_pressure_bar is None
 
 
-def test_guo_structured_standard_state_lifts_periclase_reference(tmp_path: Path) -> None:
+def test_inferred_reference_can_remain_unknown_in_melting_band() -> None:
+    source = "shornikova-2019-perovskite-thermodynamics"
+    rows = _migrate_extract_path(REPO_ROOT / "data/literature/extracts" / f"{source}.yaml")
+    row = rows[f"{source}::shornikova_2019_fig3b_TiO2_t2181_7"]
+    assert row.identity.reference_state.is_unknown
+    assert any(
+        "inferred=true" in notice.reason
+        and "reference phase and polymorph stay unresolved" in notice.reason
+        for notice in row.notices
+    )
+
+
+@pytest.mark.parametrize("detail_key", [None, "inference", "basis", "note", "locator"])
+def test_guo_structured_standard_state_lifts_periclase_reference(
+    tmp_path: Path, detail_key: str | None
+) -> None:
     source = REPO_ROOT / "data/literature/extracts/guo-2021-mgo-activity-cmas-slag.yaml"
     extract = yaml.safe_load(source.read_text(encoding="utf-8"))
     row = extract["species"]["MgO"]["observations"][0]
@@ -13899,6 +13914,17 @@ def test_guo_structured_standard_state_lifts_periclase_reference(tmp_path: Path)
             "note": "Table 5 activity standard state",
         },
     }
+    standard = row["standard_state"]
+    if detail_key:
+        standard["inferred"] = True
+        if detail_key == "locator":
+            del standard["note"]
+            detail = standard["locator"]["note"]
+        else:
+            detail = "Pure MgO is solid periclase at 1873 K."
+            standard[detail_key] = detail
+        if detail_key == "inference":
+            row["values"]["standard_state"] = row.pop("standard_state")
     root = _write_min_tree(tmp_path, extract)
     result = migrate(root, write=False)
     observations = [
@@ -13908,6 +13934,11 @@ def test_guo_structured_standard_state_lifts_periclase_reference(tmp_path: Path)
     ]
     assert len(observations) == 8
     for obs in observations:
+        inferred = [n for n in obs.notices if "Reference state inference" in n.reason]
+        assert len(inferred) == int(detail_key is not None)
+        if detail_key:
+            assert detail in inferred[0].reason
+            assert inferred[0].affected_quantities == (Quantity.ACTIVITY,)
         reference_state = obs.identity.reference_state
         assert reference_state is not None and reference_state.is_value
         assert reference_state.value.convention is ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
