@@ -2366,7 +2366,8 @@ def test_scorer_compares_the_admitted_endmember_not_a_different_species(monkeypa
 
 
 def test_bulk_chromium_activity_discloses_speciation_and_calibration():
-    from simulator.battery.enums import Engine, NoticeKind, SourceRelation
+    from simulator.battery import score
+    from simulator.battery.enums import Engine, EvidenceClass, NoticeKind, SourceRelation
     from simulator.battery.score import compile_residual, predict_with_engine
     from tests.battery.test_score import _context
 
@@ -2375,7 +2376,10 @@ def test_bulk_chromium_activity_discloses_speciation_and_calibration():
         formula="Cr2O3", component_basis="Cr2O3",
         composition=_composition(("Cr2O3", "0.01"), ("SiO2", "0.99")),
     )
-    row = f.observation("bulk-cr", experiment.experiment_id, identity, Decimal("0.1"))
+    row = f.observation(
+        "bulk-cr", experiment.experiment_id, identity, Decimal("0.1"),
+        evidence=EvidenceClass.MEASURED_DIRECT, source_id="synthetic-chromium",
+    )
     engine = Engine.INTERNAL_ANALYTICAL
     prediction = predict_with_engine(engine, row, experiment=experiment)
     assert prediction.value is not None
@@ -2383,11 +2387,41 @@ def test_bulk_chromium_activity_discloses_speciation_and_calibration():
         n.kind is NoticeKind.ENGINE_MODEL_CAVEAT
         and "all Cr counted as Cr2O3" in n.reason
         and "Cr(II)" in n.reason and "Cr(III)" in n.reason
-        and "starting charge" in n.reason
+        and "starting charge" not in n.reason
         for n in prediction.notices
     )
     for work_id in ("10.1111/j.1151-2916.1992.tb04196.x", "other-work"):
-        context = _context(f.work(work_id), replace(experiment, work_id=work_id), row)
-        residual, _ = compile_residual(row, engine, context=context, prediction=prediction)
+        context = _context(f.work(work_id), replace(experiment, work_id=work_id), row, review="reviewed")
+        residual, candidate = compile_residual(row, engine, context=context, prediction=prediction)
         assert residual.numeric is not None, residual.refusal
         assert (residual.source_relation is SourceRelation.TRAINING) == (work_id != "other-work")
+
+        payload = score.residual_to_plain(residual, candidate)
+        assert not score._headline_payload_admits(payload, tier="measured")
+        flagged = score.flagged_stratum_payloads([payload], (engine,))
+        assert [(r["stratum"], r["n"]) for r in flagged] == [
+            (score.FLAGGED_STRATUM_STATED_DEFAULT_ACTIVITY_MODEL, 1)
+        ]
+
+
+@pytest.mark.parametrize(
+    "source, marker, description",
+    [
+        ("pretorius-muan-1992", "tii_r02_cro1_5_activity", "starting charge"),
+        ("di-donato-granati-2000", "t5_slag3_r6", "final-slag mass percent"),
+    ],
+)
+def test_chromium_caveat_follows_selected_composition(source, marker, description):
+    from simulator.battery import score
+    from simulator.battery.enums import Engine, NoticeKind
+
+    context = score.load_score_context(sources=(source,))
+    row = next(o for key, o in context.observations.items() if marker in key)
+    residual, _ = score.compile_residual(row, Engine.INTERNAL_ANALYTICAL, context=context)
+    assert residual.numeric is not None, residual.refusal
+    caveat, = (
+        n.reason for n in residual.notices
+        if n.kind is NoticeKind.ENGINE_MODEL_CAVEAT and "all Cr counted as Cr2O3" in n.reason
+    )
+    assert description in caveat
+    assert ("starting charge" in caveat) == (description == "starting charge")

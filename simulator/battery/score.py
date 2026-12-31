@@ -18179,15 +18179,30 @@ def _predict_with_engine(
                 # from Pretorius & Muan (1992). Retain the primary work DOI
                 # alongside the compilation citation for the overlap check.
                 activity_sources += ("10.1111/j.1151-2916.1992.tb04196.x",)
+                composition_detail = ""
+                if activity_composition is not None and activity_composition.state.is_value:
+                    selected = activity_composition.state.value
+                    if (
+                        selected.input_provenance == PRINTED_STARTING_BULK
+                        or selected.proxy_flag == INITIAL_CHARGE_ONLY_PROXY_FLAG
+                        or activity_composition is experiment.sample.initial_composition
+                    ):
+                        composition_detail = (
+                            " Composition is the starting charge, not the equilibrated liquid."
+                        )
+                    elif selected.basis == "derived_composition" and activity_composition.locator:
+                        note = activity_composition.locator.note
+                        if note:
+                            composition_detail = f" Composition: {note}"
                 notices.append(
                     Notice(
                         kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                         affected_quantities=(Quantity.ACTIVITY,),
                         reason=(
-                            "Bulk chromium: all Cr counted as Cr2O3, not divided "
+                            "stated_default_activity_model: Bulk chromium: "
+                            "all Cr counted as Cr2O3, not divided "
                             "between Cr(II) and Cr(III) at the imposed oxygen "
-                            "pressure. Composition is the starting charge, "
-                            "not the equilibrated liquid."
+                            f"pressure.{composition_detail}"
                         ),
                         origin="simulator.chemistry.melt_activity.melt_oxide_activity",
                     )
