@@ -893,12 +893,15 @@ def test_markova_first_interval_flags_al_pressure_omission_on_every_oxide():
 
     context = score.load_score_context(sources=("kems-026-markova-1984",))
     cache = {}
-    for temperature in (Decimal("1748.15"), Decimal("1749.15")):
+    # Both samples start at 1476 C, so the panel name tells them apart.
+    for panel in ("residual_melt_VI_lherzolite", "residual_melt_V_alumina_basalt"):
         rows = [
             row for row in context.observations.values()
-            if score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
-            and row.identity.temperature_K.value == temperature
+            if panel in row.observation_id
+            and score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and row.identity.temperature_K.value == Decimal("1749.15")
         ]
+        assert len(rows) == 5
         assert {row.identity.species.formula for row in rows} == {
             "Al2O3", "CaO", "FeO", "MgO", "SiO2",
         }
