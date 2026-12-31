@@ -50,7 +50,7 @@ from simulator.melt_backend.liquidus import (
     LIQUIDUS_LIQUID_EPSILON,
     LiquidusSampleError,
 )
-from simulator.engine_pool import EngineWorkerTimeout
+from simulator.engine_pool import EngineWorkerTimeout, _EngineSlotUnavailable
 from simulator.melt_regime import (
     MeltRegime,
     legacy_raw_liquid_fraction_is_zero,
@@ -5894,6 +5894,8 @@ class EvaporationMixin:
                     effective_pressure_species_ids=effective_pressure_species_ids,
                 ),
             )
+        except _EngineSlotUnavailable:
+            raise
         except Exception as exc:  # noqa: BLE001 — typed failure, not live fallback
             self._last_vapour_batch_resolve_error = {
                 'status': 'unavailable',

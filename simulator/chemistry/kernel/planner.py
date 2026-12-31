@@ -28,6 +28,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Optional
 
+from simulator.engine_pool import _EngineSlotUnavailable
 from simulator.accounting.exceptions import AccountingError
 from simulator.accounting.ledger import (
     _C7_TERMINAL_SLAG_REWORK_CAPABILITY,
@@ -208,6 +209,8 @@ class Planner:
                     control_inputs=request.control_inputs,
                 )
                 shadow_result = shadow.dispatch(shadow_request)
+            except _EngineSlotUnavailable:
+                raise
             except Exception as exc:  # noqa: BLE001 -- never block dispatch
                 error_record: dict[str, Any] = {
                     "event": "shadow_error",

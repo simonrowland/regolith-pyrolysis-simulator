@@ -4278,6 +4278,7 @@ def _pure_phase_attempt(
             origin=origin,
         )
     caller = pure_phase or default_pure_phase
+    from simulator.engine_pool import _EngineSlotUnavailable
     from simulator.melt_backend.pure_phase import PurePhaseAccessError
 
     try:
@@ -4302,6 +4303,8 @@ def _pure_phase_attempt(
                         float(temperature_K),
                         pressure_bar,
                     )
+                except _EngineSlotUnavailable:
+                    raise
                 except (
                     PurePhaseAccessError,
                     ImportError,
@@ -4354,6 +4357,8 @@ def _pure_phase_attempt(
             second = caller(engine, symbol, _H298_K, pressure_bar)
         elif quantity is Quantity.H_MINUS_H298:
             second = props
+    except _EngineSlotUnavailable:
+        raise
     except PurePhaseAccessError as exc:
         return _refuse(
             RefusalReason.ATTEMPTED_UNAVAILABLE,
@@ -4393,6 +4398,8 @@ def _pure_phase_attempt(
         else:
             try:
                 fetched = caller(engine, symbol, t_ref_float, pressure_bar)
+            except _EngineSlotUnavailable:
+                raise
             except (
                 PurePhaseAccessError,
                 ImportError,

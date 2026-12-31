@@ -108,13 +108,13 @@ def test_every_launch_uses_headless_env_and_slot(monkeypatch, tmp_path, launch):
     assert held == []
 
 
-def test_version_probe_is_cached_by_binary_and_slot_timeout_is_typed(
+def test_version_probe_is_cached_by_binary_before_slot_acquisition(
     monkeypatch, tmp_path,
 ):
     import simulator.engine_local_config as local_config
 
     monkeypatch.setattr(
-        local_config, 'cache_version_for', lambda _: None
+        local_config, 'cache_version_for', lambda engine, *, required=False: None
     )
     monkeypatch.setattr(local_config, 'warn_legacy_once', lambda *_args: None)
     run_calls = []
@@ -143,14 +143,12 @@ def test_version_probe_is_cached_by_binary_and_slot_timeout_is_typed(
     assert first.get_engine_version() == 'MAGEMin 1.9.6'
     assert second.get_engine_version() == 'MAGEMin 1.9.6'
     assert len(run_calls) == 1
-    assert slot_calls == [60]
+    assert slot_calls == [run_calls[0][1]['timeout']]
     assert run_calls[0][1]['timeout'] == 5
 
     @contextmanager
     def timed_out_slot(_timeout_s):
-        raise magemin._MAGEMinEngineLifecycleError(
-            'MAGEMinSubprocessSlotTimeout', 'slot timed out'
-        )
+        raise magemin._EngineSlotUnavailable('blocked slot')
         yield
 
     monkeypatch.setattr(magemin, '_magemin_subprocess_slot', timed_out_slot)
@@ -160,7 +158,7 @@ def test_version_probe_is_cached_by_binary_and_slot_timeout_is_typed(
     assert len(run_calls) == 1
 
 
-def test_version_probe_slot_failure_and_timeout_share_typed_unknown(
+def test_version_probe_slot_failure_is_terminal_but_timeout_is_unknown(
     monkeypatch, tmp_path,
 ):
     from contextlib import contextmanager
@@ -174,9 +172,7 @@ def test_version_probe_slot_failure_and_timeout_share_typed_unknown(
     monkeypatch.setattr(local_config, 'warn_legacy_once', lambda *_args: None)
 
     def unavailable_slot(_timeout_s):
-        raise magemin._MAGEMinEngineLifecycleError(
-            'MAGEMinSubprocessSlotTimeout', 'slot timed out'
-        )
+        raise magemin._EngineSlotUnavailable('blocked slot')
 
     monkeypatch.setattr(magemin, '_magemin_subprocess_slot', unavailable_slot)
     monkeypatch.setattr(
@@ -186,10 +182,8 @@ def test_version_probe_slot_failure_and_timeout_share_typed_unknown(
     )
     slot_failure_backend = MAGEMinBackend()
     slot_failure_backend._binary_path = tmp_path / 'slot-failure-MAGEMin'
-    slot_failure_version = slot_failure_backend.get_engine_version()
-    slot_failure_state = version_getter_provenance(
-        lambda: slot_failure_version
-    )
+    with pytest.raises(magemin.EngineWorkerUnavailable, match='blocked slot'):
+        version_getter_provenance(slot_failure_backend.get_engine_version)
 
     @contextmanager
     def available_slot(_timeout_s):
@@ -207,8 +201,8 @@ def test_version_probe_slot_failure_and_timeout_share_typed_unknown(
         lambda: timeout_version
     )
 
-    assert slot_failure_version == timeout_version == 'unavailable'
-    assert slot_failure_state == timeout_state == {
+    assert timeout_version == 'unavailable'
+    assert timeout_state == {
         'tag': 'unknown',
         'value': None,
         'reason': 'version getter failed: ValueError',

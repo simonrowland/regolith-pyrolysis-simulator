@@ -204,6 +204,10 @@ class EngineWorkerUnavailable(RuntimeError):
         super().__init__(f'{self.worker_name} worker is unavailable')
 
 
+class _EngineSlotUnavailable(EngineWorkerUnavailable):
+    """Terminal host resource failure, including during optional probes."""
+
+
 class EngineWorkerDied(RuntimeError):
     """The worker exited or hit EOF before returning a result.
 

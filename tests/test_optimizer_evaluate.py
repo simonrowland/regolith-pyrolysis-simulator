@@ -6170,6 +6170,34 @@ def test_kernel_liquidus_account_overrides_reach_alphamelts_provider() -> None:
     assert provider_request == overrides
 
 
+def test_stalled_engine_slot_in_the_terminal_proof_aborts_instead_of_scoring() -> None:
+    from simulator.melt_backend.magemin import MAGEMinSubprocessSlotWaitExceeded
+
+    real_profile = {
+        **PROFILE,
+        "run": {**PROFILE["run"], "backend_name": "alphamelts"},
+        "fidelities": {"high": {"backend_name": "alphamelts", "hours": 1}},
+    }
+    execution = _execution(
+        backend_status="out_of_domain",
+        backend_diagnostics=_crash_diagnostics(temperature_C=1100.0),
+        freeze_curve=_kernel_curve(),
+    )
+
+    def stalled(*_args, **_kwargs):
+        raise MAGEMinSubprocessSlotWaitExceeded("all slots stalled")
+
+    execution.simulator._freeze_gate_curve_from_kernel_liquidus = stalled
+    with pytest.raises(BackendUnavailableAbort):
+        evaluate(
+            _valid_patch(),
+            "lunar_mare_low_ti",
+            "high",
+            profile=real_profile,
+            executor=FakeExecutor(execution),
+        )
+
+
 @pytest.mark.parametrize(
     "curve_source",
     (

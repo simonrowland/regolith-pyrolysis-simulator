@@ -644,6 +644,7 @@ from simulator.feedstock_composition import (
     normalize_component_masses_kg,
     resolve_feedstock_composition,
 )
+from simulator.engine_pool import _EngineSlotUnavailable
 from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR, feedstock_body
 from simulator.fe_redox import (
     LiquidFeODomain,
@@ -3100,7 +3101,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'campaign_hour': int(self.melt.campaign_hour),
                 'per_species': per_species,
             }
-        except (EvaporationFluxRefusal, TypeError):
+        except (EvaporationFluxRefusal, TypeError, _EngineSlotUnavailable):
             raise
         except Exception as exc:  # noqa: BLE001
             # Ordinary diagnostic errors are non-gating.
@@ -15206,6 +15207,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if self._freeze_gate_enabled():
             try:
                 raw_liquid_fraction = self._freeze_gate_liquid_fraction_factor()
+            except _EngineSlotUnavailable:
+                raise
             except Exception as exc:
                 hard_reason = f"unknown: {exc}"
             else:
@@ -15781,6 +15784,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 ) is not None
             ):
                 context._register_freeze_gate_liquid_fraction_providers()
+        except _EngineSlotUnavailable:
+            raise
         except Exception as exc:
             return None, _C0ForecastContextRefusal(exc)
         return context, ''
@@ -16279,6 +16284,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             selected['prediction_status'] = 'ok'
             selected['T_exit_resolution_C'] = 1.0
             return selected
+        except _EngineSlotUnavailable:
+            raise
         except Exception as exc:
             prediction_status = getattr(
                 exc,

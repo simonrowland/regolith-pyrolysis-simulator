@@ -76,6 +76,13 @@ from simulator.melt_backend.magemin import (
 _RENDEZVOUS_TIMEOUT_S = 30.0
 
 
+@pytest.fixture(autouse=True)
+def _simulated_solves_use_private_slots(request):
+    """A simulated solve must not queue behind real runs on this machine; a live one must."""
+    if '_live_' not in request.node.name:
+        request.getfixturevalue('magemin_subprocess_lock_dir')
+
+
 def _watch_projection_threshold_callers(monkeypatch):
     from inspect import currentframe
 
@@ -1305,52 +1312,213 @@ def test_magemin_in_process_budget_exhaustion_returns_typed_status():
     )
 
 
-def test_magemin_subprocess_slot_timeout_returns_typed_not_converged(
-    monkeypatch, tmp_path,
+def test_magemin_queue_preserves_result_and_full_call_limit(
+    monkeypatch, magemin_subprocess_lock_dir,
 ):
-    from simulator.melt_backend import magemin as magemin_module
+    from concurrent.futures import ThreadPoolExecutor
 
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot_count', lambda: 1)
     backend = MAGEMinBackend()
-    backend._available = True
-    backend._bridge = 'subprocess'
     backend._binary_path = Path('/fake/MAGEMin')
-    backend._config = {'timeout_s': 0.001}
-    lock_path = tmp_path / 'magemin.lock'
-    monkeypatch.setattr(
-        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path
-    )
-    monkeypatch.setattr(magemin_module, '_MAGEMIN_SUBPROCESS_LOCK', lock_path)
-    monkeypatch.setattr(
-        magemin_module, '_magemin_subprocess_slot_count', lambda: 1
-    )
+    backend._config = {'timeout_s': 1.0}
+    projection = backend._build_db_bulk_projection({'SiO2': 60.0, 'MgO': 40.0})
+    clock = [0.0]
+    parked = threading.Barrier(4, timeout=1)
+    handoffs = [threading.Event() for _ in range(4)]
+    limits = []
 
-    def contended_flock(*_args, **_kwargs):
-        raise BlockingIOError
+    def sleep(seconds):
+        turn = int(clock[0])
+        if turn < len(handoffs):
+            parked.wait()
+            assert handoffs[turn].wait(timeout=1)
+        else:
+            time.sleep(seconds)
 
-    monkeypatch.setattr(magemin_module.fcntl, 'flock', contended_flock)
+    def run(args, **kwargs):
+        limits.append(kwargs['timeout'])
+        return subprocess.CompletedProcess(
+            args, 0, stdout='Phase : liq\nMode : 1.000\n', stderr='',
+        )
+
+    def solve():
+        raw = backend._call_magemin_subprocess(
+            bulk_projection=projection, temperature_C=1200.0,
+            pressure_kbar=0.001, fO2_log=-8.0,
+        )
+        return json.dumps(raw, sort_keys=True).encode()
+
+    patch_module_time(monkeypatch, magemin_module, monotonic=lambda: clock[0], sleep=sleep)
+    monkeypatch.setattr(magemin_module.subprocess, 'run', run)
+    baseline = solve()
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for turn in range(len(handoffs)):
+            with _magemin_subprocess_slot(1.0):
+                if turn == 0:
+                    waiters = [pool.submit(solve) for _ in range(3)]
+                else:
+                    # Release the previous poll only after the next holder owns the slot.
+                    handoffs[turn - 1].set()
+                parked.wait()
+                clock[0] += 1
+        handoffs[-1].set()
+        assert [job.result(timeout=1) for job in waiters] == [baseline] * 3
+    assert limits == [1.0] * 4
+
+
+@pytest.mark.parametrize('prior_exit', ['clean', 'killed', 'partial', 'pid_reused'])
+def test_magemin_unrecorded_holder_does_not_inherit_stall_limit(
+    monkeypatch, magemin_subprocess_lock_dir, prior_exit,
+):
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot_count', lambda: 1)
+    lock = magemin_module._MAGEMIN_SUBPROCESS_LOCK
+    now = 0.0
+
+    def sleep(_seconds):
+        nonlocal now
+        now += 1.0
+        assert now <= 5
+        if now == 5:
+            legacy.close()
+
+    patch_module_time(monkeypatch, magemin_module, monotonic=lambda: now, sleep=sleep)
+    with _magemin_subprocess_slot(1.0):
+        record = lock.read_bytes()
+        assert record.endswith(b'\n')
+    if prior_exit == 'killed':
+        # Simulate death before cleanup, leaving the complete record behind.
+        lock.write_bytes(record)
+        slot_os = Mock(wraps=os)
+        slot_os.kill.side_effect = ProcessLookupError
+        monkeypatch.setattr(magemin_module, 'os', slot_os)
+    elif prior_exit == 'partial':
+        lock.write_bytes(record[:-1])
+    elif prior_exit == 'pid_reused':
+        # The pid lives, so only the waiter's own longer limit protects the holder.
+        lock.write_bytes(record)
+    with lock.open('a+b') as legacy:
+        magemin_module.fcntl.flock(legacy.fileno(), magemin_module.fcntl.LOCK_EX)
+        with _magemin_subprocess_slot(3.0 if prior_exit == 'pid_reused' else 1.0):
+            assert now == 5
+
+
+@pytest.mark.parametrize('pause', ['before_first_read', 'after_second_read'])
+def test_magemin_waiter_does_not_count_its_own_pause(
+    monkeypatch, magemin_subprocess_lock_dir, pause,
+):
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot_count', lambda: 1)
+    lock = magemin_module._MAGEMIN_SUBPROCESS_LOCK
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    now, reads = 0.0, 0
+
+    def publish(started):
+        holder.truncate(0)
+        holder.write(f'{os.getpid()} {started} 1.0\n'.encode())
+
+    def pread(fd, size, offset):
+        nonlocal now, reads
+        reads += 1
+        if pause == 'before_first_read' and reads == 1:
+            now += 1000.0
+        record = os.pread(fd, size, offset)
+        if pause == 'after_second_read' and reads == 2:
+            # The slot changes hands while the waiter is paused with an old record.
+            now += 1000.0
+            publish(now)
+        return record
+
+    def sleep(_seconds):
+        nonlocal now
+        now += 0.1
+        if reads >= 3:
+            holder.close()
+
+    patch_module_time(monkeypatch, magemin_module, monotonic=lambda: now, sleep=sleep)
+    slot_os = Mock(wraps=os)
+    slot_os.pread.side_effect = pread
+    monkeypatch.setattr(magemin_module, 'os', slot_os)
+    with lock.open('a+b', buffering=0) as holder:
+        magemin_module.fcntl.flock(holder.fileno(), magemin_module.fcntl.LOCK_EX)
+        publish(0.0)
+        with _magemin_subprocess_slot(1.0):
+            assert reads == 3
+
+
+@pytest.mark.parametrize('second_slot_moves', [True, False])
+def test_magemin_stall_needs_every_slot_overdue(
+    monkeypatch, magemin_subprocess_lock_dir, second_slot_moves,
+):
+    """One stuck holder beside a slot that changes hands is a queue, not a stall."""
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot_count', lambda: 2)
+    lock = magemin_module._MAGEMIN_SUBPROCESS_LOCK
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    now = 0.0
+
+    def publish(holder, started):
+        holder.truncate(0)
+        holder.write(f'{os.getpid()} {started} 1.0\n'.encode())
+
+    def sleep(_seconds):
+        nonlocal now
+        now += 1.0
+        assert now <= 6
+        if now == 6:
+            second.close()
+        elif second_slot_moves:
+            publish(second, now)
+
+    patch_module_time(monkeypatch, magemin_module, monotonic=lambda: now, sleep=sleep)
+    with lock.open('a+b', buffering=0) as stuck, lock.with_suffix('.slot1').open(
+        'a+b', buffering=0,
+    ) as second:
+        for holder in (stuck, second):
+            magemin_module.fcntl.flock(holder.fileno(), magemin_module.fcntl.LOCK_EX)
+            publish(holder, 0.0)
+        if second_slot_moves:
+            with _magemin_subprocess_slot(1.0):
+                assert now == 6
+        else:
+            with pytest.raises(magemin_module.MAGEMinSubprocessSlotWaitExceeded):
+                with _magemin_subprocess_slot(1.0):
+                    pytest.fail('a stalled queue handed out a slot')
+            assert now == 3
+
+
+@pytest.mark.parametrize('mode', ['cold', 'pooled', 'pymagemin'])
+def test_magemin_stuck_holder_aborts_before_solve(
+    monkeypatch, magemin_subprocess_lock_dir, mode,
+):
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot_count', lambda: 1)
+    backend = _make_pooled_subprocess_backend(AssertionError('unexpected job'))
+    if mode != 'pooled':
+        backend._subprocess_pool = None
+    if mode == 'pymagemin':
+        backend._bridge = 'pymagemin'
+        minimize = Mock(side_effect=RuntimeError('bridge failed'))
+        backend._magemin_module = types.SimpleNamespace(minimize=minimize)
+    monkeypatch.setattr(
+        magemin_module.subprocess, 'run', lambda *a, **kw: pytest.fail('unexpected solve'),
+    )
+    # One second per look at the clock; the waiter allows twice its own call limit.
+    ticks = iter(range(400))
     patch_module_time(
-        monkeypatch, magemin_module, sleep=lambda _seconds: None
+        monkeypatch, magemin_module, monotonic=lambda: next(ticks), sleep=lambda _: None,
     )
-
-    result = backend.equilibrate(
-        1500.0,
-        composition_mol={'SiO2': 1.0, 'MgO': 1.0},
-        fO2_log=-8.0,
-        pressure_bar=1.0,
-    )
-
-    assert result.status == 'not_converged'
-    assert result.diagnostics['backend_status'] == result.status
-    assert result.diagnostics['backend_status_reason'] == (
-        'magemin_subprocess_slot_timeout'
-    )
-    assert result.diagnostics['backend_failure_exception'] == (
-        'MAGEMinSubprocessSlotTimeout'
-    )
-    assert 'slot timed out' in result.diagnostics['backend_failure_message']
+    with _magemin_subprocess_slot(1.0), pytest.raises(
+        magemin_module.MAGEMinSubprocessSlotWaitExceeded,
+    ):
+        backend.find_liquidus_solidus(composition_mol={'SiO2': 1.0, 'MgO': 1.0})
+    if mode == 'pymagemin':
+        minimize.assert_called_once()
 
 
-def test_magemin_subprocess_slot_permission_error_returns_not_converged(
+def test_magemin_subprocess_slot_permission_error_is_terminal(
     monkeypatch, tmp_path,
 ):
     from simulator.melt_backend import magemin as magemin_module
@@ -1376,22 +1544,11 @@ def test_magemin_subprocess_slot_permission_error_returns_not_converged(
 
     monkeypatch.setattr(Path, 'mkdir', deny_lock_dir)
 
-    result = backend.equilibrate(
-        1500.0,
-        composition_mol={'SiO2': 1.0, 'MgO': 1.0},
-        fO2_log=-8.0,
-        pressure_bar=1.0,
-    )
-
-    assert result.status == 'not_converged'
-    assert result.diagnostics['backend_status'] == result.status
-    assert result.diagnostics['backend_status_reason'] == (
-        'magemin_subprocess_slot_unavailable'
-    )
-    assert result.diagnostics['backend_failure_exception'] == (
-        'MAGEMinSubprocessSlotUnavailable'
-    )
-    assert 'read-only filesystem' in result.diagnostics['backend_failure_message']
+    with pytest.raises(EngineWorkerUnavailable, match='read-only filesystem'):
+        backend.equilibrate(
+            1500.0, composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+            fO2_log=-8.0, pressure_bar=1.0,
+        )
 
 
 _MAGEMIN_EQUILIBRATE_FAILURE_EXIT_EXPECTATIONS = (
@@ -1418,16 +1575,6 @@ _MAGEMIN_EQUILIBRATE_FAILURE_EXIT_EXPECTATIONS = (
     ('nonzero_exit', 'not_converged', 'nonzero_exit'),
     ('invalid_engine_output', 'not_converged', 'parse_empty_output'),
     (
-        'slot_timeout',
-        'not_converged',
-        'magemin_subprocess_slot_timeout',
-    ),
-    (
-        'slot_unavailable',
-        'not_converged',
-        'magemin_subprocess_slot_unavailable',
-    ),
-    (
         'aggregate_budget',
         'not_converged',
         'magemin_aggregate_budget_timeout',
@@ -1442,11 +1589,6 @@ _MAGEMIN_EQUILIBRATE_FAILURE_EXIT_EXPECTATIONS = (
         'worker_unavailable',
         'not_converged',
         'magemin_engine_worker_unavailable',
-    ),
-    (
-        'bridge_fallback_slot_timeout',
-        'not_converged',
-        'magemin_subprocess_slot_timeout',
     ),
     ('negative_convergence', 'not_converged', 'negative_convergence_evidence'),
     (
@@ -1637,12 +1779,10 @@ def _magemin_failure_exit_result(monkeypatch, failure_kind):
         )
         return backend.equilibrate(1500.0, composition_mol=composition)
     elif failure_kind in {
-        'slot_timeout', 'slot_unavailable', 'aggregate_budget', 'worker_died',
+        'aggregate_budget', 'worker_died',
         'worker_pool_lifecycle', 'worker_unavailable',
     }:
         exception_type = {
-            'slot_timeout': 'MAGEMinSubprocessSlotTimeout',
-            'slot_unavailable': 'MAGEMinSubprocessSlotUnavailable',
             'aggregate_budget': 'MAGEMinAggregateBudgetExceeded',
             'worker_died': 'EngineWorkerDied',
             'worker_pool_lifecycle': 'EngineWorkerPoolLifecycleError',
@@ -1651,26 +1791,6 @@ def _magemin_failure_exit_result(monkeypatch, failure_kind):
         call_with_error(_MAGEMinEngineLifecycleError(
             exception_type, 'injected lifecycle failure',
         ))
-    elif failure_kind == 'bridge_fallback_slot_timeout':
-        def fail_subprocess(**_kwargs):
-            raise _MAGEMinEngineLifecycleError(
-                'MAGEMinSubprocessSlotTimeout', 'injected slot timeout',
-            )
-
-        monkeypatch.setattr(backend, '_call_magemin_subprocess', fail_subprocess)
-
-        def bridge_fallback(**kwargs):
-            return backend._call_magemin_subprocess_after_bridge_failure(
-                bulk_projection=kwargs['bulk_projection'],
-                temperature_C=kwargs['temperature_C'],
-                pressure_kbar=kwargs['pressure_bar'] / 1000.0,
-                fO2_log=kwargs['fO2_log'],
-                bridge='pymagemin',
-                exc=RuntimeError('injected bridge failure'),
-                call_timeout_s=kwargs['call_timeout_s'],
-            )
-
-        monkeypatch.setattr(backend, '_call_magemin', bridge_fallback)
     elif failure_kind == 'negative_convergence':
         monkeypatch.setattr(
             backend, '_call_magemin', lambda **_kwargs: {'converged': False},
@@ -1808,9 +1928,7 @@ def test_public_magemin_equilibrate_normalizes_bare_failure_result(monkeypatch):
 @pytest.mark.parametrize(
     ('reason', 'expected_refusal', 'is_timeout'),
     (
-        ('magemin_subprocess_slot_timeout', 'engine_timeout', True),
         ('magemin_subprocess_timeout', 'engine_timeout', True),
-        ('magemin_subprocess_slot_unavailable', 'unavailable', False),
         ('magemin_aggregate_budget_timeout', 'engine_timeout', True),
         ('magemin_untyped_failure', 'diagnostic_gap', False),
         ('engine_crash', 'engine_crash', False),
@@ -1884,20 +2002,13 @@ _MAGEMIN_GATE_OUTCOME_EXPECTATIONS = (
     ('nonzero_exit', 'nonzero_exit', 'failed', 'failed', None),
     ('invalid_engine_output', 'parse_empty_output', 'numerical_failure', 'numerical_failure', None),
     ('generic_parse_empty_output', 'parse_empty_output', 'failed', 'failed', None),
-    ('slot_timeout', 'magemin_subprocess_slot_timeout', 'failed', 'failed', None),
     ('aggregate_budget', 'magemin_aggregate_budget_timeout', 'failed', 'failed', None),
-    (
-        'slot_unavailable', 'magemin_subprocess_slot_unavailable',
-        'numerical_failure', 'failed',
-        'Lock-directory or slot acquisition failure is infrastructure failure.',
-    ),
     (
         'worker_died', 'magemin_engine_worker_died', 'failed', 'failed',
         'A dead MAGEMin worker is infrastructure failure and stays fail-closed.',
     ),
     ('worker_pool_lifecycle', 'magemin_engine_worker_unavailable', 'failed', 'failed', None),
     ('worker_unavailable', 'magemin_engine_worker_unavailable', 'failed', 'failed', None),
-    ('bridge_fallback_slot_timeout', 'magemin_subprocess_slot_timeout', 'failed', 'failed', None),
     ('negative_convergence', 'negative_convergence_evidence', 'numerical_failure', 'numerical_failure', None),
     ('native_activity_invalid', 'engine_not_converged', 'numerical_failure', 'numerical_failure', None),
     ('bridge_runtime_error', 'engine_crash', 'numerical_failure', 'numerical_failure', None),
@@ -1960,7 +2071,7 @@ def test_magemin_failure_paths_keep_reviewed_gate_outcomes(
         assert expected_outcome == base_outcome
     else:
         assert failure_kind in {
-            'empty_composition', 'slot_unavailable', 'worker_died',
+            'empty_composition', 'worker_died',
             'bridge_os_error', 'bridge_permission_error',
             'bridge_file_not_found_error',
         }
@@ -1979,7 +2090,7 @@ def test_magemin_failure_paths_keep_reviewed_gate_outcomes(
     'pooled',
     (True, False),
 )
-def test_magemin_liquidus_uses_same_hang_guard_for_all_modes(
+def test_magemin_liquidus_has_no_default_wall_limit_in_either_mode(
     monkeypatch,
     pooled,
 ):
@@ -2011,15 +2122,41 @@ def test_magemin_liquidus_uses_same_hang_guard_for_all_modes(
     backend.find_liquidus_solidus(
         composition_mol={'SiO2': 1.0, 'MgO': 1.0},
     )
-    assert captured['budget_s'] == pytest.approx(
-        liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S
-    )
+    assert captured['budget_s'] is None
 
 
-def test_magemin_liquidus_budget_is_a_generous_hang_guard():
-    assert liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S == pytest.approx(
-        1800.0
-    )
+def test_magemin_liquidus_unchanged_after_long_slot_waits(
+    monkeypatch, magemin_subprocess_lock_dir,
+):
+    from contextlib import contextmanager
+
+    backend, calls = _make_fake_magemin_cli_liquidus(monkeypatch)
+    now = 0.0
+    for module in (liquidus_module, magemin_module):
+        patch_module_time(monkeypatch, module, monotonic=lambda: now)
+
+    def search():
+        return backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0, 'FeO': 1.0},
+            min_T_C=900.0, max_T_C=1300.0, tolerance_C=1.0,
+        )
+
+    baseline = search()
+    assert baseline.status == 'ok'
+    expected_calls = calls.copy()
+    calls.clear()
+
+    @contextmanager
+    def delayed_slot(timeout_s):
+        nonlocal now
+        now += 1801.0
+        with _magemin_subprocess_slot(timeout_s):
+            yield
+
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot', delayed_slot)
+    assert search() == baseline
+    assert now > 1800.0
+    assert calls == expected_calls
 
 
 # The test pins its OWN coarse grid rather than relying on the backend's
@@ -4956,8 +5093,8 @@ def test_magemin_remote_engine_lifecycle_error_returns_typed_not_converged():
     backend = _make_pooled_subprocess_backend(
         EngineWorkerRemoteError(
             _MAGEMinEngineLifecycleError.__name__,
-            'MAGEMinSubprocessSlotTimeout: subprocess slot timed out',
-            'Traceback: _magemin_subprocess_slot -> timeout',
+            'MAGEMinAggregateBudgetExceeded: aggregate budget exhausted',
+            'Traceback: _residual_call_timeout_s -> timeout',
         )
     )
 
@@ -4971,13 +5108,13 @@ def test_magemin_remote_engine_lifecycle_error_returns_typed_not_converged():
     assert result.status == 'not_converged'
     assert result.diagnostics['backend_status'] == result.status
     assert result.diagnostics['backend_status_reason'] == (
-        'magemin_subprocess_slot_timeout'
+        'magemin_aggregate_budget_timeout'
     )
     assert result.diagnostics['backend_failure_exception'] == (
-        'MAGEMinSubprocessSlotTimeout'
+        'MAGEMinAggregateBudgetExceeded'
     )
     assert result.diagnostics['backend_failure_message'] == (
-        'subprocess slot timed out'
+        'aggregate budget exhausted'
     )
 
 
