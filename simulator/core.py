@@ -18128,6 +18128,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     rating = 0.
             self.overhead_model._equipment_kg_s = rating
             evap_flux = self._calculate_surface_closed_evaporation(equilibrium)
+        solved_kg_hr = evap_flux.total_kg_hr
         bakeout_diag = self._apply_c0_bakeout(
             liquid_fraction=getattr(equilibrium, "liquid_fraction", None),
             headspace_mbar=None,
@@ -18153,6 +18154,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # Ruling A: C0 joint release (ordinary gas plus solid-host gas)
         # is capped this step. Outside C0 this leaves the flux alone.
         evap_flux = self._cap_c0_joint_release_to_pipe_capacity(evap_flux)
+        if self._outflow_exchange and evap_flux.total_kg_hr != solved_kg_hr:
+            raise AccountingError(
+                f"C0 capacity scaling changed solved evaporation from {solved_kg_hr} "
+                f"to {evap_flux.total_kg_hr} kg/h with active melt oxygen exchange "
+                f"(coefficient={self._outflow_exchange.coefficient})"
+            )
         overhead_flux = evap_flux
         inlet_flux = self._c0_capped_transport_inlet(evap_flux)
         self._commit_pending_subsolidus_release()

@@ -6,7 +6,7 @@ from scipy.optimize import brentq, root
 
 from simulator.core import AccountingError
 from simulator.overhead import O2_KG_PER_MOL, OverheadConfigurationError
-from simulator.state import Atmosphere, EvaporationFlux
+from simulator.state import Atmosphere, CampaignPhase, EvaporationFlux
 from tests.test_surface_outlet import AREA, _split_sim, _sweep
 
 
@@ -211,6 +211,21 @@ def test_short_credit_errors(monkeypatch):
     sim, _ = _opening(monkeypatch)
     with pytest.raises(AccountingError):
         _settle(sim, .25)
+
+
+def test_c0_pump_cannot_scale_flux_with_active_exchange(monkeypatch):
+    sim, exchange = _opening(monkeypatch)
+    sim.melt.campaign = CampaignPhase.C0
+    monkeypatch.setattr(sim, "_update_temperature", lambda: None)
+    monkeypatch.setattr(sim, "_get_equilibrium", lambda: None)
+    monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **kw: None)
+    monkeypatch.setattr(sim, "_open_outflow_oxygen", lambda: exchange)
+    flux = EvaporationFlux(species_kg_hr={"Fe": .02}, total_kg_hr=.02)
+    monkeypatch.setattr(sim, "_calculate_surface_closed_evaporation", lambda equilibrium: flux)
+    monkeypatch.setattr(sim, "_apply_c0_bakeout", lambda **kw: dict(provider_status="ok", pump_scale=.5))
+    monkeypatch.setattr(sim, "_c0_pipe_capacity_kg_hr", lambda inlet: 1.)
+    with pytest.raises(AccountingError, match="C0.*0.02.*0.01.*active.*exchange"):
+        sim.step()
 
 
 @pytest.mark.parametrize("fixed", [False, True])
