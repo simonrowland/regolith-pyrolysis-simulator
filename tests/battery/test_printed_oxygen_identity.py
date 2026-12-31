@@ -29,6 +29,7 @@ from simulator.battery.migrate import (
     collect_printed_oxygen,
     iter_observation_store_paths,
     load_yaml,
+    locator_from_mapping,
     observation_from_plain,
     to_plain,
 )
@@ -277,12 +278,12 @@ def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expect
 
 
 @pytest.mark.parametrize(("unit", "reference"), [("atm", PA_PER_ATM_DEC), ("Pa", Decimal(1))])
-def test_retained_log_keeps_reference_with_companion(unit, reference):
+@pytest.mark.parametrize("cell", [Locator(page=1, table="1"), Locator(note="row=1")])
+def test_retained_log_keeps_reference_with_companion(unit, reference, cell):
     from types import SimpleNamespace
 
     from simulator.battery.oxygen_identity import _printed_oxygen_input
 
-    cell = Locator(page=1, table="1")
     retained = Located(State.of(Decimal("-2")), locator=cell)
     conditions, _, _, _ = Migrator(root=ROOT)._merge_printed_oxygen(
         "experiment", {"fO2_log": retained}, ({
@@ -327,16 +328,18 @@ def test_committed_nonbar_oxygen_logs_have_reference():
     assert not missing, f"{sum(missing.values())} missing oxygen references: {missing}"
 
 
-@pytest.mark.parametrize(("value", "page"), [("-2", 2), ("-3", 1)])
-def test_existing_bar_log_does_not_inherit_another_logs_atm_frame(value, page):
+@pytest.mark.parametrize(("value", "page", "row"), [("-2", 2, 1), ("-3", 1, 1), ("-2", 1, 2)])
+def test_existing_bar_log_does_not_inherit_another_logs_atm_frame(value, page, row):
     from types import SimpleNamespace
 
     from simulator.battery.oxygen_identity import _printed_oxygen_input
 
-    bar = Located(State.of(Decimal(value)), locator=Locator(page=page))
+    retained = locator_from_mapping({"page": page, "table": "1", "row": row})
+    printed = locator_from_mapping({"page": 1, "table": "1", "row": 1})
+    bar = Located(State.of(Decimal(value)), locator=retained)
     conditions, facts, _, _ = Migrator(root=ROOT)._merge_printed_oxygen(
         "experiment", {"fO2_log": bar},
-        ({"log_fO2": {"value": "-2", "units": "log10(atm)"}},), Locator(page=1),
+        ({"log_fO2": {"value": "-2", "units": "log10(atm)"}},), printed,
     )
     assert facts.log_fO2_reference_Pa == Decimal(101325)
     assert conditions["fO2_log"] == bar
