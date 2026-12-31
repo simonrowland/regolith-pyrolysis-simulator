@@ -3684,6 +3684,13 @@ class CondensationModel:
         self.lab_geometry = geometry
         return geometry
 
+    def _wall_oxygen_budget_mol(self):
+        gas = _finite_nonnegative_value(
+            self.retained_vapor_mol.get('O2', 0.0), label='committed overhead O2 mol',
+        )
+        exchange = getattr(getattr(self, '_wall_oxygen_host', None), '_outflow_exchange', None)
+        return exchange.wall_mol if exchange and exchange.wall_mol is not None else gas
+
     def route(self, evap_flux: EvaporationFlux, melt: MeltState):
         """Route one flux batch with mutation-checked catalog reuse."""
         data = self.vapor_pressure_data
@@ -3849,15 +3856,12 @@ class CondensationModel:
             if carrier_authority_status_by_species.get(sp) not in non_debiting_carrier_statuses
             and sp not in cleanup_offgas_authorization
         }
-        # This snapshot is supplied by PyrolysisSimulator.condensation_model
-        # from committed process.overhead_gas mol. A projected evaporation
-        # coproduct is not a reactant: its writer may refuse materialization.
+        # The accepted balance supplies both the reaction budget and the
+        # passing stream. Without exchange retain the committed snapshot.
+        oxygen_mol = self._wall_oxygen_budget_mol()
         wall_pO2_known = (
-            'O2' in self.retained_vapor_mol
+            oxygen_mol > 0. or 'O2' in self.retained_vapor_mol
             or 'O2' in self.species_partial_pressures_mbar
-        )
-        oxygen_mol = _finite_nonnegative_value(
-            self.retained_vapor_mol.get('O2', 0.0), label='committed overhead O2 mol',
         )
         # The hour's stored partial. Both branches read it. The
         # chamber gap stays a carrier remainder in the mixture below.
@@ -4454,6 +4458,7 @@ class CondensationModel:
                 for species, transport_kg in reactive_stage_capture_kg.items():
                     reaction = reactive_alkali[species]
                     uptake_mol = reaction['transport_uptake_mol'] * uptake_scale
+                    oxygen_mol = max(0., oxygen_mol - uptake_mol / 4)
                     reactive_kg = transport_kg * uptake_scale
                     stage_route = stage_route_by_species[species]
                     stage_route['reactive_kg'] += reactive_kg

@@ -52,7 +52,7 @@ from __future__ import annotations
 import math
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence, TypedDict
 
@@ -1592,6 +1592,54 @@ def _duct_first_capturing_sink_pa(
         zero_limits,
         None,
     )
+
+
+@dataclass
+class _MeltOxygenExchange:
+    """Opening inventory in mol, integrated exchange over one hour."""
+
+    base: float
+    reference: float | None
+    gate: object
+    liquid: bool
+    capacity: float
+    coefficient: float
+    floor_Pa: float
+    low: float
+    high: float
+    stock: float
+    phi: float
+    wall_mol: float | None = None
+    spare: float = math.inf
+    uptake: float = 0.
+    pressure: float | None = None
+    limited: str | None = None
+
+    def __bool__(self):
+        return self.coefficient > 0.
+
+    def iron_limit(self, flows):
+        # Both Fe vapours draw one FeO per mole. No ferric parent in the catalog.
+        flows = flows or {}
+        feo = flows.get('Fe', 0.) + flows.get('FeO_association_gas', 0.)
+        return self.high - 3600 * feo / 4
+
+    def net(self, pressure, q, inlet=0., flows=None):
+        """Return mol/s and a trial to publish only when its root is accepted."""
+        from engines.builtin.fe_redox_respeciation import NOOP_MOL
+
+        drive = math.log(max(self.floor_Pa, pressure) / PA_PER_BAR) - self.base * math.log(10.)
+        demand = self.coefficient * drive
+        gas = self.stock + (q + inlet) * 3600
+        high = max(0., min(self.iron_limit(flows), gas))
+        funded = min(high, max(self.low, demand))
+        uptake = max(funded, -self.spare)
+        limited = ('melt_o2_release_outlet_limited' if uptake - funded > NOOP_MOL else
+                   'melt_o2_stock_limited' if abs(funded - demand) > NOOP_MOL else None)
+        return q - uptake / 3600, (pressure, uptake, limited, max(0., gas - uptake))
+
+    def accept(self, trial):
+        self.pressure, self.uptake, self.limited, self.wall_mol = trial
 
 
 class OverheadGasModel:
@@ -3408,6 +3456,8 @@ class OverheadGasModel:
         reference_film_pressure_Pa: float,
         state: Mapping[str, Any],
         cover_oxygen_Pa: float = 0.0,
+        exchange: _MeltOxygenExchange | None = None,
+        flow_transform=None,
     ) -> dict[str, Any]:
         conductances = dict(state.get('conductance_mol_s_Pa') or {})
         flows: dict[str, float] = {}
@@ -3415,7 +3465,7 @@ class OverheadGasModel:
         terms: dict[str, dict[str, float]] = {}
         # The outer unknown is absolute interfacial oxygen. Bulk partials
         # below exclude the film gradient, which is not stored gas.
-        law_oxygen_Pa = oxygen_partial_Pa
+        law_oxygen_Pa = max(exchange.floor_Pa, oxygen_partial_Pa) if exchange else oxygen_partial_Pa
         crown_hour = str(state.get('regime') or '') == 'crown_capture'
         no_capture = {
             str(row.get('species'))
@@ -3462,10 +3512,20 @@ class OverheadGasModel:
             flows[species] = flow_mol_s
             partials[species] = partial_Pa
             terms[species] = term
+        if flow_transform:
+            # The oxygen source belongs to the funded one-hour draw,
+            # not the instantaneous Langmuir rate. Preserve the raw terms.
+            flows = dict(flow_transform(flows))
+            if not crown_hour:
+                for sp, flow in flows.items():
+                    partials[sp] = terms[sp]['p_sink_Pa'] + flow / conductances[sp]
         oxygen_flow = sum(
             float(record['nu_o2']) * flows[str(record['species'])]
             for record in records
         )
+        trial = None
+        if exchange:
+            oxygen_flow, trial = exchange.net(oxygen_partial_Pa, oxygen_flow, flows=flows)
         signed_oxygen = oxygen_flow
         oxygen_flow = max(0.0, oxygen_flow)
         oxygen_partial = 0.0
@@ -3523,6 +3583,7 @@ class OverheadGasModel:
             'oxygen_flow_mol_s': oxygen_flow,
             'oxygen_partial_Pa': oxygen_partial,
             'interface_Pa': interface,
+            'exchange_trial': trial,
             'state': published_state,
             'closed_form_terms': terms,
         }
@@ -3540,6 +3601,8 @@ class OverheadGasModel:
         conductance_at_total_pressure: Callable[[float], Mapping[str, Any]],
         iteration_count: list[int],
         cover_oxygen_Pa: float = 0.0,
+        exchange: _MeltOxygenExchange | None = None,
+        flow_transform=None,
     ) -> dict[str, Any]:
         cover_Pa = max(cover_Pa, self._downstream_Pa())
 
@@ -3554,6 +3617,7 @@ class OverheadGasModel:
                     oxygen_sink_Pa=oxygen_sink_Pa, area_m2=area_m2,
                     reference_film_pressure_Pa=reference_film_pressure_Pa,
                     state=trial, cover_oxygen_Pa=cover_oxygen_Pa,
+                    exchange=exchange, flow_transform=flow_transform,
                 )
 
             if temperature is None or not records:
@@ -3636,7 +3700,7 @@ class OverheadGasModel:
             budget += oxygen_sink_Pa + oxygen_flow_budget
         if sum(low_solution['partial_pressures_Pa'].values()) <= cover_Pa:
             return low_solution
-        high_Pa = cover_Pa + budget
+        high_Pa = cover_Pa + budget + (low_solution["oxygen_partial_Pa"] if exchange else 0.)
         if self._downstream_Pa():
             high_Pa = max(2 * self._downstream_Pa(), 2 * cover_Pa)
         holder: dict[str, Any] = {'solution': low_solution}
@@ -3800,13 +3864,8 @@ class OverheadGasModel:
     ) -> float:
         """Double ``high`` until an increasing residual changes sign.
 
-        ``f(high) >= -tol`` with ``tol = 1e-12 * (high - low)`` is the
-        acceptance of ``solve_bounded_surface_partial_pressure``. The cap
-        is ``max(start, crossover)`` times
-        ``SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR``. The number of
-        doublings is ``ceil(log2(cap/start))``. A miss raises
-        ``surface_backpressure_non_convergence`` naming ``level``, with
-        both endpoints and both residuals. The low end stays put.
+        A negative residual, however small, cannot bracket a Brent root.
+        Expand up to max(start, crossover) times the safety factor.
         """
 
         low = float(low_Pa)
@@ -3815,10 +3874,10 @@ class OverheadGasModel:
             raise OverheadConfigurationError(
                 'surface balance bracket bounds must be finite'
             )
-        if high < low:
-            high = low
+        if high <= low and residual_at_value(low) >= 0.:
+            return low
         if high <= low:
-            return high
+            high = 2 * low
         if high < SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa:
             high = SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa
         estimate = float(crossover_Pa)
@@ -3836,17 +3895,12 @@ class OverheadGasModel:
             ratio = cap_high / high
             n_max = math.ceil(math.log2(ratio)) if ratio > 1.0 else 0
 
-        def _accepted(value: float, residual: float) -> bool:
-            width = max(value - low, 0.0)
-            tolerance = SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE * width
-            return math.isfinite(residual) and residual >= -tolerance
-
         residual_high = float(residual_at_value(high))
         if not math.isfinite(residual_high):
             raise OverheadConfigurationError(
                 'surface balance residual must be finite at its bounds'
             )
-        if _accepted(high, residual_high):
+        if residual_high >= 0.:
             return high
         for _step in range(n_max):
             doubled = high * 2.0
@@ -3858,15 +3912,45 @@ class OverheadGasModel:
                 raise OverheadConfigurationError(
                     'surface balance residual must be finite at its bounds'
                 )
-            if _accepted(high, residual_high):
+            if residual_high >= 0.:
                 return high
         residual_low = float(residual_at_value(low))
         raise OverheadConfigurationError(
-            'surface_backpressure_non_convergence: '
+            'surface_backpressure_no_finite_root: '
             f'{level}: '
             'surface balance residual does not bracket a root: '
             f'f({low:g} Pa)={residual_low:g}, f({high:g} Pa)={residual_high:g}'
         )
+
+    def _solve_interface_oxygen(self, residual, high, iterations, exchange, *,
+                                low=0., crossover=None, level='carrier_oxygen'):
+        # Over one hour d ln f/dt = (k/d) ln(p/f) integrates to
+        # U = C_m (1-exp(-3600 k/d)) ln(p/f), mol O2 into the liquid.
+        # C_m includes phi, k is m/s, d is m, and f = 1e5 * 10**base Pa.
+        # Solve p - R(q(p) - U/3600) = 0 with q in mol/s. As p rises,
+        # q falls, demand rises and less FeO evaporates. At the gas cap
+        # q-U/3600 is constant. Freezing spare at U=0 keeps release from
+        # growing with p. The root is unique above the booking floor.
+        if exchange:
+            low, high = 0., max(high, exchange.floor_Pa)
+        high = self._expand_increasing_residual_high_Pa(
+            low_Pa=low, high_Pa=high, residual_at_value=residual,
+            crossover_Pa=crossover or high, level=level,
+        )
+        if not exchange:
+            return self._bisect_monotone_surface(
+                low_Pa=low, high_Pa=high, residual_at_value=residual,
+                iteration_count=iterations, level=level,
+            )
+        # A tiny q-U can make the pressure residual steep. Resolve p
+        # relative to itself, even with a 1000 Pa sweep over a trace.
+        from scipy.optimize import brentq
+
+        p, info = brentq(residual, low, high, xtol=math.ulp(0.), rtol=1e-15, full_output=True)
+        iterations[0] += info.function_calls
+        # Return the flows and exchange from the accepted pressure.
+        return dict(partial_pressure_Pa=p, residual_Pa=abs(residual(p)),
+                    tolerance_Pa=SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE * high)
 
     def _solve_duct_nested_surface_balance(
         self,
@@ -3880,119 +3964,65 @@ class OverheadGasModel:
         conductance_at_total_pressure: Callable[[float], Mapping[str, Any]],
         iteration_count: list[int],
         cover_oxygen_Pa: float = 0.0,
+        exchange: _MeltOxygenExchange | None = None,
+        flow_transform=None,
     ) -> dict[str, Any]:
-        oxygen_coupled = any(float(record['nu_o2']) != 0.0 for record in records)
-        cover_oxygen = max(0.0, float(cover_oxygen_Pa))
+        cover_oxygen = max(0., float(cover_oxygen_Pa))
 
-        def total(solution):
-            if solution['state'].get('regime') == 'crown_capture':
-                return cover_Pa
-            source = sum(solution['partial_pressures_Pa'].values())
-            return max(cover_Pa, self._downstream_Pa(), source)
-
-        if not oxygen_coupled and not any(r['p_o2_exponent'] for r in records):
-            solution = self._solve_duct_total_pressure(
-                records,
-                cover_Pa=cover_Pa,
-                oxygen_partial_Pa=cover_oxygen,
-                oxygen_species=oxygen_species,
-                oxygen_sink_Pa=oxygen_sink_Pa,
-                area_m2=area_m2,
+        def at(p, active):
+            return self._solve_duct_total_pressure(
+                records, cover_Pa=cover_Pa, oxygen_partial_Pa=p, oxygen_species=oxygen_species,
+                oxygen_sink_Pa=oxygen_sink_Pa, area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
                 conductance_at_total_pressure=conductance_at_total_pressure,
-                iteration_count=iteration_count,
-                cover_oxygen_Pa=cover_oxygen,
+                iteration_count=iteration_count, cover_oxygen_Pa=cover_oxygen,
+                exchange=active, flow_transform=flow_transform,
             )
-            return self._nested_balance_result(
-                solution,
-                iteration_count=iteration_count[0],
-                carrier_flow=0.0,
-                carrier_gas=None,
-                carrier_partial_Pa=None,
-                total_pressure_Pa=total(solution),
-            )
-        self._refuse_unbounded_oxygen_exponent(records)
-        low_solution = self._solve_duct_total_pressure(
-            records,
-            cover_Pa=cover_Pa,
-            oxygen_partial_Pa=max(cover_oxygen, oxygen_sink_Pa),
-            oxygen_species=oxygen_species,
-            oxygen_sink_Pa=oxygen_sink_Pa,
-            area_m2=area_m2,
-            reference_film_pressure_Pa=reference_film_pressure_Pa,
-            conductance_at_total_pressure=conductance_at_total_pressure,
-            iteration_count=iteration_count,
-            cover_oxygen_Pa=cover_oxygen,
-        )
-        # oxygen_partial_Pa is p_sink + q(p_sink)/C when q_O2>0, the
-        # finite trial. A zero coproduct leaves nothing to bisect. The
-        # trial is not an upper bound when a vacuum sink and e<0 make
-        # P_eq larger on (0, p_ref) than the batch value at p=0. Double
-        # from the trial until the residual changes sign.
-        high_Pa = max(cover_oxygen, float(low_solution['interface_Pa']))
-        if high_Pa <= oxygen_sink_Pa and not cover_oxygen:
-            return self._nested_balance_result(
-                low_solution,
-                iteration_count=iteration_count[0],
-                carrier_flow=0.0,
-                carrier_gas=None,
-                carrier_partial_Pa=None,
-                total_pressure_Pa=total(low_solution),
-            )
-        low_conductances = dict(
-            low_solution.get('state', {}).get('conductance_mol_s_Pa') or {}
-        )
-        crossover_Pa = self._oxygen_crossover_estimate_Pa(
-            records,
-            cover_Pa=cover_Pa,
-            area_m2=area_m2,
-            reference_film_pressure_Pa=reference_film_pressure_Pa,
-            oxygen_conductance_mol_s_Pa=float(
-                low_conductances.get(oxygen_species, 0.0) or 0.0
-            ),
-            escape_conductance_mol_s_Pa=low_conductances,
-        )
-        holder: dict[str, Any] = {'solution': low_solution}
 
-        def _oxygen_residual(oxygen_partial_Pa: float) -> float:
-            solution = self._solve_duct_total_pressure(
-                records,
-                cover_Pa=cover_Pa,
-                oxygen_partial_Pa=float(oxygen_partial_Pa),
-                oxygen_species=oxygen_species,
-                oxygen_sink_Pa=oxygen_sink_Pa,
-                area_m2=area_m2,
+        def solve(active):
+            if not active and not any(r['nu_o2'] or r['p_o2_exponent'] for r in records):
+                return at(cover_oxygen, active), None
+            self._refuse_unbounded_oxygen_exponent(records)
+            solution = at(max(cover_oxygen, oxygen_sink_Pa), active)
+            high = max(cover_oxygen, float(solution['interface_Pa']))
+            if not active and high <= oxygen_sink_Pa and not cover_oxygen:
+                return solution, None
+            conductances = solution['state'].get('conductance_mol_s_Pa') or {}
+            crossover = self._oxygen_crossover_estimate_Pa(
+                records, cover_Pa=cover_Pa, area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
-                conductance_at_total_pressure=conductance_at_total_pressure,
-                iteration_count=iteration_count,
-                cover_oxygen_Pa=cover_oxygen,
+                oxygen_conductance_mol_s_Pa=float(conductances.get(oxygen_species, 0.) or 0.),
+                escape_conductance_mol_s_Pa=conductances,
             )
-            holder['solution'] = solution
-            return float(oxygen_partial_Pa) - float(solution['interface_Pa'])
 
-        high_Pa = self._expand_increasing_residual_high_Pa(
-            low_Pa=oxygen_sink_Pa,
-            high_Pa=high_Pa,
-            residual_at_value=_oxygen_residual,
-            crossover_Pa=crossover_Pa,
-            level='oxygen_partial',
-        )
-        root = self._bisect_monotone_surface(
-            low_Pa=oxygen_sink_Pa,
-            high_Pa=high_Pa,
-            residual_at_value=_oxygen_residual,
-            iteration_count=iteration_count,
-            level='oxygen_partial',
-        )
-        solution = holder['solution']
+            def residual(p):
+                nonlocal solution
+                solution = at(p, active)
+                return p - float(solution['interface_Pa'])
+
+            root = self._solve_interface_oxygen(
+                residual, high, iteration_count, active,
+                low=oxygen_sink_Pa, crossover=crossover, level='oxygen_partial',
+            )
+            return solution, root
+
+        limit = self._outlet_mass_limit()
+        if (exchange and exchange.low < 0 and math.isfinite(limit)
+                and conductance_at_total_pressure(cover_Pa).get('regime') != 'crown_capture'):
+            baseline, _ = solve(replace(exchange, low=0., high=0.))
+            flows = baseline['flows_mol_s']
+            used = sum(flows[r['species']] * r['molar_mass_kg_mol'] for r in records)
+            used += flows.get(oxygen_species, 0.) * O2_KG_PER_MOL
+            exchange.spare = max(0., limit - used) * 3600 / O2_KG_PER_MOL
+        solution, root = solve(exchange)
+        if exchange:
+            exchange.accept(solution['exchange_trial'])
+        total = cover_Pa
+        if solution['state'].get('regime') != 'crown_capture':
+            total = max(total, self._downstream_Pa(), sum(solution['partial_pressures_Pa'].values()))
         return self._nested_balance_result(
-            solution,
-            iteration_count=iteration_count[0],
-            carrier_flow=0.0,
-            carrier_gas=None,
-            carrier_partial_Pa=None,
-            total_pressure_Pa=total(solution),
-            root=root,
+            solution, iteration_count=iteration_count[0], carrier_flow=0.,
+            carrier_gas=None, carrier_partial_Pa=None, total_pressure_Pa=total, root=root,
         )
 
     def _carrier_flows_at_denominator(
@@ -4132,6 +4162,7 @@ class OverheadGasModel:
         area_m2: float,
         reference_film_pressure_Pa: float,
         iteration_count: list[int],
+        exchange=None,
         flow_transform: Callable[
             [Mapping[str, float]], Mapping[str, float]
         ] | None = None,
@@ -4162,13 +4193,9 @@ class OverheadGasModel:
                 fixed_flows[str(species)] = flow
         inlet_o2_flow = float(carrier_inlet_o2_flow_mol_s)
         fixed_oxygen_flow = float(fixed_o2_flow_mol_s)
-        if any(
-            not math.isfinite(value) or value < 0.0
-            for value in (inlet_o2_flow, fixed_oxygen_flow)
-        ):
-            raise OverheadConfigurationError(
-                'fixed surface oxygen flows must be finite and nonnegative'
-            )
+        if (not math.isfinite(inlet_o2_flow) or inlet_o2_flow < 0.
+                or not math.isfinite(fixed_oxygen_flow) or (not exchange and fixed_oxygen_flow < 0.)):
+            raise OverheadConfigurationError('invalid fixed surface oxygen flow')
         fixed_flow = (
             carrier_flow + inlet_o2_flow + fixed_oxygen_flow
             + sum(fixed_flows.values())
@@ -4176,7 +4203,11 @@ class OverheadGasModel:
         # The shared denominator is total outlet molar flow: carrier plus
         # commanded O2, committed transition vapours and oxygen, variable
         # vapours, and their transition-stoichiometric O2 coproducts.
-        high_flow = fixed_flow
+        trial_pressure = oxygen_partial_Pa
+        if exchange:
+            oxygen_partial_Pa = max(exchange.floor_Pa, oxygen_partial_Pa)
+        low_flow = fixed_flow - inlet_o2_flow - fixed_oxygen_flow if exchange else fixed_flow
+        high_flow = max(low_flow, fixed_flow) - exchange.low / 3600 if exchange else fixed_flow
         for record in records:
             conductance = self._surface_species_conductance_mol_s_Pa(
                 record,
@@ -4198,6 +4229,10 @@ class OverheadGasModel:
 
         def _residual(denominator_mol_s: float) -> float:
             flows, oxygen_flow, terms = _flows(float(denominator_mol_s))
+            if exchange:
+                oxygen_flow, holder['trial'] = exchange.net(
+                    trial_pressure, oxygen_flow, inlet_o2_flow + fixed_oxygen_flow, flows,
+                )
             oxygen_flow = max(-inlet_o2_flow - fixed_oxygen_flow, oxygen_flow)
             holder['flows'] = flows
             holder['oxygen_flow'] = oxygen_flow
@@ -4210,14 +4245,14 @@ class OverheadGasModel:
             )
 
         high_flow = self._expand_increasing_residual_high_Pa(
-            low_Pa=fixed_flow,
+            low_Pa=low_flow,
             high_Pa=high_flow,
             residual_at_value=_residual,
             crossover_Pa=high_flow,
             level='carrier_denominator',
         )
         root = self._bisect_monotone_surface(
-            low_Pa=fixed_flow,
+            low_Pa=low_flow,
             high_Pa=high_flow,
             residual_at_value=_residual,
             iteration_count=iteration_count,
@@ -4233,6 +4268,7 @@ class OverheadGasModel:
         return {
             'flows_mol_s': flows,
             'fixed_vapour_flow_mol_s': fixed_flows,
+            'trial': holder.get('trial'),
             'inlet_o2_flow_mol_s': inlet_o2_flow,
             'fixed_o2_flow_mol_s': fixed_oxygen_flow,
             'oxygen_flow_mol_s': oxygen_flow,
@@ -4263,7 +4299,7 @@ class OverheadGasModel:
         self, *, records, cover_Pa, area_m2, reference_film_pressure_Pa,
         oxygen_species, carrier_flow, carrier_gas, iteration_count,
         carrier_inlet_o2_flow_mol_s=0.0, fixed_vapour_flow_mol_s=None,
-        fixed_o2_flow_mol_s=0.0, flow_transform=None, temperature_K=None,
+        fixed_o2_flow_mol_s=0.0, flow_transform=None, temperature_K=None, exchange=None,
     ):
         from scipy.optimize import brentq
         from simulator.condensation import _knudsen_number
@@ -4283,43 +4319,60 @@ class OverheadGasModel:
         fixed_mass = (carrier_flow * masses[gas]
                       + (carrier_inlet_o2_flow_mol_s + fixed_o2_flow_mol_s) * masses[oxygen_species]
                       + sum(q * masses[sp] for sp, q in (fixed_vapour_flow_mol_s or {}).items()))
-        if fixed_mass > limit:
+
+        def exhaust(solution):
+            return carrier_flow * masses[gas] + math.fsum(
+                q * masses[sp] for sp, q in solution['flows_mol_s'].items()
+            )
+
+        if not exchange and fixed_mass > limit:
             raise OverheadConfigurationError('surface_backpressure_no_finite_root: sweep exceeds rating')
 
-        def residual(pressure):
-            nonlocal solved, law
-            solved = self._carrier_at_pressure(
-                records=records, pressure_Pa=pressure, area_m2=area_m2,
-                reference_film_pressure_Pa=reference_film_pressure_Pa,
-                oxygen_species=oxygen_species, carrier_flow=carrier_flow,
-                carrier_gas=gas, iteration_count=iteration_count,
-                carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
-                fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
-                fixed_o2_flow_mol_s=fixed_o2_flow_mol_s, flow_transform=flow_transform,
-            )
-            # Mixed exhaust M=sum(q_i M_i)/S [kg/mol], tending to inlet M
-            # as evaporation stops. Equal flows of N2 and O2 give .030.
-            flow = solved['denominator_mol_s']
-            mass = (carrier_flow * masses[gas] + math.fsum(
-                q * masses[sp] for sp, q in solved['flows_mol_s'].items()
-            )) / flow
-            kn = _knudsen_number(pressure, temperature, self.pipe_diameter_m, carrier_gas=gas)
-            conductance, law = self._outlet_conductance(pressure, downstream, temperature, mass, kn)
-            capacity = conductance * max(0.0, pressure - downstream)
-            return capacity - flow
+        def solve(active):
+            def residual(pressure):
+                nonlocal solved, law
+                solved = self._carrier_at_pressure(
+                    records=records, pressure_Pa=pressure, area_m2=area_m2,
+                    reference_film_pressure_Pa=reference_film_pressure_Pa,
+                    oxygen_species=oxygen_species, carrier_flow=carrier_flow,
+                    carrier_gas=gas, iteration_count=iteration_count,
+                    carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
+                    fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
+                    fixed_o2_flow_mol_s=fixed_o2_flow_mol_s, flow_transform=flow_transform,
+                    exchange=active,
+                )
+                # Mixed exhaust M=sum(q_i M_i)/S [kg/mol], tending to inlet M
+                # as evaporation stops. Equal flows of N2 and O2 give .030.
+                flow = solved['denominator_mol_s']
+                mass = exhaust(solved) / flow
+                kn = _knudsen_number(pressure, temperature, self.pipe_diameter_m, carrier_gas=gas)
+                conductance, law = self._outlet_conductance(pressure, downstream, temperature, mass, kn)
+                capacity = conductance * max(0.0, pressure - downstream)
+                return capacity - flow
 
-        solved, law = None, None
-        low = max(cover_Pa, downstream)
-        pressure = low
-        if residual(low) < 0:
-            high = self._expand_increasing_residual_high_Pa(
-                low_Pa=low, high_Pa=max(1., 2 * low), residual_at_value=residual,
-                crossover_Pa=low, level='outlet',
-            )
-            if residual(high) < 0:
-                raise OverheadConfigurationError('surface_backpressure_no_finite_root: outlet')
-            pressure = brentq(residual, low, high, xtol=1e-14, rtol=1e-13)
-            residual(pressure)
+            solved, law = None, None
+            low = max(cover_Pa, downstream)
+            pressure = low
+            if residual(low) < 0:
+                high = self._expand_increasing_residual_high_Pa(
+                    low_Pa=low, high_Pa=max(1., 2 * low), residual_at_value=residual,
+                    crossover_Pa=low, level='outlet',
+                )
+                pressure = brentq(residual, low, high, xtol=1e-14, rtol=1e-13)
+                residual(pressure)
+            return solved, pressure, law
+
+        if exchange and exchange.low < 0 and math.isfinite(limit):
+            used = fixed_mass
+            if records and used < limit:
+                baseline, _, _ = solve(replace(exchange, low=0., high=0.))
+                used = exhaust(baseline)
+            exchange.spare = max(0., limit - used) * 3600 / O2_KG_PER_MOL
+        solved, pressure, law = solve(exchange)
+        if exchange:
+            if exhaust(solved) > limit:
+                raise OverheadConfigurationError('surface_backpressure_no_finite_root: net exhaust exceeds rating')
+            exchange.accept(solved.pop('trial'))
         state = solved['conductance_state']
         self._flag_short_tube(state['flags'])
         if pressure > cover_Pa:
@@ -4345,6 +4398,7 @@ class OverheadGasModel:
         carrier_inlet_o2_flow_mol_s: float = 0.0,
         fixed_vapour_flow_mol_s: Mapping[str, float] | None = None,
         fixed_o2_flow_mol_s: float = 0.0,
+        exchange=None,
         flow_transform: Callable[
             [Mapping[str, float]], Mapping[str, float]
         ] | None = None,
@@ -4422,7 +4476,7 @@ class OverheadGasModel:
                 root=solved.get('root'),
             )
 
-        if not oxygen_depends_on_partial or pressure_Pa <= 0.0:
+        if not exchange and (not oxygen_depends_on_partial or pressure_Pa <= 0.0):
             solved = self._solve_carrier_denominator(
                 records,
                 carrier_flow=carrier_flow,
@@ -4446,6 +4500,7 @@ class OverheadGasModel:
                 carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
                 fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
                 fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
+                exchange=exchange,
                 total_pressure_Pa=pressure_Pa,
                 oxygen_partial_Pa=float(oxygen_partial_Pa),
                 area_m2=area_m2,
@@ -4469,23 +4524,15 @@ class OverheadGasModel:
                 0., share + film * (oxygen_flow - carrier_inlet_o2_flow_mol_s)
             )
 
-        oxygen_high_Pa = self._expand_increasing_residual_high_Pa(
-            low_Pa=0.0,
-            high_Pa=pressure_Pa,
-            residual_at_value=_oxygen_residual,
-            crossover_Pa=pressure_Pa,
-            level='carrier_oxygen',
-        )
-        root = self._bisect_monotone_surface(
-            low_Pa=0.0,
-            high_Pa=oxygen_high_Pa,
-            residual_at_value=_oxygen_residual,
-            iteration_count=iteration_count,
-            level='carrier_oxygen',
+        root = self._solve_interface_oxygen(
+            _oxygen_residual, pressure_Pa, iteration_count, exchange,
         )
         solved = dict(holder['solved'])
         solved['root'] = root
-        return _assemble(solved)
+        result = _assemble(solved)
+        if exchange:
+            result['trial'] = solved['trial']
+        return result
 
     @staticmethod
     def _nested_balance_result(
@@ -4923,6 +4970,23 @@ class OverheadGasModel:
             self._conductance_override, 'overhead_headspace.conductance_kg_s',
         ))
 
+    def _fixed_sweep(self, melt, cover, carrier_flow, gas, flows, oxygen_debit, exchange=None):
+        inlet = self._surface_inlet_oxygen_flow_mol_s(cover, carrier_flow, gas)
+        # Keep the signed reaction until the melt has seen the whole debit.
+        source = flows.pop('O2', 0.)
+        if exchange:
+            source -= oxygen_debit
+        else:
+            inlet = max(0., inlet - oxygen_debit)
+        return self._solve_carrier_nested_surface_balance(
+            records=[], cover_Pa=sum(cover.values()), area_m2=0.,
+            reference_film_pressure_Pa=0., oxygen_species='O2',
+            carrier_flow=carrier_flow, carrier_gas=gas,
+            iteration_count=[0], carrier_inlet_o2_flow_mol_s=inlet,
+            fixed_o2_flow_mol_s=source, fixed_vapour_flow_mol_s=flows,
+            temperature_K=float(melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET, exchange=exchange,
+        )
+
     def surface_backpressure_partials(
         self,
         evap_flux: EvaporationFlux,
@@ -5100,21 +5164,8 @@ class OverheadGasModel:
                 or getattr(melt, 'background_gas_species', '')
                 or default_carrier
             )
-            inlet_oxygen_flow = self._surface_inlet_oxygen_flow_mol_s(
-                cover,
-                carrier_flow,
-                resolved_carrier_gas,
-            )
-            # A signed reaction can consume at most the commanded O2 feed.
-            inlet_oxygen_flow = max(0., inlet_oxygen_flow - oxygen_debit)
-            solved = self._solve_carrier_nested_surface_balance(
-                records=[], cover_Pa=cover_pressure_Pa, area_m2=0.,
-                reference_film_pressure_Pa=0., oxygen_species='O2',
-                carrier_flow=carrier_flow, carrier_gas=resolved_carrier_gas,
-                iteration_count=[0], carrier_inlet_o2_flow_mol_s=inlet_oxygen_flow,
-                fixed_o2_flow_mol_s=molar_flow_mol_s.pop('O2', 0.),
-                fixed_vapour_flow_mol_s=molar_flow_mol_s,
-                temperature_K=float(melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET,
+            solved = self._fixed_sweep(
+                melt, cover, carrier_flow, resolved_carrier_gas, molar_flow_mol_s, oxygen_debit,
             )
             state = solved['conductance_state']
             if sweep_throughput_defaulted:

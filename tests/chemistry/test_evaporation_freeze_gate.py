@@ -829,8 +829,8 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     # acquisition belongs to its caller; a concrete-curve helper is a new
     # request only when that same caller chain did not just resolve the curve.
     # Outflow hours open with the temperature verdict instead of passive
-    # exchange. Both standalone Fe reads give way to one settlement that
-    # shares its curve with capacity and respeciation. Native Fe and the
+    # exchange. Opening capacity and settlement share one gate read
+    # before the joint oxygen solve. Native Fe and the
     # evaporation gate still read once each. Langmuir requests capacity
     # separately in hours 10 and 11, giving 12 * 4 + 2 = 50 reads.
     expected_logical_gate_reads = {
@@ -840,7 +840,7 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
             'simulator.core._melt_redox_temperature_shift_is_liquid',
             'simulator.core._apply_native_fe_saturation_split',
             'simulator.evaporation._freeze_gate_liquid_fraction_factor',
-            'simulator.core._settle_outflow_oxygen',
+            'simulator.core._open_outflow_oxygen',
         )
     }
     for hour in (10, 11):

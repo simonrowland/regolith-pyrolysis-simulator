@@ -468,7 +468,7 @@ def _split_sim(monkeypatch, *, temperature=1600., liquid=True, crown=False):
 
 
 def _split_hour(monkeypatch, *, opening=0., interface=10**-3.58, temperature=1600.,
-                liquid=True, crown=False, q=.97):
+                liquid=True, crown=False, q=.97, credit=None):
     from simulator.core import OXYGEN_MOLAR_MASS_KG_PER_MOL
     from simulator.state import EvaporationFlux
 
@@ -483,8 +483,10 @@ def _split_hour(monkeypatch, *, opening=0., interface=10**-3.58, temperature=160
     sim._refresh_oxygen_reservoir_without_exchange(
         melt_intrinsic_fO2_log=-3.95, reference_T_K=temperature + 273.15,
     )
-    if q:
-        ledger.load_external_mol("process.overhead_gas", {"O2": q},
+    sim._outflow_exchange = sim._open_outflow_oxygen()
+    credit = q if credit is None else credit
+    if credit:
+        ledger.load_external_mol("process.overhead_gas", {"O2": credit},
                                  source="test", material_origin="feedstock")
     # Choose constant escape conductance to reproduce the linear hand case.
     conductance = q / (3600 * (interface * 1e5 - melt.pO2_mbar * 100))
@@ -505,12 +507,17 @@ def _split_hour(monkeypatch, *, opening=0., interface=10**-3.58, temperature=160
     assert split["released_o2_mol"] == pytest.approx(q)
     # 4 FeO + O2 -> 2 Fe2O3. Check both elements against real postings.
     gas = ledger.mol_by_account("process.overhead_gas").get("O2", 0.)
-    ferrous = after["FeO"] - before["FeO"]
     ferric = after.get("Fe2O3", 0.) - before["Fe2O3"]
-    assert gas == pytest.approx(opening + q - u)
+    assert gas == pytest.approx(opening + credit - u)
     assert ferric == pytest.approx(2 * u)
-    assert ferrous + 2 * ferric == pytest.approx(0.)
-    assert ferrous + 3 * ferric + 2 * (gas - q - opening) == pytest.approx(0.)
+    for element, count in (("Fe", (1, 2, 0)), ("O", (1, 3, 2)),
+                           ("mass", tuple(MOLAR_MASS[sp] for sp in ("FeO", "Fe2O3", "O2")))):
+        def total(melt, oxygen):
+            return math.fsum(n * c for n, c in zip(
+                (melt["FeO"], melt.get("Fe2O3", 0.), oxygen), count
+            ))
+        initial = total(before, opening + credit)
+        assert abs(total(after, gas) - initial) * 100 / initial <= 5e-12, element
     assert melt.oxygen_reservoir.melt_intrinsic_fO2_log == pytest.approx(
         -3.95 + u / (4.62 * math.log(10))
     )
@@ -540,13 +547,11 @@ def test_outflow_oxygen_release(monkeypatch):
     u, breakdown, sim = _split_hour(monkeypatch, interface=1e-10)
     assert u < 0.
     notice, = breakdown["notices"]
-    assert notice["kind"] == "melt_o2_release"
-    assert "overstated" in notice["message"]
+    assert notice["kind"] == "melt_o2_stock_limited"
     # Zero O2 cover. Release adds -u mol to the 0.97 mol source.
-    assert notice["interface_oxygen_Pa"] == pytest.approx(1e-5)
-    assert notice["post_uptake_oxygen_Pa"] == pytest.approx(1e-5 * (1 - u / .97))
-    assert notice["rate_factor_bound"] == pytest.approx(math.sqrt(.97 / (.97 - u)))
-    assert notice["rate_factor_bound"] < 1.
+    split = breakdown["fe_redox_respeciation"]
+    assert split["interface_oxygen_Pa"] == pytest.approx(1e-5 * (1 - u / .97))
+    assert split["post_uptake_oxygen_Pa"] == split["interface_oxygen_Pa"]
     assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get("Fe2O3", 0.) == 0.
 
 
@@ -613,6 +618,7 @@ def test_signed_oxygen_balance(monkeypatch, cover, fugacity, q, film, other, rat
         sim.overhead_model._equipment_kg_s = (
             sum(rates.values()) + .020 * OXYGEN_MOLAR_MASS_KG_PER_MOL
         ) / 3600
+    sim._outflow_exchange = sim._open_outflow_oxygen()
     partials = sim._surface_backpressure_vector_for_flux(EvaporationFlux(species_kg_hr=rates))
     published = sim._surface_backpressure_diagnostic
     if other:
@@ -630,7 +636,7 @@ def test_signed_oxygen_balance(monkeypatch, cover, fugacity, q, film, other, rat
     assert split["released_o2_mol"] == pytest.approx(q)
     u = split["melt_o2_uptake_mol"]
     p = cover - other + film * (q - u)
-    assert split["interface_oxygen_Pa"] == pytest.approx(cover - other + film * q)
+    assert split["interface_oxygen_Pa"] == pytest.approx(p)
     assert split["post_uptake_oxygen_Pa"] == pytest.approx(p)
     if rated and fugacity == 500.:
         assert u == pytest.approx(-.020, rel=1e-10)
@@ -709,6 +715,7 @@ def test_zero_source_keeps_downstream_boundary(monkeypatch, fugacity):
             species_kg_hr={"O2": q * OXYGEN_MOLAR_MASS_KG_PER_MOL},
         ))
         assert trial["partial_pressures_Pa"]["O2"] == pytest.approx(10.)
+    sim._outflow_exchange = sim._open_outflow_oxygen()
     # At 7.5 Pa the true root consumes opening stock beyond the .1 mol source.
     sim._surface_backpressure_vector_for_flux(EvaporationFlux(
         species_kg_hr={"O2": .1 * OXYGEN_MOLAR_MASS_KG_PER_MOL},
