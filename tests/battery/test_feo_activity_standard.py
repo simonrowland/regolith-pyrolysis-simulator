@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 from dataclasses import replace
 from decimal import Decimal
 from hashlib import sha256
@@ -600,3 +601,47 @@ def test_vapour_range_scorer_offset_matches_shipped_liquid_pair(parent, temperat
     assert refusal is None
     expected = parent_liquid_standard_offset(parent, float(temperature))
     assert standard.offset_j_mol == Decimal(str(expected.value_J_per_mol))
+
+
+@pytest.mark.parametrize("engine, shift", [
+    (Engine.INTERNAL_ANALYTICAL, -0.1882),
+    (Engine.OPENIMCC, 0.0140),
+])
+def test_basu_oxygen_equilibrium_sets_prediction_frame(engine, shift):
+    # Basu p.449 [1] + Drain p.1 (5) gives -148.523 kJ/mol at 1873 K.
+    # Fe-019 interpolates to -155.270, DG46-MASSON65 adds 0.202 dex.
+    sources = _openimcc_sources(
+        pack_version=_OPENIMCC_DEFAULT_VERSION,
+        pack_digest=_OPENIMCC_DEFAULT_PACK_DIGEST,
+        condensate_digest=_CONDENSATE_DIGEST,
+    ) if engine is Engine.OPENIMCC else ()
+    context, _, reference, prediction = _case(engine, sources, temperature_K=Decimal(1873))
+    extract = score_module.load_yaml(
+        REPO_ROOT / "data/literature/extracts/basu-2008-feo-steelmaking.yaml"
+    )
+    reference = replace(reference, provenance=extract["provenance"])
+    residual, _ = compile_residual(reference, engine, context=context, prediction=prediction)
+    assert float(residual.numeric.value) == pytest.approx(shift, abs=0.001)
+
+
+def test_doyle_store_keeps_measured_activity_and_converts_prediction_once(tmp_path):
+    for directory in ("extracts", "extracts-v2"):
+        path = Path("data/literature") / directory / "doyle-1988-feo-activity-multicomponent-magma.yaml"
+        (tmp_path / path).parent.mkdir(parents=True)
+        shutil.copyfile(REPO_ROOT / path, tmp_path / path)
+    store = score_module.load_score_context(tmp_path)
+    row = next(
+        o for o in store.observations.values()
+        if o.observation_id.endswith("doyle_1988_activity_p004_t01_r10_c1")
+    )
+    context, _, reference, prediction = _case(
+        Engine.INTERNAL_ANALYTICAL, (), temperature_K=Decimal(1600)
+    )
+    identity = replace(reference.identity, reference_state=row.identity.reference_state)
+    reference = replace(reference, identity=identity, provenance=row.provenance)
+    residual, _ = compile_residual(
+        reference, prediction.engine, context=context,
+        predict=lambda engine, obs, **kwargs: replace(prediction, identity=obs.identity),
+    )
+    # Doyle (5) at 1600 K gives -161.047 kJ/mol vs -168.512 in Fe-019.
+    assert float(residual.numeric.value) == pytest.approx(-0.2437, abs=0.0001)
