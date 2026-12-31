@@ -745,12 +745,12 @@ def attach_evaluated_transport_pO2(flux: Any, host: Any) -> None:
     the record even when the pressure is absent.
     """
 
-    # Preserve the provider stamp below, but carry the committed boundary
-    # separately for wall supply. Mass action uses p_s = p_bulk + q RT/(k A)
-    # in Pa (or the crown return boundary), already solved for this hour.
+    # Wall supply reads the committed boundary when available. Only
+    # intervals without one need the earlier provider input.
     surface = getattr(host, "_surface_backpressure_diagnostic", None) or {}
     if surface.get("committed_flux_balance") and "interface_oxygen_Pa" in surface:
         flux._interface_pO2_bar = surface["interface_oxygen_Pa"] / PA_PER_BAR
+        return
     if not getattr(host, "_evaluated_transport_pO2_recorded", False):
         return
     pressure = getattr(host, "_evaluated_transport_pO2_bar", None)
@@ -1593,10 +1593,34 @@ class EvaporationMixin:
     ) -> dict[str, float]:
         """Project a fixed committed flux through the same-step balance."""
 
+        from simulator.overhead import O2_KG_PER_MOL
+
+        balance = self._surface_backpressure_source_flux(flux)
+        exchange = getattr(self, '_outflow_exchange', None)
+        if exchange:
+            rates = balance.species_kg_hr
+            q = rates.get('O2', 0.) / O2_KG_PER_MOL
+            if exchange.pressure is None:
+                # No pressure-dependent vapour (including q=0). Close the
+                # same oxygen equation with constant species flows.
+                spare = self.overhead_model._outlet_mass_limit() - sum(rates.values()) / 3600
+
+                def residual(p):
+                    net = exchange.net(p, q / 3600, spare_mass=spare)
+                    rates['O2'] = net * 3600 * O2_KG_PER_MOL
+                    state = self._fixed_flux_surface_state(balance)
+                    return p - state.get('interface_oxygen_Pa', state['partial_pressures_Pa'].get('O2', 0.))
+
+                self.overhead_model._solve_interface_oxygen(
+                    residual, max(1., self.melt.p_total_mbar * 100), [0], exchange,
+                )
+            rates['O2'] = (q - exchange.uptake) * O2_KG_PER_MOL
         diagnostic = self._fixed_flux_surface_state(
-            self._surface_backpressure_source_flux(flux),
-            vapour_flux=flux, equilibrium_pressures_Pa=equilibrium_pressures_Pa,
+            balance, vapour_flux=flux, equilibrium_pressures_Pa=equilibrium_pressures_Pa,
         )
+        if exchange:
+            diagnostic['interface_oxygen_Pa'] = exchange.pressure
+            diagnostic['balance_flux_kg_hr']['O2'] = q * O2_KG_PER_MOL
         self._surface_backpressure_diagnostic = diagnostic
         self._surface_backpressure_partials_Pa = dict(diagnostic['partial_pressures_Pa'])
         return self._surface_backpressure_partials_Pa
@@ -2355,7 +2379,7 @@ class EvaporationMixin:
         depletion_trial: dict[str, Any] = {}
         depletion_notices: list[dict[str, Any]] = []
 
-        def _inventory_coupled_carrier_flow(
+        def _inventory_coupled_flow(
             raw_flows_mol_s: Mapping[str, float],
         ) -> Mapping[str, float]:
             raw_rates_kg_hr = {
@@ -2600,7 +2624,8 @@ class EvaporationMixin:
         # and the ledger commit. The series row has to follow that
         # final partial, not the oxygen from the middle of the solve.
         self._surface_equilibrium_species_records = species_records
-        oxygen_coupled = any(
+        exchange = getattr(self, '_outflow_exchange', None)
+        oxygen_coupled = exchange or any(
             float(record['nu_o2']) > 0.0 for record in species_records
         )
         conductance_species = tuple(species_ids)
@@ -2684,8 +2709,8 @@ class EvaporationMixin:
             return trial
 
         flow_transform = (
-            _inventory_coupled_carrier_flow
-            if carrier_flow > 0.0 and not depletion_overridden
+            _inventory_coupled_flow
+            if (carrier_flow > 0.0 or exchange) and not depletion_overridden
             else None
         )
         try:
@@ -2709,24 +2734,21 @@ class EvaporationMixin:
                     ),
                     fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
                     fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
-                    flow_transform=flow_transform, temperature_K=temperature_K,
+                    flow_transform=flow_transform, temperature_K=temperature_K, exchange=exchange,
                 )
             else:
                 seen_sinks = set()
                 while True:
-                    solved = self.overhead_model.solve_nested_monotone_surface_balance(
-                        cover_pressure_Pa=cover_sum_Pa,
+                    solved = self.overhead_model._solve_duct_nested_surface_balance(
+                        cover_Pa=cover_sum_Pa,
                         area_m2=area_m2,
                         reference_film_pressure_Pa=reference_film_pressure_Pa,
-                        species=species_records,
+                        records=species_records,
                         oxygen_species='O2',
                         oxygen_sink_Pa=float(sinks.get('O2', 0.0) or 0.0),
-                        carrier_molar_flow_mol_s=carrier_flow,
                         cover_oxygen_Pa=float(cover.get('O2', 0.0) or 0.0),
                         conductance_at_total_pressure=_conductance_at_total,
-                        carrier_gas=(
-                            initial_state.get('carrier_gas') or carrier_gas
-                        ),
+                        iteration_count=[0], exchange=exchange, flow_transform=flow_transform,
                     )
                     if initial_state.get('regime') == 'crown_capture':
                         break
@@ -2771,9 +2793,7 @@ class EvaporationMixin:
                 },
             ) from exc
 
-        rates_already_depleted = (
-            carrier_flow > 0.0 and not depletion_overridden
-        )
+        rates_already_depleted = flow_transform is not None
         # The reported Fe flow combines the committed native-metal amount
         # with this root's oxide-derived Fe. Remove the fixed mol/s first;
         # multiplying the remainder by kg/mol and 3600 s/hour gives only

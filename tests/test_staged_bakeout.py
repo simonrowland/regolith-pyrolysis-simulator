@@ -445,13 +445,8 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
     assert respeciation["respeciation_status"] == "skipped_solid"
     assert respeciation["reason"] == "fe_redox_respeciation_not_liquid"
 
-    # Each liquid outflow hour splits the released O2 once between outlet and
-    # melt (b-1338 amendment 22). The melt takes U = C (1 - exp(-1 h/tau))
-    # ln(p_after/f_melt) [mol], so uptake needs p_after above the melt's own
-    # oxygen pressure, and it lowers the surface pressure from p_before.
-    # 2 FeO + 1/2 O2 -> Fe2O3 books 2 mol Fe2O3 per mol O2. The gas ledger
-    # funds it. In a hot hour of this run the outlet carries 36 mol/h N2 at
-    # 1000 Pa, which leaves the melt about 99 % of a 0.05 mol release.
+    # One interface pressure prices both evaporation and the melt law.
+    # The ledger must fund the same U in 4 FeO + O2 -> 2 Fe2O3.
     liquid_hours = []
     previous_fe2o3_mol = 0.0
     fe2o3_molar_mass = resolve_species_formula(
@@ -477,7 +472,7 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
             assert 0.0 < uptake < attempt["released_o2_mol"]
             assert uptake <= attempt["committed_overhead_o2_before_respeciation_mol"]
             assert (
-                attempt["post_uptake_oxygen_Pa"] < attempt["interface_oxygen_Pa"]
+                attempt["post_uptake_oxygen_Pa"] == attempt["interface_oxygen_Pa"]
             )
             assert fe2o3_mol - previous_fe2o3_mol == pytest.approx(
                 2.0 * uptake, rel=1.0e-9

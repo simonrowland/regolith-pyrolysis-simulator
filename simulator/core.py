@@ -3492,17 +3492,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         return reservoir
 
-    def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
-        surface = self._surface_backpressure_diagnostic
-        q = surface['balance_flux_kg_hr'].get('O2', 0.) / OXYGEN_MOLAR_MASS_KG_PER_MOL
+    def _open_outflow_oxygen(self):
+        from engines.builtin.fe_redox_respeciation import _respeciation_temperature_authorized
+        from simulator.overhead import _MeltOxygenExchange
 
-        def interface_pressure(state):
-            value = state.get('interface_oxygen_Pa', state['partial_pressures_Pa'].get('O2', 0.))
-            if not math.isfinite(value) or value < 0.:
-                raise EvaporationFluxRefusal('surface_backpressure_input_unavailable', state)
-            return value
-
-        interface = interface_pressure(surface)
         reservoir = self.melt.oxygen_reservoir
         T_K = self.melt.temperature_C + 273.15
         gate = self._resolved_melt_redox_gate_authority()
@@ -3517,63 +3510,38 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         gas = self._overhead_holdup_mol().get('O2', 0.)
         iron = self.atom_ledger.mol_by_account('process.cleaned_melt')
 
-        # Only the signed oxygen leg changes. Re-solve cover displacement,
-        # escape and film resistance at the funded net source q - U [mol/h].
-        def pressure(u):
-            if u == 0.:
-                return interface
-            rates = dict(surface['balance_flux_kg_hr'])
-            rates['O2'] = (q - u) * OXYGEN_MOLAR_MASS_KG_PER_MOL
-            trial = self._fixed_flux_surface_state(EvaporationFlux(species_kg_hr=rates))
-            return interface_pressure(trial)
+        liquid = self._melt_redox_temperature_shift_is_liquid(T_K, gate_authority=gate)
+        band = kress91_temperature_band_case(self.melt.temperature_C)
+        allowed = (
+            capacity > OXYGEN_RESERVOIR_NOOP_MOL
+            and liquid
+            and _respeciation_temperature_authorized(band)
+        )
+        return _MeltOxygenExchange(
+            base=base, reference=reference, gate=gate, liquid=liquid,
+            capacity=capacity, coefficient=capacity * alpha if allowed else 0.,
+            floor_Pa=self._oxygen_numerical_floor_bar() * PA_PER_BAR,
+            low=-iron.get('Fe2O3', 0.) / 2, high=iron.get('FeO', 0.) / 4, stock=gas,
+            previous=getattr(self, '_previous_outflow_uptake', 0.),
+        )
 
-        low = -iron.get('Fe2O3', 0.) / 2
-        high = min(gas, iron.get('FeO', 0.) / 4)
-        floor = self._oxygen_numerical_floor_bar()
-        ln_f = base * math.log(10.)
-
-        def residual(u):
-            log_ratio = math.log(max(floor, pressure(u) / PA_PER_BAR)) - ln_f
-            return u - capacity * alpha * log_ratio
-
-        uptake = 0.
-        outlet_limited = False
-        if capacity > OXYGEN_RESERVOIR_NOOP_MOL:
-            from scipy.optimize import brentq
-
-            # Exchange weakens its own driving force. U0 at the opening
-            # pressure bounds the root before the Fe and gas stock limits.
-            initial = residual(0.)
-            bound = min(high, max(low, -initial))
-            rejected = None
-            while bound:
-                try:
-                    at_bound = residual(bound)
-                except EvaporationFluxRefusal as exc:
-                    if bound > 0. or exc.reason != 'surface_backpressure_no_finite_root':
-                        raise
-                    rejected = bound
-                else:
-                    if (at_bound < 0.) != (initial < 0.):
-                        uptake = brentq(residual, min(uptake, bound), max(uptake, bound),
-                                        xtol=math.ulp(0.), rtol=1e-10)
-                        break
-                    uptake = bound
-                    if rejected is None or at_bound == 0.:
-                        break
-                # Bisect between the last feasible release and the rejected
-                # one until we bracket the root or exhaust outlet capacity.
-                if math.isclose(uptake, rejected, rel_tol=1e-10, abs_tol=OXYGEN_RESERVOIR_NOOP_MOL):
-                    outlet_limited = True
-                    break
-                bound = (uptake + rejected) / 2
+    def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
+        surface = self._surface_backpressure_diagnostic
+        q = surface['balance_flux_kg_hr'].get('O2', 0.) / OXYGEN_MOLAR_MASS_KG_PER_MOL
+        interface = surface.get('interface_oxygen_Pa', surface['partial_pressures_Pa'].get('O2', 0.))
+        exchange = self._outflow_exchange
+        uptake = exchange.uptake
+        gas = self._overhead_holdup_mol().get('O2', 0.)
+        reservoir = self.melt.oxygen_reservoir
         diagnostic = self._apply_fe_redox_respeciation(
-            outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=gate,
+            outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=exchange.gate,
         )
         applied = diagnostic.get('o2_debit_mol', 0.) - diagnostic.get('o2_credit_mol', 0.)
+        self._previous_outflow_uptake = applied
+        reservoir.melt_redox_capacity_mol_per_ln_fO2 = exchange.capacity
         if applied:
-            reservoir.melt_intrinsic_fO2_log = base + applied / (capacity * math.log(10.))
-            reservoir.reference_T_K = reference
+            reservoir.melt_intrinsic_fO2_log = exchange.base + applied / (exchange.capacity * math.log(10.))
+            reservoir.reference_T_K = exchange.reference
             reservoir.exchange_transition_name = diagnostic['transition_name']
             reservoir.exchange_o2_mol = -applied
             reservoir.exchange_o2_kg = -applied * OXYGEN_MOLAR_MASS_KG_PER_MOL
@@ -3583,49 +3551,28 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             reservoir.ferric_divergence = dict(diagnostic['ferric_divergence_after'])
         diagnostic.update(
             released_o2_mol=q, melt_o2_uptake_mol=applied,
-            interface_oxygen_Pa=interface, post_uptake_oxygen_Pa=pressure(applied),
+            interface_oxygen_Pa=interface, post_uptake_oxygen_Pa=interface,
             same_hour_inlet_o2_mol=same_hour_inlet_o2_mol,
             committed_overhead_o2_before_respeciation_mol=gas,
         )
-        if outlet_limited and applied == uptake:
+        if exchange.limited == 'melt_o2_release_outlet_limited':
             diagnostic['outlet_limited'] = True
+        if exchange.limited or applied != uptake:
             self._redox_source_notices_this_hr.append({
-                'kind': 'melt_o2_release_outlet_limited',
-                'message': 'The outlet rating limits oxygen release from the melt.',
+                'kind': exchange.limited or 'melt_o2_stock_limited',
+                'solved_uptake_mol': uptake, 'applied_uptake_mol': applied,
+                'message': ('The outlet rating limits oxygen release from the melt.'
+                            if diagnostic.get('outlet_limited') else
+                            'Available iron or oxygen limits melt exchange.'),
+            })
+        elif not applied and diagnostic.get('reason'):
+            self._redox_source_notices_this_hr.append({
+                'kind': 'melt_o2_uptake_withheld',
+                'reason': diagnostic['reason'],
+                'message': 'Iron respeciation is withheld. No melt oxygen exchange was priced.',
             })
         self._last_fe_redox_respeciation_diagnostic = dict(diagnostic)
         self._fe_redox_respeciation_diagnostics_this_hr[-1] = dict(diagnostic)
-        if applied:
-            post = diagnostic['post_uptake_oxygen_Pa']
-            # Fe and SiO have oxygen order -1/2. Use the exchange law's
-            # numerical floor at vacuum while publishing the actual pressures.
-            if post > 0.:
-                factor = math.sqrt(interface / post)
-            else:
-                floor_pa = floor * PA_PER_BAR
-                factor = math.sqrt(max(interface, floor_pa) / floor_pa)
-            direction = 'uptake' if applied > 0. else 'release'
-            self._redox_source_notices_this_hr.append({
-                'kind': f'melt_o2_{direction}',
-                'reason': diagnostic.get('reason', f'evaporation_priced_before_{direction}'),
-                'interface_oxygen_Pa': interface,
-                'post_uptake_oxygen_Pa': post,
-                'rate_factor_bound': factor,
-                'message': (
-                    'Evaporation uses interface O2 before melt uptake. Fe and SiO '
-                    'rates may be understated by up to the reported factor.'
-                    if applied > 0. else
-                    'Evaporation uses interface O2 before melt release. Fe and SiO '
-                    'rates may be overstated by up to the reciprocal of the reported factor.'
-                ),
-            })
-        elif diagnostic.get('reason'):
-            self._redox_source_notices_this_hr.append({
-                'kind': 'melt_o2_uptake_withheld',
-                'reason': diagnostic.get('reason', 'evaporation_priced_before_uptake'),
-                'message': 'Evaporation uses interface O2 before uptake. At high U/q, '
-                           'Fe and SiO may be understated by at most sqrt(p_int/p(U)).',
-            })
 
     def _settle_evaporative_redox_after_batch(
         self,
@@ -8061,10 +8008,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'Fe redox respeciation buffer oxygen capacity must be finite; '
                 f'got {internal_o2_capacity_mol!r}'
             )
-        if not self._melt_redox_temperature_shift_is_liquid(
-            T_K,
-            gate_authority=gate_authority,
-        ):
+        opening = self._outflow_exchange if outflow_uptake_mol is not None else None
+        liquid = (opening.liquid if opening is not None else
+                  self._melt_redox_temperature_shift_is_liquid(T_K, gate_authority=gate_authority))
+        if not liquid:
             notice = {}
             reason = _no_admissible_liquidus_authority(
                 self, gate_authority, T_K, notice=notice,
@@ -8108,10 +8055,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._fe_redox_respeciation_diagnostics_this_hr.append(dict(diagnostic))
             self.melt.oxygen_reservoir.ferric_divergence = dict(divergence)
             return diagnostic
-        fO2_log, reference_T_K = self._melt_fO2_reference_state_at_temperature(
-            T_K,
-            gate_authority=gate_authority,
-        )
+        if opening is not None:
+            fO2_log, reference_T_K = opening.base, opening.reference
+        else:
+            fO2_log, reference_T_K = self._melt_fO2_reference_state_at_temperature(
+                T_K, gate_authority=gate_authority,
+            )
         if fO2_log_override is not None:
             fO2_log = self._finite_oxygen_reservoir_fO2_log(
                 float(fO2_log_override),
@@ -18096,6 +18045,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             host=self,
             lock=True,
         )
+        self._outflow_exchange = self._open_outflow_oxygen() if surface_outflow else None
         evap_flux = evaporation_flux_for_campaign_hour(
             evaporation_campaign=evaporation_campaign,
             host=self,

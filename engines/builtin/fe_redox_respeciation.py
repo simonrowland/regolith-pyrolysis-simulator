@@ -46,6 +46,12 @@ NOOP_MOL = 1.0e-12
 TRANSITION_NAME = "fe_redox_respeciation"
 
 
+def _respeciation_temperature_authorized(band):
+    return bool(band.get("authoritative")) or (
+        band.get("case") == "1630C_2100C_extrapolation_experimentally_confirmed"
+    )
+
+
 class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
     """Authoritative ``FE_REDOX_RESPECIATION`` provider."""
 
@@ -121,9 +127,7 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             "temperature_band_authoritative": bool(temperature_band.get("authoritative")),
             "flags": ["OUT_OF_CERTIFIED_BAND"] if temperature_band.get("extrapolation") else [],
         }
-        if not bool(temperature_band.get("authoritative")) and (
-            temperature_band.get("case") != "1630C_2100C_extrapolation_experimentally_confirmed"
-        ):
+        if not _respeciation_temperature_authorized(temperature_band):
             return IntentResult(
                 intent=ChemistryIntent.FE_REDOX_RESPECIATION,
                 status="refused",
@@ -190,7 +194,8 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
             # The passive split already integrated the potential difference.
             # 4 FeO + O2 <-> 2 Fe2O3 gives 2U mol ferric oxide, including
             # -0.1 mol on releasing 0.05 mol O2. Zero U leaves iron alone.
-            delta_fe2o3_mol = 2.0 * float(controls["outflow_uptake_mol"])
+            # Evaporation can leave less ferric oxide than the opening stock.
+            delta_fe2o3_mol = max(-fe2o3_mol, 2.0 * float(controls["outflow_uptake_mol"]))
             target_fe2o3_mol = fe2o3_mol + delta_fe2o3_mol
             target_ferric = 2.0 * target_fe2o3_mol / total_fe_mol
         else:
@@ -263,10 +268,6 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 # same-hour net vapour traffic. Each molecule funds
                 # 4 FeO + O2 -> 2 Fe2O3 once, and the later bleed sees only
                 # what the settle leaves behind.
-                # Same-hour closure is an approximation: Dalton pO2 counts all
-                # co-evolved O2 before respeciation absorbs it, so time-averaged
-                # pO2 is lower; O2-limited oxidation changes only the flagged
-                # unfunded Kress remainder, not the applied amount.
                 # Units: mol O2. Sanity when pre-batch spent none of the prior
                 # pool: 0.05 prior + 2.00 coproduct - 0.20
                 # vapour debit = 1.85 available mol; a 0.04 mol demand leaves
