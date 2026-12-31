@@ -120,6 +120,9 @@ def test_engine_lock_contains_the_reviewed_studio_source_pins(
     assert lock.engines["magemin"].reference_sha256 == (
         "52302582d47ec439f560784f6903bab2e1608b3a1ac0ac893ef5291ce106c8a1"
     )
+    assert lock.engines["magemin"].reference_version_banner == (
+        "MAGEMin    1.9.6 04/06/2026]"
+    )
     assert lock.engines["thermoengine"].pin == "df7a5f4609116a83bf40a5a352a19e3826a822d9"
     assert lock.engines["vaporock"].pin == "0159678a8eefb51dfe3f12bb646dc38507a07230"
     assert lock.engines["pysulfsat"].pin == "ed7c4a03e2e03b327e962d83f7f07ebf418c7bb7"
@@ -509,6 +512,27 @@ def test_apply_magemin_patches_rejects_nested_parent_repository(
     assert str(source.resolve()) in str(exc_info.value)
     assert str(parent.resolve()) in str(exc_info.value)
     assert target.read_text(encoding="utf-8") == "before\n"
+
+
+@pytest.mark.parametrize(
+    "banner,with_digest", [('"   "', True), ("42", True), ('"MAGEMin"', False)]
+)
+def test_engine_lock_rejects_invalid_reference_banner(
+    tmp_path: Path, banner: str, with_digest: bool,
+) -> None:
+    lines = LOCK_PATH.read_text(encoding="utf-8").splitlines()
+    lock_path = tmp_path / "engines.lock.toml"
+    lock_path.write_text(
+        "\n".join(
+            f"reference_version_banner = {banner}"
+            if line.startswith("reference_version_banner = ") else line
+            for line in lines
+            if with_digest or not line.startswith("reference_sha256 = ")
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="reference_version_banner"):
+        load_engine_lock(lock_path)
 
 
 def test_engine_lock_rejects_short_git_commits(tmp_path: Path) -> None:
@@ -1257,7 +1281,8 @@ def test_stdlib_bootstrap_and_check_entrypoint_are_read_only(tmp_path: Path) -> 
     shutil.copyfile(repo / "install-engines.py", fixture_repo / "install-engines.py")
     lock_text = (repo / "engines" / "engines.lock.toml").read_text(encoding="utf-8")
     lock_text = "\n".join(
-        line for line in lock_text.splitlines() if not line.startswith("reference_sha256")
+        line for line in lock_text.splitlines()
+        if not line.startswith(("reference_sha256", "reference_version_banner"))
     ) + "\n"
     archive_sha = hashlib.sha256(b"fixture archive").hexdigest()
     lock_text = "\n".join(

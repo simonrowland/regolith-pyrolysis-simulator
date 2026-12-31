@@ -381,9 +381,66 @@ def test_control_failure_reaches_existing_gate_hold_or_floor(
     )
     if native is not None:
         diagnostics = failed.diagnostics
-        assert diagnostics['backend_status_reason'] == 'engine_not_converged'
+        assert diagnostics['backend_status_reason'] == (
+            'engine_not_converged'
+            if native == '-inf'
+            else 'clamped_operating_point'
+        )
         assert diagnostics['magemin_mode_vector_mass_deficit'] is True
         assert diagnostics['magemin_mode_vector_deficit'] == pytest.approx(0.1)
         assert diagnostics['authoritative_for_requested_conditions'] is False
         assert diagnostics['solved_fO2_log'] == (None if native == '-inf' else -8.5)
         assert any('mass deficit=' in warning for warning in failed.warnings)
+
+
+@pytest.mark.parametrize('prior_good', [False, True])
+@pytest.mark.parametrize('status,reason', [
+    ('not_converged', 'engine_not_converged'),
+    ('out_of_domain', 'clamped_operating_point'),
+])
+def test_nested_mode_deficit_reaches_gate_hold_or_floor(
+    monkeypatch, prior_good, status, reason,
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    """MAGEMin nests the failed solve when it also projected the bulk."""
+    from tests.chemistry.test_declared_liquid_fraction_provider import _sim
+    from tests.binding_admission_fixtures import register_synthetic_gate_curve_producer
+
+    sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
+    register_synthetic_gate_curve_producer(sim)
+    projected = {
+        'backend_status': 'out_of_domain',
+        'backend_status_reason': 'composition_projected',
+        'projected_liquidus_status': status,
+        'projected_liquidus_diagnostics': {
+            'backend_status': status,
+            'backend_status_reason': reason,
+            'solved_fO2_log': None,
+            'magemin_mode_vector_mass_deficit': True,
+            'magemin_mode_vector_deficit': 0.12489,
+        },
+    }
+    answers = [
+        SimpleNamespace(status='out_of_domain', warnings=(), diagnostic={
+            'backend_status': 'out_of_domain',
+            'backend_status_reason': 'composition_projected',
+            'backend_diagnostics': projected,
+        }),
+    ]
+    if prior_good:
+        answers.append(SimpleNamespace(status='ok', warnings=(), diagnostic={
+            'solidus_T_C': 1000.0, 'liquidus_T_C': 1300.0,
+        }))
+    monkeypatch.setattr(
+        sim, '_dispatch_only',
+        lambda *_args, **_kwargs: answers.pop() if len(answers) > 1 else answers[0],
+    )
+    if prior_good:
+        assert sim._melt_redox_liquidus_gate_curve()['source'] == 'gate_liquid_fraction'
+        sim.melt.hour += 1
+        sim.melt.p_total_mbar += 100.0
+    notice = sim._melt_redox_liquidus_gate_curve()['gate_provider_refusal']
+    assert notice['outcome'] == 'numerical_failure'
+    assert notice['qualification'] == (
+        'held_last_good_curve' if prior_good else 'first_call_kress91_floor_prediction'
+    )

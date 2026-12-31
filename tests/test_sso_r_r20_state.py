@@ -290,7 +290,7 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
     sim = session.simulator
     hot_hours = set()
     c6_releases = []
-    c6_solid_refusal_seen = False
+    c6_no_liquid_authority_seen = False
     initial_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
         for account in sim.atom_ledger.mol_by_account()
@@ -326,16 +326,14 @@ def test_default_lunar_redox_runaway_acceptance() -> None:
                         # Fe2O3 -> 2 FeO + 1/2 O2; mol O2 = mol Fe2O3 / 2.
                         assert o2 == pytest.approx(ferric_debit / 2.0, abs=1e-12)
             for diagnostic in sim._fe_redox_respeciation_diagnostics_this_hr:
-                if diagnostic.get("reason") == "fe_redox_respeciation_not_liquid":
-                    c6_solid_refusal_seen = True
+                if diagnostic.get("reason") == "no_admissible_liquidus_authority":
+                    c6_no_liquid_authority_seen = True
         transition_count = len(sim.atom_ledger.transitions)
     assert sim.is_complete()
     assert hot_hours == {167, 168}
-    # The d-019/t-1567 diagnosis found that the old Kress floor treated a
-    # 0.14 wt% SiO2 solid residue as liquid. The MAGEMin silica-domain gate
-    # correctly refuses that extrapolation, so C6 leaves Fe2O3 unreduced and
-    # releases no respeciation O2.
-    assert c6_solid_refusal_seen
+    # d-517 amendment 1: C6 lacks liquidus authority for the silica-poor
+    # residue. Withhold respeciation without assigning a solid phase.
+    assert c6_no_liquid_authority_seen
     assert not c6_releases
     final_iron_atoms = math.fsum(
         sim.atom_ledger.atom_moles_by_account(account).get("Fe", 0.0)
@@ -3302,6 +3300,11 @@ def test_live_paths_do_not_call_intrinsic_heuristic(
         ),
         provenance_override={
             "binding_provenance_verifiable": True,
+            "runtime_version": {
+                "tag": "value",
+                "value": "MAGEMin fixture runtime",
+                "reason": None,
+            },
             "runtime_artifacts": {
                 "magemin_selected_binary": {"sha256": "a" * 64},
             },
@@ -3337,13 +3340,15 @@ def test_live_paths_do_not_call_intrinsic_heuristic(
     monkeypatch.setattr(sim, "_compute_intrinsic_melt_fO2", fail_heuristic)
     monkeypatch.setattr(sim, "_stage0_sulfur_input_ppm", lambda: 100.0)
     monkeypatch.setattr(sim._sulfsat_gate, "compute_sulfur_saturation", fake_sulfsat)
+    seeded = write_gate_curve_memo_record(
+        sim,
+        curve,
+        provider_outcome="produced",
+    )
+    seeded["law_disclosures"] = []
     sim._freeze_gate_liquid_fraction_cache = {
         "key": key,
-        **write_gate_curve_memo_record(
-            sim,
-            curve,
-            provider_outcome="produced",
-        ),
+        **seeded,
     }
 
     assert sim._freeze_gate_curve()["source"] == curve_source

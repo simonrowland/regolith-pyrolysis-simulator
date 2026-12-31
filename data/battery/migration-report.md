@@ -1,15 +1,15 @@
 # Battery v2.1 migration report
 
-rows in: 96111
-records out (observations): 196174
-works: 875
-experiments: 8215
-queue size: 123648
-queue backlog: 99374
+rows in: 96163
+records out (observations): 196226
+works: 876
+experiments: 8217
+queue size: 123891
+queue backlog: 99617
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
-index sources: 874
+index sources: 875
 hard issues: 656
 
 ## Unavailable input work census
@@ -202,29 +202,29 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 868 (mismatch) |
+| citations | 147 | 869 (mismatch) |
 | doi_works | 56 | 466 (mismatch) |
-| no_doi_works | 91 | 409 (mismatch) |
+| no_doi_works | 91 | 410 (mismatch) |
 | admission_statuses | 374 | 32989 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2431 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
-| formulas | 1625 | 23559 (mismatch) |
+| formulas | 1625 | 23570 (mismatch) |
 | equipment_payloads | 670 | 1134 (mismatch) |
-| absent_admissions | 3511 | 19587 (mismatch) |
-| absent_classes | 2174 | 2095 (mismatch) |
+| absent_admissions | 3511 | 19639 (mismatch) |
+| absent_classes | 2174 | 2136 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
 | system_like_phases | 1065 | 2957 (mismatch) |
-| missing_phases | 237 | 1492 (mismatch) |
+| missing_phases | 237 | 1544 (mismatch) |
 | tabulated_lists | — | 6 |
 
 ## Evidence-class fall-throughs
 
 | source method_class | count |
 |---|---:|
-| `absent` | 432 |
+| `absent` | 473 |
 | `method_only` | 34 |
 | `typed_refusal` | 14 |
 | `third_law_kems` | 10 |
@@ -19161,6 +19161,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/costa-jacobson-2015.yaml` | 1 | 1 | 2 | 0 |
 | `data/literature/extracts/cottrell-2009-iron-xanes.yaml` | 4 | 41 | 15 | 0 |
 | `data/literature/extracts/dachs-geiger-2006-pyrope-grossular.yaml` | 23 | 23 | 29 | 0 |
+| `data/literature/extracts/dahl-2006-isij-46-614_origin.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/dai-seetharaman-staffansson-1984-fe-na-o-thermochemistry.yaml` | 67 | 67 | 206 | 0 |
 | `data/literature/extracts/dans-loffler-1930-na-silicate-zirconia-phase-equilibria.yaml` | 167 | 167 | 167 | 0 |
 | `data/literature/extracts/darken-gurry-1946-iron-oxygen-ii.yaml` | 92 | 92 | 92 | 0 |
@@ -19589,7 +19590,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/qi-1987-fe-c-v-interaction.yaml` | 71 | 71 | 19 | 0 |
 | `data/literature/extracts/raberg-2007-salt-stability-na2s-thermochemistry-thesis.yaml` | 4 | 4 | 10 | 0 |
 | `data/literature/extracts/ramteke-2026-alkali-vapor-corrosion-spinels.yaml` | 0 | 0 | 1 | 0 |
-| `data/literature/extracts/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml` | 0 | 0 | 1 | 0 |
+| `data/literature/extracts/rankin-wright-1915-ajs-cao-al2o3-sio2.yaml` | 35 | 35 | 175 | 0 |
 | `data/literature/extracts/rau-1974-se-vp.yaml` | 1 | 1 | 7 | 0 |
 | `data/literature/extracts/rb86-capobianco-navrotsky-1982.yaml` | 3 | 3 | 3 | 0 |
 | `data/literature/extracts/rb86-neuvonen-1952.yaml` | 0 | 0 | 1 | 0 |
@@ -19673,7 +19674,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/shimaoka-nakamura-1989-nipr2-252.yaml` | 12 | 12 | 24 | 0 |
 | `data/literature/extracts/shimaoka-nakamura-1991-iau-colloq126-79.yaml` | 30 | 30 | 90 | 0 |
 | `data/literature/extracts/shornikov-1994-mullite-kems.yaml` | 41 | 41 | 8 | 0 |
-| `data/literature/extracts/shornikov-1997-cao-al2o3.yaml` | 37 | 37 | 87 | 0 |
+| `data/literature/extracts/shornikov-1997-cao-al2o3.yaml` | 48 | 48 | 131 | 0 |
 | `data/literature/extracts/shornikov-1997-cao-alumina-vapor.yaml` | 17 | 74 | 28 | 0 |
 | `data/literature/extracts/shornikov-1997-diopside-vaporization.yaml` | 33 | 91 | 67 | 0 |
 | `data/literature/extracts/shornikov-1998-silica-vaporization.yaml` | 0 | 0 | 1 | 0 |
@@ -19766,7 +19767,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/shugurov-2024-gaseous-cerates-si.yaml` | 6 | 126 | 6 | 0 |
 | `data/literature/extracts/shugurov-2026-ceo2-tio2-kems.yaml` | 50 | 50 | 150 | 0 |
 | `data/literature/extracts/shults-1994-mullite-evaporation.yaml` | 45 | 45 | 53 | 0 |
-| `data/literature/extracts/shults-1995-calcium-aluminate-thermodynamics.yaml` | 1 | 1 | 2 | 0 |
+| `data/literature/extracts/shults-1995-calcium-aluminate-thermodynamics.yaml` | 7 | 7 | 26 | 0 |
 | `data/literature/extracts/shyrokykh-2021-vanadium-vaporization.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/simeonov-sano-1985-na-bearing-mno-activities.yaml` | 5 | 5 | 6 | 0 |
 | `data/literature/extracts/sineva-2023-ni-sn-zn-slag-copper.yaml` | 696 | 696 | 696 | 0 |
@@ -20005,11 +20006,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 311700
+advisory issues: 311712
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 311700 |
+| `identity_incomplete` | 311712 |
 
 ## Notices
 

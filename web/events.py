@@ -59,7 +59,7 @@ from simulator.melt_backend.alphamelts import AlphaMELTSBackend
 from simulator.recipe import recipe_schema_version
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.recipe_io import RecipeIOError, normalize_recipe_patch
-from simulator.run_executor import RunExecutor
+from simulator.run_executor import project_session, session_campaign_stops
 from simulator.runner import (
     PyrolysisRun,
     RunnerError,
@@ -89,7 +89,6 @@ from simulator.three_product_report import (
     product_story_extracted_kg as _extracted_product_kg,
     product_story_extracted_projection as _product_story_extracted_projection,
 )
-from simulator.trace import PhysicsTrace
 from simulator.transport_constants import VISCOUS_KNUDSEN_MAX
 # Goal #18 ``JSON-RUNNER-HARNESS``: the SocketIO stream and the CLI
 # runner share ONE per-hour summary builder.  ``SimSession.advance()``
@@ -704,6 +703,9 @@ _PER_HOUR_DETAIL_FIELDS = (
     'condensation_refusals_by_species',
     'vapour_batch_summary',
     'vapour_batch_flux_overlay',
+    # The detailed activity audit remains in runner artifacts; the socket has
+    # no consumer for it and it can dominate a single hourly summary.
+    'high_t_melt_activity',
 )
 _PER_HOUR_CARRIER_MAP_FIELDS = (
     'condensation_train_kg',
@@ -828,6 +830,10 @@ def _browser_socket_payload(event: str, payload):
         # This whole-train report is also included in simulation_complete. It
         # is not consumed from hourly ticks and grows as product is captured.
         emitted.pop('stage_purity_report', None)
+        # The run-wide law registry is stored on run_metadata. The per-hour
+        # delta keeps its row disclosures so it matches history; omit only the
+        # duplicate run-wide registry from each tick.
+        emitted.pop('law_disclosures', None)
         vapour_rail = emitted.get('vapour_rail_instrumentation_panel')
         if isinstance(vapour_rail, Mapping):
             channels = vapour_rail.get('channels_by_species')
@@ -2823,11 +2829,16 @@ def _full_runner_payload(
     refusal_diagnostic: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """Project a web-driven session through the canonical runner envelope."""
-    result_document = getattr(session, 'result_document', None)
-    try:
-        recorded = result_document() if callable(result_document) else None
-    except RuntimeError:
-        recorded = None
+    # SimSession.result_document() can run a configured factory on a live
+    # session. Only an already recorded document is safe to reuse here.
+    if hasattr(session, '_result_document'):
+        recorded = session._result_document
+    else:
+        result_document = getattr(session, 'result_document', None)
+        try:
+            recorded = result_document() if callable(result_document) else None
+        except RuntimeError:
+            recorded = None
     if isinstance(recorded, Mapping):
         payload = copy.deepcopy(dict(recorded))
         recorded_status = payload.get('status')
@@ -2855,17 +2866,9 @@ def _full_runner_payload(
     config = session._config
     if config is None:
         raise RuntimeError('web session has no runner configuration')
-    execution = RunExecutor().execute_session(
-        session,
-        hours=0,
-        project_only=True,
-    )
+    execution = project_session(session)
     execution = replace(
         execution,
-        snapshots=tuple(getattr(sim.record, 'snapshots', ()) or ()),
-        trace=PhysicsTrace.from_simulator(sim),
-        per_hour=tuple(session.per_hour_summaries()),
-        operator_decisions=tuple(session.operator_decisions()),
         status=status,
         reason=reason,
         error_message=error_message,
@@ -2909,6 +2912,9 @@ def _available_runner_payload(
             'backend': config.backend_name,
             'track': config.track,
         }
+    stops = session_campaign_stops(session)
+    if stops:
+        metadata['campaign_stops'] = list(stops)
     metadata_overrides = getattr(projector, 'run_metadata_overrides', None)
     if isinstance(metadata_overrides, Mapping):
         started_at_utc = metadata_overrides.get('started_at_utc')

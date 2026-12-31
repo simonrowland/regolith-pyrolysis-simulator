@@ -300,13 +300,26 @@ class MeltOxideActivity:
         return self.activity ** (1.0 / exponent)
 
     def thermodynamic_parent_activity(self) -> float:
-        """Return activity on the parent-oxide formula basis."""
+        """Return activity on the parent-oxide formula basis.
+
+        Invariant: the basis is a(parent) = a(single)**cations. This is the
+        only parent-oxide power the publication paths call. Float underflow
+        of that power is 0.0. That is not a measured zero and it is not
+        permission to publish a(single). A vapour law floors a parent
+        activity below 1e-300 and discloses source_activity_floor_notice.
+        """
 
         cations = MELT_OXIDE_CATIONS_PER_FORMULA.get(self.parent_oxide, 1.0)
         if self.activity <= 0.0:
             return 0.0
-        # For a pure-endmember reference, mu(parent) is cations times the
-        # single-cation chemical potential, so a(parent) = a(single)**cations.
+        # Premise: mu(parent) = cations * mu(single) on a pure-endmember
+        # reference, so a(parent) = a(single)**cations.
+        # Unit check: both activities are dimensionless.
+        # Sanity: cations = 1 leaves the activity unchanged, and a = 1 stays 1.
+        # (1e-200)**2 = 1e-400, which is 0.0 in float64, while 1e-200 itself
+        # is above the 1e-300 evaluator floor. Returning a(single) there
+        # would drop the floor notice and raise a unit-exponent pressure
+        # (K2, Na2) by 100 dex. The 0.0 is the power; the evaluator floors it.
         return self.activity ** float(cations)
 
     def provenance(self) -> dict[str, Any]:
@@ -1233,7 +1246,6 @@ def _balance_gases(
     legacy: Mapping[str, Any],
     parent_rows: Mapping[str, MeltOxideActivity],
     temperature_K: float,
-    vapor_pressure_data: Mapping[str, Any],
 ) -> list[tuple[str, str, float, str]]:
     """Hot-train gases whose parent oxide is in the bulk and that evaluate.
 
@@ -1272,7 +1284,7 @@ def _balance_gases(
                     temperature_K,
                     1.0e-8,
                     activity,
-                    vapor_pressure_data,
+                    legacy,
                 )
             except (_NoVapourPressureRow, _MissingPO2):
                 continue
@@ -1391,10 +1403,13 @@ def predict_oxide_activity_vapour(
         )
     activity_rows = _parent_activity_rows(account, fractions, temperature)
     from simulator.chemistry.ellingham_graph import _load_default_vapor_pressure_data
-    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+    from simulator.vapour_rail.catalog import (
+        VaporPressureCompatibilityView,
+        vapor_pressure_legacy_view,
+    )
 
     payload = _load_default_vapor_pressure_data()
-    legacy = vapor_pressure_legacy_view(payload)
+    legacy = VaporPressureCompatibilityView(vapor_pressure_legacy_view(payload), payload)
     resolved_species = _resolve_legacy_species(species, legacy)
     if resolved_species == "ambiguous":
         return _refused_oxide_activity_vapour(
@@ -1418,16 +1433,14 @@ def predict_oxide_activity_vapour(
         p_bar: float,
     ) -> tuple[float, tuple[float, float] | None]:
         return _table_pressure_Pa(
-            species_key, temperature, p_bar, source_activity, payload
+            species_key, temperature, p_bar, source_activity, legacy
         )
 
     try:
         if supplied_pO2 is not None:
             used_pO2 = supplied_pO2
         elif oxygen_balance is not None:
-            included = _balance_gases(
-                legacy, activity_rows, temperature, payload
-            )
+            included = _balance_gases(legacy, activity_rows, temperature)
             # Parents are the oxide each gas was admitted under. O2 is the
             # balance variable, parentless, so its exponent is y/2.
             species_parents: dict[str, str | None] = {
@@ -1441,7 +1454,7 @@ def predict_oxide_activity_vapour(
                 pressures: dict[str, float] = {}
                 for formula, key, activity, _gas_parent in included:
                     gas_pressure, _band = _activity_corrected_pressure_Pa(
-                        key, temperature, oxygen, activity, payload
+                        key, temperature, oxygen, activity, legacy
                     )
                     if not math.isfinite(gas_pressure) or gas_pressure < 0.0:
                         raise OxideActivityVapourBalanceError(

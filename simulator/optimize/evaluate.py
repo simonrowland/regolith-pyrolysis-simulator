@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields, replace
 from enum import Enum
 import hashlib
-from functools import lru_cache
+from functools import lru_cache, wraps
 import importlib
 from importlib import metadata as importlib_metadata
 import inspect
@@ -169,7 +169,7 @@ from simulator.pumping_cost import (
 )
 from simulator.reduced_real_determinism import PT0NonFinitePayload
 from simulator.mre_ladder import max_voltage_for_target, parse_ladder_from_setpoints
-from simulator.run_executor import RunExecutor, campaign_stop_record
+from simulator.run_executor import RunExecutor, campaign_stop_record, session_campaign_stops
 from simulator.recipe_errors import MalformedRecipeError
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.runner import PyrolysisRun, RunnerError
@@ -661,6 +661,7 @@ class ScoredResult:
     failing_gates: tuple[str, ...] = ()
     run_reference: RunReference | None = field(default=None, compare=False)
     notes: tuple[str, ...] = ()
+    law_disclosures: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -670,6 +671,15 @@ class ScoredResult:
         )
         object.__setattr__(self, "failing_gates", _ordered_failing_gates(self.failing_gates))
         object.__setattr__(self, "notes", _ordered_notes(self.notes))
+        object.__setattr__(
+            self,
+            "law_disclosures",
+            tuple(
+                dict(item)
+                for item in self.law_disclosures
+                if isinstance(item, Mapping)
+            ),
+        )
         if self.feasible:
             if self.failure_category is not None:
                 raise ValueError("feasible result cannot carry failure_category")
@@ -707,8 +717,27 @@ class ScoredResult:
                 self.failing_gates,
                 self.run_reference,
                 self.notes,
+                self.law_disclosures,
             ),
         )
+
+
+def _publish_candidate_disclosure(fn):
+    """Isolate one candidate registry and stamp it onto the scored result."""
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        from simulator.vapour_rail.run_disclosure import disclosure_scope
+
+        with disclosure_scope(inherit=False) as registry:
+            result = fn(*args, **kwargs)
+            if isinstance(result, ScoredResult) and not result.law_disclosures:
+                snap = registry.snapshot()
+                if snap:
+                    result = replace(result, law_disclosures=snap)
+            return result
+
+    return wrapper
 
 
 class EvaluationAbort(RuntimeError):
@@ -754,6 +783,7 @@ class _CandidateAdmissionError(EvaluationInputError):
     """Raised when a candidate violates a pre-run admission limit."""
 
 
+@_publish_candidate_disclosure
 def evaluate(
     patch: RecipePatch,
     feedstock_id: str,
@@ -6649,11 +6679,7 @@ def _campaign_stops_for_trace(run_execution: Any) -> tuple[dict[str, Any], ...]:
     stored = getattr(run_execution, "campaign_stops", None)
     if not stored:
         session = getattr(run_execution, "session", None)
-        stored = []
-        for result in getattr(session, "_step_results", ()) or ():
-            record = campaign_stop_record(getattr(result, "campaign_summary", None))
-            if record is not None:
-                stored.append(record)
+        stored = session_campaign_stops(session)
     records: list[dict[str, Any]] = []
     for item in stored:
         record = campaign_stop_record(item)

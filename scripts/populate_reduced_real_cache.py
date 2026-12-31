@@ -13,7 +13,6 @@ from __future__ import annotations
 import argparse
 import ast
 import copy
-import hashlib
 import json
 import math
 import signal
@@ -42,26 +41,19 @@ from simulator.evaporation import EvaporationFluxRefusal
 from simulator.melt_backend.magemin import MAGEMinBackend
 from simulator.reduced_real_determinism import (
     ControlQuantization,
-    PHYSICS_BUCKET_SCHEMA_VERSION,
     PT0DeterminismStore,
     PT0NonFinitePayload,
     PT1_EQUILIBRIUM_TABLE,
-    PT1_STORE_SCHEMA_VERSION,
-    PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
     PT1PersistentEquilibriumStore,
-    _physics_ladder_values_from_replay_key,
-    _replay_scope_hash,
-    canonical_json_bytes,
-    canonical_physics_bucket_key_from_replay_key,
-    monotonic_repair_notices_json,
-    validate_reduced_real_equilibrium_record_key,
-    validate_repair_notices_json,
+    _PT1StoredRow,
+    _admit_stored_row,
+    _copy_pt1_equilibrium_rows,
+    _pt1_reader_projection,
 )
 from simulator.grind_preflight import (
     GrindSourceGateError,
     assert_grind_feedstock_stage0_route_coverage,
     assert_strict_vapor_config,
-    assert_strict_vapor_pt1_row,
     assert_strict_vapor_source_report,
     vapor_pressure_source_report_from_sim,
 )
@@ -667,129 +659,67 @@ def _cache_payload_rows(db_path: Path) -> list[dict[str, Any]]:
         ).fetchone()
         if table is None:
             return []
-        columns = {
-            str(row["name"])
-            for row in conn.execute(f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})")
-        }
-        corpus_column = (
-            "corpus_version"
-            if "corpus_version" in columns
-            else "NULL AS corpus_version"
-        )
-        repair_notices_column = (
-            "repair_notices_json"
-            if "repair_notices_json" in columns
-            else "NULL AS repair_notices_json"
-        )
-        identity_columns = (
-            "physics_bucket_schema_version",
-            "physics_bucket_sha256",
-            "replay_scope_sha256",
-            "physics_key_bytes",
-            "physics_bucket_h40_sha256",
-            "physics_bucket_h40_distance",
-            "physics_bucket_h30_sha256",
-            "physics_bucket_h30_distance",
-            "physics_bucket_h40c_sha256",
-            "physics_bucket_h40c_distance",
-            "physics_bucket_h30c_sha256",
-            "physics_bucket_h30c_distance",
-        )
-        identity_selects = ",\n                    ".join(
-            name if name in columns else f"NULL AS {name}"
-            for name in identity_columns
-        )
-        return [
-            dict(row)
-            for row in conn.execute(
-                f"""
-                SELECT
-                    key_hash,
-                    artifact,
-                    store_schema_version,
-                    request_schema_version,
-                    key_sha256,
-                    payload_sha256,
-                    key_bytes,
-                    payload_bytes,
-                    code_version,
-                    {corpus_column},
-                    engine_version,
-                    data_digests_json,
-                    {repair_notices_column},
-                    {identity_selects},
-                    created_at,
-                    git_dirty
-                FROM {PT1_EQUILIBRIUM_TABLE}
-                """
+        rows = []
+        for stored_row in conn.execute(
+            f"SELECT {_pt1_reader_projection(conn, PT1_EQUILIBRIUM_TABLE)} "
+            f"FROM {PT1_EQUILIBRIUM_TABLE}"
+        ):
+            rows.append(
+                _PT1StoredRow(
+                    stored_row,
+                    table_columns=stored_row.keys(),
+                )
             )
-        ]
+        for row in rows:
+            row.setdefault("corpus_version", None)
+            row.setdefault("repair_notices_json", None)
+            row.setdefault("payload_codec_version", None)
+        return rows
+
+
+def _admit_cache_payload_row(
+    row: Mapping[str, Any],
+    *,
+    strict_source_validation: bool = False,
+    validate_store_schema_version: bool = False,
+) -> Any:
+    return _admit_stored_row(
+        row,
+        store_kind="pt1",
+        strict_source_validation=strict_source_validation,
+        validate_store_schema_version=validate_store_schema_version,
+        scope="full",
+    )
 
 
 def _validated_cache_payload_row(row: Mapping[str, Any]) -> dict[str, Any]:
-    artifact = str(row["artifact"])
-    key_bytes = bytes(row["key_bytes"])
-    payload_bytes = bytes(row["payload_bytes"])
-    key_hash = hashlib.sha256(key_bytes).hexdigest()
-    payload_hash = hashlib.sha256(payload_bytes).hexdigest()
-    if str(row["key_hash"]) != key_hash or str(row["key_sha256"]) != key_hash:
-        raise RuntimeError(f"PT-1 cache shard row key hash mismatch: {row['key_hash']}")
-    if str(row["payload_sha256"]) != payload_hash:
-        raise RuntimeError(
-            f"PT-1 cache shard row payload hash mismatch: {row['key_hash']}"
-        )
-    try:
-        key = json.loads(key_bytes.decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise RuntimeError(
-            f"PT-1 cache shard row has invalid key bytes: {row['key_hash']}"
-        ) from exc
-    try:
-        payload = json.loads(payload_bytes.decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise RuntimeError(
-            f"PT-1 cache shard row has invalid payload bytes: {row['key_hash']}"
-        ) from exc
-    if not isinstance(key, Mapping):
-        raise RuntimeError(
-            f"PT-1 cache shard row key must be a mapping: {row['key_hash']}"
-        )
-    if not isinstance(payload, Mapping):
-        raise RuntimeError(
-            f"PT-1 cache shard row payload must be a mapping: {row['key_hash']}"
-        )
-    if canonical_json_bytes(key) != key_bytes:
-        raise RuntimeError(
-            f"PT-1 cache shard row has non-canonical key bytes: {row['key_hash']}"
-        )
-    if canonical_json_bytes(payload) != payload_bytes:
-        raise RuntimeError(
-            f"PT-1 cache shard row has non-canonical payload bytes: {row['key_hash']}"
-        )
-    if str(row["store_schema_version"]) not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS:
-        raise RuntimeError(
-            "PT-1 cache shard row store schema version drift: "
-            f"{row['store_schema_version']}"
-        )
-    repair_notices_json = row.get("repair_notices_json")
-    if repair_notices_json is not None and not isinstance(
-        repair_notices_json, str
-    ):
-        raise RuntimeError(
-            f"PT-1 repair_notices_json storage type mismatch: {row['key_hash']}"
-        )
-    validate_repair_notices_json(repair_notices_json)
-    validate_reduced_real_equilibrium_record_key(artifact, key, payload)
-    assert_strict_vapor_pt1_row(
-        artifact=artifact,
-        key=key,
-        key_hash=key_hash,
-        payload=payload,
-        context=f"PT-1 cache shard {artifact}:{key_hash}",
+    admitted = _admit_cache_payload_row(
+        row,
+        strict_source_validation=True,
+        validate_store_schema_version=True,
     )
-    physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
-    physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
-    physics_bucket_hash = hashlib.sha256(physics_bucket_bytes).hexdigest()
+    assert admitted is not None and admitted.stored_columns is not None
+    if admitted.stale_payload_codec:
+        return {
+            "payload_codec_version": admitted.stored_columns.get(
+                "payload_codec_version"
+            ),
+            "repair_notices_json": admitted.stored_columns.get(
+                "repair_notices_json"
+            ),
+        }
+    entry = admitted.entry
+    stored_columns = admitted.stored_columns
+    artifact = str(entry["artifact"])
+    key_hash = str(entry["key_hash"])
+    key_bytes = stored_columns["key_bytes"]
+    payload_bytes = stored_columns["payload_bytes"]
+    payload_hash = str(stored_columns["payload_sha256"])
+    key = entry["key"]
+    payload = entry["payload"]
+    repair_notices_json = entry["repair_notices_json"]
+    payload_codec_version = entry["payload_codec_version"]
+    assert admitted.physics_ladder_values is not None
     return {
         "artifact": artifact,
         "key": key,
@@ -798,30 +728,55 @@ def _validated_cache_payload_row(row: Mapping[str, Any]) -> dict[str, Any]:
         "payload": payload,
         "payload_bytes": payload_bytes,
         "payload_hash": payload_hash,
-        "physics_bucket_key": physics_bucket_key,
-        "physics_bucket_bytes": physics_bucket_bytes,
-        "physics_bucket_hash": physics_bucket_hash,
-        "ladder_values": _physics_ladder_values_from_replay_key(key),
-        "data_digests_json": str(row["data_digests_json"]),
+        "physics_bucket_key": entry["physics_bucket_key"],
+        "physics_bucket_bytes": entry["physics_bucket_bytes"],
+        "physics_bucket_hash": entry["physics_bucket_hash"],
+        "data_digests_json": stored_columns["data_digests_json"],
         "repair_notices_json": repair_notices_json,
+        "payload_codec_version": payload_codec_version,
+        "ladder_values": admitted.physics_ladder_values,
     }
 
 
 def _cache_row_summary(db_path: Path) -> dict[str, Any]:
     payload_rows = _cache_payload_rows(db_path)
     rows: list[dict[str, Any]] = []
-    for row in payload_rows:
-        key = json.loads(bytes(row["key_bytes"]).decode("utf-8"))
-        payload = json.loads(bytes(row["payload_bytes"]).decode("utf-8"))
-        authority = payload.get("authority") or {}
-        provider = authority.get("provider") or {}
-        namespace_id = str(key.get("namespace_id") or "")
+    for raw_row in payload_rows:
+        admitted = _admit_cache_payload_row(raw_row)
+        assert admitted is not None
+        entry = admitted.entry
+        key = entry.get("key")
+        namespace_id = (
+            str(key.get("namespace_id") or "")
+            if isinstance(key, Mapping)
+            else ""
+        )
+        provider_id = ""
+        provider_role = ""
+        if (
+            not admitted.stale_payload_codec
+            and admitted.decoded_payload is not None
+        ):
+            payload = entry.get("payload")
+            authority = (
+                payload.get("authority")
+                if isinstance(payload, Mapping)
+                else None
+            )
+            provider = (
+                authority.get("provider")
+                if isinstance(authority, Mapping)
+                else None
+            )
+            if isinstance(provider, Mapping):
+                provider_id = str(provider.get("resolved_provider_id") or "")
+                provider_role = str(provider.get("resolved_role") or "")
         rows.append(
             {
-                "key_hash": row["key_hash"],
-                "artifact": row["artifact"],
-                "provider_id": provider.get("resolved_provider_id", ""),
-                "provider_role": provider.get("resolved_role", ""),
+                "key_hash": entry["key_hash"],
+                "artifact": entry["artifact"],
+                "provider_id": provider_id,
+                "provider_role": provider_role,
                 "namespace_id": namespace_id,
             }
         )
@@ -847,131 +802,31 @@ def _cache_row_summary(db_path: Path) -> dict[str, Any]:
 def _magemin_key_hashes(db_path: Path) -> set[str]:
     key_hashes: set[str] = set()
     for row in _cache_payload_rows(db_path):
-        key = json.loads(bytes(row["key_bytes"]).decode("utf-8"))
-        if str(key.get("namespace_id") or "").startswith("magemin:"):
-            key_hashes.add(str(row["key_hash"]))
+        admitted = _admit_cache_payload_row(row)
+        assert admitted is not None
+        key = admitted.entry.get("key")
+        if isinstance(key, Mapping) and str(
+            key.get("namespace_id") or ""
+        ).startswith("magemin:"):
+            key_hashes.add(str(admitted.entry["key_hash"]))
     return key_hashes
 
 
 def _merge_cache_shard(shard_path: Path, target_path: Path) -> dict[str, Any]:
     rows = _cache_payload_rows(shard_path)
-    validated_rows = [_validated_cache_payload_row(row) for row in rows]
-    target_store = PT1PersistentEquilibriumStore(target_path)
-    inserted_rows = 0
-    with target_store._connect() as conn:
-        target_store._initialize(conn)
-        for row, validated in zip(rows, validated_rows, strict=True):
-            artifact = validated["artifact"]
-            key = validated["key"]
-            key_hash = validated["key_hash"]
-            key_bytes = validated["key_bytes"]
-            payload = validated["payload"]
-            payload_bytes = validated["payload_bytes"]
-            payload_hash = validated["payload_hash"]
-            physics_bucket_key = validated["physics_bucket_key"]
-            physics_bucket_bytes = validated["physics_bucket_bytes"]
-            physics_bucket_hash = validated["physics_bucket_hash"]
-            ladder_values = validated["ladder_values"]
-            existing = target_store._fetch(conn, key_hash)
-            if existing is not None:
-                entry = target_store._entry_from_row(
-                    existing,
-                    artifact=artifact,
-                    key=key,
-                    key_bytes=key_bytes,
-                    key_hash=key_hash,
-                )
-                if entry["payload_hash"] != payload_hash or (
-                    canonical_json_bytes(entry["payload"]) != payload_bytes
-                ):
-                    raise RuntimeError(f"PT-1 cache collision while merging {key_hash}")
-                merged_notices = monotonic_repair_notices_json(
-                    entry.get("repair_notices_json"),
-                    validated["repair_notices_json"],
-                )
-                if merged_notices != entry.get("repair_notices_json"):
-                    conn.execute(
-                        f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-                        "SET repair_notices_json = ? WHERE key_hash = ?",
-                        (merged_notices, key_hash),
-                    )
-                target_store._update_physics_bucket_columns(
-                    conn,
-                    key_hash=key_hash,
-                    physics_bucket_key=physics_bucket_key,
-                    physics_bucket_bytes=physics_bucket_bytes,
-                    physics_bucket_hash=physics_bucket_hash,
-                    ladder_values=ladder_values,
-                )
-                continue
-            conn.execute(
-                f"""
-                INSERT INTO {PT1_EQUILIBRIUM_TABLE} (
-                    key_hash,
-                    artifact,
-                    store_schema_version,
-                    request_schema_version,
-                    key_sha256,
-                    payload_sha256,
-                    key_bytes,
-                    payload_bytes,
-                    code_version,
-                    corpus_version,
-                    engine_version,
-                    data_digests_json,
-                    repair_notices_json,
-                    physics_bucket_schema_version,
-                    physics_bucket_sha256,
-                    replay_scope_sha256,
-                    physics_key_bytes,
-                    physics_bucket_h40_sha256,
-                    physics_bucket_h40_distance,
-                    physics_bucket_h30_sha256,
-                    physics_bucket_h30_distance,
-                    physics_bucket_h40c_sha256,
-                    physics_bucket_h40c_distance,
-                    physics_bucket_h30c_sha256,
-                    physics_bucket_h30c_distance,
-                    created_at,
-                    git_dirty
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    key_hash,
-                    artifact,
-                    PT1_STORE_SCHEMA_VERSION,
-                    str(key.get("schema_version")),
-                    key_hash,
-                    payload_hash,
-                    sqlite3.Binary(key_bytes),
-                    sqlite3.Binary(payload_bytes),
-                    str(row["code_version"]),
-                    row.get("corpus_version"),
-                    row.get("engine_version"),
-                    validated["data_digests_json"],
-                    validated["repair_notices_json"],
-                    PHYSICS_BUCKET_SCHEMA_VERSION,
-                    physics_bucket_hash,
-                    _replay_scope_hash(physics_bucket_key),
-                    sqlite3.Binary(physics_bucket_bytes),
-                    ladder_values["h40"]["sha256"],
-                    ladder_values["h40"]["distance"],
-                    ladder_values["h30"]["sha256"],
-                    ladder_values["h30"]["distance"],
-                    ladder_values["h40c"]["sha256"],
-                    ladder_values["h40c"]["distance"],
-                    ladder_values["h30c"]["sha256"],
-                    ladder_values["h30c"]["distance"],
-                    str(row["created_at"]),
-                    int(row["git_dirty"]),
-                ),
-            )
-            inserted_rows += 1
+    for row in rows:
+        _validated_cache_payload_row(row)
+    result = _copy_pt1_equilibrium_rows(
+        [shard_path],
+        target_path,
+        require_capture_epoch_match=False,
+        strict_source_validation=True,
+    )
     return {
         "merged": True,
         "source": "temporary_shard",
         "rows": len(rows),
-        "inserted_rows": inserted_rows,
+        "inserted_rows": int(result["inserted_rows"]),
         "magemin_unique_keys": len(_magemin_key_hashes(shard_path)),
     }
 

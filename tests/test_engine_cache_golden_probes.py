@@ -32,15 +32,12 @@ pytestmark = pytest.mark.engine_cache_off
 # result. Update the pair together after a reviewed numeric engine change.
 ENGINE_GOLDEN_PROBES = {
     "openimcc": (3, "fb0d744f1937ef198d1e615d13df838b39dfa66804a0d8f5513b363de99a1dad"),
-    # v7 and v8 change high-T OpenIMCC pressures. This 1700 K probe remains unchanged.
-    "internal-analytical": (8, "49a558bf28a3703a997732209d5e1b65c14b51671ec0e9add51657932656d932"),
+    # v7 through v9 change high-T OpenIMCC pressures. This 1700 K probe remains unchanged.
+    "internal-analytical": (9, "49a558bf28a3703a997732209d5e1b65c14b51671ec0e9add51657932656d932"),
     "vaporock": (1, "673a8c5ac16725e21c985b585a5320f08bc2bf31f785d9f68e7c1cd3f9753f3b"),
-    "magemin": (4, "59eb4ffd0c28195b79b5fdfb1f212fe0f13ed1c1112afa1ae724ce60797cbac8"),
-    # t-539 moves the Mg vapour-pressure fallback; these Mg-free 1700 K probes stay unchanged.
-    # alphamelts v6 (ehkrs2) adds a prelaunch refusal for a two-component K2O-SiO2
-    # melt only; this FeO-SiO2 probe never takes that path, so its digest stays.
-    "alphamelts": (6, "3d6e809e84c119afc0341d5bcec193fd0c0886e027c16d0fcf247035f3547af4"),
-    "thermoengine": (5, "3db7ad76c46e3130880e2782b235e739a7de72b825180c84fa94e46ec68bfb53"),
+    "magemin": (6, "59eb4ffd0c28195b79b5fdfb1f212fe0f13ed1c1112afa1ae724ce60797cbac8"),
+    "alphamelts": (7, "3d6e809e84c119afc0341d5bcec193fd0c0886e027c16d0fcf247035f3547af4"),
+    "thermoengine": (7, "3db7ad76c46e3130880e2782b235e739a7de72b825180c84fa94e46ec68bfb53"),
 }
 
 _EXPECTED_NUMERIC_TRACE_PATHS = {
@@ -255,7 +252,13 @@ def _live_engine_probe(engine_name, nodeid, monkeypatch, *, mutate_cold=False):
         monkeypatch.setattr(EquilibriumResult, "to_hot", changed_enthalpy)
     original_cached_call = engine_cache.cached_engine_call
 
-    def capture_cache_value(engine_id, cache_request, solve):
+    def capture_cache_value(
+        engine_id,
+        cache_request,
+        solve,
+        *,
+        disclosure_runtime=None,
+    ):
         def capture_solve():
             value = solve()
             if engine_id == engine_name:
@@ -263,7 +266,12 @@ def _live_engine_probe(engine_name, nodeid, monkeypatch, *, mutate_cold=False):
                 cached_requests.append(cache_request)
             return value
 
-        return original_cached_call(engine_id, cache_request, capture_solve)
+        return original_cached_call(
+            engine_id,
+            cache_request,
+            capture_solve,
+            disclosure_runtime=disclosure_runtime,
+        )
 
     monkeypatch.setattr(engine_cache, "cached_engine_call", capture_cache_value)
     handle = open_available_engine(Engine(engine_name), nodeid=nodeid)
