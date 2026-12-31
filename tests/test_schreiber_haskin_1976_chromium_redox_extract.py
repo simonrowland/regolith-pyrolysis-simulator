@@ -137,6 +137,8 @@ def test_isolated_migration_preserves_fractions_units_conditions_and_quench_phas
             Decimal(log_fO2), PA_PER_ATM_DEC
         )
         assert row.identity.temperature_K.value == Decimal("1773.15")
+        assert row.identity.total_pressure_Pa.value == PA_PER_ATM_DEC
+        assert row.point_conditions["total_pressure_Pa"].locator.published_page == 1225
         assert row.point_conditions["printed_composition"].state.value == FAS
         assert row.point_conditions["quench_state"].state.value.value == "not_stated"
         assert row.notices == ()

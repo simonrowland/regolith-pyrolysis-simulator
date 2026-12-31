@@ -46,7 +46,9 @@ species:
                   state: {tag: value, value: {basis: printed_mass_percent, amount_basis: mass_percent, components: {SiO2: 53.9, MgO: 29.3, Al2O3: 10.7, CaO: 5.7, Cr2O3: 0.5}}}
                   locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: "3", row: FAS, note: "Fig. 4 specifies FAS. FeO absent by pp. 1223 and 1238 (Fe-free melts). Infer other dashes absent because printed oxides total 100.1 wt%."}
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: &synthesis_pressure
+                  state: {tag: value, value: '101325'}
+                  locator: {page: 5, pdf_page_index: 4, published_page: 1225, paragraph: sample preparation, note: "Synthesis in 1-atm furnaces (1 atm = 101325 Pa)."}
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: YG}}
       - observation_id: schreiber_1976_fig4_YG_CrIII_fraction
         type: concentration_series
@@ -69,7 +71,7 @@ species:
                 temperature_K: {state: {tag: value, value: '1773.15'}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: YG}}
                 composition: *fas
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: *synthesis_pressure
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: YG}}
       - observation_id: schreiber_1976_fig4_G_CrIII_fraction
         type: concentration_series
@@ -92,7 +94,7 @@ species:
                 temperature_K: {state: {tag: value, value: '1773.15'}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: G}}
                 composition: *fas
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: *synthesis_pressure
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: G}}
       - observation_id: schreiber_1976_fig4_G_CrII_fraction
         type: concentration_series
@@ -115,7 +117,7 @@ species:
                 temperature_K: {state: {tag: value, value: '1773.15'}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: G}}
                 composition: *fas
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: *synthesis_pressure
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: G}}
       - observation_id: schreiber_1976_fig4_BG_CrIII_fraction
         type: concentration_series
@@ -138,7 +140,7 @@ species:
                 temperature_K: {state: {tag: value, value: '1773.15'}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: BG}}
                 composition: *fas
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: *synthesis_pressure
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: BG}}
       - observation_id: schreiber_1976_fig4_BG_CrII_fraction
         type: concentration_series
@@ -161,7 +163,7 @@ species:
                 temperature_K: {state: {tag: value, value: '1773.15'}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: BG}}
                 composition: *fas
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: *synthesis_pressure
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: BG}}
       - observation_id: schreiber_1976_fig4_B_CrIII_fraction
         type: concentration_series
@@ -184,7 +186,7 @@ species:
                 temperature_K: {state: {tag: value, value: '1773.15'}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: B}}
                 composition: *fas
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: *synthesis_pressure
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: B}}
       - observation_id: schreiber_1976_fig4_B_CrII_fraction
         type: concentration_series
@@ -207,7 +209,7 @@ species:
                 temperature_K: {state: {tag: value, value: '1773.15'}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: B}}
                 composition: *fas
                 printed_composition: {state: {tag: value, value: {SiO2: '53.9 wt%', MgO: '29.3 wt%', Al2O3: '10.7 wt%', CaO: '5.7 wt%', Cr2O3: '0.5 wt%'}}, locator: {page: 16, pdf_page_index: 15, published_page: 1236, table: '3', row: FAS}}
-                total_pressure_Pa: {state: {tag: unknown, reason: The paper does not report total synthesis pressure.}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4'}}
+                total_pressure_Pa: *synthesis_pressure
                 quench_state: {state: {tag: value, value: not_stated}, locator: {page: 9, pdf_page_index: 8, published_page: 1229, figure: '4', row: B}}
     context:
       - observation_id: schreiber_1976_table1_coordination
