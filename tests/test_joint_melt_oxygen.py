@@ -175,6 +175,12 @@ def test_wall_reservation(monkeypatch, active):
     model = sim.condensation_model
     model.retained_vapor_mol = {'O2': .20}
     assert model._wall_oxygen_budget_mol() == expected
+    # Eleven unbooked legs of 1e-12 kg. No exchange means a committed stock.
+    legs = 11e-12 / O2_KG_PER_MOL if active else 0.
+    assert model._wall_oxygen_budget_mol(11) == pytest.approx(expected - legs, rel=1e-14, abs=0.)
+    if active:
+        x.wall_mol = 1e-12
+        assert model._wall_oxygen_budget_mol(11) == 0.
 
     # One mole Fe with no carrier remainder at 100 Pa. Inspect the
     # advecting mixture before the stored wall pressure is stamped.

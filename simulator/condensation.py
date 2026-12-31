@@ -3685,12 +3685,21 @@ class CondensationModel:
         self.lab_geometry = geometry
         return geometry
 
-    def _wall_oxygen_budget_mol(self):
+    def _wall_oxygen_budget_mol(self, species=0):
         gas = _finite_nonnegative_value(
             self.retained_vapor_mol.get('O2', 0.0), label='committed overhead O2 mol',
         )
         exchange = getattr(getattr(self, '_wall_oxygen_host', None), '_outflow_exchange', None)
-        return exchange.wall_mol if exchange and exchange.wall_mol is not None else gas
+        if not exchange or exchange.wall_mol is None:
+            return gas
+        from engines.builtin.evaporation_transition import _NUMERICAL_FLOOR_KG
+        from simulator.overhead import O2_KG_PER_MOL
+
+        # The solve counts the O2 leg of every vapour, but evaporation skips
+        # a booking with a leg of at most 1e-12 kg. Leave one such leg per
+        # species, n * 1e-12 kg / 0.032 kg/mol, so walls claim only booked O2.
+        # Eleven species reserve 3.4e-10 mol. Mars C2A hour 19 missed 1.4e-11.
+        return max(0., exchange.wall_mol - species * _NUMERICAL_FLOOR_KG / O2_KG_PER_MOL)
 
     @condensation_route_sources()
     def route(self, evap_flux: EvaporationFlux, melt: MeltState):
@@ -3860,7 +3869,7 @@ class CondensationModel:
         }
         # The accepted balance supplies both the reaction budget and the
         # passing stream. Without exchange retain the committed snapshot.
-        oxygen_mol = self._wall_oxygen_budget_mol()
+        oxygen_mol = self._wall_oxygen_budget_mol(len(source_rates))
         wall_pO2_known = (
             oxygen_mol > 0. or 'O2' in self.retained_vapor_mol
             or 'O2' in self.species_partial_pressures_mbar
