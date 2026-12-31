@@ -13,12 +13,19 @@ from pathlib import Path
 
 import pytest
 
+from simulator.battery import score as score_module
 from simulator.battery.compilation_tier import (
     _UnroutedEngines,
     _compilation_engines_for_scoring,
     _iter_compilation_series_cells,
 )
-from simulator.battery.enums import Engine, RefusalReason
+from simulator.battery.enums import (
+    AdmissionStatus,
+    Engine,
+    EvidenceClass,
+    ExecutionState,
+    RefusalReason,
+)
 from simulator.battery.identity import quantity_token
 from simulator.battery.migrate import (
     _load_migrated_observations,
@@ -32,16 +39,21 @@ from simulator.battery.reality_panel import (
     load_reality_panel,
     partition_panel_rows,
 )
+from simulator.battery.records import Execution
 from simulator.battery.score import (
+    ENGINE_CHANNELS,
     REPO_ROOT,
     SCORE_ENGINE_SET,
+    EnginePrediction,
     ScoreContext,
     _refusal_diagnostic_references,
     comparison_candidates,
     diagnostic_references,
     is_internal_consistency,
+    load_score_context,
     rail_for_quantity,
     residual_key,
+    score_store,
 )
 from simulator.battery.score_run import _score_store_to_jsonl
 
@@ -366,6 +378,61 @@ def test_selected_store_rows_have_a_ledger_record(affected_store) -> None:
             silent.append(observation.observation_id)
     assert silent == []
     assert exempt == []
+
+
+def test_every_held_out_row_gets_a_record_from_each_engine(monkeypatch) -> None:
+    """Held-out sources are exempt above, so the scorer itself is asked here.
+
+    Five admitted quoted-attributed rows of such a source once left
+    ``score_store`` with neither a residual nor a refusal. Selection, routing
+    and the scoring loop are the production ones; only the engine call is
+    replaced. Assertions carry counts, never held-out rows.
+    """
+
+    def refuse(engine, _observation, *_args, **_kwargs) -> EnginePrediction:
+        return EnginePrediction(
+            engine=engine,
+            channel=ENGINE_CHANNELS[engine],
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            refusal_reason=RefusalReason.UNSUPPORTED,
+            refusal_detail={"reason": "test_engine_not_called"},
+        )
+
+    monkeypatch.setattr(score_module, "_score_predict_with_engine", refuse)
+    held_out = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "independent"
+    }
+    context = load_score_context(sources=tuple(sorted(held_out)))
+    live = {
+        observation_id: observation
+        for observation_id, observation in context.observations.items()
+        if observation.source_id in held_out
+        and observation.admission.status
+        in {AdmissionStatus.ADMITTED, AdmissionStatus.PENDING}
+    }
+    quoted = sum(
+        observation.evidence.class_.is_value
+        and observation.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+        for observation in live.values()
+    )
+    assert quoted > 0, "the class that was dropped is no longer in this sample"
+    for engines in ((Engine.OPENIMCC,), SCORE_ENGINE_SET):
+        residuals, _candidates = score_store(
+            context, engines=engines, include_diagnostics=True
+        )
+        recorded = {
+            (residual.reference, residual.candidate_request.engine)
+            for residual in residuals
+            if residual.numeric is not None or residual.refusal is not None
+        }
+        missing = sum(
+            (observation_id, engine) not in recorded
+            for observation_id in live
+            for engine in engines
+        )
+        assert missing == 0
 
 
 def _first_unrouted_pankratz_cell(store):

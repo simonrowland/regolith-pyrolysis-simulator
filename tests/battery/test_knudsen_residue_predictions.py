@@ -857,7 +857,7 @@ def test_parentless_oxygen_pressure_is_required_and_validated(oxygen_parent, oxy
 
 
 @pytest.mark.parametrize("temperature_K,extent,wt", (
-    (1748.15, 0.0146, {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95}),
+    (1749.15, 0.0146, {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95}),
     (1749.15, 0.0117, {"SiO2": 52.32, "Al2O3": 19.13, "FeO": 9.37, "MgO": 6.25, "CaO": 12.93}),
 ))
 def test_real_markova_first_interval_zeroes_omitted_al_and_closes_with_redox(temperature_K, extent, wt):
@@ -893,12 +893,15 @@ def test_markova_first_interval_flags_al_pressure_omission_on_every_oxide():
 
     context = score.load_score_context(sources=("kems-026-markova-1984",))
     cache = {}
-    for temperature in (Decimal("1748.15"), Decimal("1749.15")):
+    # Both samples start at 1476 C, so the panel name tells them apart.
+    for panel in ("residual_melt_VI_lherzolite", "residual_melt_V_alumina_basalt"):
         rows = [
             row for row in context.observations.values()
-            if score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
-            and row.identity.temperature_K.value == temperature
+            if panel in row.observation_id
+            and score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and row.identity.temperature_K.value == Decimal("1749.15")
         ]
+        assert len(rows) == 5
         assert {row.identity.species.formula for row in rows} == {
             "Al2O3", "CaO", "FeO", "MgO", "SiO2",
         }
@@ -918,7 +921,7 @@ def test_markova_first_interval_flags_al_pressure_omission_on_every_oxide():
 
 
 @pytest.mark.parametrize("temperature_K,wt", (
-    (1748.15, {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95}),
+    (1749.15, {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95}),
     (1749.15, {"SiO2": 52.32, "Al2O3": 19.13, "FeO": 9.37, "MgO": 6.25, "CaO": 12.93}),
 ))
 @pytest.mark.engine_cache_off
