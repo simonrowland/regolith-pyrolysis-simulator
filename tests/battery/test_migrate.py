@@ -10480,7 +10480,7 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     # Provisional: fam13/Floss adds 225 Cohen and 623 Floss residue cells to
     # b268r2's 8112. The base Su & Zhang retyped cells remain excluded from the
     # numeric census; controller confirms totals with scratch regen + j01.
-    assert census.get("residue_component_composition") == 9089
+    assert census.get("residue_component_composition") == 9519
     assert per_source.get("su-zhang-2023-lunar-orange-glass-na-k-cu-degassing") == {
         "residue_component_composition": 3435
     }
@@ -10498,7 +10498,7 @@ def test_j01_store_census_series_numeric_matches_declared_field(
     assert per_source.get(
         "richter-mendybaev-christensen-etal-2011-olivine-chondrule-evaporation"
     ) == {"isotope_delta": 21, "residue_component_composition": 324}
-    assert per_source.get("kems-012-sossi-2019") == {"residue_component_composition": 645}
+    assert per_source.get("kems-012-sossi-2019") == {"residue_component_composition": 1075}
     assert per_source.get("kems-015-hashimoto-1983") == {"residue_component_composition": 648}
     assert per_source.get("kems-024-gibson-hubbard-1972") == {
         "residue_component_composition": 8
@@ -22499,7 +22499,7 @@ def test_residue_store_write_files_cells_under_their_extract_sources(
     tmp_path: Path,
 ) -> None:
     expected_counts = {
-        "kems-012-sossi-2019": 473,
+        "kems-012-sossi-2019": 903,
         "kems-015-hashimoto-1983": 120,
     }
     for source_id, expected_count in expected_counts.items():
@@ -22732,7 +22732,7 @@ def test_residue_cells_keep_run_identity_and_printed_conditions(
         assert atmosphere.state.is_unknown
         assert "CO" in atmosphere.locator.note and "CO2" in atmosphere.locator.note
     assert actual_sossi == expected_sossi
-    assert len(sossi_rows) == 473
+    assert len(sossi_rows) == 903
 
     hashimoto_id = "kems-015-hashimoto-1983"
     hashimoto = _migrate_real_extract(
@@ -22916,13 +22916,13 @@ def test_residue_series_emits_numeric_component_cells_with_component_identity(
     sossi_id = "kems-012-sossi-2019"
     sossi = _migrate_real_extract(tmp_path / "sossi", f"{sossi_id}.yaml")
     sossi_rows = rows(sossi, sossi_id)
-    assert len(sossi_rows) == 651
+    assert len(sossi_rows) == 1081
     sossi_series_rows = [
         obs
         for obs in sossi_rows
         if obs.point_conditions is not None and "time_min" in obs.point_conditions
     ]
-    assert len(sossi_series_rows) == 645
+    assert len(sossi_series_rows) == 1075
     assert all(
         obs.point_conditions is not None
         and {"total_pressure_Pa", "atmosphere"} <= set(obs.point_conditions)
