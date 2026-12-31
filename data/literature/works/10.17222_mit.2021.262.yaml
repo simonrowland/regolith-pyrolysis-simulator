@@ -1,0 +1,481 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: 10.17222/mit.2021.262
+  citation: Guo, Y., Shen, F., Zheng, H., Wang, S., Jiang, X. and Gao, Q. (2022), “Effect of temperature on MgO activity in
+    the CaO-SiO2-MgO-Al2O3 system”, Materiali in tehnologije 56(1), 33–38.
+  source_ids:
+  - guo-2022-cmas-mgo-activity-tin
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: b8dba98c6dc2a0978b7960e45018d6e22519bef0
+    files:
+    - asset_id: pdf:guo-2022-cmas-mgo-activity-tin
+      role: pdf
+      path: raw/guo-2022-cmas-mgo-activity-tin/guo-2022-cmas-mgo-activity-tin.pdf
+      sha256:
+        tag: value
+        value: c17a271673e773127b2a9fa319249b40568370145171a65c77ea168b9381e3c8
+    - asset_id: pdftotext:guo-2022-cmas-mgo-activity-tin
+      role: pdftotext
+      path: text/guo-2022-cmas-mgo-activity-tin
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: unknown:guo-2022-cmas-mgo-activity-tin
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+  doi: 10.17222/mit.2021.262
+experiments:
+- experiment_id: 10.17222/mit.2021.262::experiment::guo22_table3_molten_tin_1773k
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773'
+      locator:
+        page: 3
+        published_page: 35
+        pdf_page_index: 2
+        table: '3'
+        line_range: 213-217
+        source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.17222/mit.2021.262
+  locator:
+    page: 2
+    published_page: 34
+    pdf_page_index: 1
+    section: 2.1 Principle of activity determination
+    line_range: 109-114
+    note: Equation (6) reduces measured Mg-in-Sn mole fractions against the CaF2-MgO reference slag.; source_sha256=093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+- experiment_id: 10.17222/mit.2021.262::experiment::guo22_table3_molten_tin_1823k
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1823'
+      locator:
+        page: 3
+        published_page: 35
+        pdf_page_index: 2
+        table: '3'
+        line_range: 213-217
+        source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.17222/mit.2021.262
+  locator:
+    page: 2
+    published_page: 34
+    pdf_page_index: 1
+    section: 2.1 Principle of activity determination
+    line_range: 109-114
+    note: Equation (6) reduces measured Mg-in-Sn mole fractions against the CaF2-MgO reference slag.; source_sha256=093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+- experiment_id: 10.17222/mit.2021.262::experiment::guo22_table3_molten_tin_1873k
+  kind: literature
+  method:
+    tag: value
+    value: quench_equilibration
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        published_page: 35
+        pdf_page_index: 2
+        table: '3'
+        line_range: 213-217
+        source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: 10.17222/mit.2021.262
+  locator:
+    page: 2
+    published_page: 34
+    pdf_page_index: 1
+    section: 2.1 Principle of activity determination
+    line_range: 109-114
+    note: Equation (6) reduces measured Mg-in-Sn mole fractions against the CaF2-MgO reference slag.; source_sha256=093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+context:
+- observation_id: guo22_t2_reference_xmg_1773k
+  type: reference_slag_measurement
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '2'
+    row: 1773 K
+    column: average xref[Mg]
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 149-155
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Average of the three printed reference-slag xref[Mg] determinations.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1773'
+    reference_slag_as_printed: 45 % CaF2-55 % MgO
+    x_ref_Mg_in_Sn_as_printed: '0.001272'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_t2_reference_xmg_1773k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_t2_reference_xmg_1823k
+  type: reference_slag_measurement
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '2'
+    row: 1823 K
+    column: average xref[Mg]
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 149-156
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Average of the three printed reference-slag xref[Mg] determinations.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1823'
+    reference_slag_as_printed: 45 % CaF2-55 % MgO
+    x_ref_Mg_in_Sn_as_printed: '0.002473'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_t2_reference_xmg_1823k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_t2_reference_xmg_1873k
+  type: reference_slag_measurement
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '2'
+    row: 1873 K
+    column: average xref[Mg]
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 149-157
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Average of the three printed reference-slag xref[Mg] determinations.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1873'
+    reference_slag_as_printed: 45 % CaF2-55 % MgO
+    x_ref_Mg_in_Sn_as_printed: '0.003026'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_t2_reference_xmg_1873k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_1_xmg_1773k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 1#
+    column: x[Mg] at 1773 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-218
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1773'
+    x_Mg_in_Sn_as_printed: '0.000219'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_1_xmg_1773k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_1_xmg_1823k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 1#
+    column: x[Mg] at 1823 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-218
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1823'
+    x_Mg_in_Sn_as_printed: '0.000595'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_1_xmg_1823k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_1_xmg_1873k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 1#
+    column: x[Mg] at 1873 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-218
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1873'
+    x_Mg_in_Sn_as_printed: '0.000882'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_1_xmg_1873k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_2_xmg_1773k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 2#
+    column: x[Mg] at 1773 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-219
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1773'
+    x_Mg_in_Sn_as_printed: '0.000278'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_2_xmg_1773k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_2_xmg_1823k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 2#
+    column: x[Mg] at 1823 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-219
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1823'
+    x_Mg_in_Sn_as_printed: '0.000785'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_2_xmg_1823k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_2_xmg_1873k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 2#
+    column: x[Mg] at 1873 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-219
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1873'
+    x_Mg_in_Sn_as_printed: '0.001023'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_2_xmg_1873k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_3_xmg_1773k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 3#
+    column: x[Mg] at 1773 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-220
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1773'
+    x_Mg_in_Sn_as_printed: '0.000390'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_3_xmg_1773k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_3_xmg_1823k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 3#
+    column: x[Mg] at 1823 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-220
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1823'
+    x_Mg_in_Sn_as_printed: '0.000921'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_3_xmg_1823k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_3_xmg_1873k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 3#
+    column: x[Mg] at 1873 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-220
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1873'
+    x_Mg_in_Sn_as_printed: '0.001301'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_3_xmg_1873k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_4_xmg_1773k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 4#
+    column: x[Mg] at 1773 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-221
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1773'
+    x_Mg_in_Sn_as_printed: '0.000502'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_4_xmg_1773k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_4_xmg_1823k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 4#
+    column: x[Mg] at 1823 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-221
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1823'
+    x_Mg_in_Sn_as_printed: '0.001067'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_4_xmg_1823k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
+- observation_id: guo22_table3_row_4_xmg_1873k
+  type: measured_activity_reduction_input
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 35
+    table: '3'
+    row: 4#
+    column: x[Mg] at 1873 K
+    source_path: text/guo-2022-cmas-mgo-activity-tin/pdftotext-layout.txt
+    line_range: 213-221
+    source_sha256: 093d97a044671b84de3b0e32087e42fc5bfd8dd003f3e3e5400d743d74e56709
+    note: Measured Mg mole fraction in the molten Sn solvent.
+  units: mole fraction Mg in molten Sn
+  values:
+    T_K: '1873'
+    x_Mg_in_Sn_as_printed: '0.001491'
+  context_id: guo-2022-cmas-mgo-activity-tin::context::guo22_table3_row_4_xmg_1873k
+  work_id: 10.17222/mit.2021.262
+  source_id: guo-2022-cmas-mgo-activity-tin
+  species: MgO
