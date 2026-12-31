@@ -6128,6 +6128,10 @@ def _fusion_comparison_reference_with_verdict(
 
         comparison = _dimer_activity_reference(reference, identity, standard_state)
         parent = comparison.identity.species.formula
+        if engine is Engine.OPENIMCC and parent == "Cr2O3":
+            # Trace activity eligibility depends on the selected melt.
+            # Let the activity request check it after the formula change.
+            return comparison, None
         if engine is not None and not _engine_reports_formula(engine.value, parent)[0]:
             return reference, None
         return comparison, None
@@ -17491,6 +17495,63 @@ def _predict_catalog_evaluator(observation: Observation) -> EnginePrediction:
     )
 
 
+def _openimcc_chromium_activity(
+    moles: Mapping[str, float], temperature_K: float, fo2_bar: float | None,
+    bulk_activity: float,
+) -> tuple[float, Notice | None]:
+    """Keep the cell's closed redox result for iron-bearing melts."""
+    if any(name.startswith("Fe") and amount > 0 for name, amount in moles.items()):
+        return bulk_activity, None
+
+    origin = "openimcc.trace_components.resolve_trace_activity"
+    reason = "no oxygen pressure"
+    if fo2_bar is not None:
+        from openimcc.kernel import ImccRefusal
+        from openimcc.trace_components import resolve_trace_activity
+
+        # OpenIMCC counts formula units including the trace in the total.
+        # Its result is already a(Cr2O3,l). The scorer squares the CrO1.5
+        # observation and handles any solid reference shift separately.
+        x = moles["Cr2O3"] / math.fsum(moles.values())
+        try:
+            estimate = resolve_trace_activity(
+                "Cr2O3", x, moles, temperature_K, fO2_bar=fo2_bar,
+            )
+        except ImccRefusal as exc:
+            reason = str(exc)
+        else:
+            reason = ", ".join(filter(None, (
+                estimate.code, estimate.reference, *estimate.violated_axes,
+                *estimate.dependency_axes, *estimate.limitations,
+            )))
+            # A refused redox solve can return published_gamma_x_assumption.
+            if (
+                estimate.code.endswith("_associate_activity")
+                and estimate.activity is not None
+            ):
+                # An extrapolated redox row also sets temperature_K here, so the
+                # typed axes are enough; the reference text only explains them.
+                outside_domain = bool(estimate.violated_axes)
+                return estimate.activity, Notice(
+                    kind=(
+                        NoticeKind.OUT_OF_GAMMA_DOMAIN if outside_domain
+                        else NoticeKind.ENGINE_MODEL_CAVEAT
+                    ),
+                    affected_quantities=(Quantity.ACTIVITY,),
+                    reason=f"OpenIMCC Cr(II)/Cr(III) split at fO2={fo2_bar} bar, {reason}",
+                    origin=origin,
+                )
+    return bulk_activity, Notice(
+        kind=NoticeKind.FALLBACK,
+        affected_quantities=(Quantity.ACTIVITY,),
+        reason=(
+            "stated_default_activity_model: "
+            f"OpenIMCC bulk Cr2O3 without Cr(II)/Cr(III) split, {reason}"
+        ),
+        origin=origin,
+    )
+
+
 def _predict_with_engine(
     engine: Engine,
     observation: Observation,
@@ -19784,6 +19845,27 @@ def _predict_with_engine(
         )
         if matched is not None:
             _name, magnitude = matched
+    if (
+        engine is Engine.OPENIMCC and quantity is Quantity.ACTIVITY
+        and formula == "Cr2O3" and magnitude is not None
+        and activity_payload is not None and "Cr2O3" in moles
+    ):
+        magnitude, chromium_notice = _openimcc_chromium_activity(
+            moles, float(T),
+            None if activity_payload.get("fO2_defaulted") else activity_fo2_bar,
+            magnitude,
+        )
+        if chromium_notice is not None:
+            # The bulk cell owns the dilute limits. Apply its warning only
+            # to iron-free chromium, never to other activities in this melt.
+            notices = tuple(
+                replace(n, kind=NoticeKind.OUT_OF_GAMMA_DOMAIN)
+                if n.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+                and n.reason.startswith("trace-bias class envelope extrapolated beyond its calibrated x")
+                else n
+                for n in notices
+            )
+            notices = union_notices(notices, (chromium_notice,))
     if activity_repair_warnings:
         notices = union_notices(
             notices,
