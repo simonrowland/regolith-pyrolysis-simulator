@@ -1643,9 +1643,6 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     retained_mol = retained_pa * sim._headspace_volume_m3() / (
         GAS_CONSTANT * sim._headspace_temperature_K()
     )
-    assert sim.atom_ledger.mol_by_account("process.overhead_gas")[OXYGEN_SPECIES] == (
-        pytest.approx(retained_mol, rel=1e-9, abs=0.0)
-    )
     retained_o2_kg = sim.atom_ledger.kg_by_account("process.overhead_gas")[OXYGEN_SPECIES]
     bleed_o2_kg = 0.0
     for transition in sim.atom_ledger.transitions:
@@ -1653,6 +1650,13 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
             continue
         for lot in transition.credits:
             bleed_o2_kg += float(lot.species_kg.get(OXYGEN_SPECIES, 0.0))
+    # On 0d7f59901d the 2.85e-16 mol difference was 3.15e-7 of the
+    # retained stock. Subtraction roundoff scales with the hour's O2 traffic.
+    uptake_mol = snapshot.redox_source_breakdown["fe_redox_respeciation"]["melt_o2_uptake_mol"]
+    traffic_mol = _species_mol(OXYGEN_SPECIES, bleed_o2_kg) + uptake_mol + retained_mol
+    assert sim.atom_ledger.mol_by_account("process.overhead_gas")[OXYGEN_SPECIES] == (
+        pytest.approx(retained_mol, rel=0.0, abs=64 * math.ulp(1.0) * traffic_mol)
+    )
     source_after_kg = float(
         sim.atom_ledger.total_kg_by_account("process.cleaned_melt")
     )

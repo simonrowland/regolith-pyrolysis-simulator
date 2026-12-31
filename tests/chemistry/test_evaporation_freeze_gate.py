@@ -1085,12 +1085,12 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
         for curve in curves
     )
     deterministic_gate_payload(observed)
-    # r10's lunar run had one real provider dispatch for each of its seven
-    # committed curve records. The hourly verdict check must stay replay-neutral.
-    assert freeze_gate_dispatch_counts['lunar_mare_low_ti_C0_24h'] == 7, {
+    # Each committed lunar curve costs one dispatch. Hourly verdicts replay it.
+    lunar = 'lunar_mare_low_ti_C0_24h'
+    assert freeze_gate_dispatch_counts[lunar] == rebuild_counts[lunar] == len(expected[lunar]), {
         'dispatches': freeze_gate_dispatch_counts,
-        'curve_rows': observed.get('lunar_mare_low_ti_C0_24h'),
-        'rebuilds': rebuild_counts.get('lunar_mare_low_ti_C0_24h'),
+        'curve_rows': observed.get(lunar),
+        'rebuilds': rebuild_counts.get(lunar),
     }
     assert observed == expected
 
