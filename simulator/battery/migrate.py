@@ -24756,7 +24756,7 @@ def collect_printed_oxygen(
             reference = None if bare_log else log_reference_pa
             if not _frames_agree(log_point, point, reference):
                 return PrintedOxygenFacts(rejected_log_fO2=True)
-            if bare_log or log_reference_pa == PA_PER_ATM_DEC:
+            if log_reference_pa in (_BAR_PA, PA_PER_ATM_DEC):
                 log_located = _annotate_atm_bar_offset(log_located, point, units)
     return PrintedOxygenFacts(
         log_fO2=log_located if isinstance(log_located, Located) else None,

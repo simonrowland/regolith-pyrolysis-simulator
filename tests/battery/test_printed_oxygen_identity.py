@@ -276,6 +276,25 @@ def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expect
     assert notice is None
 
 
+@pytest.mark.parametrize(("unit", "reference"), [("atm", PA_PER_ATM_DEC), ("Pa", Decimal(1))])
+def test_retained_log_keeps_reference_with_companion(unit, reference):
+    from types import SimpleNamespace
+
+    from simulator.battery.oxygen_identity import _printed_oxygen_input
+
+    cell = Locator(page=1, table="1")
+    retained = Located(State.of(Decimal("-2")), locator=cell)
+    conditions, _, _, _ = Migrator(root=ROOT)._merge_printed_oxygen(
+        "experiment", {"fO2_log": retained}, ({
+            "log_fO2": {"value": "-2", "units": f"log10({unit})"},
+            "oxygen_partial_pressure": {"value": "0.01", "units": unit},
+        },), cell,
+    )
+    assert conditions["fO2_log_reference_Pa"].state.value == reference
+    command, _ = _printed_oxygen_input(SimpleNamespace(point_conditions=conditions))
+    assert 10**float(command) == pytest.approx(float(reference) * 1e-7, rel=1e-13, abs=0)
+
+
 @pytest.mark.parametrize("units", ["log10(atm)", "log10(Pa)", ""])
 def test_companion_within_bar_tolerance_only(units):
     # -2.048 in bar is below -2.05 in atm. Only a bare log may try both.
