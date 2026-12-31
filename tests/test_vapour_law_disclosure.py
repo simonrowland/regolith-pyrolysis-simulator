@@ -5293,22 +5293,13 @@ def test_engine_equilibrate_disclosures_replay_for_every_carrying_engine(
 def _exercise_pressure_state_cache(_tmp_path, monkeypatch) -> None:
     """Warm ``pressure_state_cache`` through ``_make_residue_pressure_model``."""
 
-    import sys
-    from types import SimpleNamespace
-
     import simulator.battery.residue as residue
+    from simulator.melt_backend import openimcc_bridge
 
     calls = {"n": 0}
     _counting_openimcc_eval(monkeypatch, calls)
-    monkeypatch.setitem(
-        sys.modules,
-        "openimcc",
-        SimpleNamespace(evaluate_gas=lambda *_args, **_kwargs: {"Fe": 1.0}),
-    )
-    monkeypatch.setitem(
-        sys.modules,
-        "openimcc.kernel",
-        SimpleNamespace(ImccNonconvergenceError=RuntimeError),
+    monkeypatch.setattr(
+        openimcc_bridge, "evaluate_gas", lambda *_args, **_kwargs: {"Fe": 1.0}
     )
     model = residue._make_residue_pressure_model(
         "openimcc",
