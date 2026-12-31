@@ -12116,6 +12116,35 @@ def _predict_redox(
     if circular is not None:
         return refused(circular[0], circular[1])
 
+    if (
+        engine is Engine.OPENIMCC
+        and _openimcc_candidate_valence_fields(identity) is not None
+        and (identity.composition is None or not identity.composition.is_value)
+        and "composition" not in (observation.point_conditions or {})
+    ):
+        # Separate melt columns are one analysis. Never take a calculated
+        # oxygen value from a fit to the measured valence.
+        columns = {
+            key[5:-7]: _printed_condition_decimal(observation, key)
+            for key in observation.point_conditions or {}
+            if key.startswith("melt_") and key.endswith("_wt_pct")
+        }
+        nominal = _printed_condition_decimal(observation, "log_fO2_nominal")
+        if columns and all(v is not None for v in columns.values()) and nominal is not None:
+            composition = Composition(
+                basis="printed_oxides", components=tuple(columns.items()),
+                amount_basis=AmountBasis.MASS_PERCENT,
+            )
+            identity = replace(identity, composition=State.of(composition))
+            if identity.fO2_Pa is None or not identity.fO2_Pa.is_value:
+                identity = replace(identity, fO2_Pa=State.of(log10_fo2_to_pa(nominal)))
+                material_notices.append(Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason=f"Nominal log10(fO2/bar)={nominal}, using the default log pressure reference.",
+                    origin=observation.observation_id,
+                ))
+
     material = _fe_redox_material(observation, identity, experiment)
     if isinstance(material, _FeRedoxRefusal):
         return refused(material.reason, material.detail)
