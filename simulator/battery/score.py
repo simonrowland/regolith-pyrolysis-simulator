@@ -12231,7 +12231,7 @@ def _predict_redox(
                     "input": f"total_{redox_element.lower()}",
                 },
             )
-        if not trace_cr and inventory.get("Fe", 0.0) <= 0.0:
+        if redox_element == "Fe" and inventory.get("Fe", 0.0) <= 0.0:
             return refused(
                 RefusalReason.IDENTITY_INCOMPLETE,
                 {
@@ -12252,12 +12252,16 @@ def _predict_redox(
         redox_kwargs: dict[str, object] = {
             "lambda_imposed": float(fo2_log) * math.log(10.0)
         }
+        # The original candidate has a different FeO standard from the
+        # installed v4 melt pack. Use the matching pair for Fe-free melts.
+        iron_free = not inventory.get("Fe") and not trace_cr
         if candidate_fields is not None and not trace_cr:
             redox_kwargs["redox_pack_path"] = (
                 Path(openimcc.__file__).resolve().parent
                 / "data"
                 / "packs"
-                / "openimcc-redox-cr-ti-candidate.json"
+                / ("openimcc-redox-cr-ti-candidate-v4.json" if iron_free
+                   else "openimcc-redox-cr-ti-candidate.json")
             )
         try:
             temperature = float(material.temperature)
@@ -12309,6 +12313,25 @@ def _predict_redox(
             if candidate_fields is not None
             else Quantity.FE3_FE2_RATIO,
         )
+        if iron_free:
+            authority = Authority.EXTRAPOLATED
+            oxide = "Cr2O3" if redox_element == "Cr" else "TiO2"
+            content = material.composition_wt.get(oxide)
+            trace = (
+                f"{oxide} {content:g} wt% {'exceeds' if content > 1 else 'within'} 1% trace limit"
+                if content is not None else "1% trace limit per component, content unknown"
+            )
+            notices += (Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(Quantity.VALENCE_RATIO,),
+                reason=(
+                    f"Imposed oxygen, Fe-free {redox_element}. Melt T={temperature:g} K "
+                    f"({'below' if temperature < 1700 else 'at or above'} 1700 K lower limit). "
+                    f"{trace}. Melt prediction excludes water "
+                    "and does not model changes during quench."
+                ),
+                origin="openimcc.evaluate_redox",
+            ),)
         prediction_identity = replace(
             identity,
             composition=material.composition_state,
