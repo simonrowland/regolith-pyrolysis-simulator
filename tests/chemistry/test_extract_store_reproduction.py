@@ -232,8 +232,10 @@ def test_store_yields_adopted_target_type_observations(
     # Superseded rows are retained provenance, not adopted data points.
     kems = [obs for obs in adopted_observations
             if obs.source_id.startswith("kems-") and obs.adoption_basis != "superseded"]
+    # 2026-12-31 t-2154: 13 Sossi 2019 Table 2 element columns x 43 runs add
+    # 559 adopted KEMS rows: 1974 + 559 = 2533.
     # Pin the current production adoption resolver output.
-    assert len(kems) == 1974
+    assert len(kems) == 2533
     # Active KEMS source IDs grew from 45 to 81 (+36); source IDs and added
     # extract files are distinct counts (37 files were added).
     # famBAND04: the Schneider 1980 Figure 2 series adds a new KEMS source
@@ -1994,12 +1996,15 @@ def test_coverage_ledger_is_observation_first_and_exact(
     # Car source updates bring the adopted total to 2069, including Kambayashi
     # 1983 (+50), Yakovlev 1984 (+8), Yakovlev-Shornikov 2011 (+12), and
     # Schneider 1980 (+1), offset by reviewed source reclassifications.
+    # 2026-12-31 t-2154: the 559 Sossi 2019 Table 2 glass assays are adopted and
+    # skipped here, because no engine channel reads those elements yet:
+    # 2070 + 559 = 2629 observations, 2050 + 559 = 2609 skipped, 20 comparable.
     # Pin the current production coverage resolver output.
     assert coverage["observations"] == sum(
         obs.adoption_basis != "superseded" for obs in adopted_observations
-    ) == 2070
+    ) == 2629
     assert coverage["comparable"] == 20
-    assert coverage["skipped"] == 2050
+    assert coverage["skipped"] == 2609
     assert coverage["comparable"] + coverage["skipped"] == coverage["observations"]
     assert coverage["comparable_points"] == 25
     # Gap records follow the same +16: Ichise Table 4 adds 17 gap points and
