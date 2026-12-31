@@ -621,10 +621,10 @@ def test_real_deterministic_runs_are_record_and_ledger_byte_neutral() -> None:
 
     never_called = execute()
     called = execute()
-    result_document = lambda session: json.dumps(
-        deterministic_gate_payload(session.result_document()), sort_keys=True, default=str
+    as_bytes = lambda document: json.dumps(
+        document, sort_keys=True, default=str
     ).encode()
-    result_before = result_document(called)
+    result_before = as_bytes(called.result_document())
     optimize_modules_before = {
         name for name in sys.modules if name == "simulator.optimize" or name.startswith("simulator.optimize.")
     }
@@ -651,7 +651,12 @@ def test_real_deterministic_runs_are_record_and_ledger_byte_neutral() -> None:
         called_record_bytes, never_record_bytes, called_record, never_record,
     )
     assert ledger_bytes(called) == ledger_bytes(never_called)
-    assert result_document(called) == result_before == result_document(never_called)
+    # The report must change nothing on its own session, retry records included.
+    # Between two runs, only one may have had to repeat a gate request.
+    assert as_bytes(called.result_document()) == result_before
+    assert as_bytes(deterministic_gate_payload(called.result_document())) == (
+        as_bytes(deterministic_gate_payload(never_called.result_document()))
+    )
     assert optimize_modules_after == optimize_modules_before
     assert called.result_document()["objectives"] is None
     assert called.result_document()["eval_spec"] is None

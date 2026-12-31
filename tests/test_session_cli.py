@@ -327,29 +327,43 @@ def _assert_same_output(first: str, second: str, documents) -> None:
     """Byte equality; only a repeated gate request may differ.
 
     The freeze gate repeats a request that hit its time limit and records that
-    in environment_retries. If a run holds such a record, compare its parsed
-    documents without it. The helper raises if a timeout changed the curve.
+    in environment_retries. Only if a run holds such a record are the documents
+    compared without it, as text, so that field order and false against 0 still
+    count. The helper raises if a timeout changed the curve.
     """
     if first == second:
         return
-    assert '"environment_retries"' in first + second, "outputs differ"
-    assert deterministic_gate_payload(documents(first)) == (
-        deterministic_gate_payload(documents(second))
-    )
+    parsed = [documents(first), documents(second)]
+    filtered = [deterministic_gate_payload(document) for document in parsed]
+    # The helper returns the same object when there was nothing to drop.
+    assert any(
+        kept is not document for kept, document in zip(filtered, parsed)
+    ), "outputs differ"
+    assert json.dumps(filtered[0]) == json.dumps(filtered[1])
 
 
 def test_same_output_accepts_only_a_retry_record():
-    clean = json.dumps({"T_C": 25.0, "gate": {"source": "gate"}})
-    retried = json.dumps({
-        "T_C": 25.0,
-        "gate": {"source": "gate", "environment_retries": {"hour": 0}},
-    })
+    clean = '{"T_C": 25.0, "ok": false, "gate": {"source": "gate"}}'
+    retried = (
+        '{"T_C": 25.0, "ok": false, "gate": {"source": "gate", '
+        '"environment_retries": {"hour": 0}}}'
+    )
+    reordered = (
+        '{"ok": false, "T_C": 25.0, "gate": {"source": "gate", '
+        '"environment_retries": {"hour": 0}}}'
+    )
+    quoted = '{"T_C": 25.0, "ok": false, "gate": {"source": "environment_retries"}}'
     _assert_same_output(clean, clean, json.loads)
     _assert_same_output(clean, retried, json.loads)
-    with pytest.raises(AssertionError):
-        _assert_same_output(clean, retried.replace("25.0", "26.0"), json.loads)
-    with pytest.raises(AssertionError):
-        _assert_same_output(clean, clean + " ", json.loads)
+    for first, second in (
+        (clean, retried.replace("25.0", "26.0")),
+        (clean, retried.replace("false", "0")),
+        (clean, clean + " "),
+        (retried, reordered),
+        (quoted, quoted + " "),
+    ):
+        with pytest.raises(AssertionError):
+            _assert_same_output(first, second, json.loads)
 
 
 def test_session_script_is_byte_deterministic():
