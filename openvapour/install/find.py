@@ -75,6 +75,12 @@ def git_rev(clone_root: Path) -> str:
         return "unknown"
 
 
+def checkout_matches_pin(
+    pin: EnginePin, path: Path, revision: Callable[[Path], str] | None = None,
+) -> bool:
+    return path.is_dir() and (revision or git_rev)(path) == pin.pin
+
+
 def normalize_digest(value: str) -> str:
     text = str(value or "").strip()
     if not text:

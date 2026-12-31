@@ -110,7 +110,7 @@ commit = "df7a5f4609116a83bf40a5a352a19e3826a822d9"
 directory = "ThermoEngine"
 build_commands = [["make", "clean"], ["make", "all"]]
 build_env = { CPATH = "/opt/homebrew/include", LIBRARY_PATH = "/opt/homebrew/lib" }
-patches = ["python312-hashability"]
+patches = ["0001-comp-hashability"]
 artifacts = [
     "lib/libphaseobjc.dylib",
     "lib/libswimdew.dylib",
@@ -126,4 +126,5 @@ source_kind = "git"
 url = "https://gitlab.com/ENKI-portal/vaporock.git"
 commit = "0159678a8eefb51dfe3f12bb646dc38507a07230"
 directory = "VapoRock"
+patches = ["0001-mn-ni-co-carriers", "0002-janaf-multi-interval-closure"]
 editable_subdir = "src"

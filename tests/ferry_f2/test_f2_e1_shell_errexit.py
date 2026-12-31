@@ -336,6 +336,29 @@ def test_enginepatch_verify_follows_editable_import_location(tmp_path: Path) -> 
     assert _reported_path_matches(proc.stdout, "PYTHON", Path(sys.executable))
     assert "RESOLUTION=located" in proc.stdout
 
+    # core.symlinks=false leaves the link target as plain text. The clean
+    # checkout must still differ from the packaged patch.
+    packaged = project / "openvapour/install/patches/vaporock/0001-test.patch"
+    packaged.parent.mkdir(parents=True)
+    packaged.write_text(
+        "--- a/src/vaporock/__init__.py\n+++ b/src/vaporock/__init__.py\n"
+        "@@ -1 +1 @@\n-LOADED = True\n+LOADED = None\n",
+        encoding="utf-8",
+    )
+    (patch_dir / packaged.name).write_text(
+        os.path.relpath(packaged, patch_dir), encoding="utf-8"
+    )
+    pristine = subprocess.run(verify, capture_output=True, text=True, check=False, env=env)
+    assert pristine.returncode != 0
+    assert "vaporock: DRIFT" in pristine.stdout
+    assert "vaporock: MATCH" not in pristine.stdout
+    packaged.unlink()
+    no_target = subprocess.run(verify, capture_output=True, text=True, check=False, env=env)
+    assert no_target.returncode != 0
+    assert "cannot read patch" in no_target.stderr
+    assert "vaporock: MATCH" not in no_target.stdout
+    packaged.write_text("", encoding="utf-8")  # Restore the empty staged-drift baseline.
+
     (loaded_checkout / "src/vaporock/__init__.py").write_text(
         "LOADED = False\n", encoding="utf-8"
     )

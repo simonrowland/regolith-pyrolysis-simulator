@@ -15,12 +15,12 @@ import threading
 import tomllib
 import warnings
 from dataclasses import dataclass, field
-from pathlib import Path
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any, Mapping
 
 from openvapour.install.find import (
     alphamelts_candidates as _legacy_alphamelts_binary_candidates,
+    checkout_matches_pin as _checkout_matches_pin,
     explicit_engine_install_path as engine_install_path,
     engine_install_root,
     git_rev,
@@ -139,7 +139,7 @@ def config_path() -> Path:
 
 
 def checkout_matches_pin(pin: EnginePin, path: Path) -> bool:
-    return path.is_dir() and git_rev(path) == pin.pin
+    return _checkout_matches_pin(pin, path, git_rev)
 
 
 def render_locked_config(
