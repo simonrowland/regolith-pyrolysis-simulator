@@ -1601,19 +1601,40 @@ class EvaporationMixin:
             rates = balance.species_kg_hr
             q = rates.get('O2', 0.) / O2_KG_PER_MOL
             if exchange.pressure is None:
-                # No pressure-dependent vapour (including q=0). Close the
-                # same oxygen equation with constant species flows.
-                spare = self.overhead_model._outlet_mass_limit() - sum(rates.values()) / 3600
+                model = self.overhead_model
+                # Only the oxide flux draws FeO. Native metal is already partitioned.
+                flows = {}
+                for sp, kg in flux.species_kg_hr.items():
+                    if kg > 0:
+                        formula = resolve_species_formula(sp, self.species_formula_registry)
+                        flows[sp] = kg / (3600 * formula.molar_mass_kg_per_mol())
+                exchange.high = exchange.iron_limit(flows)
+                carrier, _ = model._resolve_surface_carrier_flow(self.melt, None)
+                if carrier:
+                    native, _ = self._native_fe_fixed_surface_flows_mol_s()
+                    for sp, flow in native.items():
+                        flows[sp] = flows.get(sp, 0.) + flow
+                    flows['O2'] = max(0., q / 3600)
+                    model._fixed_sweep(
+                        self.melt, model.surface_cover_partials_Pa(self.melt), carrier,
+                        self._resolve_condensation_carrier_gas(), flows, max(0., -q / 3600), exchange,
+                    )
+                else:
+                    spare = model._outlet_mass_limit() * 3600 - sum(rates.values())
+                    exchange.spare = max(0., spare) / O2_KG_PER_MOL
+                    trial = None
 
-                def residual(p):
-                    net = exchange.net(p, q / 3600, spare_mass=spare)
-                    rates['O2'] = net * 3600 * O2_KG_PER_MOL
-                    state = self._fixed_flux_surface_state(balance)
-                    return p - state.get('interface_oxygen_Pa', state['partial_pressures_Pa'].get('O2', 0.))
+                    def residual(p):
+                        nonlocal trial
+                        net, trial = exchange.net(p, q / 3600)
+                        rates['O2'] = net * 3600 * O2_KG_PER_MOL
+                        state = self._fixed_flux_surface_state(balance)
+                        return p - state.get('interface_oxygen_Pa', state['partial_pressures_Pa'].get('O2', 0.))
 
-                self.overhead_model._solve_interface_oxygen(
-                    residual, max(1., self.melt.p_total_mbar * 100), [0], exchange,
-                )
+                    model._solve_interface_oxygen(
+                        residual, max(1., self.melt.p_total_mbar * 100), [0], exchange,
+                    )
+                    exchange.accept(trial)
             rates['O2'] = (q - exchange.uptake) * O2_KG_PER_MOL
         diagnostic = self._fixed_flux_surface_state(
             balance, vapour_flux=flux, equilibrium_pressures_Pa=equilibrium_pressures_Pa,

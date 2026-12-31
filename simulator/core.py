@@ -3510,7 +3510,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         gas = self._overhead_holdup_mol().get('O2', 0.)
         iron = self.atom_ledger.mol_by_account('process.cleaned_melt')
 
-        liquid = self._melt_redox_temperature_shift_is_liquid(T_K, gate_authority=gate)
+        phi = (self._melt_redox_liquid_fraction_factor(T_K, gate_authority=gate)
+               if gate is not None else float(self._melt_redox_temperature_shift_is_liquid(
+                   T_K, gate_authority=gate)))
+        liquid = phi > 0 and not _no_admissible_liquidus_authority(self, gate, T_K)
         band = kress91_temperature_band_case(self.melt.temperature_C)
         allowed = (
             capacity > OXYGEN_RESERVOIR_NOOP_MOL
@@ -3522,10 +3525,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             capacity=capacity, coefficient=capacity * alpha if allowed else 0.,
             floor_Pa=self._oxygen_numerical_floor_bar() * PA_PER_BAR,
             low=-iron.get('Fe2O3', 0.) / 2, high=iron.get('FeO', 0.) / 4, stock=gas,
-            previous=getattr(self, '_previous_outflow_uptake', 0.),
+            phi=phi,
         )
 
     def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
+        from engines.builtin.fe_redox_respeciation import NOOP_MOL
+
         surface = self._surface_backpressure_diagnostic
         q = surface['balance_flux_kg_hr'].get('O2', 0.) / OXYGEN_MOLAR_MASS_KG_PER_MOL
         interface = surface.get('interface_oxygen_Pa', surface['partial_pressures_Pa'].get('O2', 0.))
@@ -3537,7 +3542,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=exchange.gate,
         )
         applied = diagnostic.get('o2_debit_mol', 0.) - diagnostic.get('o2_credit_mol', 0.)
-        self._previous_outflow_uptake = applied
+        if abs(applied - uptake) > NOOP_MOL:
+            raise AccountingError(f'Melt O2 solved {uptake} mol but settled {applied} mol')
         reservoir.melt_redox_capacity_mol_per_ln_fO2 = exchange.capacity
         if applied:
             reservoir.melt_intrinsic_fO2_log = exchange.base + applied / (exchange.capacity * math.log(10.))
@@ -3557,11 +3563,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         if exchange.limited == 'melt_o2_release_outlet_limited':
             diagnostic['outlet_limited'] = True
-        if exchange.limited or applied != uptake:
+        if applied and exchange.phi < 1.:
             self._redox_source_notices_this_hr.append({
-                'kind': exchange.limited or 'melt_o2_stock_limited',
+                'kind': 'partial_melt_redox_extension', 'phi': exchange.phi,
+                'message': 'Bulk composition stands for the composition of the liquid fraction.',
+            })
+        if exchange.limited:
+            self._redox_source_notices_this_hr.append({
+                'kind': exchange.limited,
                 'solved_uptake_mol': uptake, 'applied_uptake_mol': applied,
-                'message': ('The outlet rating limits oxygen release from the melt.'
+                'message': ('Release uses spare capacity at zero exchange. '
+                            'Falling metal flow may allow slightly more release.'
                             if diagnostic.get('outlet_limited') else
                             'Available iron or oxygen limits melt exchange.'),
             })
@@ -3569,7 +3581,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self._redox_source_notices_this_hr.append({
                 'kind': 'melt_o2_uptake_withheld',
                 'reason': diagnostic['reason'],
-                'message': 'Iron respeciation is withheld. No melt oxygen exchange was priced.',
+                'message': ('Iron respeciation is withheld. Evaporation is a lower bound.'
+                            if self.melt.temperature_C < KRESS91_LIQUID_CALIBRATION_MIN_T_C else
+                            'Iron respeciation is withheld. No melt oxygen exchange was priced.'),
             })
         self._last_fe_redox_respeciation_diagnostic = dict(diagnostic)
         self._fe_redox_respeciation_diagnostics_this_hr[-1] = dict(diagnostic)
@@ -7827,6 +7841,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
 
     def _reset_redox_source_diagnostics_for_hour(self) -> None:
+        self._outflow_exchange = None
         self._redox_source_terms_this_hr = {}
         self._redox_source_notices_this_hr = []
         self._redox_source_applied_terms_this_hr = {}

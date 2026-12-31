@@ -3684,6 +3684,13 @@ class CondensationModel:
         self.lab_geometry = geometry
         return geometry
 
+    def _wall_oxygen_budget_mol(self):
+        gas = _finite_nonnegative_value(
+            self.retained_vapor_mol.get('O2', 0.0), label='committed overhead O2 mol',
+        )
+        exchange = getattr(getattr(self, '_wall_oxygen_host', None), '_outflow_exchange', None)
+        return max(0., gas - max(0., exchange.uptake)) if exchange else gas
+
     def route(self, evap_flux: EvaporationFlux, melt: MeltState):
         """Route one flux batch with mutation-checked catalog reuse."""
         data = self.vapor_pressure_data
@@ -3856,9 +3863,6 @@ class CondensationModel:
             'O2' in self.retained_vapor_mol
             or 'O2' in self.species_partial_pressures_mbar
         )
-        oxygen_mol = _finite_nonnegative_value(
-            self.retained_vapor_mol.get('O2', 0.0), label='committed overhead O2 mol',
-        )
         # The hour's stored partial. Both branches read it. The
         # chamber gap stays a carrier remainder in the mixture below.
         # It is not added to the cover and published as the wall
@@ -3910,7 +3914,7 @@ class CondensationModel:
                     ) for sp, rate in source_rates.items()
                 }
                 if wall_pO2_known:
-                    mixture_mol_s["O2"] = oxygen_mol / 3600.0
+                    mixture_mol_s["O2"] = self.retained_vapor_mol.get("O2", 0.) / 3600.0
                 else:
                     # Evaporation may project O2 before its ledger write. Do
                     # not turn that uncommitted value or an absent key into
@@ -3972,6 +3976,7 @@ class CondensationModel:
                 self.operating_history[-1]["inlet_species_partial_pressures_pa"] = (
                     published_inlet
                 )
+        oxygen_mol = self._wall_oxygen_budget_mol()
         if self.operating_history:
             history = self.operating_history[-1]
             history["stream_po2_pa"] = wall_oxygen_pa
@@ -4454,6 +4459,7 @@ class CondensationModel:
                 for species, transport_kg in reactive_stage_capture_kg.items():
                     reaction = reactive_alkali[species]
                     uptake_mol = reaction['transport_uptake_mol'] * uptake_scale
+                    oxygen_mol = max(0., oxygen_mol - uptake_mol / 4)
                     reactive_kg = transport_kg * uptake_scale
                     stage_route = stage_route_by_species[species]
                     stage_route['reactive_kg'] += reactive_kg
