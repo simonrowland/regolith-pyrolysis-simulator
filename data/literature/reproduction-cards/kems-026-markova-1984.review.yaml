@@ -11,7 +11,7 @@ runs:
       setup_ref: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
       outcomes:
       - group_id: cumulative-mass-loss-series
-        observation_ids: ['kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613',
+        observation_ids: ['kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=be315d06377e',
           'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1817.15:h=c0920d66dea6', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1913.15:h=dffa571eff58',
           'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1992.15:h=4a1947961509', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=2063.15:h=2b896a8b502e',
           'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=2142.15:h=d5609741e09f', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=2230.15:h=4add32c65899',
@@ -22,9 +22,9 @@ runs:
         independent: true
         blockers: &id001 [NO_BAND]
       - group_id: residual-melt-series
-        observation_ids: ['kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed',
-          'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12',
-          'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=31c4e21aad26',
+        observation_ids: ['kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2',
+          'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9',
+          'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=31c4e21aad26',
           'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=c118cb379200', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=8b2f0e53c1bb',
           'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=de6abe4be67c', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=245bff6e83f3',
           'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1913.15:h=051f97a4571f', 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1913.15:h=12474282c726',
@@ -100,7 +100,7 @@ runs:
     - &id026 [experiments, '59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V', work_id]
     - &id027 [benches, '59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::bench::markova-1984-kems']
     - *id002
-    - &id032 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613']
+    - &id032 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=be315d06377e']
     - &id045 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1817.15:h=c0920d66dea6']
     - &id073 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1913.15:h=dffa571eff58']
     - &id076 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1992.15:h=4a1947961509']
@@ -111,11 +111,11 @@ runs:
     - &id096 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=2392.15:h=cb6bc91cb66a']
     - &id101 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=2473.15:h=7cd40a6d68fd']
     - &id105 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=2528.15:h=2009ef1367ca']
-    - &id109 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147']
-    - &id119 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed']
-    - &id129 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517']
-    - &id130 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12']
-    - &id131 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4']
+    - &id109 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5']
+    - &id119 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2']
+    - &id129 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b']
+    - &id130 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9']
+    - &id131 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0']
     - &id132 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=31c4e21aad26']
     - &id138 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=c118cb379200']
     - &id142 [observations, 'kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1817.15:h=8b2f0e53c1bb']
@@ -501,7 +501,8 @@ runs:
         CaO_wt_pct: 12.94
         locator: &id034 {published_page: 510, table: '2', pdf_page_index: 1, note: 'Table 2 right panel (composition V), T=1476 C; oxide wt% and
             mass-loss row'}
-        reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
+        reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply about 0.6%,
+          row total 99.48.'
       - T_C: 1544
         point_conditions: *id031
         mass_loss_pct: 4.89
@@ -616,7 +617,7 @@ runs:
     - ref: *id032
       role: outcome
       resolved:
-        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613
+        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=be315d06377e
         experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
         identity:
           quantity: &id046 {tag: value, value: mass_loss_fraction}
@@ -657,8 +658,9 @@ runs:
         notices:
         - kind: source_disagreement
           affected_quantities: [mass_loss_fraction]
-          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply about 0.6%,
+            row total 99.48.'
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=be315d06377e
         source_id: kems-026-markova-1984
         locator: *id034
         read_from: pdf:kems-026-markova-1984
@@ -2087,7 +2089,7 @@ runs:
     - ref: *id109
       role: outcome
       resolved:
-        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147
+        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5
         experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
         identity:
           quantity: &id120 {tag: value, value: residue_component_composition}
@@ -2115,12 +2117,13 @@ runs:
         notices:
         - kind: source_disagreement
           affected_quantities: [residue_component_composition]
-          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply about 0.6%,
+            row total 99.48.'
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5
         - kind: admission_defaulted
           affected_quantities: [residue_component_composition]
           reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5
         source_id: kems-026-markova-1984
         locator: *id034
         read_from: pdf:kems-026-markova-1984
@@ -2150,7 +2153,7 @@ runs:
     - ref: *id119
       role: outcome
       resolved:
-        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed
+        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2
         experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
         identity:
           quantity: *id120
@@ -2173,12 +2176,13 @@ runs:
         notices:
         - kind: source_disagreement
           affected_quantities: [residue_component_composition]
-          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply about 0.6%,
+            row total 99.48.'
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2
         - kind: admission_defaulted
           affected_quantities: [residue_component_composition]
           reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2
         source_id: kems-026-markova-1984
         locator: *id034
         read_from: pdf:kems-026-markova-1984
@@ -2195,7 +2199,7 @@ runs:
     - ref: *id129
       role: outcome
       resolved:
-        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517
+        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b
         experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
         identity:
           quantity: *id120
@@ -2218,12 +2222,13 @@ runs:
         notices:
         - kind: source_disagreement
           affected_quantities: [residue_component_composition]
-          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply about 0.6%,
+            row total 99.48.'
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b
         - kind: admission_defaulted
           affected_quantities: [residue_component_composition]
           reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b
         source_id: kems-026-markova-1984
         locator: *id034
         read_from: pdf:kems-026-markova-1984
@@ -2240,7 +2245,7 @@ runs:
     - ref: *id130
       role: outcome
       resolved:
-        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12
+        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9
         experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
         identity:
           quantity: *id120
@@ -2263,12 +2268,13 @@ runs:
         notices:
         - kind: source_disagreement
           affected_quantities: [residue_component_composition]
-          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply about 0.6%,
+            row total 99.48.'
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9
         - kind: admission_defaulted
           affected_quantities: [residue_component_composition]
           reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9
         source_id: kems-026-markova-1984
         locator: *id034
         read_from: pdf:kems-026-markova-1984
@@ -2285,7 +2291,7 @@ runs:
     - ref: *id131
       role: outcome
       resolved:
-        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4
+        observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0
         experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
         identity:
           quantity: *id120
@@ -2308,12 +2314,13 @@ runs:
         notices:
         - kind: source_disagreement
           affected_quantities: [residue_component_composition]
-          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply about 0.6%,
+            row total 99.48.'
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0
         - kind: admission_defaulted
           affected_quantities: [residue_component_composition]
           reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4
+          origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0
         source_id: kems-026-markova-1984
         locator: *id034
         read_from: pdf:kems-026-markova-1984

@@ -8281,9 +8281,9 @@
         "admission_reason": "initial composition is not a run-temperature mass-loss measurement"
       },
       {
-        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147",
+        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b",
         "quantity": "residue_component_composition",
-        "species": "SiO2",
+        "species": "Al2O3",
         "identity_composition": {
           "tag": "value",
           "basis": "printed_oxides",
@@ -8336,7 +8336,7 @@
         ],
         "value": {
           "kind": "point",
-          "point": "52.46",
+          "point": "19.15",
           "series": null,
           "bound_operator": null,
           "bound_value": null,
@@ -8353,7 +8353,7 @@
           "approximate": false
         },
         "value_text": {
-          "point": "52.46",
+          "point": "19.15",
           "series": null,
           "bound_value": null,
           "interval_low": null,
@@ -8365,7 +8365,7 @@
         "admission_reason": "admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision"
       },
       {
-        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4",
+        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0",
         "quantity": "residue_component_composition",
         "species": "CaO",
         "identity_composition": {
@@ -8449,91 +8449,7 @@
         "admission_reason": "admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision"
       },
       {
-        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12",
-        "quantity": "residue_component_composition",
-        "species": "FeO",
-        "identity_composition": {
-          "tag": "value",
-          "basis": "printed_oxides",
-          "amount_basis": "mole_fraction",
-          "components": [
-            [
-              "Al2O3",
-              "0.1191642125515218052625040402"
-            ],
-            [
-              "CaO",
-              "0.1464450799127098654554014769"
-            ],
-            [
-              "FeO",
-              "0.08283428328675280554755471357"
-            ],
-            [
-              "MgO",
-              "0.09849017279993865859327900714"
-            ],
-            [
-              "SiO2",
-              "0.5530662514490768651412607624"
-            ]
-          ],
-          "proxy_flag": null
-        },
-        "identity_composition_text": [
-          [
-            "Al2O3",
-            "0.1191642125515218052625040402"
-          ],
-          [
-            "CaO",
-            "0.1464450799127098654554014769"
-          ],
-          [
-            "FeO",
-            "0.08283428328675280554755471357"
-          ],
-          [
-            "MgO",
-            "0.09849017279993865859327900714"
-          ],
-          [
-            "SiO2",
-            "0.5530662514490768651412607624"
-          ]
-        ],
-        "value": {
-          "kind": "point",
-          "point": "8.68",
-          "series": null,
-          "bound_operator": null,
-          "bound_value": null,
-          "interval_low": null,
-          "interval_high": null,
-          "ordering": null,
-          "categorical": null,
-          "relative_series": null,
-          "relative_normalization": null,
-          "expression_text": null,
-          "expression_parameters": null,
-          "expression_domain": null,
-          "unavailable_reason": null,
-          "approximate": false
-        },
-        "value_text": {
-          "point": "8.68",
-          "series": null,
-          "bound_value": null,
-          "interval_low": null,
-          "interval_high": null,
-          "relative_series": null,
-          "expression_parameters": null
-        },
-        "admission": "admitted",
-        "admission_reason": "admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision"
-      },
-      {
-        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed",
+        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2",
         "quantity": "residue_component_composition",
         "species": "MgO",
         "identity_composition": {
@@ -8617,9 +8533,9 @@
         "admission_reason": "admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision"
       },
       {
-        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517",
+        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9",
         "quantity": "residue_component_composition",
-        "species": "Al2O3",
+        "species": "FeO",
         "identity_composition": {
           "tag": "value",
           "basis": "printed_oxides",
@@ -8672,7 +8588,7 @@
         ],
         "value": {
           "kind": "point",
-          "point": "19.15",
+          "point": "8.68",
           "series": null,
           "bound_operator": null,
           "bound_value": null,
@@ -8689,7 +8605,91 @@
           "approximate": false
         },
         "value_text": {
-          "point": "19.15",
+          "point": "8.68",
+          "series": null,
+          "bound_value": null,
+          "interval_low": null,
+          "interval_high": null,
+          "relative_series": null,
+          "expression_parameters": null
+        },
+        "admission": "admitted",
+        "admission_reason": "admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision"
+      },
+      {
+        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5",
+        "quantity": "residue_component_composition",
+        "species": "SiO2",
+        "identity_composition": {
+          "tag": "value",
+          "basis": "printed_oxides",
+          "amount_basis": "mole_fraction",
+          "components": [
+            [
+              "Al2O3",
+              "0.1191642125515218052625040402"
+            ],
+            [
+              "CaO",
+              "0.1464450799127098654554014769"
+            ],
+            [
+              "FeO",
+              "0.08283428328675280554755471357"
+            ],
+            [
+              "MgO",
+              "0.09849017279993865859327900714"
+            ],
+            [
+              "SiO2",
+              "0.5530662514490768651412607624"
+            ]
+          ],
+          "proxy_flag": null
+        },
+        "identity_composition_text": [
+          [
+            "Al2O3",
+            "0.1191642125515218052625040402"
+          ],
+          [
+            "CaO",
+            "0.1464450799127098654554014769"
+          ],
+          [
+            "FeO",
+            "0.08283428328675280554755471357"
+          ],
+          [
+            "MgO",
+            "0.09849017279993865859327900714"
+          ],
+          [
+            "SiO2",
+            "0.5530662514490768651412607624"
+          ]
+        ],
+        "value": {
+          "kind": "point",
+          "point": "52.46",
+          "series": null,
+          "bound_operator": null,
+          "bound_value": null,
+          "interval_low": null,
+          "interval_high": null,
+          "ordering": null,
+          "categorical": null,
+          "relative_series": null,
+          "relative_normalization": null,
+          "expression_text": null,
+          "expression_parameters": null,
+          "expression_domain": null,
+          "unavailable_reason": null,
+          "approximate": false
+        },
+        "value_text": {
+          "point": "52.46",
           "series": null,
           "bound_value": null,
           "interval_low": null,
@@ -12901,7 +12901,7 @@
         "admission_reason": "admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision"
       },
       {
-        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613",
+        "id": "kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=be315d06377e",
         "quantity": "mass_loss_fraction",
         "species": "unknown",
         "identity_composition": {

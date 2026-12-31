@@ -21593,1283 +21593,7 @@ observations:
     references: []
   provenance:
     printed_phase: l
-- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147
-  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: SiO2
-      phase:
-        tag: value
-        value: l
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: oxide_wt_percent
-    temperature_K:
-      tag: value
-      value: '1749.15'
-    composition:
-      tag: value
-      value:
-        basis: printed_oxides
-        components:
-        - - SiO2
-          - '0.5530662514490768651412607624'
-        - - Al2O3
-          - '0.1191642125515218052625040402'
-        - - FeO
-          - '0.08283428328675280554755471357'
-        - - MgO
-          - '0.09849017279993865859327900714'
-        - - CaO
-          - '0.1464450799127098654554014769'
-        amount_basis: mole_fraction
-    fO2_Pa:
-      tag: unknown
-      reason: source has no located oxygen condition for this run
-    total_pressure_Pa:
-      tag: unknown
-      reason: in_cell_total_pressure_not_derivable
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: unknown
-          reason: source has no located run duration for this point
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '52.46'
-    approximate: false
-  uncertainty:
-    kind: printed
-    verbatim:
-      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: source_disagreement
-    affected_quantities:
-    - residue_component_composition
-    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
-      99.48.'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=2d80e03b0147
-  source_id: kems-026-markova-1984
-  locator:
-    published_page: 510
-    pdf_page_index: 1
-    table: '2'
-    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-  read_from: pdf:kems-026-markova-1984
-  point_conditions:
-    composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          components:
-          - - SiO2
-            - '0.5569869388278180683571372974'
-          - - Al2O3
-            - '0.1198138318213294495102427918'
-          - - FeO
-            - '0.07707216437594517737173614813'
-          - - MgO
-            - '0.0989236657649238576831741893'
-          - - CaO
-            - '0.1472033992099834470777095732'
-          amount_basis: mole_fraction
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '52.46'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_Al2O3_wt_pct
-          - state:
-              tag: value
-              value: '19.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_Al2O3_g_mol
-          - state:
-              tag: value
-              value: '101.960077'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_FeO_wt_pct
-          - state:
-              tag: value
-              value: '8.68'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_FeO_g_mol
-          - state:
-              tag: value
-              value: '71.844'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '6.25'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_CaO_wt_pct
-          - state:
-              tag: value
-              value: '12.94'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_CaO_g_mol
-          - state:
-              tag: value
-              value: '56.077000000000005'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: mole_fraction
-        references: []
-    starting_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.32'
-          Al2O3: '19.13'
-          FeO: '9.37'
-          MgO: '6.25'
-          CaO: '12.93'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
-    temperature_K:
-      state:
-        tag: value
-        value: '1749.15'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1476'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: K
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.46'
-          Al2O3: '19.15'
-          FeO: '8.68'
-          MgO: '6.25'
-          CaO: '12.94'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-    atmosphere:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: No carrier or sweep gas is stated.
-    pressure_kind:
-      state:
-        tag: unknown
-        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    fO2_Pa:
-      state:
-        tag: unknown
-        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    duration_h:
-      state:
-        tag: value
-        value: '0.25'
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: 15 minutes for each printed temperature step.
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:kems-026-markova-1984
-    parameters: []
-    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
-    references: []
-  provenance:
-    printed_phase: l
-- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4
-  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: CaO
-      phase:
-        tag: value
-        value: l
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: oxide_wt_percent
-    temperature_K:
-      tag: value
-      value: '1749.15'
-    composition:
-      tag: value
-      value:
-        basis: printed_oxides
-        components:
-        - - SiO2
-          - '0.5530662514490768651412607624'
-        - - Al2O3
-          - '0.1191642125515218052625040402'
-        - - FeO
-          - '0.08283428328675280554755471357'
-        - - MgO
-          - '0.09849017279993865859327900714'
-        - - CaO
-          - '0.1464450799127098654554014769'
-        amount_basis: mole_fraction
-    fO2_Pa:
-      tag: unknown
-      reason: source has no located oxygen condition for this run
-    total_pressure_Pa:
-      tag: unknown
-      reason: in_cell_total_pressure_not_derivable
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: unknown
-          reason: source has no located run duration for this point
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '12.94'
-    approximate: false
-  uncertainty:
-    kind: printed
-    verbatim:
-      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: source_disagreement
-    affected_quantities:
-    - residue_component_composition
-    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
-      99.48.'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=62001f875eb4
-  source_id: kems-026-markova-1984
-  locator:
-    published_page: 510
-    pdf_page_index: 1
-    table: '2'
-    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-  read_from: pdf:kems-026-markova-1984
-  point_conditions:
-    composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          components:
-          - - SiO2
-            - '0.5569869388278180683571372974'
-          - - Al2O3
-            - '0.1198138318213294495102427918'
-          - - FeO
-            - '0.07707216437594517737173614813'
-          - - MgO
-            - '0.0989236657649238576831741893'
-          - - CaO
-            - '0.1472033992099834470777095732'
-          amount_basis: mole_fraction
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '52.46'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_Al2O3_wt_pct
-          - state:
-              tag: value
-              value: '19.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_Al2O3_g_mol
-          - state:
-              tag: value
-              value: '101.960077'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_FeO_wt_pct
-          - state:
-              tag: value
-              value: '8.68'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_FeO_g_mol
-          - state:
-              tag: value
-              value: '71.844'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '6.25'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_CaO_wt_pct
-          - state:
-              tag: value
-              value: '12.94'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_CaO_g_mol
-          - state:
-              tag: value
-              value: '56.077000000000005'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: mole_fraction
-        references: []
-    starting_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.32'
-          Al2O3: '19.13'
-          FeO: '9.37'
-          MgO: '6.25'
-          CaO: '12.93'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
-    temperature_K:
-      state:
-        tag: value
-        value: '1749.15'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1476'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: K
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.46'
-          Al2O3: '19.15'
-          FeO: '8.68'
-          MgO: '6.25'
-          CaO: '12.94'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-    atmosphere:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: No carrier or sweep gas is stated.
-    pressure_kind:
-      state:
-        tag: unknown
-        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    fO2_Pa:
-      state:
-        tag: unknown
-        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    duration_h:
-      state:
-        tag: value
-        value: '0.25'
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: 15 minutes for each printed temperature step.
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:kems-026-markova-1984
-    parameters: []
-    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
-    references: []
-  provenance:
-    printed_phase: l
-- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12
-  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: FeO
-      phase:
-        tag: value
-        value: l
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: oxide_wt_percent
-    temperature_K:
-      tag: value
-      value: '1749.15'
-    composition:
-      tag: value
-      value:
-        basis: printed_oxides
-        components:
-        - - SiO2
-          - '0.5530662514490768651412607624'
-        - - Al2O3
-          - '0.1191642125515218052625040402'
-        - - FeO
-          - '0.08283428328675280554755471357'
-        - - MgO
-          - '0.09849017279993865859327900714'
-        - - CaO
-          - '0.1464450799127098654554014769'
-        amount_basis: mole_fraction
-    fO2_Pa:
-      tag: unknown
-      reason: source has no located oxygen condition for this run
-    total_pressure_Pa:
-      tag: unknown
-      reason: in_cell_total_pressure_not_derivable
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: unknown
-          reason: source has no located run duration for this point
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '8.68'
-    approximate: false
-  uncertainty:
-    kind: printed
-    verbatim:
-      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: source_disagreement
-    affected_quantities:
-    - residue_component_composition
-    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
-      99.48.'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7d7ca3dbbe12
-  source_id: kems-026-markova-1984
-  locator:
-    published_page: 510
-    pdf_page_index: 1
-    table: '2'
-    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-  read_from: pdf:kems-026-markova-1984
-  point_conditions:
-    composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          components:
-          - - SiO2
-            - '0.5569869388278180683571372974'
-          - - Al2O3
-            - '0.1198138318213294495102427918'
-          - - FeO
-            - '0.07707216437594517737173614813'
-          - - MgO
-            - '0.0989236657649238576831741893'
-          - - CaO
-            - '0.1472033992099834470777095732'
-          amount_basis: mole_fraction
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '52.46'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_Al2O3_wt_pct
-          - state:
-              tag: value
-              value: '19.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_Al2O3_g_mol
-          - state:
-              tag: value
-              value: '101.960077'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_FeO_wt_pct
-          - state:
-              tag: value
-              value: '8.68'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_FeO_g_mol
-          - state:
-              tag: value
-              value: '71.844'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '6.25'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_CaO_wt_pct
-          - state:
-              tag: value
-              value: '12.94'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_CaO_g_mol
-          - state:
-              tag: value
-              value: '56.077000000000005'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: mole_fraction
-        references: []
-    starting_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.32'
-          Al2O3: '19.13'
-          FeO: '9.37'
-          MgO: '6.25'
-          CaO: '12.93'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
-    temperature_K:
-      state:
-        tag: value
-        value: '1749.15'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1476'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: K
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.46'
-          Al2O3: '19.15'
-          FeO: '8.68'
-          MgO: '6.25'
-          CaO: '12.94'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-    atmosphere:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: No carrier or sweep gas is stated.
-    pressure_kind:
-      state:
-        tag: unknown
-        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    fO2_Pa:
-      state:
-        tag: unknown
-        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    duration_h:
-      state:
-        tag: value
-        value: '0.25'
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: 15 minutes for each printed temperature step.
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:kems-026-markova-1984
-    parameters: []
-    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
-    references: []
-  provenance:
-    printed_phase: l
-- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed
-  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
-  identity:
-    quantity:
-      tag: value
-      value: residue_component_composition
-    species:
-      formula: MgO
-      phase:
-        tag: value
-        value: l
-      polymorph:
-        tag: not_applicable
-        reason: not crystal
-      charge:
-        tag: value
-        value: 0
-    subtype:
-      tag: value
-      value: oxide_wt_percent
-    temperature_K:
-      tag: value
-      value: '1749.15'
-    composition:
-      tag: value
-      value:
-        basis: printed_oxides
-        components:
-        - - SiO2
-          - '0.5530662514490768651412607624'
-        - - Al2O3
-          - '0.1191642125515218052625040402'
-        - - FeO
-          - '0.08283428328675280554755471357'
-        - - MgO
-          - '0.09849017279993865859327900714'
-        - - CaO
-          - '0.1464450799127098654554014769'
-        amount_basis: mole_fraction
-    fO2_Pa:
-      tag: unknown
-      reason: source has no located oxygen condition for this run
-    total_pressure_Pa:
-      tag: unknown
-      reason: in_cell_total_pressure_not_derivable
-    exposure:
-      tag: value
-      value:
-        area_m2:
-          tag: unknown
-          reason: source has no located exposed area for this run
-        duration_s:
-          tag: unknown
-          reason: source has no located run duration for this point
-    sample_mass_kg:
-      tag: unknown
-      reason: source has no located point sample mass for this run
-  value:
-    kind: point
-    point: '6.25'
-    approximate: false
-  uncertainty:
-    kind: printed
-    verbatim:
-      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
-  evidence:
-    class:
-      tag: value
-      value: measured_direct
-    original_method_class: measured_direct
-  admission:
-    status: admitted
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-  notices:
-  - kind: source_disagreement
-    affected_quantities:
-    - residue_component_composition
-    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
-      99.48.'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed
-  - kind: admission_defaulted
-    affected_quantities:
-    - residue_component_composition
-    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=d58c524702ed
-  source_id: kems-026-markova-1984
-  locator:
-    published_page: 510
-    pdf_page_index: 1
-    table: '2'
-    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-  read_from: pdf:kems-026-markova-1984
-  point_conditions:
-    composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          components:
-          - - SiO2
-            - '0.5569869388278180683571372974'
-          - - Al2O3
-            - '0.1198138318213294495102427918'
-          - - FeO
-            - '0.07707216437594517737173614813'
-          - - MgO
-            - '0.0989236657649238576831741893'
-          - - CaO
-            - '0.1472033992099834470777095732'
-          amount_basis: mole_fraction
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '52.46'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_Al2O3_wt_pct
-          - state:
-              tag: value
-              value: '19.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_Al2O3_g_mol
-          - state:
-              tag: value
-              value: '101.960077'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_FeO_wt_pct
-          - state:
-              tag: value
-              value: '8.68'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_FeO_g_mol
-          - state:
-              tag: value
-              value: '71.844'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '6.25'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - original_CaO_wt_pct
-          - state:
-              tag: value
-              value: '12.94'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - M_CaO_g_mol
-          - state:
-              tag: value
-              value: '56.077000000000005'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: mole_fraction
-        references: []
-    starting_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.32'
-          Al2O3: '19.13'
-          FeO: '9.37'
-          MgO: '6.25'
-          CaO: '12.93'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
-    temperature_K:
-      state:
-        tag: value
-        value: '1749.15'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-      inference:
-        relation: celsius_to_kelvin
-        inputs:
-        - T_K = T_C + 273.15
-        - original_unit=C
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '1476'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        - - factor
-          - state:
-              tag: value
-              value: '273.15'
-            locator:
-              published_page: 510
-              pdf_page_index: 1
-              table: '2'
-              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-        output_unit: K
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          SiO2: '52.46'
-          Al2O3: '19.15'
-          FeO: '8.68'
-          MgO: '6.25'
-          CaO: '12.94'
-      locator:
-        published_page: 510
-        pdf_page_index: 1
-        table: '2'
-        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
-    atmosphere:
-      state:
-        tag: unknown
-        reason: not_published
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: No carrier or sweep gas is stated.
-    pressure_kind:
-      state:
-        tag: unknown
-        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    fO2_Pa:
-      state:
-        tag: unknown
-        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-    duration_h:
-      state:
-        tag: value
-        value: '0.25'
-      locator:
-        published_page: 509
-        pdf_page_index: 0
-        section: experimental method
-        note: 15 minutes for each printed temperature step.
-  derivation:
-    relation: identity:as_published
-    inputs:
-    - pdf:kems-026-markova-1984
-    parameters: []
-    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
-    references: []
-  provenance:
-    printed_phase: l
-- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517
+- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b
   experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
   identity:
     quantity:
@@ -22946,14 +21670,1290 @@ observations:
   - kind: source_disagreement
     affected_quantities:
     - residue_component_composition
-    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
-      99.48.'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply
+      about 0.6%, row total 99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b
   - kind: admission_defaulted
     affected_quantities:
     - residue_component_composition
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=f971a1e85517
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=0d9dd444bc4b
+  source_id: kems-026-markova-1984
+  locator:
+    published_page: 510
+    pdf_page_index: 1
+    table: '2'
+    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+  read_from: pdf:kems-026-markova-1984
+  point_conditions:
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5569869388278180683571372974'
+          - - Al2O3
+            - '0.1198138318213294495102427918'
+          - - FeO
+            - '0.07707216437594517737173614813'
+          - - MgO
+            - '0.0989236657649238576831741893'
+          - - CaO
+            - '0.1472033992099834470777095732'
+          amount_basis: mole_fraction
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '52.46'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '19.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '8.68'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '6.25'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.94'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: mole_fraction
+        references: []
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.32'
+          Al2O3: '19.13'
+          FeO: '9.37'
+          MgO: '6.25'
+          CaO: '12.93'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
+    temperature_K:
+      state:
+        tag: value
+        value: '1749.15'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1476'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: K
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.46'
+          Al2O3: '19.15'
+          FeO: '8.68'
+          MgO: '6.25'
+          CaO: '12.94'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+    atmosphere:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: No carrier or sweep gas is stated.
+    pressure_kind:
+      state:
+        tag: unknown
+        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    duration_h:
+      state:
+        tag: value
+        value: '0.25'
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: 15 minutes for each printed temperature step.
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:kems-026-markova-1984
+    parameters: []
+    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0
+  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: CaO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: oxide_wt_percent
+    temperature_K:
+      tag: value
+      value: '1749.15'
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.5530662514490768651412607624'
+        - - Al2O3
+          - '0.1191642125515218052625040402'
+        - - FeO
+          - '0.08283428328675280554755471357'
+        - - MgO
+          - '0.09849017279993865859327900714'
+        - - CaO
+          - '0.1464450799127098654554014769'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: source has no located oxygen condition for this run
+    total_pressure_Pa:
+      tag: unknown
+      reason: in_cell_total_pressure_not_derivable
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: unknown
+          reason: source has no located run duration for this point
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '12.94'
+    approximate: false
+  uncertainty:
+    kind: printed
+    verbatim:
+      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply
+      about 0.6%, row total 99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7227718237a0
+  source_id: kems-026-markova-1984
+  locator:
+    published_page: 510
+    pdf_page_index: 1
+    table: '2'
+    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+  read_from: pdf:kems-026-markova-1984
+  point_conditions:
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5569869388278180683571372974'
+          - - Al2O3
+            - '0.1198138318213294495102427918'
+          - - FeO
+            - '0.07707216437594517737173614813'
+          - - MgO
+            - '0.0989236657649238576831741893'
+          - - CaO
+            - '0.1472033992099834470777095732'
+          amount_basis: mole_fraction
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '52.46'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '19.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '8.68'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '6.25'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.94'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: mole_fraction
+        references: []
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.32'
+          Al2O3: '19.13'
+          FeO: '9.37'
+          MgO: '6.25'
+          CaO: '12.93'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
+    temperature_K:
+      state:
+        tag: value
+        value: '1749.15'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1476'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: K
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.46'
+          Al2O3: '19.15'
+          FeO: '8.68'
+          MgO: '6.25'
+          CaO: '12.94'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+    atmosphere:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: No carrier or sweep gas is stated.
+    pressure_kind:
+      state:
+        tag: unknown
+        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    duration_h:
+      state:
+        tag: value
+        value: '0.25'
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: 15 minutes for each printed temperature step.
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:kems-026-markova-1984
+    parameters: []
+    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2
+  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: MgO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: oxide_wt_percent
+    temperature_K:
+      tag: value
+      value: '1749.15'
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.5530662514490768651412607624'
+        - - Al2O3
+          - '0.1191642125515218052625040402'
+        - - FeO
+          - '0.08283428328675280554755471357'
+        - - MgO
+          - '0.09849017279993865859327900714'
+        - - CaO
+          - '0.1464450799127098654554014769'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: source has no located oxygen condition for this run
+    total_pressure_Pa:
+      tag: unknown
+      reason: in_cell_total_pressure_not_derivable
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: unknown
+          reason: source has no located run duration for this point
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '6.25'
+    approximate: false
+  uncertainty:
+    kind: printed
+    verbatim:
+      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply
+      about 0.6%, row total 99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=735c5e19fbc2
+  source_id: kems-026-markova-1984
+  locator:
+    published_page: 510
+    pdf_page_index: 1
+    table: '2'
+    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+  read_from: pdf:kems-026-markova-1984
+  point_conditions:
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5569869388278180683571372974'
+          - - Al2O3
+            - '0.1198138318213294495102427918'
+          - - FeO
+            - '0.07707216437594517737173614813'
+          - - MgO
+            - '0.0989236657649238576831741893'
+          - - CaO
+            - '0.1472033992099834470777095732'
+          amount_basis: mole_fraction
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '52.46'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '19.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '8.68'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '6.25'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.94'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: mole_fraction
+        references: []
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.32'
+          Al2O3: '19.13'
+          FeO: '9.37'
+          MgO: '6.25'
+          CaO: '12.93'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
+    temperature_K:
+      state:
+        tag: value
+        value: '1749.15'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1476'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: K
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.46'
+          Al2O3: '19.15'
+          FeO: '8.68'
+          MgO: '6.25'
+          CaO: '12.94'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+    atmosphere:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: No carrier or sweep gas is stated.
+    pressure_kind:
+      state:
+        tag: unknown
+        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    duration_h:
+      state:
+        tag: value
+        value: '0.25'
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: 15 minutes for each printed temperature step.
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:kems-026-markova-1984
+    parameters: []
+    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9
+  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: FeO
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: oxide_wt_percent
+    temperature_K:
+      tag: value
+      value: '1749.15'
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.5530662514490768651412607624'
+        - - Al2O3
+          - '0.1191642125515218052625040402'
+        - - FeO
+          - '0.08283428328675280554755471357'
+        - - MgO
+          - '0.09849017279993865859327900714'
+        - - CaO
+          - '0.1464450799127098654554014769'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: source has no located oxygen condition for this run
+    total_pressure_Pa:
+      tag: unknown
+      reason: in_cell_total_pressure_not_derivable
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: unknown
+          reason: source has no located run duration for this point
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '8.68'
+    approximate: false
+  uncertainty:
+    kind: printed
+    verbatim:
+      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply
+      about 0.6%, row total 99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=7fbf05ddd0a9
+  source_id: kems-026-markova-1984
+  locator:
+    published_page: 510
+    pdf_page_index: 1
+    table: '2'
+    note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+  read_from: pdf:kems-026-markova-1984
+  point_conditions:
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - SiO2
+            - '0.5569869388278180683571372974'
+          - - Al2O3
+            - '0.1198138318213294495102427918'
+          - - FeO
+            - '0.07707216437594517737173614813'
+          - - MgO
+            - '0.0989236657649238576831741893'
+          - - CaO
+            - '0.1472033992099834470777095732'
+          amount_basis: mole_fraction
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '52.46'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_Al2O3_wt_pct
+          - state:
+              tag: value
+              value: '19.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_Al2O3_g_mol
+          - state:
+              tag: value
+              value: '101.960077'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_FeO_wt_pct
+          - state:
+              tag: value
+              value: '8.68'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_FeO_g_mol
+          - state:
+              tag: value
+              value: '71.844'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '6.25'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '12.94'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: mole_fraction
+        references: []
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.32'
+          Al2O3: '19.13'
+          FeO: '9.37'
+          MgO: '6.25'
+          CaO: '12.93'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 printed starting charge for sample V (alumina basalt), wt%
+    temperature_K:
+      state:
+        tag: value
+        value: '1749.15'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1476'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              published_page: 510
+              pdf_page_index: 1
+              table: '2'
+              note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+        output_unit: K
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '52.46'
+          Al2O3: '19.15'
+          FeO: '8.68'
+          MgO: '6.25'
+          CaO: '12.94'
+      locator:
+        published_page: 510
+        pdf_page_index: 1
+        table: '2'
+        note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
+    atmosphere:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: No carrier or sweep gas is stated.
+    pressure_kind:
+      state:
+        tag: unknown
+        reason: No vacuum, Knudsen-cell interior pressure, or carrier-gas pressure condition is stated.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No point p(O2), fO2, buffer, or gas mix is printed; p(O2) is listed as a result, not an imposed condition.
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+    duration_h:
+      state:
+        tag: value
+        value: '0.25'
+      locator:
+        published_page: 509
+        pdf_page_index: 0
+        section: experimental method
+        note: 15 minutes for each printed temperature step.
+  derivation:
+    relation: identity:as_published
+    inputs:
+    - pdf:kems-026-markova-1984
+    parameters: []
+    output_unit: wt percent as published; T in C as printed; T_K = T_C + 273.15
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5
+  experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
+  identity:
+    quantity:
+      tag: value
+      value: residue_component_composition
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: value
+      value: oxide_wt_percent
+    temperature_K:
+      tag: value
+      value: '1749.15'
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - SiO2
+          - '0.5530662514490768651412607624'
+        - - Al2O3
+          - '0.1191642125515218052625040402'
+        - - FeO
+          - '0.08283428328675280554755471357'
+        - - MgO
+          - '0.09849017279993865859327900714'
+        - - CaO
+          - '0.1464450799127098654554014769'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: source has no located oxygen condition for this run
+    total_pressure_Pa:
+      tag: unknown
+      reason: in_cell_total_pressure_not_derivable
+    exposure:
+      tag: value
+      value:
+        area_m2:
+          tag: unknown
+          reason: source has no located exposed area for this run
+        duration_s:
+          tag: unknown
+          reason: source has no located run duration for this point
+    sample_mass_kg:
+      tag: unknown
+      reason: source has no located point sample mass for this run
+  value:
+    kind: point
+    point: '52.46'
+    approximate: false
+  uncertainty:
+    kind: printed
+    verbatim:
+      note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - residue_component_composition
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply
+      about 0.6%, row total 99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5
+  - kind: admission_defaulted
+    affected_quantities:
+    - residue_component_composition
+    reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::T=1749.15:h=bb6980d153c5
   source_id: kems-026-markova-1984
   locator:
     published_page: 510
@@ -38868,7 +38868,7 @@ observations:
     references: []
   provenance:
     printed_phase: l
-- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613
+- observation_id: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=be315d06377e
   experiment_id: 59375f0bee36dc493db94c64ef08918cc605470514de7718d396b3daf9b8cac6::experiment::V
   identity:
     quantity:
@@ -38971,9 +38971,9 @@ observations:
   - kind: source_disagreement
     affected_quantities:
     - mass_loss_fraction
-    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total
-      99.48.'
-    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=478b28d79613
+    reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO of the row scaled to 100 imply
+      about 0.6%, row total 99.48.'
+    origin: kems-026-markova-1984::markova_1984_table2_residual_melt_V_alumina_basalt::mass_loss_fraction::T=1749.15:h=be315d06377e
   source_id: kems-026-markova-1984
   locator:
     published_page: 510
