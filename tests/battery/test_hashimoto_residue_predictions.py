@@ -1106,3 +1106,90 @@ def test_hashimoto_openimcc_timeout_is_typed_and_cohort_continues(
         "Hashimoto residue cohort OpenIMCC timeout" in row.provenance["run_refusal"]["message"]
         for row in predictions
     )
+
+
+@pytest.mark.parametrize(
+    ("engine", "lost"),
+    [("openimcc", "SiO"), ("internal-analytical", "SiO"), ("internal-analytical", "every gas")],
+)
+def test_hashimoto_lost_channel_refuses_only_first_run(monkeypatch, engine, lost):
+    from types import SimpleNamespace
+
+    from simulator.battery import residue, score
+    from simulator.battery.enums import Engine
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend import openimcc_bridge
+
+    engine = Engine(engine)
+    source = "kems-015-hashimoto-1983"
+    context = score.load_score_context(sources=(source,))
+    rows = {
+        row.experiment_id: row for row in context.observations.values()
+        if PRIMARY_TABLE3_PREFIX in row.observation_id
+    }
+    first, second = sorted(rows)[:2]
+    selected = frozenset({first, second})
+    monkeypatch.setattr(residue, "_HASHIMOTO_N_CAP", 8)
+    calls = 0
+
+    def lose_channel(pressures):
+        nonlocal calls
+        calls += 1
+        result = dict(pressures)
+        if calls > 1:
+            if lost == "every gas":
+                return {}
+            result.pop(lost)
+        return result
+
+    if engine == Engine.OPENIMCC:
+        evaluate = openimcc_bridge.evaluate_gas
+
+        def gas_response(*args, **kwargs):
+            return lose_channel(evaluate(*args, **kwargs))
+
+        monkeypatch.setattr(openimcc_bridge, "evaluate_gas", gas_response)
+    else:
+        evaluate = battery.internal_analytical_residue_vapor_pressure
+
+        def analytical_response(**kwargs):
+            response = evaluate(**kwargs)
+            return SimpleNamespace(
+                vapor_pressures_Pa=lose_channel(response.vapor_pressures_Pa),
+                diagnostics=response.diagnostics,
+                activity_coefficients=response.activity_coefficients,
+            )
+
+        monkeypatch.setattr(battery, "internal_analytical_residue_vapor_pressure", analytical_response)
+
+    integrate = residue._hashimoto_integrate_geometry
+    first_inventory = None
+
+    def geometry(inventory, *args, **kwargs):
+        nonlocal first_inventory
+        if first_inventory is None:
+            first_inventory = inventory
+        if inventory is first_inventory:
+            return integrate(inventory, *args, **kwargs)
+        return residue._HashimotoGeometryIntegration(
+            composition_wt_pct=residue._hashimoto_project_oxide_wt_pct(inventory),
+            trajectory=(), pO2_steps=(), exhaustion_notices=(), refusal=None,
+            atom_closure={}, inventory_mol=dict(inventory), evaporated_mol={},
+            pO2_balance_floor={},
+        )
+
+    monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", geometry)
+    cache = {}
+    refused, scored = (
+        score._hashimoto_residue_prediction(
+            context, rows[key], engine, cache, selected_experiment_ids=selected
+        )
+        for key in (first, second)
+    )
+    assert calls > 1
+    assert refused.value is None
+    assert refused.refusal_detail["reason"] == "channel_missing"
+    assert "SiO" in refused.refusal_detail["detail"]
+    assert scored.value is not None, scored.refusal_detail
+    cohort = score._residue_prediction_cache_entry(cache, source, engine, selected)
+    assert cohort is not None and "__cohort_error__" not in cohort
