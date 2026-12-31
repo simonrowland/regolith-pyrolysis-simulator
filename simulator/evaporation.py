@@ -8624,7 +8624,7 @@ class EvaporationMixin:
         row["mol"] = vent / mass
 
     def _route_to_condensation(
-        self, evap_flux: EvaporationFlux
+        self, evap_flux: EvaporationFlux, *, pending_walls=None
     ) -> EvaporationFlux:
         """
         Route evaporated species through the condensation train.
@@ -8894,6 +8894,7 @@ class EvaporationMixin:
                 species,
                 rate_kg_hr,
                 apply_evaporative_redox_source_terms=False,
+                pending_walls=pending_walls,
             )
             if route_outcome.get('evaporation_transition') is not None:
                 committed_species_kg_hr[species] = float(
@@ -9002,6 +9003,7 @@ class EvaporationMixin:
         species: str,
         rate_kg_hr: float,
         *,
+        pending_walls=None,
         apply_evaporative_redox_source_terms: bool = True,
     ) -> dict[str, Any]:
         authority = dict(
@@ -9157,12 +9159,16 @@ class EvaporationMixin:
         condensed_kg = max(
             0.0, rate_kg_hr - remaining_kg_hr,
         )
-        credited_condensed_kg = self._dispatch_condensation_route(
-            species, condensed_kg, sp_data, route_result,
-        )
-        self._project_routed_condensate(
-            route_result, species, credited_condensed_kg, sp_data,
-        )
+        booking = route_result.wall_reaction_booking_by_species.get(species, {})
+        reactive = route_result.stage3_reactive_alkali_by_species.get(species, {})
+        if pending_walls is not None and (
+            booking.get('wall_oxygen_debit_mol') or booking.get('baffle_oxygen_debit_mol')
+            or reactive.get('oxygen_debit_mol')
+        ):
+            pending_walls.append((species, condensed_kg, sp_data, route_result))
+            credited_condensed_kg = 0.
+        else:
+            credited_condensed_kg = self._book_condensate(species, condensed_kg, sp_data, route_result)
 
         return {
             'credited_condensed_kg': float(credited_condensed_kg),
@@ -9171,6 +9177,16 @@ class EvaporationMixin:
             'withheld_rate_kg_hr': float(withheld_rate_kg_hr),
             'evaporation_transition': evaporation_transition,
         }
+
+    def _book_condensate(self, species, condensed_kg, sp_data, route_result):
+        credited_condensed_kg = self._dispatch_condensation_route(
+            species, condensed_kg, sp_data, route_result,
+        )
+        self._project_routed_condensate(
+            route_result, species, credited_condensed_kg, sp_data,
+        )
+
+        return credited_condensed_kg
 
     def _route_native_fe_vapor_to_condensation(
         self,

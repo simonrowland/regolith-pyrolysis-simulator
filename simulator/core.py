@@ -3524,11 +3524,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             base=base, reference=reference, gate=gate, liquid=liquid,
             capacity=capacity, coefficient=capacity * alpha if allowed else 0.,
             floor_Pa=self._oxygen_numerical_floor_bar() * PA_PER_BAR,
-            low=-iron.get('Fe2O3', 0.) / 2, high=iron.get('FeO', 0.) / 4, stock=gas,
+            low=-phi * iron.get('Fe2O3', 0.) / 2, high=phi * iron.get('FeO', 0.) / 4, stock=gas,
             phi=phi,
         )
 
     def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
+        from engines.builtin.evaporation_transition import _NUMERICAL_FLOOR_KG
         from engines.builtin.fe_redox_respeciation import NOOP_MOL
 
         surface = self._surface_backpressure_diagnostic
@@ -3542,7 +3543,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=exchange.gate,
         )
         applied = diagnostic.get('o2_debit_mol', 0.) - diagnostic.get('o2_credit_mol', 0.)
-        if abs(applied - uptake) > NOOP_MOL:
+        # Each evaporating species can lose an O2 leg at the kg booking
+        # floor. The opening iron limits are already expressed in mol O2.
+        species = sum(sp != 'O2' and kg > 0. for sp, kg in surface['balance_flux_kg_hr'].items())
+        rounding = 4 * math.ulp(exchange.high if uptake > 0 else exchange.low)
+        tolerance = species * _NUMERICAL_FLOOR_KG / OXYGEN_MOLAR_MASS_KG_PER_MOL + rounding
+        if abs(applied - uptake) > max(NOOP_MOL, tolerance):
             raise AccountingError(f'Melt O2 solved {uptake} mol but settled {applied} mol')
         reservoir.melt_redox_capacity_mol_per_ln_fO2 = exchange.capacity
         if applied:
@@ -18124,6 +18130,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             effective_transport_capacity
         )
 
+        # The accepted wall budget includes gas credited later in this hour.
+        # Keep each O2 debit with its species until those credits are posted.
+        pending_walls = [] if self._outflow_exchange else None
         # --- 5. Condensation routing ---
         # Send evaporated species through the 8-stage train.
         # Each stage collects species based on its temperature.
@@ -18144,7 +18153,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             self._configure_condensation_operating_conditions(configure_flux)
             self._apply_lab_surface_temperatures(sample_time_h=float(self.melt.hour) + 1.0)
-            overhead_flux = self._route_to_condensation(evap_flux)
+            overhead_flux = self._route_to_condensation(evap_flux, pending_walls=pending_walls)
             evap_flux = self._ledger_committed_evap_flux_this_tick
             inlet_flux = self._c0_capped_transport_inlet(evap_flux)
             if not surface_outflow:
@@ -18252,6 +18261,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._settle_evaporative_redox_after_batch(
             same_hour_inlet_o2_mol=same_hour_inlet_o2_mol,
         )
+
+        if pending_walls:
+            for species, condensed, data, route in pending_walls:
+                before = self.atom_ledger.kg_by_account('process.overhead_gas').get(species, 0.)
+                self._book_condensate(species, condensed, data, route)
+                after = self.atom_ledger.kg_by_account('process.overhead_gas').get(species, 0.)
+                rates = overhead_flux.species_kg_hr
+                rates[species] = max(0., rates[species] - (before - after))
+            overhead_flux.update_totals()
+            self._sync_oxygen_kg_counters()
 
         # --- 7. Overhead gas (with cold-train capacity feedback) ---   [LOOP-2]
         # Equipment sizing also supplies the runtime pipe/throat geometry used

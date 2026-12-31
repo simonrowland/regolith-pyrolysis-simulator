@@ -130,11 +130,9 @@ def _duct(sim, x, rates, conductance):
     )
 
 
-@pytest.mark.parametrize("seed", [1.04, 1.45])
-def test_fixed_release_bound(monkeypatch, seed):
+def test_fixed_release_bound(monkeypatch):
     sim, x = _opening(monkeypatch)
     x.low, x.base, x.coefficient = -2., math.log10(1.7939e-5)+.524/math.log(10), 1.
-    x.previous = math.log(seed/1e5) - x.base*math.log(10)
     sim.overhead_model._equipment_kg_s = 2.2*O2_KG_PER_MOL/3600
     first = []
     source = sim.overhead_model._duct_source_at_pressure
@@ -165,19 +163,46 @@ def test_remaining_iron(monkeypatch):
     assert x.uptake == pytest.approx((1-fe(p))/4)
 
 
-def test_wall_reservation(monkeypatch):
+@pytest.mark.parametrize("active", [True, False])
+def test_wall_reservation(monkeypatch, active):
+    from simulator.condensation import _molar_flow_partials_pa
+
     sim, x = _opening(monkeypatch)
-    x.uptake = .25
+    x.stock, x.high, x.base = .20, .25, -12.
+    x.coefficient = 1. if active else 0.
+    _sweep(sim.overhead_model, 100., 36., exchange=x, carrier_inlet_o2_flow_mol_s=.20/3600)
+    expected = .20 + .20 - .25 if active else .20
     model = sim.condensation_model
-    model.retained_vapor_mol = {'O2': .40}
-    assert min(.30, model._wall_oxygen_budget_mol()) == pytest.approx(.15)
+    model.retained_vapor_mol = {'O2': .20}
+    assert model._wall_oxygen_budget_mol() == expected
+
+    # One mole Fe with no carrier remainder at 100 Pa. Inspect the
+    # advecting mixture before the stored wall pressure is stamped.
+    model._species_partial_pressures_configured = True
+    model.species_partial_pressures_mbar = {'Fe': 1.}
+    model.overhead_pressure_mbar = 1.
+    class MixtureCaptured(Exception):
+        pass
+
+    def capture(molar_flows, total_pressure_pa, *, background_molar_flow=0.):
+        partials = _molar_flow_partials_pa(molar_flows, total_pressure_pa,
+                                           background_molar_flow=background_molar_flow)
+        raise MixtureCaptured(partials['O2'])
+
+    monkeypatch.setattr('simulator.condensation._molar_flow_partials_pa', capture)
+    with pytest.raises(MixtureCaptured) as captured:
+        model._route(EvaporationFlux(species_kg_hr={'Fe': .055845}), sim.melt)
+    pressure, = captured.value.args
+    assert pressure == pytest.approx(100 * expected / (1 + expected))
+    if not active:
+        assert pressure == _molar_flow_partials_pa({'Fe': 1/3600, 'O2': .2/3600}, 100.)['O2']
 
 
-def _settle(sim, amount):
+def _settle(sim, amount, gas=.10):
     sim._outflow_exchange.uptake = amount
-    sim.atom_ledger.load_external_mol('process.overhead_gas', {'O2': .10},
+    sim.atom_ledger.load_external_mol('process.overhead_gas', {'O2': gas},
                                      source='test', material_origin='feedstock')
-    sim._surface_backpressure_diagnostic = dict(balance_flux_kg_hr={}, partial_pressures_Pa={})
+    sim._surface_backpressure_diagnostic = dict(balance_flux_kg_hr={'Fe': .01}, partial_pressures_Pa={})
     sim._settle_outflow_oxygen(0.)
     return sim._redox_source_notices_this_hr
 
@@ -229,7 +254,6 @@ def test_trial_is_local(monkeypatch):
     _, x = _opening(monkeypatch)
     x.net(1.45, .4/3600)
     assert x.pressure is None and x.uptake == 0.
-    assert not hasattr(x, 'previous')
 
 
 def test_noop_notice(monkeypatch):
@@ -246,3 +270,31 @@ def test_partial_melt(monkeypatch):
     notice, = _settle(sim, .01)
     assert notice['kind'] == 'partial_melt_redox_extension'
     assert notice['phi'] == .35
+
+
+def test_liquid_iron_limits(monkeypatch):
+    sim = _split_sim(monkeypatch, temperature=1250., liquid=False)
+    monkeypatch.setattr(sim, '_resolved_melt_redox_gate_authority', lambda *a, **kw: {})
+    monkeypatch.setattr(sim, '_melt_redox_liquid_fraction_factor', lambda *a, **kw: .35)
+    monkeypatch.setattr(sim.atom_ledger, 'mol_by_account', lambda account=None: {'FeO': 1., 'Fe2O3': 1.})
+    x = sim._open_outflow_oxygen()
+    assert x.high == .35/4
+    assert x.low == -.35/2
+
+
+def test_signed_fixed_sweep(monkeypatch):
+    sim, x = _opening(monkeypatch)
+    # At the pressure floor the melt would take all available gas.
+    x.stock, x.high, x.base, x.coefficient = 1.4, 2., -12., 1.
+    sim.overhead_model._fixed_sweep(sim.melt, {'O2': 100/37, 'N2': 3600/37},
+                                    .01, 'N2', {'CrO2': 4.4/3600}, 1.1/3600, x)
+    assert x.uptake == pytest.approx(1.4 + 1 - 1.1)
+
+
+def test_crown_booking_floor(monkeypatch):
+    sim, _ = _opening(monkeypatch, temperature=1467.5, crown=True)
+    # Lunar h73. A coproduct below the kg booking floor never reaches the ledger.
+    solved, gas = .36554516006932947, .36554516006284865
+    assert 0 < (solved - gas)*O2_KG_PER_MOL < 1e-12
+    _settle(sim, solved, gas)
+    assert sim._last_fe_redox_respeciation_diagnostic['melt_o2_uptake_mol'] == gas

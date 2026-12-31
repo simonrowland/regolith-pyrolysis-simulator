@@ -3689,7 +3689,7 @@ class CondensationModel:
             self.retained_vapor_mol.get('O2', 0.0), label='committed overhead O2 mol',
         )
         exchange = getattr(getattr(self, '_wall_oxygen_host', None), '_outflow_exchange', None)
-        return max(0., gas - max(0., exchange.uptake)) if exchange else gas
+        return exchange.wall_mol if exchange and exchange.wall_mol is not None else gas
 
     def route(self, evap_flux: EvaporationFlux, melt: MeltState):
         """Route one flux batch with mutation-checked catalog reuse."""
@@ -3856,11 +3856,11 @@ class CondensationModel:
             if carrier_authority_status_by_species.get(sp) not in non_debiting_carrier_statuses
             and sp not in cleanup_offgas_authorization
         }
-        # This snapshot is supplied by PyrolysisSimulator.condensation_model
-        # from committed process.overhead_gas mol. A projected evaporation
-        # coproduct is not a reactant: its writer may refuse materialization.
+        # The accepted balance supplies both the reaction budget and the
+        # passing stream. Without exchange retain the committed snapshot.
+        oxygen_mol = self._wall_oxygen_budget_mol()
         wall_pO2_known = (
-            'O2' in self.retained_vapor_mol
+            oxygen_mol > 0. or 'O2' in self.retained_vapor_mol
             or 'O2' in self.species_partial_pressures_mbar
         )
         # The hour's stored partial. Both branches read it. The
@@ -3914,7 +3914,7 @@ class CondensationModel:
                     ) for sp, rate in source_rates.items()
                 }
                 if wall_pO2_known:
-                    mixture_mol_s["O2"] = self.retained_vapor_mol.get("O2", 0.) / 3600.0
+                    mixture_mol_s["O2"] = oxygen_mol / 3600.0
                 else:
                     # Evaporation may project O2 before its ledger write. Do
                     # not turn that uncommitted value or an absent key into
@@ -3976,7 +3976,6 @@ class CondensationModel:
                 self.operating_history[-1]["inlet_species_partial_pressures_pa"] = (
                     published_inlet
                 )
-        oxygen_mol = self._wall_oxygen_budget_mol()
         if self.operating_history:
             history = self.operating_history[-1]
             history["stream_po2_pa"] = wall_oxygen_pa

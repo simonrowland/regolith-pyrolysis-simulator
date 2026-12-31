@@ -1609,6 +1609,7 @@ class _MeltOxygenExchange:
     high: float
     stock: float
     phi: float
+    wall_mol: float | None = None
     spare: float = math.inf
     uptake: float = 0.
     pressure: float | None = None
@@ -1629,15 +1630,16 @@ class _MeltOxygenExchange:
 
         drive = math.log(max(self.floor_Pa, pressure) / PA_PER_BAR) - self.base * math.log(10.)
         demand = self.coefficient * drive
-        high = max(0., min(self.iron_limit(flows), self.stock + (q + inlet) * 3600))
+        gas = self.stock + (q + inlet) * 3600
+        high = max(0., min(self.iron_limit(flows), gas))
         funded = min(high, max(self.low, demand))
         uptake = max(funded, -self.spare)
         limited = ('melt_o2_release_outlet_limited' if uptake - funded > NOOP_MOL else
                    'melt_o2_stock_limited' if abs(funded - demand) > NOOP_MOL else None)
-        return q - uptake / 3600, (pressure, uptake, limited)
+        return q - uptake / 3600, (pressure, uptake, limited, max(0., gas - uptake))
 
     def accept(self, trial):
-        self.pressure, self.uptake, self.limited = trial
+        self.pressure, self.uptake, self.limited, self.wall_mol = trial
 
 
 class OverheadGasModel:
@@ -3928,7 +3930,7 @@ class OverheadGasModel:
         # Solve p - R(q(p) - U/3600) = 0 with q in mol/s. As p rises,
         # q falls, demand rises and less FeO evaporates. At the gas cap
         # q-U/3600 is constant. Freezing spare at U=0 keeps release from
-        # growing with p. Thus the residual rises without a second root.
+        # growing with p. The root is unique above the booking floor.
         if exchange:
             low, high = 0., max(high, exchange.floor_Pa)
         high = self._expand_increasing_residual_high_Pa(
@@ -4191,13 +4193,9 @@ class OverheadGasModel:
                 fixed_flows[str(species)] = flow
         inlet_o2_flow = float(carrier_inlet_o2_flow_mol_s)
         fixed_oxygen_flow = float(fixed_o2_flow_mol_s)
-        if any(
-            not math.isfinite(value) or value < 0.0
-            for value in (inlet_o2_flow, fixed_oxygen_flow)
-        ):
-            raise OverheadConfigurationError(
-                'fixed surface oxygen flows must be finite and nonnegative'
-            )
+        if (not math.isfinite(inlet_o2_flow) or inlet_o2_flow < 0.
+                or not math.isfinite(fixed_oxygen_flow) or (not exchange and fixed_oxygen_flow < 0.)):
+            raise OverheadConfigurationError('invalid fixed surface oxygen flow')
         fixed_flow = (
             carrier_flow + inlet_o2_flow + fixed_oxygen_flow
             + sum(fixed_flows.values())
@@ -4209,7 +4207,7 @@ class OverheadGasModel:
         if exchange:
             oxygen_partial_Pa = max(exchange.floor_Pa, oxygen_partial_Pa)
         low_flow = fixed_flow - inlet_o2_flow - fixed_oxygen_flow if exchange else fixed_flow
-        high_flow = fixed_flow - exchange.low / 3600 if exchange else fixed_flow
+        high_flow = max(low_flow, fixed_flow) - exchange.low / 3600 if exchange else fixed_flow
         for record in records:
             conductance = self._surface_species_conductance_mol_s_Pa(
                 record,
@@ -4974,12 +4972,18 @@ class OverheadGasModel:
 
     def _fixed_sweep(self, melt, cover, carrier_flow, gas, flows, oxygen_debit, exchange=None):
         inlet = self._surface_inlet_oxygen_flow_mol_s(cover, carrier_flow, gas)
+        # Keep the signed reaction until the melt has seen the whole debit.
+        source = flows.pop('O2', 0.)
+        if exchange:
+            source -= oxygen_debit
+        else:
+            inlet = max(0., inlet - oxygen_debit)
         return self._solve_carrier_nested_surface_balance(
             records=[], cover_Pa=sum(cover.values()), area_m2=0.,
             reference_film_pressure_Pa=0., oxygen_species='O2',
             carrier_flow=carrier_flow, carrier_gas=gas,
-            iteration_count=[0], carrier_inlet_o2_flow_mol_s=max(0., inlet - oxygen_debit),
-            fixed_o2_flow_mol_s=flows.pop('O2', 0.), fixed_vapour_flow_mol_s=flows,
+            iteration_count=[0], carrier_inlet_o2_flow_mol_s=inlet,
+            fixed_o2_flow_mol_s=source, fixed_vapour_flow_mol_s=flows,
             temperature_K=float(melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET, exchange=exchange,
         )
 
