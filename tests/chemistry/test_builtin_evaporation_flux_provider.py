@@ -49,7 +49,6 @@ from simulator.evaporation import (
     _legacy_evaporation_shadow_pressure_map,
     _load_evaporation_alpha_by_species,
     _pre_rg_effective_pressure_source,
-    production_vapor_molar_mass_g_per_mol,
     refuse_viscous_p_bulk_out_of_domain,
     viscous_p_bulk_out_of_domain_diagnostic,
 )
@@ -79,6 +78,25 @@ def test_declared_alpha_without_authority_does_not_claim_measurement(spec):
     assert decision.alpha == 0.3
     assert decision.policy_emits() is True
     assert decision.evaluation["authority_status"] == "unavailable"
+
+
+# Independent g/mol inputs for the series reference. Sum atomic weights
+# per gas molecule (including dimers), then divide by 1000 for HKL.
+_REFERENCE_G_MOL = {
+    "Na": 22.98976928, "K": 39.0983, "Mg": 24.305, "Fe": 55.845,
+    "Ca": 40.078, "Al": 26.9815385, "Si": 28.085, "Ti": 47.867,
+    "Cr": 51.9961, "Mn": 54.938044, "TiO": 63.866, "TiO2_gas": 79.865,
+    "CaO_gas": 56.077, "AlO": 42.9805385, "Al2O": 69.962077,
+    "Al2": 53.963077, "Al2O2": 85.961077, "Al2O3_gas": 101.960077,
+    "AlO2": 58.9795385, "Ca2": 80.156, "CrO": 67.9951, "SiO": 44.084,
+    "CrO2": 83.9941, "CrO3": 99.9931, "PO": 46.972761998,
+    "PO2": 62.971761998, "P4O6": 219.889047992, "P4O10": 283.885047992,
+    "P2": 61.947523996, "P4": 123.895047992, "K2": 78.1966,
+    "K2O_gas": 94.1956, "Mg2": 48.61, "MgO_gas": 40.304,
+    "Na2": 45.97953856, "Na2O_gas": 61.97853856, "Si2": 56.17,
+    "Si3": 84.255, "SiO2_gas": 60.083, "FeO_association_gas": 71.844,
+    "NiO_gas": 74.6924, "MnO_gas": 70.937044, "CoO_gas": 74.932194,
+}
 
 
 def _series_resistance_reference_flux(
@@ -127,13 +145,7 @@ def _series_resistance_reference_flux(
         if not sp_data:
             sp_data = oxide_vapors_data.get(species, {})
 
-        # As in the pure Si check, HKL mass flux scales as sqrt(M)
-        # for M in kg/mol. Rounded catalog metadata shifts even pure Mn.
-        M_g_mol = production_vapor_molar_mass_g_per_mol(
-            sim.vapor_pressures, species, sim.species_formula_registry
-        )
-        assert M_g_mol is not None, species
-        M_kg_mol = M_g_mol / 1000.0
+        M_kg_mol = _REFERENCE_G_MOL[species] / 1000.0
         stoich = sim._evaporation_stoich(species, sp_data)
         alpha = alpha_s(
             species,

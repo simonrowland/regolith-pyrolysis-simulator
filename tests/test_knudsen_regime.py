@@ -690,6 +690,7 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     assert diagnostic["status"] == "ok"
     assert transport_reader_pressures
     assert transport_reader_pressures[-1] == pytest.approx(1.0)
+    assert sim.melt.p_total_mbar == pytest.approx(10.0)
     assert diagnostic["overhead_pressure_mbar"] == pytest.approx(sim.melt.p_total_mbar)
     assert sim.condensation_model.species_partial_pressures_mbar["SiO"] == (
         pytest.approx(1.0e-6)
