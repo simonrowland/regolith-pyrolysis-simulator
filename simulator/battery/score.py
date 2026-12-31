@@ -12220,6 +12220,19 @@ def _predict_redox(
                 {k: float(v) for k, v in waypoint.value.items()}, chromium_trace=True,
             )
             inventory = _oxide_element_inventory(parents, amount_basis=AmountBasis.MOL_INVENTORY)
+        if redox_element == "Cr" and not inventory.get("Cr"):
+            # Host analyses exclude the separately weighed chromium addition.
+            added = _printed_condition_decimal(observation, "Cr2O3_added_wt_percent")
+            if added is not None and added > 0:
+                weights = dict(material.composition_wt, Cr2O3=float(added))
+                inventory = _oxide_element_inventory(weights, amount_basis=AmountBasis.MASS_PERCENT)
+                material = replace(material, composition_wt=weights)
+                material_notices.append(Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(Quantity.VALENCE_RATIO,),
+                    reason=f"Host plus nominal Cr2O3 addition of {added} wt%, retention assumed.",
+                    origin=observation.observation_id,
+                ))
         if (
             redox_element != "Fe"
             and inventory.get(redox_element, 0.0) <= 0.0

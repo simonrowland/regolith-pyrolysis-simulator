@@ -11,6 +11,7 @@ from tests.battery.factories import migrate_one_extract
 @pytest.mark.parametrize(
     "source, element",
     [
+        ("berry-oneill-2004-chromium-xanes", "Cr"),
         ("tranell-2000-silica-activity-titanium", "Ti"),
         ("schreiber-haskin-1976-plsc7-chromium-in-basalts", "Cr"),
     ],
