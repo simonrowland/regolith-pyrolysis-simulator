@@ -67,8 +67,9 @@ def assert_residue_score_cache_equivalence(
     # Keeps the test small: a source with more printed cells per run states its own count.
     assert len(off.splitlines()) <= max_rows
     # A cohort of refusals would compare nothing. Species the scorer does not
-    # model yet are named by the caller, so a new refusal and a new prediction
-    # both show up here; missing-channel rows carry the notice asserted below.
+    # model yet are named by the caller, so a change in which species are
+    # refused across the cohort shows up here. Missing-channel rows carry the
+    # notice asserted below.
     refused = {
         context.observations[json.loads(row)["reference"]].identity.species.formula
         for row in off.splitlines()
