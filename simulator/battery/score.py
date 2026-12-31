@@ -12513,8 +12513,8 @@ def _mass_loss_substitution(
 ) -> tuple[str | None, str | None]:
     detail = flag.removeprefix("mass_loss_")
     # Legacy free evaporation keeps the unsupported-carrier flag but uses no
-    # carrier; only the gas-film model sets the open-purge flag. A gas film at
-    # exactly zero pressure would use none either; no stored row has that.
+    # carrier, and it lacks the open-purge flag that a gas-film run carries. A
+    # film at exactly zero pressure would use none either; no stored row has it.
     if detail.startswith("carrier_unsupported_default:") and not any(
         item.startswith("mass_loss_far_field_species_backpressure_zero_open_purge:")
         for item in flags
