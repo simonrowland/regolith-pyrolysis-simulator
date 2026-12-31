@@ -11212,23 +11212,18 @@ def test_pareto_front_keeps_nullable_objective_identity() -> None:
     ]
 
 
-class _FakeLedger:
-    # Keep the product summary fixture source-backed: tapped Fe is an ingot,
-    # while staged SiO and H2O come from the condensation account.
-    def kg_by_account(self, account: str) -> dict[str, float]:
-        if account == "process.condensation_train":
-            return {"SiO": 40.0, "H2O": 5.0}
-        if account == "terminal.drain_tap_material":
-            return {"Fe": 50.0}
-        return {}
-
-    project_account_kg = kg_by_account
-
-
 class _FakeProductSim:
-    atom_ledger = _FakeLedger()
-
     def __init__(self) -> None:
+        from simulator.accounting import AtomLedger
+
+        self.atom_ledger = AtomLedger()
+        self.atom_ledger.load_external(
+            "process.condensation_train", {"SiO": 40.0, "H2O": 5.0},
+            material_origin="feedstock",
+        )
+        self.atom_ledger.load_external(
+            "terminal.drain_tap_material", {"Fe": 50.0}, material_origin="feedstock",
+        )
         self._feedstock_recovered_reagent_kg_by_species = {}
         self._non_feedstock_reagent_element_kg_by_account = {}
         self.train = SimpleNamespace(
