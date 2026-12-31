@@ -445,61 +445,44 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
     assert respeciation["respeciation_status"] == "skipped_solid"
     assert respeciation["reason"] == "fe_redox_respeciation_not_liquid"
 
+    # Each liquid outflow hour splits the released O2 once between outlet and
+    # melt (b-1338 amendment 22). The melt takes U = C (1 - exp(-1 h/tau))
+    # ln(p_after/f_melt) [mol], so uptake needs p_after above the melt's own
+    # oxygen pressure, and it lowers the surface pressure from p_before.
+    # 2 FeO + 1/2 O2 -> Fe2O3 books 2 mol Fe2O3 per mol O2. The gas ledger
+    # funds it. In a hot hour of this run the outlet carries 36 mol/h N2 at
+    # 1000 Pa, which leaves the melt about 99 % of a 0.05 mol release.
     liquid_hours = []
+    previous_fe2o3_mol = 0.0
+    fe2o3_molar_mass = resolve_species_formula(
+        "Fe2O3", sim.species_formula_registry
+    ).molar_mass_kg_per_mol()
     for snapshot in sim.record.snapshots:
+        fe2o3_mol = (
+            snapshot.inventory.melt_oxide_kg.get("Fe2O3", 0.0) / fe2o3_molar_mass
+        )
         attempts = list(
             (snapshot.redox_source_breakdown or {}).get(
                 "fe_redox_respeciation_attempts", []
             ) or []
         )
-        if not attempts:
-            continue
-        attempt = attempts[-1]
-        if attempt.get("respeciation_status") == "skipped_solid":
-            continue
-        target_ferric = attempt.get("target_ferric_fraction")
-        if target_ferric is None:
-            continue
-        composition = snapshot.composition_wt_pct
-        feo_mol = float(composition.get("FeO", 0.0) or 0.0) / (
-            resolve_species_formula("FeO", sim.species_formula_registry)
-            .molar_mass_kg_per_mol() * 100.0
-        )
-        fe2o3_mol = float(composition.get("Fe2O3", 0.0) or 0.0) / (
-            resolve_species_formula("Fe2O3", sim.species_formula_registry)
-            .molar_mass_kg_per_mol() * 100.0
-        )
-        actual_ferric = 2.0 * fe2o3_mol / (feo_mol + 2.0 * fe2o3_mol)
-        liquid_hours.append(snapshot.hour)
-        expected = "partial" if attempt["available_o2_mol"] > 0 else "refused"
-        assert attempt["respeciation_status"] == expected, (
-            f"hour={snapshot.hour}, expected oxygen-limited Kress settlement; "
-            f"respeciation={attempt!r}"
-        )
-        assert actual_ferric < target_ferric, (
-            f"hour={snapshot.hour}, ledger ferric fraction {actual_ferric!r} "
-            f"should remain below the Kress target {target_ferric!r} when the "
-            f"available gas cannot meet its O2 demand; respeciation={attempt!r}"
-        )
-        # ``available_o2_mol`` is the committed overhead gas offered to this
-        # same-hour Kress settlement; only that much O2 can fund the update.
-        offered_o2_mol = attempt["available_o2_mol"]
-        committed_o2_mol = attempt[
-            "committed_overhead_o2_before_respeciation_mol"
-        ]
-        assert offered_o2_mol >= 0.0
-        assert offered_o2_mol == pytest.approx(committed_o2_mol)
-        assert attempt["applied_o2_mol"] == pytest.approx(
-            offered_o2_mol,
-        )
-        assert attempt["unfunded_o2_mol"] > 0.0
-        assert attempt["unfunded_o2_mol"] == pytest.approx(
-            attempt["required_o2_mol"] - offered_o2_mol,
-        )
-        assert attempt["applied_delta_fe2o3_mol"] == pytest.approx(
-            2.0 * attempt["applied_o2_mol"],
-        )
-        assert attempt.get("residual_attribution")
+        attempt = attempts[-1] if attempts else {}
+        if (
+            snapshot.campaign == CampaignPhase.C2A_STAGED
+            and attempt.get("melt_o2_uptake_mol")
+        ):
+            liquid_hours.append(snapshot.hour)
+            uptake = attempt["melt_o2_uptake_mol"]
+            assert attempt["respeciation_status"] == "ok", attempt
+            assert 0.0 < uptake < attempt["released_o2_mol"]
+            assert uptake <= attempt["committed_overhead_o2_before_respeciation_mol"]
+            assert (
+                attempt["post_uptake_oxygen_Pa"] < attempt["interface_oxygen_Pa"]
+            )
+            assert fe2o3_mol - previous_fe2o3_mol == pytest.approx(
+                2.0 * uptake, rel=1.0e-9
+            )
+        previous_fe2o3_mol = fe2o3_mol
 
     assert liquid_hours, "staged C2A run must include liquid respeciation rows"
     assert _max_mass_balance_pct(sim) <= MASS_BALANCE_MAX_PCT
