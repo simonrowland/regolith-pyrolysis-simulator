@@ -672,8 +672,8 @@ ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
         "date": "2026-12-31",
     },
     "internal-analytical": {
-        "identity": "source-sha256:813d9b9a570dbeb829a089d73b3d020a4c1c2b4d45e2c4ac69370b5f1270c35b",
-        "date": "2026-12-30",
+        "identity": "source-sha256:5bb364c906f1c13d3e23edeff5aad219fcf4db0bb1eac1391b6fb885e0af79f5",
+        "date": "2026-12-31",
     },
     "vaporock": {
         "identity": "version:1.0.0;record-sha256:89e860e3d6995f542337748019c4f6198f76c127ce3ca90fbbc2063bd401fc5a",
