@@ -496,12 +496,12 @@ def test_hashimoto_vacuum_oxygen_balance_is_engine_specific_and_alpha_weighted()
     assert solved["openimcc"][0.25].pO2_bar * PA_PER_BAR == pytest.approx(
         0.33516019400638564, rel=2.0e-5
     )
-    # The IA probe also uses this pack for the atomic oxygen coproduct.
+    # IA uses JANAF liquid activities above the vapour switch at 2073 K.
     assert solved["internal-analytical"][1.0].pO2_bar * PA_PER_BAR == pytest.approx(
-        0.9588653772116605, rel=2.0e-5
+        1.1549811482600834, rel=2.0e-5
     )
     assert solved["internal-analytical"][0.25].pO2_bar * PA_PER_BAR == pytest.approx(
-        0.3493939413217713, rel=2.0e-5
+        0.42354479730936867, rel=2.0e-5
     )
 
     # Replacing either engine's root by the other's does not close that engine's

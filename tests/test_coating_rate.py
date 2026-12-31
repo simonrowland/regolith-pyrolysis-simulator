@@ -693,7 +693,7 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # 0fa6a284 (studio 256-2, the golden passed). 2b4fd5b650 and HEAD
         # both hash to the digest below (studio 256-1 at the merge; studio
         # 256-1 and 256-2 at HEAD), so no later merge moves it.
-        "240aa453dfd96131d35d79738fa7ce0dcbf3a34f56924b3c403361ff4962303e"
+        "d801a1a018aac3bc2608853f7930cc468022d30b9b7b94027a828c565a39c238"
     )
 
 

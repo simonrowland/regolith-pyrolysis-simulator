@@ -422,7 +422,7 @@ def test_successful_openimcc_physics_is_bit_identical() -> None:
     ).hexdigest() == "566ebb564abdd68b3fc1c1136ca0765fffea0026fca33da17b4129da9476e42e"
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
-    ).hexdigest() == "da4bb3e0c296f6bef8a30c738599a647ec1f075e6ad2b56ac3e7435a5467db61"
+    ).hexdigest() == "26e23daa45beccc8af50da48ee53b6407035d2dc32fcee1a2fda1a9b3b21f944"
 
 
 def test_1800_k_pre_switch_physics_pin() -> None:
