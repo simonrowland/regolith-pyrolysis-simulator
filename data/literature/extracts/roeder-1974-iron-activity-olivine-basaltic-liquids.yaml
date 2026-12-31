@@ -1,4 +1,10 @@
 schema_version: literature_extract.v1
+provenance:
+  feo_activity_reference:
+    equation: log10_a_over_sqrt_fO2_atm
+    coefficients: [12045, -2.336]
+    locator: "p. 405, Table 1 reduction, Schuhmann and Ensio and Coughlin"
+    inferred: false
 source_id: roeder-1974-iron-activity-olivine-basaltic-liquids
 source:
   citation: Roeder, P. L. (1974), “Activity of Iron and Olivine Solubility in Basaltic Liquids”, Earth and Planetary Science
