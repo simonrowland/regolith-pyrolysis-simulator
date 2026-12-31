@@ -1224,3 +1224,63 @@ def test_strict_vapor_result_store_requires_report_for_vapor_active_result(
 
     with pytest.raises(GrindSourceGateError, match="missing vapor_pressure_source_report"):
         assert_strict_vapor_result_store(db_path, _decode_result_payload)
+
+
+@pytest.mark.parametrize(
+    ("artifact", "selection", "payload", "accepted"),
+    [
+        ("freeze_gate_curve", "builtin-vapor-pressure", {"curve": {}}, True),
+        ("freeze_gate_curve", "vaporock", {"curve": {}}, False),
+        ("freeze_gate_curve", "", {"curve": {}}, False),
+        # The key names no provider at all: nothing to check, as before.
+        ("freeze_gate_curve", None, {"curve": {}}, True),
+        # An identity in the row still has to pass and to match the key.
+        (
+            "freeze_gate_curve",
+            "builtin-vapor-pressure",
+            {"curve": {}, "authority": {"vapor_pressure": {
+                "resolved_provider_id": "vaporock",
+            }}},
+            False,
+        ),
+        # Vapour results never take their source from the key.
+        (
+            "freeze_gate_curve",
+            "builtin-vapor-pressure",
+            {"curve": {}, "last_vapor_pressures_source": {
+                "Na": "builtin_authoritative",
+            }},
+            False,
+        ),
+        (
+            "freeze_gate_curve",
+            "builtin-vapor-pressure",
+            {"curve": {}, "equilibrium_result": {}},
+            False,
+        ),
+        (
+            "freeze_gate_curve",
+            "builtin-vapor-pressure",
+            {"curve": {}, "last_vapor_pressure_diagnostic": {
+                "vapor_pressures_Pa": {"Na": 1.0},
+            }},
+            False,
+        ),
+        ("equilibrium_post_record", "builtin-vapor-pressure", {"curve": {}}, False),
+    ],
+)
+def test_strict_gate_curve_row_takes_its_vapor_source_from_the_key(
+    artifact, selection, payload, accepted
+) -> None:
+    def check():
+        return grind_preflight.assert_strict_vapor_pt1_row(
+            artifact=artifact,
+            key={"vapor_pressure_provider_selection": selection},
+            payload=payload,
+        )
+
+    if accepted:
+        check()
+    else:
+        with pytest.raises(GrindSourceGateError):
+            check()
