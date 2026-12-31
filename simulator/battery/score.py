@@ -26829,6 +26829,14 @@ def counts_for_accuracy(row: Residual | Mapping[str, object]) -> bool:
     )
 
 
+def _is_fit_fidelity_residual(row: Mapping[str, object]) -> bool:
+    return (
+        isinstance(row.get("numeric"), Mapping)
+        and counts_as_constraint(row)
+        and not counts_for_accuracy(row)
+    )
+
+
 def _extrapolated_prediction(row: Residual | Mapping[str, object]) -> bool:
     # Typed residuals retain the engine's authority on their notices.
     if isinstance(row, Residual):
@@ -32447,11 +32455,10 @@ class _ScorePayloadAccumulator:
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
         metadata = row_metadata or self._row_metadata(row)
-        if not counts_as_constraint(row):
-            return metadata
         if not counts_for_accuracy(row):
-            self.fit_count += 1
-            self.diagnostic_count += 1
+            if _is_fit_fidelity_residual(row):
+                self.fit_count += 1
+                self.diagnostic_count += 1
             return metadata
         assumed_quantity = (
             None if metadata.observation is None
@@ -32987,7 +32994,7 @@ def _render_score_report_from_public_payloads(
         rows = tuple(rows)
     diagnostic_count = fit_count = 0
     for row in filter(counts_as_constraint, rows):
-        if not counts_for_accuracy(row):
+        if _is_fit_fidelity_residual(row):
             fit_count += 1
             diagnostic_count += 1
         elif "reference_measured_evidence" in (row.get("exclusions") or ()) or (

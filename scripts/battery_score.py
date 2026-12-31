@@ -65,7 +65,6 @@ from simulator.battery.score import (  # noqa: E402
     update_decision_band_ratchet,
     _write_headline_summary_from_accumulator_json,
     _write_headline_summary_from_public_payloads_json,
-    counts_as_constraint,
     counts_for_accuracy,
     measured_engine_rail_records,
 )
@@ -795,7 +794,7 @@ def main(argv: list[str] | None = None) -> int:
             resolver=resolver,
             catalog=context.observations,
         )
-        public_ids = {id(row) for row in public_inputs if counts_as_constraint(row)}
+        public_ids = {id(row) for row in public_inputs}
         public_payloads = tuple(row for row in payloads if id(row) in public_ids)
         public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
         report_observations = public_observations(
@@ -872,6 +871,7 @@ def main(argv: list[str] | None = None) -> int:
         os.replace(report_partial_path, report_path)
         print(
             f"report-only residuals={len(public_payloads)} "
+            f"independent={sum(1 for row in public_payloads if counts_for_accuracy(row))} "
             f"pin_failures={len(failures)}"
         )
         return 0

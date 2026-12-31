@@ -366,7 +366,7 @@ def test_current_ledger_needs_no_catalog(tmp_path, monkeypatch, activity_pairs):
     assert hero.read_scores(path, scratch_dir=tmp_path).summaries
 
 
-def test_report_only_binds_panel_to_all_rows(context, activity_pairs, tmp_path, monkeypatch):
+def test_report_only_binds_panel_to_all_rows(context, activity_pairs, tmp_path, monkeypatch, capsys):
     from scripts import battery_score as cli
     from simulator.battery.reality_panel import write_reality_panel_report
 
@@ -388,7 +388,20 @@ def test_report_only_binds_panel_to_all_rows(context, activity_pairs, tmp_path, 
         assert payload["reality_panels"] == panel
         return payload["records"]
 
-    assert summary(activity_pairs[:1]) == summary(activity_pairs)
+    control = summary(activity_pairs[:1])
+    capsys.readouterr()
+    dependent = activity_pairs[1][0]
+    legacy = tmp_path / "data" / "literature" / "gibbs_battery_residual_ledger.yaml"
+    legacy.parent.mkdir(exist_ok=True)
+    legacy.write_text(json.dumps({"points": [
+        {"key": dependent.reference, "observation_id": dependent.reference, "status": "excluded"},
+    ]}))
+    path.with_name("pins.yaml").write_text(json.dumps({"key_map": {dependent.reference: dependent.key}}))
+    assert summary(activity_pairs) == control
+    assert "residuals=49 independent=1 " in capsys.readouterr().out
+    report = path.with_name("score-report.md").read_text()
+    assert "Unmapped legacy keys" not in report
+    assert f"`{dependent.reference}` | excluded |" in report
 
 
 @pytest.mark.parametrize("available", [False, True])

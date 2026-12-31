@@ -158,6 +158,24 @@ def test_imposed_request_and_membership(
         assert "2024" not in fit["calibration_source_citation"]
 
 
+def test_zero_titanium_anchor_has_no_fit_residual(valence_context):
+    row, = (o for key, o in valence_context.observations.items()
+            if "berry_2024_AD_table2_fit_quoted::T=1673.15:row=1:" in key)
+    engine = score.Engine.OPENIMCC
+    residual, candidate = score.compile_residual(row, engine, context=valence_context)
+    assert residual.source_relation is score.SourceRelation.TRAINING
+    assert residual.numeric is None
+    rows = [score.residual_to_plain(residual, candidate)]
+    live = score._ScorePayloadAccumulator.from_rows(rows, context=valence_context, engines=[engine])
+    replay = score._render_score_report_from_public_payloads(
+        rows, engines=[engine], hostname=valence_context.hostname,
+        observations=valence_context.observations, origins=valence_context.origins,
+    )
+    assert live.fit_count == 0
+    assert "fit-fidelity residual" not in replay
+    assert f"Diagnostic residuals in this file: {live.diagnostic_count}." in replay
+
+
 def test_titanium_anchor_and_assigned_pressure(valence_context):
     for token, anchor in (
         ("berry_2024_AD_En_table2_fit_quoted::T=1673.15:row=10:", True),
