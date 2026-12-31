@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 
 import yaml
 
@@ -181,8 +181,9 @@ def load_reality_panel_report(path: Path) -> dict[str, object] | None:
     if not path.is_file() or not ledger_path.is_file():
         return None
     payload = json.loads(path.read_text(encoding="utf-8"))
-    with ledger_path.open("rb") as ledger:
-        return _parse_reality_panel_report_payload(payload, str(path), ledger=ledger)
+    return _parse_reality_panel_report_payload(
+        payload, str(path), digest=_checked_ledger_digest(ledger_path)
+    )
 
 
 def load_reality_panel_report_for_rows(
@@ -216,19 +217,6 @@ def _omitted_reality_panel(reason: str) -> dict[str, object]:
     if reason not in {"row_filter_active", "partial_run"}:
         raise ValueError(f"unknown reality panel omission reason: {reason!r}")
     return {"panel_id": REALITY_PANEL_ID, "omitted": reason}
-
-
-def _ledger_row_payload_counts(ledger_bytes: bytes) -> dict[str, int]:
-    from simulator.battery.score import is_store_stamp_payload
-
-    rows = []
-    for line in ledger_bytes.splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        if isinstance(row, dict) and not is_store_stamp_payload(row):
-            rows.append(row)
-    return _row_payload_counts(rows)
 
 
 def decide_reality_panel(
@@ -284,13 +272,18 @@ def decide_reality_panel(
             ledger_bytes = ledger_path.read_bytes()
 
     if sidecar_payload is not None and ledger_bytes is not None:
+        from simulator.battery.score import _read_residual_ledger
+
+        source = str(sidecar_path or "reality panel sidecar")
+        _, records = _read_residual_ledger(
+            Path(source).with_name("residuals.jsonl"), io.BytesIO(ledger_bytes)
+        )
+        ledger_counts = _row_payload_counts(row for _, row in records)
         panel = _parse_reality_panel_report_payload(
-            sidecar_payload,
-            str(sidecar_path or "reality panel sidecar"),
-            ledger=io.BytesIO(ledger_bytes),
+            sidecar_payload, source, digest=hashlib.sha256(ledger_bytes).hexdigest()
         )
         if panel is not None:
-            if _row_payload_counts(rows) == _ledger_row_payload_counts(ledger_bytes):
+            if _row_payload_counts(rows) == ledger_counts:
                 return panel
             if held_out_scope:
                 return _omitted_reality_panel("row_filter_active")
@@ -300,14 +293,9 @@ def decide_reality_panel(
 
 
 def _parse_reality_panel_report_payload(
-    payload: object, source: str, *, ledger: BinaryIO
+    payload: object, source: str, *, digest: str
 ) -> dict[str, object] | None:
     """Validate a decoded panel report against the exact ledger bytes."""
-
-    from simulator.battery.score import _read_residual_header
-
-    _read_residual_header(Path(source).with_name("residuals.jsonl"), ledger)
-    ledger.seek(0)  # The sidecar digest includes the stamp.
 
     if not isinstance(payload, dict) or payload.get("panel_id") != REALITY_PANEL_ID:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {source}")
@@ -321,21 +309,25 @@ def _parse_reality_panel_report_payload(
             )
     elif omitted not in {"row_filter_active", "partial_run"}:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {source}")
-    ledger_sha256 = payload.get("ledger_sha256")
-    if (
-        not isinstance(ledger_sha256, str)
-        or len(ledger_sha256) != 64
-        or any(character not in "0123456789abcdef" for character in ledger_sha256)
-        or _sha256_stream(ledger) != ledger_sha256
-    ):
+    if payload.get("ledger_sha256") != digest:
         return None
     return {key: value for key, value in payload.items() if key != "ledger_sha256"}
 
 
-def _sha256_stream(stream: BinaryIO) -> str:
+def _checked_ledger_digest(path: Path) -> str:
+    """Hash the exact bytes while validating the entire ledger in one pass."""
+    from simulator.battery.score import _read_residual_ledger
+
     digest = hashlib.sha256()
-    while chunk := stream.read(1024 * 1024):
-        digest.update(chunk)
+    with path.open("rb") as ledger:
+        def lines() -> Iterable[bytes]:
+            for line in ledger:
+                digest.update(line)
+                yield line
+
+        _, rows = _read_residual_ledger(path, lines())
+        for _ in rows:
+            pass
     return digest.hexdigest()
 
 
@@ -364,12 +356,7 @@ def _write_reality_panel_report_for_ledger(
         return
     if report.get("panel_id") != REALITY_PANEL_ID:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {path}")
-    from simulator.battery.score import _read_residual_header
-
-    with ledger_path.open("rb") as ledger:
-        _read_residual_header(ledger_path, ledger)
-        ledger.seek(0)
-        bound_report = {**report, "ledger_sha256": _sha256_stream(ledger)}
+    bound_report = {**report, "ledger_sha256": _checked_ledger_digest(ledger_path)}
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
     partial.write_text(

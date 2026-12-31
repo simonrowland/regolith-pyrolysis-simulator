@@ -302,6 +302,12 @@ the scorer's residual ledger. It reads `.tgz` score archives and residual JSONL 
 runs the scorer or creates a second store. Flagged numeric predictions remain in the ranking and
 carry their notice kinds. Refused rows never rank and are counted in the output header.
 
+An existing `scores.tgz` must contain a format 2 ledger at `data/battery/residuals.jsonl`.
+The first nonblank record must be the only `battery_store_stamp` and include
+`"residual_format": 2`. Older rows can lack the exclusion for a dependent measurement.
+Regenerate older or unnumbered ledgers with the current scorer and rebuild the archive.
+Editing the stamp alone leaves those rows incorrect.
+
 The scorer writes independent reality-panel aggregates to the sibling
 `reality-panels.json`, bound to the exact `residuals.jsonl` bytes. This repository has no score
 archive packer. An archive without a `data/battery/reality-panels.json` member carries no panel; if

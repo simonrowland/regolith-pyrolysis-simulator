@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from decimal import Decimal
+import gzip
 import json
 import math
 import sqlite3
@@ -181,7 +182,7 @@ def test_dependent_activities_are_diagnostics_only(context, activity_pairs, tmp_
 @pytest.mark.parametrize("version", [None, 1])
 def test_old_ledger_stops_before_replay(tmp_path, version):
     from scripts import battery_hero_plot as hero, battery_residuals_report as reports
-    from scripts import battery_score as cli
+    from scripts import battery_cache_equivalence, battery_score as cli, cache_smoke
     from simulator.battery import leaderboard, reality_panel
 
     path = tmp_path / "data" / "battery" / "residuals.jsonl"
@@ -196,6 +197,8 @@ def test_old_ledger_stops_before_replay(tmp_path, version):
         for read in (
             lambda: score.load_residuals_stamp(path),
             lambda: score.load_residuals_jsonl(path),
+            lambda: battery_cache_equivalence._canonical_rows(path),
+            lambda: cache_smoke._canonical_rows(path),
             lambda: cli.main(["--report-only", "--root", str(tmp_path)]),
             lambda: hero.read_scores(path, scratch_dir=tmp_path),
             lambda: hero._collection_row_database(path, db, bin_width_K=100),
@@ -206,12 +209,64 @@ def test_old_ledger_stops_before_replay(tmp_path, version):
             lambda: reality_panel.load_reality_panel_report(sidecar),
             lambda: reality_panel.write_reality_panel_report(sidecar, json.loads(sidecar.read_text())),
         ):
-            with pytest.raises(score.ResidualLedgerFormatError) as error:
+            with pytest.raises(ValueError, match="refreshed ledger") as error:
                 read()
+            assert isinstance(error.value, score.ResidualLedgerFormatError)
             assert str(path) in str(error.value)
             assert f"found {version or 'missing'}, need 2" in str(error.value)
-            assert "refreshed ledger" in str(error.value)
     assert not path.with_name("score-summary.json").exists()
+
+
+def test_headerless_ledger_is_rejected(tmp_path):
+    path = tmp_path / "residuals.jsonl"
+    path.write_text('{"status":"refused"}\n')
+    with pytest.raises(ValueError, match="found missing, need 2.*refreshed ledger") as error:
+        score.load_residuals_jsonl(path)
+    assert isinstance(error.value, score.ResidualLedgerFormatError)
+
+
+def test_concatenated_ledgers_stop_at_second_stamp(tmp_path):
+    from scripts import battery_cache_equivalence, battery_residuals_report as reports
+    from simulator.battery import reality_panel
+
+    path = tmp_path / "residuals.jsonl"
+    stamp = '{"kind":"battery_store_stamp","residual_format":2}\n'
+    path.write_text(stamp + '{"key":"a","elapsed_s":1}\n')
+    assert battery_cache_equivalence._canonical_rows(path) == ['{"key":"a"}']
+    sidecar = path.with_name("reality-panels.json")
+    panel = {"panel_id": "reality-panel-v1", "classes": {}, "headline_rows": []}
+    reality_panel.write_reality_panel_report(sidecar, panel)
+    with path.open("a") as stream:
+        stream.write(stamp + '{"key":"b"}\n')
+    for read in (
+        lambda: score.load_residuals_jsonl(path),
+        lambda: reports.funnel_report(path),
+        lambda: battery_cache_equivalence._canonical_rows(path),
+        lambda: reality_panel.load_reality_panel_report(sidecar),
+        lambda: reality_panel.write_reality_panel_report(sidecar, panel),
+    ):
+        with pytest.raises(ValueError, match="residuals.jsonl:3: second battery_store_stamp") as error:
+            read()
+        assert isinstance(error.value, score.ResidualLedgerFormatError)
+
+
+def test_joined_gzip_members_cannot_introduce_old_refusals(tmp_path):
+    from scripts import battery_hero_plot as hero
+    from simulator.battery import leaderboard
+
+    path = tmp_path / "residuals.jsonl.gz"
+    current = b'{"kind":"battery_store_stamp","residual_format":2}\n\n'
+    old = b'{"kind":"battery_store_stamp"}\n{"key":"CSC1 c10","status":"refused"}\n'
+    path.write_bytes(gzip.compress(current) + gzip.compress(old))
+    with sqlite3.connect(":memory:") as db, leaderboard._open_residual_jsonl(path) as stream:
+        for read in (
+            lambda: tuple(leaderboard._iter_residual_jsonl_rows(stream, path)),
+            lambda: hero.read_scores(path, scratch_dir=tmp_path),
+            lambda: hero._collection_row_database(path, db, bin_width_K=100),
+        ):
+            with pytest.raises(ValueError, match=":3: second battery_store_stamp.*refreshed ledger") as error:
+                read()
+            assert isinstance(error.value, score.ResidualLedgerFormatError)
 
 
 def test_current_ledger_needs_no_catalog(tmp_path, monkeypatch, activity_pairs):
@@ -219,9 +274,6 @@ def test_current_ledger_needs_no_catalog(tmp_path, monkeypatch, activity_pairs):
 
     path = tmp_path / "residuals.jsonl"
     line = score.dumps_residual_line(*activity_pairs[1])
-    path.write_text(line + "\n")
-    with pytest.raises(score.ResidualLedgerFormatError, match="found missing"):
-        score.load_residuals_jsonl(path)
     path.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + line + "\n")
     monkeypatch.setattr(hero, "ROOT", tmp_path)
     monkeypatch.setattr(score, "REPO_ROOT", tmp_path)

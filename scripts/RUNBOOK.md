@@ -101,6 +101,11 @@ tracked in git). It does not score the store. A temperature band is half-open
 in kelvin, `t-min <= T < t-max`, using the identity temperature stored on the
 residual key. Rows with no identity temperature are outside every band.
 
+Each input must be a single format 2 ledger with `"residual_format": 2` in
+its opening `battery_store_stamp`. Regenerate older or unnumbered inputs
+with the current scorer. If either the base or the tip uses an old format,
+`rowdiff` exits nonzero and prints no aggregates.
+
 ```bash
 python scripts/battery_residuals_report.py funnel data/battery/residuals.jsonl \
   --engine openimcc --t-min 1000 --t-max 1500

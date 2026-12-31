@@ -26408,21 +26408,14 @@ def write_residuals_jsonl(
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
-def iter_residual_payloads(
-    path: Path, *, strict: bool = False
-) -> Iterator[tuple[int, dict[str, object]]]:
-    """Yield ``(line_number, object)`` for one residual ledger.
+def _read_residual_ledger(
+    path: Path, stream: Iterable[str | bytes], *, strict: bool = False,
+) -> tuple[dict[str, object], Iterator[tuple[int, dict[str, object]]]]:
+    """Read one stamp and stream numbered rows, even across gzip members."""
+    stream = iter(stream)
+    header, stamp = _read_residual_header(path, stream)
 
-    Blank lines and the store-stamp line are skipped. A missing file yields
-    nothing. ``strict`` raises ``ValueError`` naming ``path:line`` when a
-    line is not JSON or not an object. Otherwise a non-object line is
-    skipped and invalid JSON propagates as ``JSONDecodeError``.
-    """
-
-    if not path.is_file():
-        return
-    with path.open(encoding="utf-8") as stream:
-        header, _ = _read_residual_header(path, stream)
+    def rows() -> Iterator[tuple[int, dict[str, object]]]:
         for number, line in enumerate(stream, start=header + 1):
             if not line.strip():
                 continue
@@ -26431,14 +26424,40 @@ def iter_residual_payloads(
             except json.JSONDecodeError as exc:
                 if strict:
                     raise ValueError(f"{path}:{number}: {exc.msg}") from exc
+                if isinstance(line, bytes):
+                    raise ValueError(f"{path}:{number}: invalid JSON") from exc
                 raise
             if not isinstance(payload, dict):
                 if strict:
                     raise ValueError(f"{path}:{number}: residual row is not an object")
                 continue
             if is_store_stamp_payload(payload):
-                continue
+                raise ResidualLedgerFormatError(
+                    f"{path}:{number}: second battery_store_stamp "
+                    f"(found {payload.get('residual_format', 'missing')}, "
+                    f"need one format {_RESIDUAL_FORMAT} ledger). Supply a refreshed ledger."
+                )
             yield number, payload
+
+    return stamp, rows()
+
+
+def iter_residual_payloads(
+    path: Path, *, strict: bool = False
+) -> Iterator[tuple[int, dict[str, object]]]:
+    """Yield ``(line_number, object)`` for one residual ledger.
+
+    Blank lines are skipped. A second stamp is an error. A missing file yields
+    nothing. ``strict`` raises ``ValueError`` naming ``path:line`` when a
+    line is not JSON or not an object. Otherwise a non-object line is
+    skipped and invalid JSON propagates as ``JSONDecodeError``.
+    """
+
+    if not path.is_file():
+        return
+    with path.open(encoding="utf-8") as stream:
+        _, rows = _read_residual_ledger(path, stream, strict=strict)
+        yield from rows
 
 
 def load_residuals_jsonl(path: Path) -> tuple[dict[str, object], ...]:

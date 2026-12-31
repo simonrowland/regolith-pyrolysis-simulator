@@ -95,7 +95,7 @@ from simulator.battery.leaderboard import (  # noqa: E402
     _state_value,
 )
 from simulator.battery.score import (  # noqa: E402
-    _read_residual_header,
+    _read_residual_ledger,
     counts_as_constraint,
     _BATTERY_HERO_DECK_CHART_IDS,
     _BATTERY_HERO_DECK_SOURCE_RAILS,
@@ -983,16 +983,8 @@ def read_scores(
         unknown_fingerprint_pending: list[tuple[object, ...]] = []
         composition_pending: dict[str, float] = {}
         with _open_residual_jsonl(path) as source:
-            header, stamp = _read_residual_header(path, source)
-            for line_number, line in enumerate(source, start=header + 1):
-                if not line.strip():
-                    continue
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise ValueError(f"{path}:{line_number}: invalid JSON") from exc
-                if not isinstance(row, Mapping):
-                    continue
+            stamp, rows = _read_residual_ledger(path, source)
+            for line_number, row in rows:
                 if not counts_as_constraint(row):
                     continue
                 if not point_error_eligible(row.get("status")):
@@ -3375,16 +3367,8 @@ def _collection_row_database(
     )
     pending: list[tuple[object, ...]] = []
     with _open_residual_jsonl(source_path) as source:
-        header, _ = _read_residual_header(source_path, source)
-        for line_number, line in enumerate(source, start=header + 1):
-            if not line.strip():
-                continue
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{source_path}:{line_number}: invalid JSON") from exc
-            if not isinstance(row, Mapping) or row.get("kind") == "battery_store_stamp":
-                continue
+        _, rows = _read_residual_ledger(source_path, source)
+        for line_number, row in rows:
             rail = str(row.get("rail") or "")
             if not counts_as_constraint(row):
                 continue
