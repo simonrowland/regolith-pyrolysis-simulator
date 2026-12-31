@@ -43,6 +43,7 @@ def test_imposed_oxygen_without_iron(source, element):
 def _assert_added_oxide(row, candidate, oxide, expected):
     assert oxide not in dict(row.identity.composition.value.components)
     composition = candidate.identity.composition.value
+    assert candidate.engine.requested_composition == candidate.identity.composition
     assert composition.amount_basis is score.AmountBasis.MASS_PERCENT
     assert float(dict(composition.components)[oxide]) == pytest.approx(expected, abs=1e-5)
 
@@ -61,7 +62,7 @@ def test_nominal_titanium_uses_only_resolved_gas_couples():
         )
         if "_r01::" in row.observation_id:
             _, candidate = score.compile_residual(row, score.Engine.OPENIMCC, context=context)
-            _assert_added_oxide(row, candidate, "TiO2", 2.50275)
+            _assert_added_oxide(row, candidate, "TiO2", 2.5027158585)
         if "_r03::" in row.observation_id:
             assert prediction.refusal_detail["input"] == "printed_fO2"
             continue

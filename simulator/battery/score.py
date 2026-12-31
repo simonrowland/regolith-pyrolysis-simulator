@@ -11104,6 +11104,16 @@ def _comparison_identity(
     if melt_identity is not identity:
         updates["species"] = melt_identity.species
     if redox and isinstance(prediction.identity, Identity):
+        # A separately printed addition completes the host for comparison
+        # only. Keep the reference as printed and check the candidate against
+        # the actual request, including the addition.
+        if (
+            prediction.engine is Engine.OPENIMCC
+            and quantity_token(identity) is Quantity.VALENCE_RATIO
+            and prediction.requested_composition is not None
+            and identity.composition == reference.identity.composition
+        ):
+            updates["composition"] = prediction.requested_composition
         # Redox predictions consume the row's printed composition and oxygen
         # condition; compare both sides at those exact point conditions.
         # fO2_Pa on both identities is log10_fo2_to_pa of that printed log.
@@ -12194,7 +12204,8 @@ def _predict_redox(
     if isinstance(material, _FeRedoxRefusal):
         return refused(material.reason, material.detail)
     material_notices.extend(material.notices)
-    composition_notices = _consumed_composition_notices(observation, material.composition_state)
+    host_composition = material.composition_state
+    composition_notices = _consumed_composition_notices(observation, host_composition)
 
     # Offer 20 checks printed fO2 and Fe atoms before any Kress projection.
     # Internal-analytical and MELTS keep the stack's FeOt gate here.
@@ -12494,6 +12505,9 @@ def _predict_redox(
             lineage_complete=False,
             certified_band={"temperature_K": band},
             identity=prediction_identity,
+            requested_composition=(
+                material.composition_state if material.composition_state is not host_composition else None
+            ),
             version=version,
         )
 
