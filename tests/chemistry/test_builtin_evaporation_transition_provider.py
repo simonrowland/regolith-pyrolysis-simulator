@@ -118,8 +118,10 @@ def test_overhead_na_withdrawal_preserves_mixed_origins(
         "test_mixed_k_capture", "process.overhead_gas",
         "process.condensation_train", {"K": 2.0 * k_molar_mass},
     )
-    assert k_withdrawal.debits[0].origin_atom_moles["feedstock"]["K"] == pytest.approx(1.0)
-    assert k_withdrawal.debits[0].origin_atom_moles["reagent"]["K"] == pytest.approx(1.0)
+    # Well-mixed K withdrawal takes 2/(1+3) of each source in mol.
+    # The two shares sum to the 2 mol withdrawn, independently of Na.
+    assert k_withdrawal.debits[0].origin_atom_moles["feedstock"]["K"] == pytest.approx(0.5)
+    assert k_withdrawal.debits[0].origin_atom_moles["reagent"]["K"] == pytest.approx(1.5)
     assert k_withdrawal.debits[0].attribution_method_by_element["K"] == "tracked"
     ledger.assert_balanced()
 

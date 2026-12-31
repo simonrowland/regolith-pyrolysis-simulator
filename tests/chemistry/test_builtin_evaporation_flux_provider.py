@@ -49,11 +49,11 @@ from simulator.evaporation import (
     _legacy_evaporation_shadow_pressure_map,
     _load_evaporation_alpha_by_species,
     _pre_rg_effective_pressure_source,
+    production_vapor_molar_mass_g_per_mol,
     refuse_viscous_p_bulk_out_of_domain,
     viscous_p_bulk_out_of_domain_diagnostic,
 )
 from simulator.state import (
-    MOLAR_MASS,
     CampaignPhase,
     DecisionType,
 )
@@ -127,9 +127,11 @@ def _series_resistance_reference_flux(
         if not sp_data:
             sp_data = oxide_vapors_data.get(species, {})
 
-        M_g_mol = sp_data.get('molar_mass_g_mol')
-        if M_g_mol is None:
-            M_g_mol = MOLAR_MASS.get(species)
+        # As in the pure Si check, HKL mass flux scales as sqrt(M)
+        # for M in kg/mol. Rounded catalog metadata shifts even pure Mn.
+        M_g_mol = production_vapor_molar_mass_g_per_mol(
+            sim.vapor_pressures, species, sim.species_formula_registry
+        )
         assert M_g_mol is not None, species
         M_kg_mol = M_g_mol / 1000.0
         stoich = sim._evaporation_stoich(species, sp_data)
