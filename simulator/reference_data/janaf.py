@@ -2540,20 +2540,6 @@ def _janaf_fusion_energy_for_pair(
     liquid_table: str,
     temperature_K: Decimal,
 ) -> JANAFFusionEnergy:
-    """Require both phase tables to cover the requested temperature."""
-    return _evaluate_fusion_pair(
-        oxide, solid_table, liquid_table, temperature_K, extrapolate=False
-    )
-
-
-def _evaluate_fusion_pair(
-    oxide: str,
-    solid_table: str,
-    liquid_table: str,
-    temperature_K: Decimal,
-    *,
-    extrapolate: bool,
-) -> JANAFFusionEnergy:
     """Return coherent fusion data for a selected JANAF solid/liquid pair."""
 
     pair = (solid_table, liquid_table)
@@ -2614,10 +2600,8 @@ def _evaluate_fusion_pair(
 
     def difference(t: Decimal) -> Decimal:
         return _interpolate_formation_gibbs(
-            liquid, t, missing_temperatures=liquid_missing, extrapolate=extrapolate
-        ) - _interpolate_formation_gibbs(
-            crystal, t, missing_temperatures=crystal_missing, extrapolate=extrapolate
-        )
+            liquid, t
+        ) - _interpolate_formation_gibbs(crystal, t)
 
     crossings = _bracketed_signed_roots(difference, overlap)
     if len(crossings) != 1:

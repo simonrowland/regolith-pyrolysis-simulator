@@ -1045,6 +1045,10 @@ def test_mismatched_reference_state_is_refused(convention, phase, basis, formula
 
 _FUSION_OWNS = "JANAF fusion comparison owns this solid reference and was not applied"
 _FUSION_LIQUID_OWNS = "liquid-to-crystal JANAF fusion comparison was not applied"
+_FUSION_COEFFICIENT = (
+    "fusion bridge converts activities only; "
+    "no owned solid-to-liquid coefficient conversion"
+)
 
 
 def test_reference_mismatch_names_the_missing_quantity():
@@ -1155,10 +1159,7 @@ def test_reference_mismatch_names_the_missing_quantity():
         assert unchanged is observation
         return results
 
-    _blocked(
-        "fusion bridge requires component_basis equal to the formula",
-        quantity=Quantity.ACTIVITY_COEFFICIENT, basis="single_cation",
-    )
+    _blocked(_FUSION_COEFFICIENT, quantity=Quantity.ACTIVITY_COEFFICIENT)
     _blocked(
         "fusion bridge requires component_basis equal to the formula; "
         "basis oxide is not SiO2",

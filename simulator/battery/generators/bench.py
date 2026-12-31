@@ -344,15 +344,19 @@ def _fusion_block_clause(block: str, state: StandardState, observation) -> str:
     """Name the gate that stopped the fusion owner, in the owner's order."""
 
     formula = state.endmember.formula
-    if block == "coefficient":
-        return "no matching oxide mole-fraction coefficient on this engine"
     if block == "not_activity":
+        from simulator.battery.enums import Quantity
         from simulator.battery.identity import quantity_token
 
         quantity = None
         identity = getattr(observation, "identity", None)
         if identity is not None:
             quantity = quantity_token(identity)
+        if quantity is Quantity.ACTIVITY_COEFFICIENT:
+            return (
+                "fusion bridge converts activities only; "
+                "no owned solid-to-liquid coefficient conversion"
+            )
         if quantity is None:
             return (
                 "fusion bridge converts activities only; "
