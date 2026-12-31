@@ -30,7 +30,9 @@ OPERATOR_DOC = ROOT / "docs" / "configuration.md"
 # environment = os.environ token, and its .get("ALPHAMELTS_CALC_MODE"), were
 # already in the 95. The .get call is not itself an environ/getenv token.
 # 95 + 1 = 96.
-ENV_ACCESS_TOKEN_CEILING = 96
+# scripts/diagnose_magemin_spinel_hang.py names its per-scan solve file with
+# MAGEMIN_PROBE_SCAN_ID, a registered probe key it already read. 96 + 1 = 97.
+ENV_ACCESS_TOKEN_CEILING = 97
 ENV_ACCESS_TOKEN = re.compile(r"\b(?:environ|getenv)\b")
 
 # Internal means a probe, diagnostic, debug switch, or harness control. Keep
