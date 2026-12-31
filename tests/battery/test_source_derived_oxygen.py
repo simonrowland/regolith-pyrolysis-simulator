@@ -18,7 +18,7 @@ from simulator.battery.generators.bench import activity_request_for_engine
 
 @pytest.fixture(scope="module")
 def context():
-    return score.load_score_context(sources=("xiao-2002", "terashima-2026", "sutton-2005"))
+    return score.load_score_context(sources=("xiao-2002", "terashima-2026", "sutton-2005", "berry-oneill-2004"))
 
 
 def _rows(context, token):
@@ -117,7 +117,7 @@ def activity_pairs(context):
     return pairs
 
 
-def test_dependent_activities_are_diagnostics_only(context, activity_pairs, tmp_path):
+def test_accuracy_outputs_exclude_dependent_and_calibration_rows(context, activity_pairs, tmp_path):
     from scripts import battery_hero_plot as hero, battery_residuals_report as reports
     from scripts.source_battery_report import _score_rows
     from simulator.battery.compilation_tier import compilation_tier_census
@@ -152,31 +152,42 @@ def test_dependent_activities_are_diagnostics_only(context, activity_pairs, tmp_
                 observations=observations, engine_for_row=score._engine_from_payload,
             ),
             "measured": score.measured_engine_rail_records(rows, context=subset, engines=engines),
+            "notices": score.notice_backlog(residuals),
+            "stream_summary": aggregate.summary_payload(None),
+        }, {
             "headline": score.headline_records(residuals, context=subset, engines=engines),
             "payload": score.headline_payload_records(rows, engines=engines, observations=observations),
             "flagged": score.flagged_stratum_rows(residuals, engines=engines),
             "flagged_payload": score.flagged_stratum_payloads(rows, engines),
-            "stream": (aggregate.count, aggregate.flagged_records(), aggregate.summary_payload(None)),
-            "notices": score.notice_backlog(residuals),
+            "stream": (aggregate.count, aggregate.flagged_records(), aggregate.headline_records()),
             "source": _score_rows(residuals),
             "hero": hero._hero_metric_records(rows),
             "deck": score._battery_hero_deck_records(rows, observations=observations),
             "plot": hero.read_scores(path, scratch_dir=tmp_path).summaries,
             "collection": collection,
             "funnel": reports.funnel_report(path),
-            "band": reports.band_report(path, t_min=Decimal(1800), t_max=Decimal(1900)),
+            "band": reports.band_report(path, t_min=Decimal(1600), t_max=Decimal(1900)),
             "diff": reports.rowdiff_report(base, path),
             "leaderboard": leaderboard(rows, feedstock="all", catalog=observations),
             "panel": reality_panel_report_payloads(rows, observations=observations, engines=engines),
         }
 
-    expected = totals(pairs[:1], base)
-    assert expected["stream"][0] == 1 and expected["flagged"]
-    full = tmp_path / "all.jsonl"
-    actual = totals(pairs, full)
-    assert len(list(score._iter_residuals_jsonl(full))) == 49
-    for name, result in expected.items():
-        assert actual[name] == result, name
+    diagnostics, expected = totals(pairs[:1], base)
+    assert expected["stream"][0] == expected["band"].rows == len(expected["collection"]) == 1
+    assert expected["flagged"] and expected["hero"] and expected["plot"]
+    berry, = _rows(context, "berry_2004_table3_ad_en_r01::")
+    anchor = score.compile_residual(berry, engines[0], context=context)
+    assert anchor[0].numeric and anchor[0].source_relation is score.SourceRelation.TRAINING
+    for kind, extra in (("dependent", pairs[1:]), ("fit", [anchor])):
+        path = tmp_path / f"{kind}.jsonl"
+        census, actual = totals([pairs[0], *extra], path)
+        assert len(list(score._iter_residuals_jsonl(path))) == 1 + len(extra)
+        if kind == "dependent":
+            assert census == diagnostics
+        else:
+            assert any(r.get("population") == "calibration_source_overlap_fit_fidelity"
+                       for r in census["measured"])
+        assert [name for name in expected if actual[name] != expected[name]] == []
 
 
 @pytest.mark.parametrize("version", [None, 1])

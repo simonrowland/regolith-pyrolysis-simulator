@@ -40,6 +40,13 @@ def test_imposed_oxygen_without_iron(source, element):
     assert "quench" in reasons and "1%" in reasons
 
 
+def _assert_added_oxide(row, candidate, oxide, expected):
+    assert oxide not in dict(row.identity.composition.value.components)
+    composition = candidate.identity.composition.value
+    assert composition.amount_basis is score.AmountBasis.MASS_PERCENT
+    assert float(dict(composition.components)[oxide]) == pytest.approx(expected, abs=1e-5)
+
+
 def test_nominal_titanium_uses_only_resolved_gas_couples():
     pytest.importorskip("openimcc")
     context = score.load_score_context(sources=("johnston-1965",))
@@ -52,6 +59,9 @@ def test_nominal_titanium_uses_only_resolved_gas_couples():
         prediction = score.predict_with_engine(
             score.Engine.OPENIMCC, row, experiment=context.experiments[row.experiment_id],
         )
+        if "_r01::" in row.observation_id:
+            _, candidate = score.compile_residual(row, score.Engine.OPENIMCC, context=context)
+            _assert_added_oxide(row, candidate, "TiO2", 2.50275)
         if "_r03::" in row.observation_id:
             assert prediction.refusal_detail["input"] == "printed_fO2"
             continue
@@ -110,6 +120,7 @@ def test_imposed_request_and_membership(
     assert float(candidate.value.point) == pytest.approx(ratio, rel=5e-5)
     if "Cr" in inventory:
         assert candidate.engine.version == "openimcc-redox-v6@1.8.0"
+        _assert_added_oxide(row, candidate, "Cr2O3", 0.5)
         assert "Berry et al. (2006)" in candidate.engine.coefficient_sources
         role = "Simulator default"
     else:

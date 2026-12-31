@@ -301,7 +301,7 @@ def _is_refused_row(row: Mapping[str, Any]) -> bool:
     status = str(row.get("status") or "").casefold()
     if status == ResidualStatus.EXCLUDED.value:
         return False
-    return status == ResidualStatus.REFUSED.value and counts_as_constraint(row)
+    return status == ResidualStatus.REFUSED.value and counts_for_accuracy(row)
 
 
 def _with_refusal_attribution(
