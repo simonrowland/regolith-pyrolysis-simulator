@@ -320,8 +320,9 @@ def test_sossi_printed_mn_row_reaches_the_scored_retention_path() -> None:
         observation_id=q_reference.observation_id + "::Gd",
         identity=replace(q_reference.identity, species=Species("Gd", Phase.L)),
     )
+    # Gd is another element of the same integrated run.
     unavailable_prediction = _sossi_residue_prediction(
-        context, unavailable_reference, Engine.INTERNAL_ANALYTICAL, {}
+        context, unavailable_reference, Engine.INTERNAL_ANALYTICAL, cache
     )
     assert unavailable_prediction.refusal_detail["reason"] == "element_unavailable"
     context = replace(
