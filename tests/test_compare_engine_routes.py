@@ -7,6 +7,7 @@ import logging
 import math
 import os
 from pathlib import Path
+import signal
 import struct
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from unittest.mock import patch
 import pytest
 
 from scripts import compare_engine_routes as routes, compare_magemin as mg, compare_vaporock as vr
-from scripts import compare_thermoengine as thermo
+from scripts import compare_alphamelts as alpha, compare_thermoengine as thermo
 from engines.alphamelts import thermoengine as te
 from simulator import engine_cache, reduced_real_determinism
 from simulator.chemistry.kernel.planner import ChemistryKernel
@@ -34,24 +35,27 @@ def returned(trace, name):
     return [event[name] for event in trace["events"] if name in event]
 
 
-@pytest.mark.parametrize("engine", ["magemin", "vaporock", "thermoengine"])
+@pytest.mark.parametrize("engine", ["magemin", "vaporock", "thermoengine", "alphamelts"])
 def test_repeat_recording_and_baseline_cache(tmp_path, engine):
     command = [sys.executable, routes.__file__, "--engine", engine]
     before, after = tmp_path / "before.json", tmp_path / "after.json"
     seed = tmp_path / "seed.sqlite"
     with pytest.raises(FileNotFoundError):
         routes.record(after, read_warm_cache=seed, engine=engine)
+    first, second = tmp_path / "a", tmp_path / "longer-temporary-directory"
+    first.mkdir()
+    second.mkdir()
     subprocess.run([*command, "record", before, "--write-warm-cache", seed], check=True,
-                   env=dict(os.environ, PYTHONHASHSEED="0"))
+                   env=dict(os.environ, PYTHONHASHSEED="0", TMPDIR=str(first)))
     subprocess.run([*command, "record", after, "--read-warm-cache", seed], check=True,
-                   env=dict(os.environ, PYTHONHASHSEED="1"))
+                   env=dict(os.environ, PYTHONHASHSEED="1", TMPDIR=str(second)))
     subprocess.run([*command, "compare", before, after], check=True)
     assert before.read_bytes() == after.read_bytes()
     data = json.loads(before.read_text())
     cold, warm = data["battery.cold"], data["battery.warm"]
     assert cold["counters"]["misses"] == cold["counters"]["stores"] == 1
     assert warm["counters"]["hits"] == 1
-    seeded = data["battery.refusal"] if engine == "thermoengine" else cold
+    seeded = data["battery.refusal"] if engine in ("thermoengine", "alphamelts") else cold
     assert seeded["stored"] == warm["stored"]
     assert returned(warm, "engine_cache_key") == [cold["stored"][0]["key"]]
     assert returned(warm, "lookup_key") == returned(warm, "engine_cache_key")
@@ -59,6 +63,9 @@ def test_repeat_recording_and_baseline_cache(tmp_path, engine):
     assert not returned(data["battery.bypass"], "engine_cache_key")
     empty = data["battery.empty"]
     assert empty["counters"]["misses"] == 1 and not empty["stored"]
+    if engine == "alphamelts":
+        assert_alphamelts(data)
+        return
     if engine == "thermoengine":
         assert_thermoengine(data)
         return
@@ -137,6 +144,186 @@ def test_repeat_recording_and_baseline_cache(tmp_path, engine):
         assert dict(retry["map"])["reason"]
     assert returned(data["gate.timeout_success"], "dispatch")[-1]["status"] == "ok"
     assert [e["error"] for e in solves(data["gate.timeout_twice"])] == ["TimeoutExpired"] * 2
+
+
+def test_child_sampling_waits_for_case_children(monkeypatch):
+    samples = iter(({b"existing", b"closing"}, {b"existing"}))
+    monkeypatch.setattr(routes, "child_pids", lambda: next(samples))
+    assert routes.children_ended({b"existing"})
+
+
+def assert_alphamelts(data):
+    assert all(trace["worker_ended"] for trace in data.values())
+    refusal, hit = data["battery.refusal"], data["battery.refusal_warm"]
+    assert refusal["counters"]["stores"] == hit["counters"]["hits"] == 1
+    assert hit["result"] == refusal["result"]
+    assert hit["result"]["status"] == "refusal"
+    assert returned(hit, "lookup_key") == returned(refusal, "engine_cache_key")
+    for case in ("battery.refusal", "battery.refusal_warm", "battery.warm"):
+        assert data[case]["native_starts"] == 0
+    for case in ("battery.cold", "battery.empty", "battery.bypass", "provider.success",
+                 "volatility.success", "backend.base", "backend.buffer", "backend.mare", "backend.hot"):
+        trace = data[case]
+        launch, = solves(trace)
+        row = alpha.fixture(case)
+        assert launch["files"]["input.melts"] == row["melts"]
+        assert {e["table"]: e["text"] for e in trace["events"] if "table" in e} == row["tables"]
+        assert [v for v in returned(trace, "input") if v] == ["1\ninput.melts\n4\n1\n1\nx\n"]
+        assert returned(trace, "equilibrate")[0]["status"] == "ok"
+    for outcome in ("success", "exit"):
+        trace = data["qualification." + outcome]
+        cell, = returned(trace, "cell_reply")
+        assert dict(cell["map"])["status"] == trace["result"]["status"]
+        assert trace["native_starts"] == 1
+    assert data["backend.solid"]["result"][0]["liquid_fraction"] == routes.exact(0.)
+    assert data["backend.nonconverged"]["result"][0]["status"] == "out_of_domain"
+    cooling = data["provider.incomplete"]
+    path, = returned(cooling, "gate_cooling_path")
+    assert path["status"] == "not_converged"
+    diagnostics = dict(path["diagnostics"]["map"])
+    assert diagnostics["reason"] == "incomplete_cooling_path"
+    assert diagnostics["completed_rows"] == 1
+    assert path["warnings"]["tuple"][-1] == "cooling path non-finite H"
+    assert returned(cooling, "menu") == ["", "1\ninput.melts\n", "4\n1\n1\n", "4\n0\n2\n"]
+    assert returned(cooling, "table") == ["System_main_tbl.txt", "Phase_main_tbl.txt"] * 2
+    assert "1\ninput.melts\n4\n2\n1\nx\n" in returned(data["backend.liquidus"], "input")
+    assert not data["backend.absent"]["native_starts"]
+    assert returned(data["backend.absent"], "raised") == ["initialize"]
+    for case, starts in (("battery.segv", 1), ("battery.kill", 2)):
+        trace = data[case]
+        assert trace["native_starts"] == starts
+        keys = returned(trace, "engine_cache_key")
+        assert len(keys) == 2 and keys[0] == keys[1]
+    assert data["battery.segv"]["counters"]["hits"] == 1
+    assert not data["battery.kill"]["stored"]
+    for name, reason in (("missing_table", alpha.am.ALPHAMELTS_REASON_SYSTEM_OUTPUT_MISSING),
+                         ("number", alpha.am.ALPHAMELTS_REASON_SYSTEM_OUTPUT_MISSING),
+                         ("exit", alpha.am.ALPHAMELTS_REASON_NONZERO_EXIT),
+                         ("missing_binary", alpha.am.ALPHAMELTS_REASON_MISSING_BINARY)):
+        assert dict(data["backend." + name]["result"]["map"])["reason"] == reason
+    for name in ("abort", "segv"):
+        trace = data["backend." + name]
+        assert returned(trace, "equilibrate")[0]["retained"] == routes.exact(
+            solves(trace)[0]["files"]["input.melts"].encode())
+    for name in ("success", "timeout"):
+        trace = data["backend.after_timeout_" + name]
+        assert trace["native_starts"] == 2
+        first, second = trace["result"]
+        detail = dict(dict(first["diagnostics"]["map"])["subprocess_failure"]["map"])
+        assert detail["launcher_reaped"] and detail["process_group_killed"]
+        assert len(returned(trace, "wait")) == (4 if name == "timeout" else 2)
+        assert returned(trace, "stderr")[0] == "stalled\n"
+        assert [k for e in trace["events"] for k in e if k.endswith("_signal")][:6] == [
+            "group_signal", "launcher_signal"] * 3
+        assert (second == first) if name == "timeout" else second["status"] == "ok"
+    for name in ("base", "buffer", "mare", "hot", "solid", "exception", "timeout"):
+        trace = data["pet." + name]
+        count = 2 if name == "base" else 1
+        assert returned(trace, "child") == ["equilibrate_MELTS"] * count
+        assert trace["native_starts"] == count
+    assert data["pet.base"]["result"][0]["status"] == "ok"
+    for case in ("pet.clamp", "backend.clamp"):
+        assert dict(data[case]["result"][0]["diagnostics"]["map"])["fO2_clamped"]
+    for name in ("base", "provider", "exception", "liquidus", "fallback_liquidus", "decompression"):
+        trace = data["pet." + name]
+        assert returned(trace, "sent") == returned(trace, "native_reply") != []
+    assert returned(data["pet.provider"], "imported") == ["petthermotools", "PetThermoTools"] * 2
+    assert returned(data["pet.provider"], "dispatch")
+    for case, owner in (("pet.base", "meltsdynamic"), ("pet.provider", "package")):
+        assert returned(data[case], "preload") == [owner]
+        assert "petthermotools " + alpha.PET_VERSION in returned(data[case], "get_engine_version")
+        assert not returned(data[case], "metadata_lookup")
+        assert returned(data[case], "owner") == [owner] * data[case]["native_starts"]
+    shutdown = data["pet.shutdown"]
+    assert returned(shutdown, "sent") == returned(shutdown, "native_reply") != []
+    assert returned(shutdown, "lifecycle") == ["join", "terminate", "join"]
+    assert returned(shutdown, "child_exit") == [None, -signal.SIGTERM]
+    assert shutdown["result"] == data["pet.base"]["result"][:1]
+    assert returned(data["pet.liquidus"], "child") == ["findLiq_MELTS"]
+    assert returned(data["pet.fallback_liquidus"], "child") == ["findLiq"]
+    assert returned(data["pet.decompression"], "child") == ["isothermal_decompression"]
+    refusal = dict(data["pet.decompression"]["result"]["map"])
+    assert refusal["error"] == "_PetThermoToolsExternalCallFailure"
+    assert refusal["external"] == "Warning"
+    assert refusal["detail"] == alpha.DECOMPRESSION_WARNING
+    assert refusal["available"] is False
+    assert returned(data["pet.timeout"], "lifecycle") == ["join", "terminate", "join", "kill", "join"]
+    assert returned(data["pet.timeout"], "ready") == [False]
+    assert dict(data["pet.exception"]["result"]["map"])["external"] == "TypeError"
+    assert dict(data["pet.missing"]["result"]["map"])["error"] == "ImportError"
+
+
+def change_alphamelts(change, monkeypatch):
+    am = alpha.am
+    backend = am.AlphaMELTSBackend
+    if change == "am_activity":
+        read = backend._extract_subprocess_activity_mapping
+
+        def changed(self, output):
+            # The dry native run prints the single digit twice. Change the
+            # last report only, keeping the raw capture fixed.
+            prefix, match, tail = output.rpartition("Activity of H2O = 0")
+            assert match
+            return read(self, prefix + match[:-1] + "1" + tail)
+
+        monkeypatch.setattr(backend, "_extract_subprocess_activity_mapping", changed)
+    elif change == "am_column":
+        read = backend._parse_system_main_output
+
+        def dropped(self, output):
+            lines = output.splitlines()
+            i = next(i for i, line in enumerate(lines) if "Temperature" in line.split())
+            column = lines[i].split().index("H")
+            for j in (i, i + 1):
+                values = lines[j].split()
+                del values[column]
+                lines[j] = " ".join(values)
+            return read(self, "\n".join(lines))
+
+        monkeypatch.setattr(backend, "_parse_system_main_output", dropped)
+    elif change == "am_sign":
+        offset = am._format_melts_file_fO2_offset
+
+        def opposite(fO2_offset):
+            return offset(-fO2_offset)
+
+        monkeypatch.setattr(am, "_format_melts_file_fO2_offset", opposite)
+    elif change == "am_temperature":
+        def unrounded(temperature_C):
+            return temperature_C
+
+        monkeypatch.setattr(am, "serialize_melts_file_temperature_C", unrounded)
+    elif change == "am_extra":
+        run = am._run_alphamelts_subprocess
+
+        @wraps(run)
+        def twice(*args, **kwargs):
+            if kwargs.get("cwd"):
+                run(*args, **kwargs)
+            return run(*args, **kwargs)
+
+        monkeypatch.setattr(am, "_run_alphamelts_subprocess", twice)
+    elif change == "am_reason":
+        failure = backend._subprocess_operational_failure_result
+
+        @wraps(failure)
+        def different(*args, **kwargs):
+            if kwargs["reason_code"] == am.ALPHAMELTS_REASON_TIMEOUT:
+                kwargs["reason_code"] = am.ALPHAMELTS_REASON_EXIT_SIGNAL
+            return failure(*args, **kwargs)
+
+        monkeypatch.setattr(backend, "_subprocess_operational_failure_result", different)
+    elif change == "am_notice":
+        parse = backend._parse_single_point_stdout
+
+        @wraps(parse)
+        def omitted(*args, **kwargs):
+            result = parse(*args, **kwargs)
+            warning = next(w for w in result.warnings if "stable assemblage banner absent" in w)
+            result.warnings.remove(warning)
+            return result
+
+        monkeypatch.setattr(backend, "_parse_single_point_stdout", omitted)
 
 
 def assert_thermoengine(data):
@@ -578,6 +765,14 @@ def no_slot(timeout_s):
 
 
 @pytest.mark.parametrize("change, location", [
+    ("am_activity", "equilibrate.activity_coefficients.H2O"),
+    ("am_column", "equilibrate.diagnostics.system_enthalpy"),
+    ("am_sign", "files.input.melts"),
+    ("am_temperature", "env.ALPHAMELTS_"),
+    ("am_extra", "native_starts"),
+    ("am_reason", "equilibrate.diagnostics.backend_status_reason"),
+    ("am_notice", "equilibrate.warnings"),
+    ("am_key", "engine_cache_key.bytes"),
     ("te_mu", "equilibrate.chem_potentials"),
     ("te_phase", "counters.stores"),
     ("te_sentinel", "worker_reply.phase_affinities"),
@@ -619,7 +814,11 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
             "evidence": "gate.success"}.get(change, "battery.cold")
 
     engine = "vaporock" if change.startswith("vr_") else "magemin"
-    if change.startswith("te_"):
+    if change.startswith("am_"):
+        engine = "alphamelts"
+        case = {"am_key": "battery.cold", "am_reason": "backend.after_timeout_success",
+                "am_notice": "backend.banner", "am_sign": "backend.buffer"}.get(change, "backend.base")
+    elif change.startswith("te_"):
         engine = "thermoengine"
     elif change.startswith("vr_crash_"):
         case = "pool.crash"
@@ -678,7 +877,7 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
             return absent(connection, key[:-1] + bytes([key[-1] ^ 1]))
 
         monkeypatch.setattr(engine_cache, "_definitely_absent", changed_lookup)
-    elif change in ("key", "vr_key", "te_key"):
+    elif change in ("key", "vr_key", "te_key", "am_key"):
         key = engine_cache.engine_cache_key
 
         def changed_key(engine_id, chem_version, request):
@@ -686,6 +885,8 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
             return value[:-1] + bytes([value[-1] ^ 1])
 
         monkeypatch.setattr(engine_cache, "engine_cache_key", changed_key)
+    elif engine == "alphamelts":
+        change_alphamelts(change, monkeypatch)
     elif engine == "thermoengine":
         change_thermoengine(change, monkeypatch)
     elif engine == "vaporock":
@@ -720,6 +921,15 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
     assert case in output and location in output and " != " in output
     if change == "evidence":
         assert "<fingerprint>" in output and "evidence-unavailable" in output
+    if change == "am_reason":
+        first, second = json.loads(after.read_text())[case]["result"]
+        assert dict(first["diagnostics"]["map"])["backend_failure_category"] == "engine_crash"
+        assert second["status"] == "ok"
+    if change == "am_activity":
+        trace = json.loads(after.read_text())[case]
+        result = returned(trace, "equilibrate")[0]
+        labels = dict(result["diagnostics"]["map"])["diagnostic_activity_label_map"]
+        assert "H2O" in dict(labels["map"])
     if change in ("te_extra", "te_target"):
         original, mutated = (json.loads(path.read_text())[case] for path in (before, after))
         assert len(returned(mutated, "request")) == 1

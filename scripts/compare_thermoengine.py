@@ -22,11 +22,11 @@ from unittest.mock import patch
 
 from engines.alphamelts import thermoengine as te
 from scripts.compare_engine_routes import (
-    ROOT, battery_cell, emit, exact, observe, observe_warnings, timeout_clock,
+    ROOT, battery_cell, emit, exact, melts_dispatch, observe, observe_warnings,
+    qualification_cell, timeout_clock, without_vaporock,
 )
 from simulator import engine_local_config as local, engine_pool
 from simulator.diagnostic_helpers import binary_pot_battery as battery
-from simulator.melt_backend import vaporock
 from simulator.melt_backend.thermoengine import ThermoEngineBackend
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 
@@ -311,11 +311,7 @@ def instrument(stack, log, case):
     libraries(stack, log, case)
     observe_warnings(stack, log)
 
-    # Exercise the real Antoine fallback without starting a second engine.
-    def unavailable(name, package=None):
-        raise ImportError(name)
-
-    stack.enter_context(patch.object(vaporock, "importlib", NS(import_module=unavailable)))
+    without_vaporock(stack)
     stack.enter_context(patch.object(te, "_bootstrap_thermoengine_worker",
                                      partial(bootstrap, case=case, log=log)))
 
@@ -336,31 +332,11 @@ def instrument(stack, log, case):
     observe(stack, engine_pool.WarmEngineWorker, "call", log, failure=failure)
 
 
-def cell_bootstrap(engine, engine_settings=None, *, case, log):
-    # The isolated cell opens its own backend and spawns its own solve worker.
-    instrument(ExitStack(), log, case)
-    resource, identity = battery._bootstrap_isolated_cell_engine(engine, engine_settings)
-    emit(log, nested_ready=resource.handle.available)
-    return resource, identity
-
-
-def close_qualification_workers():
-    launches = [cell._worker._launch_owner for cell in battery._ISOLATED_CELL_WORKERS.values()]
-    battery._close_isolated_cell_workers()
-    for launch in launches:
-        if launch is not None and not launch.finished.wait(60):
-            raise TimeoutError("qualification worker was not reaped")
-
-
 def run(stack, log, case):
     instrument(stack, log, case)
     qualification = case.startswith("qualification.")
     if qualification:
-        observe(stack, battery._IsolatedCellWorker, "request", log)
-        stack.enter_context(patch.object(battery, "_ISOLATED_CELL_WORKERS", {}))
-        stack.callback(close_qualification_workers)
-        stack.enter_context(patch.object(battery, "_bootstrap_isolated_cell_engine",
-                                         partial(cell_bootstrap, case=case, log=log)))
+        qualification_cell(stack, log, case, instrument)
     target = fixture("smoke" if refusal_case(case) else "target")
     if qualification or case.startswith("battery."):
         pot = battery.BinaryPot("basalt", None, "ThermoEngine replay", target["wt"])
@@ -400,16 +376,7 @@ def run(stack, log, case):
 
             stack.enter_context(patch.object(worker.connection, "send", sent))
     if case.startswith("provider."):
-        from engines.alphamelts.provider import AlphaMELTSProvider
-        from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
-        from simulator.chemistry.kernel.dto import ProviderAccountView
-
-        provider = AlphaMELTSProvider(backend)
-        observe(stack, provider, "dispatch", log)
-        _, mol = battery.composition_kg_and_mol(target["wt"])
-        return provider.dispatch(IntentRequest(
-            ChemistryIntent.SILICATE_EQUILIBRIUM, ProviderAccountView({provider.DECLARED_ACCOUNT: mol}, {}),
-            target["temp"], 1.0, target["oxygen"]))
+        return melts_dispatch(stack, log, backend, target)
     failures = (te.ThermoEngineTimeoutError, te.ThermoEngineNonFiniteField,
                 te.ThermoEngineFO2OmittedError, te.ThermoEngineNotConvergedError)
     if case == "backend.crash":
@@ -428,12 +395,4 @@ def run(stack, log, case):
 
 
 def summarize(log, case, events, result):
-    if case.startswith("qualification."):
-        # The cell can silently reopen an unavailable handle on its first request.
-        if [e["nested_ready"] for e in events if "nested_ready" in e] != [True]:
-            raise RuntimeError("qualification ThermoEngine bootstrap failed")
-        # A slow machine can cut the cell off; that is no record of the route.
-        if (any(e.get("raised") == "request" for e in events)
-                or result.refusal_reason == battery.REFUSAL_TIMEOUT):
-            raise RuntimeError("qualification cell was cut off")
     return dict(native_starts=sum(e.get("call") == "equilibrate_tp" and not e["smoke"] for e in events))

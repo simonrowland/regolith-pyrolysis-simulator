@@ -1,6 +1,6 @@
 """Record with 'record OUT.json', then 'compare BEFORE.json AFTER.json'.
 
-Select --engine vaporock or --engine thermoengine for Python routes.
+Select --engine magemin, vaporock, thermoengine or alphamelts.
 Use the installed native environment for imports and cache identity.
 Use --write-warm-cache PATH on the baseline and --read-warm-cache PATH on
 the candidate. Without either option warm reads this recording's cold row.
@@ -27,7 +27,7 @@ from collections.abc import Mapping
 from contextlib import ExitStack
 from dataclasses import fields, is_dataclass
 from enum import Enum
-from functools import wraps
+from functools import partial, wraps
 import json
 import logging
 from multiprocessing import resource_tracker
@@ -166,6 +166,15 @@ def observe_warnings(stack, log):
     stack.enter_context(patch.object(warnings, "showwarning", warning))
 
 
+NATIVE_ENV = {"DISPLAY": "inherited", "LANG": "C", "PATH": "/usr/bin:/bin"}
+
+
+def native_os():
+    local_os = SimpleNamespace(**vars(os))
+    local_os.environ = NATIVE_ENV.copy()
+    return local_os
+
+
 def battery_cell(stack, engine, pot, temperature_K, fO2_log, *, qualification=False):
     stack.enter_context(patch.object(cache, "_RUNTIME_IDENTITIES", {}))
     stack.enter_context(patch.object(cache, "_RUNTIME_BACKENDS", {}))
@@ -179,6 +188,46 @@ def battery_cell(stack, engine, pot, temperature_K, fO2_log, *, qualification=Fa
             po2=battery.Po2Request(battery.PO2_COMMANDED, 10 ** fO2_log))
     finally:
         handle.backend.close()
+
+
+def without_vaporock(stack):
+    from simulator.melt_backend import vaporock
+
+    # Exercise the real Antoine fallback without starting a second engine.
+    def unavailable(name, package=None):
+        raise ImportError(name)
+
+    stack.enter_context(patch.object(vaporock, "importlib", SimpleNamespace(import_module=unavailable)))
+
+
+def cell_bootstrap(engine, engine_settings=None, *, case, log, instrument):
+    # The isolated cell opens its own backend and spawns its own solve worker.
+    instrument(ExitStack(), log, case)
+    resource, identity = battery._bootstrap_isolated_cell_engine(engine, engine_settings)
+    emit(log, nested_ready=resource.handle.available)
+    return resource, identity
+
+
+def qualification_cell(stack, log, case, instrument):
+    observe(stack, battery._IsolatedCellWorker, "request", log)
+    stack.enter_context(patch.object(battery, "_ISOLATED_CELL_WORKERS", {}))
+    stack.callback(battery._close_isolated_cell_workers)
+    bootstrap = partial(cell_bootstrap, case=case, log=log, instrument=instrument)
+    stack.enter_context(patch.object(battery, "_bootstrap_isolated_cell_engine", bootstrap))
+
+
+def melts_dispatch(stack, log, backend, target, *, cooling=False):
+    from engines.alphamelts.provider import AlphaMELTSProvider
+    from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
+    from simulator.chemistry.kernel.dto import ProviderAccountView
+
+    provider = AlphaMELTSProvider(backend)
+    observe(stack, provider, "dispatch", log)
+    _, mol = battery.composition_kg_and_mol(target["wt"])
+    return provider.dispatch(IntentRequest(
+        ChemistryIntent.GATE_LIQUID_FRACTION if cooling else ChemistryIntent.SILICATE_EQUILIBRIUM,
+        ProviderAccountView({provider.DECLARED_ACCOUNT: mol}, {}),
+        target["temp"], 1.0, target["oxygen"]))
 
 
 def stored(path):
@@ -221,8 +270,19 @@ def child_pids():
     return set(children.stdout.split())
 
 
+def children_ended(before):
+    deadline = time.monotonic() + 60
+    while child_pids() - before:
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def engine_module(engine):
-    if engine == "thermoengine":
+    if engine == "alphamelts":
+        from scripts import compare_alphamelts as module
+    elif engine == "thermoengine":
         from scripts import compare_thermoengine as module
     elif engine == "vaporock":
         from scripts import compare_vaporock as module
@@ -270,12 +330,20 @@ def record_case(case, path, engine="magemin"):
         with ExitStack() as route:
             result = module.run(stack if engine == "magemin" else route, log, case)
         events = [json.loads(line) for line in log.read_text().splitlines()]
+        if case.startswith("qualification."):
+            # The cell can silently reopen an unavailable handle on its first request.
+            if [e["nested_ready"] for e in events if "nested_ready" in e] != [True]:
+                raise RuntimeError(f"qualification {engine} bootstrap failed")
+            # A slow machine can cut the cell off; that is no record of the route.
+            if (any(e.get("raised") == "request" for e in events)
+                    or result.refusal_reason == battery.REFUSAL_TIMEOUT):
+                raise RuntimeError(f"qualification {engine} cell was cut off")
         summary = module.summarize(log, case, events, result)
         return dict(events=events, result=exact(result),
                     counters=cache.engine_cache_counters().get(engine, {}),
                     stored=[{k: exact(v) for k, v in row.items()} for row in stored(path)],
                     **summary,
-                    worker_ended=not (child_pids() - children))
+                    worker_ended=children_ended(children))
 
 
 def dump(path, data):
@@ -289,7 +357,7 @@ def record(out, write_warm_cache=None, read_warm_cache=None, engine="magemin"):
         root = Path(tmp)
         cold = root / "cold.sqlite"
         data = {"battery.cold": record_case("battery.cold", cold, engine)}
-        if engine == "thermoengine":
+        if engine in ("thermoengine", "alphamelts"):
             data["battery.refusal"] = record_case("battery.refusal", cold, engine)
         if write_warm_cache is not None:
             cache.snapshot_cache(cold, write_warm_cache)
@@ -344,7 +412,7 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("record", "compare", "_warm"))
     parser.add_argument("out", type=Path)
     parser.add_argument("other", type=Path, nargs="?")
-    parser.add_argument("--engine", choices=("magemin", "vaporock", "thermoengine"), default="magemin")
+    parser.add_argument("--engine", choices=("magemin", "vaporock", "thermoengine", "alphamelts"), default="magemin")
     seed = parser.add_mutually_exclusive_group()
     seed.add_argument("--write-warm-cache", type=Path)
     seed.add_argument("--read-warm-cache", type=Path)
@@ -355,7 +423,7 @@ if __name__ == "__main__":
         parser.error("second path required")
     elif args.action == "_warm":
         cases = ["battery.warm"]
-        if args.engine == "thermoengine":
+        if args.engine in ("thermoengine", "alphamelts"):
             cases.append("battery.refusal_warm")
         dump(args.out, {case: record_case(case, args.other, args.engine) for case in cases})
     else:

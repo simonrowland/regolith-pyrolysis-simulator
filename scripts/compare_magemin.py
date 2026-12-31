@@ -4,7 +4,6 @@ import fcntl
 from functools import partial, wraps
 import json
 import multiprocessing
-import os
 from pathlib import Path
 import subprocess
 from types import SimpleNamespace
@@ -18,7 +17,7 @@ from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from engines.magemin import provider as provider_module
 from tests.chemistry.support import _build_sim, _load_yaml
 from tests.magemin_test_support import close_test_owned_magemin_backend
-from scripts.compare_engine_routes import ROOT, battery_cell, emit, exact, observe, observe_warnings
+from scripts.compare_engine_routes import ROOT, battery_cell, emit, exact, native_os, observe, observe_warnings
 
 FIXTURES = ROOT / "tests/fixtures/magemin"
 MARE = "mare_1200_corrected"
@@ -107,8 +106,7 @@ def native_run(case, log, clock):
 def install(stack, case, log):
     clock = SimpleNamespace(now=0.0)
     clock.monotonic = lambda: clock.now
-    local_os = SimpleNamespace(**vars(os))
-    local_os.environ = {"DISPLAY": "inherited", "LANG": "C", "PATH": "/usr/bin:/bin"}
+    local_os = native_os()
     process = SimpleNamespace(**vars(subprocess))
     process.run = native_run(case, log, clock)
     for name, value in (
