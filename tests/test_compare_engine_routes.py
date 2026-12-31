@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
-from scripts import compare_engine_routes as routes
+from scripts import compare_engine_routes as routes, compare_magemin as mg, compare_vaporock as vr
 from simulator import engine_cache, reduced_real_determinism
 from simulator.chemistry.kernel.planner import ChemistryKernel
 from simulator.core import PyrolysisSimulator
@@ -82,9 +82,9 @@ def test_repeat_recording_and_baseline_cache(tmp_path, engine):
         assert all(start["slot_held"] for start in solves(trace))
         # The simulator, not the engine process, owns the slot around both launches.
         assert {event["owner"] for event in trace["events"] if "slot" in event} <= {"caller"}
-    for name in ("cold", "bypass", "empty", *routes.OTHER_CAPTURES):
+    for name in ("cold", "bypass", "empty", *mg.OTHER_CAPTURES):
         case = "battery." + name
-        capture = routes.capture(case)
+        capture = mg.capture(case)
         starts = solves(data[case])
         assert len(starts) == len(capture["starts"]) == 2
         for start, expected in zip(starts, capture["starts"], strict=True):
@@ -158,7 +158,7 @@ def assert_vaporock(data):
     assert "Na" not in pressures and "Mg" not in pressures and "Ca" in pressures
     full = data["direct.full"]
     assert data["pool.full"]["result"] == full["result"]
-    fixture = routes.vaporock_fixture("mare", 1750, -6)
+    fixture = vr.vaporock_fixture("mare", 1750, -6)
     shape = fixture["shape"]
     kwargs = shape.pop("kwargs")
     assert returned(full, "shape") == [shape]
@@ -176,10 +176,10 @@ def assert_vaporock(data):
     fresh = data["pool.success"]
     for result, raw, point in zip(
         returned(fresh, "equilibrate"), returned(fresh, "rows"),
-        routes.VAPOROCK_POINTS, strict=True,
+        vr.VAPOROCK_POINTS, strict=True,
     ):
         assert result["status"] == "non_authoritative"
-        assert raw == routes.exact(routes.vaporock_fixture(*point)["rows"])
+        assert raw == routes.exact(vr.vaporock_fixture(*point)["rows"])
     assert {r["fO2_log"]["f64"] for r in returned(fresh, "equilibrate")} == {
         routes.exact(v)["f64"] for v in (-8.0, -6.0)
     }
@@ -261,7 +261,7 @@ def assert_vaporock(data):
 
 
 def ignore_latch(resource, request, _errlog):
-    if resource["system_construct_count"] == len(routes.VAPOROCK_POINTS) - 1:
+    if resource["system_construct_count"] == len(vr.VAPOROCK_POINTS) - 1:
         resource["reuse_latched_fresh"] = False
     return vaporock._handle_vaporock_request(resource, request, _errlog)
 
