@@ -90,7 +90,6 @@ from simulator.optimize.objective import (
     unrenormalized_study_scalar_weights,
 )
 from simulator.optimize.pool import (
-    DEFAULT_EVAL_TIMEOUT_SECONDS,
     PoolEvaluationRequest,
     _backend_name_for_fidelity,
     _evaluate_batch,
@@ -139,10 +138,12 @@ from simulator.optimize.strategy import (
     Candidate,
     MorrisScreenStrategy,
     OptunaTPEStrategy,
+    OptunaNSGA2Strategy,
     RandomStrategy,
     Strategy,
     WarmStartSeed,
 )
+from simulator.optimize.strategy.bayesian import _failed_trial_state, _require_optuna
 from simulator.optimize.strategy.staged import (
     StagedBeamStateError,
     StagedReplayViolation,
@@ -555,19 +556,6 @@ def _store_write_context(store: ResultStore | None) -> Any:
     return store.write_lock() if store is not None else nullcontext()
 
 
-@dataclass(frozen=True)
-class _JournalResumePosition:
-    event_seq: int = 0
-    ask_seq: int = 0
-    tell_seq: int = 0
-    batch_seq: int = 0
-    pending_batch_seq: int | None = None
-    ask_seq_by_id: Mapping[str, int] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "ask_seq_by_id", MappingProxyType(dict(self.ask_seq_by_id)))
-
-
 def run(
     profile: str | Mapping[str, Any],
     feedstock: str,
@@ -723,7 +711,8 @@ def run(
     batch_seq = 0
     ask_seq_by_id: dict[str, int] = {}
     pending_resume_candidates: list[Candidate] = []
-    pending_resume_batch_seq: int | None = None
+    retries: list[Candidate] = []
+    gaps: list[StudyRecord] = []
     journal_event_seq = 0
     journal_ask_seq = 0
     journal_tell_seq = 0
@@ -739,12 +728,13 @@ def run(
         if two_phase.enabled
         else resolved_profile
     )
+    unresolved: dict[str, StudyRecord] = {}
     if events_path.is_file():
         if requested_topologies is not None:
             raise StudyReplayError(
                 "staged study resume is not yet supported; refusing to overwrite existing journal"
             )
-        resumed = load_study_resume_state(out, schema=active_schema)
+        resumed = _load_study_journal(out, schema=active_schema, allow_pending=True, unresolved=unresolved)
         _assert_resume_manifest_matches_invocation(
             resumed.manifest,
             config=config,
@@ -755,10 +745,6 @@ def run(
             strategy=active_strategy,
         )
         resume_events = _load_replay_events(events_path)
-        resume_position = _journal_resume_position(
-            resume_events,
-            pending_candidates=resumed.pending_candidates,
-        )
         records = list(resumed.records)
         evaluated = len(records)
         if evaluated > config.budget:
@@ -774,13 +760,17 @@ def run(
             )
         active_strategy = resumed.strategy
         staged_strategies = ()
-        batch_seq = resume_position.batch_seq
-        ask_seq_by_id = dict(resume_position.ask_seq_by_id)
-        pending_resume_candidates = list(resumed.pending_candidates)
-        pending_resume_batch_seq = resume_position.pending_batch_seq
-        journal_event_seq = resume_position.event_seq
-        journal_ask_seq = resume_position.ask_seq
-        journal_tell_seq = resume_position.tell_seq
+        for row in resume_events:
+            batch_seq = int(row["batch_seq"])
+            journal_event_seq = int(row["event_seq"])
+            if row["event_kind"] == "candidate_asked":
+                journal_ask_seq = int(row["ask_seq"])
+                ask_seq_by_id[row["candidate_id"]] = journal_ask_seq
+            else:
+                journal_tell_seq = int(row["tell_seq"])
+        missing = {g["candidate_id"] for g in resumed.manifest["evaluation_coverage"]["gaps"]}
+        for candidate in resumed.pending_candidates:
+            (retries if candidate.id in missing else pending_resume_candidates).append(candidate)
         journal_mode = "a"
         provenance_mode = "a"
         if not pending_resume_candidates and evaluated == config.budget:
@@ -811,28 +801,18 @@ def run(
             ask_seq=journal_ask_seq,
             tell_seq=journal_tell_seq,
         )
-        while evaluated < config.budget:
+        while evaluated + len(gaps) < config.budget:
             owners: dict[str, StagedStrategy] = {}
             if pending_resume_candidates:
-                candidates = pending_resume_candidates
-                pending_resume_candidates = []
-                if pending_resume_batch_seq is None:
-                    raise StudyReplayError("study resume pending asks are missing batch_seq")
-                current_batch_seq = pending_resume_batch_seq
-                pending_resume_batch_seq = None
+                current_batch_seq = batch_seq
+                candidates, pending_resume_candidates = pending_resume_candidates, []
             else:
-                batch_size = min(config.parallel, config.budget - evaluated)
-                if staged_strategies:
-                    candidates, topology_cursor, owners = _ask_staged_topology_candidates(
-                        staged_strategies,
-                        cursor=topology_cursor,
-                        batch_size=batch_size,
-                    )
-                else:
-                    candidates = _ask_strategy_candidates(active_strategy, batch_size)
-                    if not candidates and isinstance(active_strategy, StagedStrategy):
-                        if active_strategy.run_backward_pass() or active_strategy.joint_refine():
-                            candidates = _ask_strategy_candidates(active_strategy, batch_size)
+                batch_size = min(config.parallel, config.budget - evaluated - len(gaps))
+                retry, retries = retries[:batch_size], retries[batch_size:]
+                candidates, topology_cursor, owners = _ask_batch(
+                    active_strategy, staged_strategies=staged_strategies,
+                    topology_cursor=topology_cursor, batch_size=batch_size, retry=retry,
+                )
                 if not candidates:
                     break
                 batch_seq += 1
@@ -901,7 +881,13 @@ def run(
                                 scored.cache_key,
                                 ",".join(exc.reasons),
                             )
-                    records.append(record)
+                    unresolved.pop(candidate.id, None)
+                    if record.status == "not_evaluated":
+                        gaps.append(record)
+                        _fail_trial(active_strategy, candidate)
+                    else:
+                        records.append(record)
+                        tell_batch.append((candidate, light_scored))
                     provenance_writer.write_with_write_lock(
                         json.dumps(
                             _record_payload(
@@ -916,7 +902,6 @@ def run(
                         )
                         + "\n"
                     )
-                    tell_batch.append((candidate, light_scored))
                     journal.write_tell_with_write_lock(
                         batch_seq=current_batch_seq,
                         ask_seq=ask_seq_by_id[candidate.id],
@@ -925,20 +910,16 @@ def run(
                         source_scored=scored,
                         cache_hit=cache_hit,
                     )
-            if staged_strategies:
-                grouped: dict[StagedStrategy, list[tuple[Candidate, ScoredResult]]] = {}
-                for candidate, scored in tell_batch:
-                    grouped.setdefault(owners[candidate.id], []).append((candidate, scored))
-                for owner, owner_batch in grouped.items():
-                    owner.tell(owner_batch)
-            else:
-                active_strategy.tell(tell_batch)
+            _tell_batch(active_strategy, staged_strategies=staged_strategies,
+                        owners=owners, tell_batch=tell_batch)
             journal.write_strategy_state(
                 batch_seq=current_batch_seq,
                 strategy=active_strategy,
                 staged_strategies=staged_strategies,
             )
-            evaluated += len(candidates)
+            evaluated += len(tell_batch)
+            if not tell_batch or retries:
+                continue
             scalarized_score, pareto_signature = _study_progress(
                 records,
                 definitions,
@@ -987,6 +968,7 @@ def run(
             fidelity=fidelity,
             definitions=definitions,
             fallback_records=records,
+            gaps=(*gaps, *unresolved.values()),
             schema=active_schema,
             failure_counts=_failure_counts(records),
             search_space_identity=search_space_identity,
@@ -1015,7 +997,7 @@ def run(
         feasible, definitions, profile=resolved_profile
     )
     non_finite_count = failure_counts.get(FailureCategory.NON_FINITE_PAYLOAD.value, 0)
-    if not records:
+    if not records and not gaps:
         _write_empty_artifacts(
             out,
             profile=resolved_profile,
@@ -1029,8 +1011,8 @@ def run(
             prefix_evals_run=prefix_evals_run,
             process_cpu_seconds=_process_cpu_seconds(study_cpu_start),
         )
-        raise StudyNoFeasibleError("no candidates were evaluated")
-    if records and non_finite_count == len(records):
+        raise StudyError("no result: no candidates were evaluated")
+    if not gaps and records and non_finite_count == len(records):
         _write_empty_artifacts(
             out,
             profile=resolved_profile,
@@ -1048,8 +1030,9 @@ def run(
             "all candidates failed with non_finite_payload; "
             f"failure_counts={dict(failure_counts)}"
         )
+    coverage = _coverage(len(records), gaps, active_strategy)
     if explore_selection.winner is None:
-        if _no_feasible_config_failure(failure_counts, len(records)):
+        if not gaps and _no_feasible_config_failure(failure_counts, len(records)):
             _write_empty_artifacts(
                 out,
                 profile=resolved_profile,
@@ -1068,6 +1051,7 @@ def run(
                 f"failure_counts={dict(failure_counts)}"
             )
         leaderboard = tuple(sorted(records, key=_sampling_order_key))
+        outcome = COMPLETED_NO_FEASIBLE_WINNER_STATUS if records else COMPLETED_STATUS
         artifacts = _write_artifacts(
             out,
             profile=resolved_profile,
@@ -1088,7 +1072,8 @@ def run(
             strategy=active_strategy,
             strategy_name=_strategy_label(active_strategy),
             sampler_name=_resolved_strategy_sampler(active_strategy),
-            study_status=COMPLETED_NO_FEASIBLE_WINNER_STATUS,
+            study_status=outcome,
+            coverage=coverage,
             write_store=store,
             prefix_evals_run=prefix_evals_run,
             process_cpu_seconds=_process_cpu_seconds(study_cpu_start),
@@ -1103,8 +1088,8 @@ def run(
             leaderboard=leaderboard,
             pareto=(),
             winner=None,
-            status=COMPLETED_NO_FEASIBLE_WINNER_STATUS,
-            reason=COMPLETED_NO_FEASIBLE_WINNER_STATUS,
+            status=outcome,
+            reason=coverage["text"] or outcome,
             prefix_evals_run=prefix_evals_run,
         )
 
@@ -1142,7 +1127,11 @@ def run(
             active_strategy=active_strategy,
             staged_strategies=staged_strategies,
             requested_top_k=two_phase.top_k,
+            coarse=coverage, resolved_profile=resolved_profile, search_space_identity=search_space_identity,
         )
+        if "evaluation_coverage" in certification.artifact:
+            coverage = certification.artifact["evaluation_coverage"]
+            failure_counts = certification.artifact["failure_counts"]
         leaderboard = certification.leaderboard
         pareto = certification.pareto
         winner = certification.winner
@@ -1176,6 +1165,7 @@ def run(
         strategy_name=_strategy_label(active_strategy),
         sampler_name=_resolved_strategy_sampler(active_strategy),
         study_status=result_status,
+        coverage=coverage,
         write_store=store,
         prefix_evals_run=prefix_evals_run,
         process_cpu_seconds=_process_cpu_seconds(study_cpu_start),
@@ -1201,7 +1191,7 @@ def run(
         pareto=pareto,
         winner=winner,
         status=result_status,
-        reason=result_reason,
+        reason=coverage["text"] or result_reason,
         prefix_evals_run=prefix_evals_run,
     )
 
@@ -1304,7 +1294,8 @@ def run_certify(
         per_eval_timeout_seconds=config.per_eval_timeout_seconds,
     )
     _assert_honest_result(scored, definitions, profile=resolved_profile)
-    if scored.eval_spec is None:
+    gap = _status(scored) == "not_evaluated"
+    if scored.eval_spec is None and not gap:
         category = (
             scored.failure_category.value
             if scored.failure_category is not None
@@ -1315,6 +1306,8 @@ def run_certify(
             f"failure_counts={dict({category: 1})}"
         )
     record = _to_record(candidate, scored, cache_hit=False)
+    records = () if gap else (record,)
+    coverage = _coverage(len(records), (record,) if gap else (), None)
     # Grind-infra sweep Q2 (completeness): the certify store sink must degrade
     # like the main loop — an inadmissible-but-recordable row (e.g. feasible+OOD)
     # is rejected by the admission gate; skip the cache write and keep the
@@ -1326,11 +1319,10 @@ def run_certify(
     provenance_path = out / "provenance.jsonl"
     with store.write_lock():
         try:
-            store.store_with_write_lock(
-                scored.eval_spec,
-                _strip_heavy_result(scored),
-                created_at=datetime.now(UTC).isoformat(),
-            )
+            if scored.eval_spec is not None:
+                store.store_with_write_lock(
+                    scored.eval_spec, _strip_heavy_result(scored), created_at=datetime.now(UTC).isoformat(),
+                )
         except ResultStoreWriteRejected as exc:
             _LOGGER.warning(
                 "result_store_write_rejected candidate_id=%s cache_key=%s reasons=%s",
@@ -1356,12 +1348,12 @@ def run_certify(
     leaderboard = (
         _rank_records(eligible, definitions, profile=resolved_profile)
         if eligible
-        else (record,)
+        else records
     )
     selection = _select_pareto(eligible, definitions, profile=resolved_profile)
     winner = selection.winner
     result_status = (
-        COMPLETED_STATUS if winner is not None else COMPLETED_NO_FEASIBLE_WINNER_STATUS
+        COMPLETED_STATUS if winner is not None or gap else COMPLETED_NO_FEASIBLE_WINNER_STATUS
     )
     artifacts = _write_artifacts(
         out,
@@ -1377,6 +1369,7 @@ def run_certify(
         search_space_identity=search_space_identity,
         config=config,
         strategy_name="certify",
+        coverage=coverage,
         sampler_name=_resolved_strategy_sampler(config.strategy),
         study_status=result_status,
         write_store=store,
@@ -1389,12 +1382,12 @@ def run_certify(
         out_dir=out,
         store_path=store.path,
         artifacts=artifacts,
-        records=(record,),
+        records=records,
         leaderboard=leaderboard,
         pareto=selection.published,
         winner=winner,
         status=result_status,
-        reason=result_status,
+        reason=coverage["text"] or result_status,
     )
 
 
@@ -1783,6 +1776,7 @@ def _load_study_journal(
     *,
     schema: RecipeSchema | None,
     allow_pending: bool,
+    unresolved: dict[str, StudyRecord] | None = None,
 ) -> StudyReplayResult:
     root = Path(run_dir)
     manifest_path = root / "study.manifest.json"
@@ -1790,6 +1784,20 @@ def _load_study_journal(
     profile_path = root / "study.profile.yaml"
     if not events_path.is_file():
         raise StudyReplayError(f"study journal not found: {events_path}")
+    events = _load_replay_events(events_path)
+    legacy = set()
+    for row in events:
+        payload = _mapping_or_empty(row.get("scored_result"))
+        if row.get("status") != "not_evaluated" and _wall_timeout(
+            payload.get("failing_gates", ()), payload.get("notes", ()),
+            _mapping_or_empty(payload.get("run_reference")).get("reason"),
+        ):
+            legacy.add(row["candidate_id"])
+    if legacy and allow_pending:
+        noun = "candidate" if len(legacy) == 1 else "candidates"
+        raise StudyReplayError(
+            f"study holds {len(legacy)} {noun} scored as infeasible only because time ran out; start a new study"
+        )
     manifest = _load_json_object_file(manifest_path)
     profile_payload = _load_yaml_mapping(profile_path)
     base_schema = schema or RecipeSchema()
@@ -1892,11 +1900,11 @@ def _load_study_journal(
         active_strategy = staged_strategies[0]
 
     warnings_seen.extend(_strategy_manifest_warnings(manifest, active_strategy))
-    events = _load_replay_events(events_path)
     definitions = _ask_time_scoring(scoring_profile)[0]
     records: list[StudyRecord] = []
     pending_candidates: list[Candidate] = []
     topology_cursor = 0
+    missing: dict[str, tuple[Candidate, StudyRecord]] = {}
     for batch in _journal_batches(events):
         ask_rows = batch["asked"]
         tell_rows = batch["told"]
@@ -1904,12 +1912,16 @@ def _load_study_journal(
             raise StudyReplayError(f"journal batch {batch['batch_seq']} has tells without asks")
         if pending_candidates:
             raise StudyReplayError("journal asks a new batch while prior asks remain pending")
-        candidates, topology_cursor, owners = _replay_ask_batch(
-            active_strategy,
-            staged_strategies=staged_strategies,
-            topology_cursor=topology_cursor,
-            batch_size=len(ask_rows),
-        )
+        if legacy:
+            # Report historical observations without regenerating penalty-dependent asks.
+            candidates = [Candidate(row["candidate_id"], RecipePatch.from_nested(row["candidate"]["patch"]),
+                                    row["candidate"]["metadata"]) for row in ask_rows]
+        else:
+            retry = [missing.pop(row["candidate_id"])[0] for row in ask_rows if row["candidate_id"] in missing]
+            candidates, topology_cursor, owners = _ask_batch(
+                active_strategy, staged_strategies=staged_strategies,
+                topology_cursor=topology_cursor, batch_size=len(ask_rows), retry=retry,
+            )
         _assert_replayed_candidates_match(ask_rows, candidates)
         candidate_by_id = {candidate.id: candidate for candidate in candidates}
         told_ids: set[str] = set()
@@ -1926,8 +1938,17 @@ def _load_study_journal(
             scored = _scored_result_from_journal_payload(
                 scored_payload
             )
-            tell_batch.append((candidate, scored))
             told_ids.add(candidate_id)
+            if unresolved is not None:
+                unresolved.pop(candidate_id, None)
+            if _status(scored) == "not_evaluated":
+                missing[candidate_id] = candidate, _to_record(candidate, scored, cache_hit=False)
+                if unresolved is not None:
+                    unresolved[candidate_id] = missing[candidate_id][1]
+                if not legacy:
+                    _fail_trial(active_strategy, candidate)
+                continue
+            tell_batch.append((candidate, scored))
             records.append(
                 _to_record(
                     candidate,
@@ -1936,8 +1957,8 @@ def _load_study_journal(
                     ask_ordinal=int(row["ask_seq"]),
                 )
             )
-        if tell_batch:
-            _replay_tell_batch(
+        if not legacy and tell_batch:
+            _tell_batch(
                 active_strategy,
                 staged_strategies=staged_strategies,
                 owners=owners,
@@ -1961,11 +1982,28 @@ def _load_study_journal(
         feasible, definitions, profile=resolved_profile
     ).published
     replay_state = _strategy_replay_state(active_strategy, *staged_strategies)
-    stored_state = _load_latest_strategy_state(root / STRATEGY_STATE_NAME)
+    stored_state = None if legacy else _load_latest_strategy_state(root / STRATEGY_STATE_NAME)
     if stored_state is not None and stored_state != replay_state:
-        raise StudyReplayError(
-            "strategy_state snapshot differs from journal replay; refusing replay"
-        )
+        raise StudyReplayError("strategy_state snapshot differs from journal replay; refusing replay")
+    coverage = _coverage(len(records), [g for _, g in missing.values()], active_strategy)
+    if legacy:
+        coverage["text"] += f"; the search itself was influenced by {len(legacy)} timeouts"
+    # The summary is written last, also when the final phase was interrupted;
+    # a certification report may be missing or left over from an earlier run.
+    # It only feeds this text, so a missing or half-written one never stops a resume.
+    try:
+        saved = _load_json_object_file(root / "study.summary.json").get("evaluation_coverage")
+    except (StudyReplayError, UnicodeDecodeError):
+        saved = None
+    if not isinstance(saved, Mapping) or not isinstance(saved.get("text"), str):
+        saved = {}
+    if "coarse" in saved or (root / _TWO_PHASE_CERTIFICATION_NAME).is_file():
+        warnings_seen.append("coarse ranking: " + ((not legacy and saved.get("text")) or coverage["text"] or coverage["counts"]))
+    elif missing:
+        warnings_seen.append(coverage["text"])
+    if allow_pending:
+        pending_candidates.extend(c for c, _ in missing.values())
+    manifest = {**manifest, "evaluation_coverage": coverage}
     return StudyReplayResult(
         run_dir=root,
         manifest=manifest,
@@ -1980,14 +2018,26 @@ def _load_study_journal(
     )
 
 
-def _replay_ask_batch(
+def _ask_batch(
     active_strategy: Strategy,
     *,
     staged_strategies: Sequence[StagedStrategy],
     topology_cursor: int,
     batch_size: int,
+    retry: list[Candidate],
 ) -> tuple[list[Candidate], int, dict[str, StagedStrategy]]:
     owners: dict[str, StagedStrategy] = {}
+    if retry:
+        if isinstance(active_strategy, (OptunaTPEStrategy, OptunaNSGA2Strategy)):
+            # A fresh fixed trial must not consume a queued profile seed.
+            trial = _require_optuna().trial
+            study = active_strategy._study
+            for candidate in retry:
+                previous = study.trials[candidate.metadata["trial_number"]]
+                study.add_trial(trial.create_trial(state=trial.TrialState.RUNNING,
+                                params=previous.params, distributions=previous.distributions))
+                active_strategy._trial_by_candidate_id[candidate.id] = trial.Trial(study, study.trials[-1]._trial_id)
+        return retry, topology_cursor, owners
     if staged_strategies:
         candidates, topology_cursor, owners = _ask_staged_topology_candidates(
             staged_strategies,
@@ -2018,7 +2068,13 @@ def _ask_strategy_candidates(
     return active_strategy.ask(batch_size)
 
 
-def _replay_tell_batch(
+def _fail_trial(strategy: Strategy, candidate: Candidate) -> None:
+    if isinstance(strategy, (OptunaTPEStrategy, OptunaNSGA2Strategy)):
+        trial = strategy._trial_by_candidate_id.pop(candidate.id)
+        strategy._study.tell(trial, state=_failed_trial_state())
+
+
+def _tell_batch(
     active_strategy: Strategy,
     *,
     staged_strategies: Sequence[StagedStrategy],
@@ -2032,7 +2088,8 @@ def _replay_tell_batch(
         for owner, owner_batch in grouped.items():
             owner.tell(owner_batch)
         return
-    active_strategy.tell(tell_batch)
+    if tell_batch:
+        active_strategy.tell(tell_batch)
 
 
 def _load_replay_events(path: Path) -> tuple[Mapping[str, Any], ...]:
@@ -2099,20 +2156,17 @@ def _load_latest_strategy_state(path: Path) -> Mapping[str, Any] | None:
 
 def _journal_batches(events: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], ...]:
     batches: list[dict[str, Any]] = []
-    by_seq: dict[int, dict[str, Any]] = {}
-    asked_keys: set[tuple[int, int]] = set()
-    asked_ids: set[tuple[int, str]] = set()
-    told_ids: set[tuple[int, str]] = set()
     for row in events:
         try:
             batch_seq = int(row["batch_seq"])
         except (KeyError, TypeError, ValueError) as exc:
             raise StudyReplayError("journal event missing integer batch_seq") from exc
-        batch = by_seq.get(batch_seq)
-        if batch is None:
+        if not batches or batch_seq != batches[-1]["batch_seq"]:
+            if batches and batch_seq < batches[-1]["batch_seq"]:
+                raise StudyReplayError("journal batch order mismatch")
             batch = {"batch_seq": batch_seq, "asked": [], "told": []}
-            by_seq[batch_seq] = batch
             batches.append(batch)
+            asked_ids, asked_keys, told_ids = set(), set(), set()
         event_kind = row.get("event_kind")
         if event_kind == "candidate_asked":
             try:
@@ -2122,7 +2176,7 @@ def _journal_batches(events: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any
             candidate_id = str(row.get("candidate_id"))
             key = (batch_seq, ask_seq)
             id_key = (batch_seq, candidate_id)
-            if key in asked_keys or id_key in asked_ids:
+            if told_ids or key in asked_keys or id_key in asked_ids:
                 raise StudyReplayError(
                     f"journal batch {batch_seq} has duplicate ask for {candidate_id!r}"
                 )
@@ -2142,57 +2196,12 @@ def _journal_batches(events: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any
                     f"journal tell for {candidate_id!r} appears before its ask"
                 )
             if id_key in told_ids:
-                raise StudyReplayError(
-                    f"journal batch {batch_seq} has duplicate tell for {candidate_id!r}"
-                )
+                raise StudyReplayError(f"journal batch {batch_seq} has duplicate tell for {candidate_id!r}")
             told_ids.add(id_key)
             batch["told"].append(row)
         else:
             raise StudyReplayError(f"unsupported journal event kind {event_kind!r}")
-    return tuple(sorted(batches, key=lambda batch: batch["batch_seq"]))
-
-
-def _journal_resume_position(
-    events: Sequence[Mapping[str, Any]],
-    *,
-    pending_candidates: Sequence[Candidate],
-) -> _JournalResumePosition:
-    event_seq = 0
-    ask_seq = 0
-    tell_seq = 0
-    batch_seq = 0
-    ask_seq_by_id: dict[str, int] = {}
-    pending_ids = {candidate.id for candidate in pending_candidates}
-    pending_batches: set[int] = set()
-    for row in events:
-        event_seq = max(event_seq, int(row["event_seq"]))
-        batch_seq = max(batch_seq, int(row["batch_seq"]))
-        event_kind = row.get("event_kind")
-        if event_kind == "candidate_asked":
-            row_ask_seq = int(row["ask_seq"])
-            ask_seq = max(ask_seq, row_ask_seq)
-            candidate_id = str(row.get("candidate_id"))
-            ask_seq_by_id[candidate_id] = row_ask_seq
-            if candidate_id in pending_ids:
-                pending_batches.add(int(row["batch_seq"]))
-        elif event_kind == "candidate_evaluated":
-            tell_seq = max(tell_seq, int(row.get("tell_seq", 0)))
-    if pending_ids:
-        missing_ids = sorted(pending_ids - set(ask_seq_by_id))
-        if missing_ids:
-            raise StudyReplayError(f"study resume pending asks missing rows: {missing_ids}")
-        if len(pending_batches) != 1:
-            raise StudyReplayError(
-                "study resume pending asks must belong to exactly one batch"
-            )
-    return _JournalResumePosition(
-        event_seq=event_seq,
-        ask_seq=ask_seq,
-        tell_seq=tell_seq,
-        batch_seq=batch_seq,
-        pending_batch_seq=next(iter(pending_batches)) if pending_batches else None,
-        ask_seq_by_id=ask_seq_by_id,
-    )
+    return tuple(batches)
 
 
 def _assert_replayed_candidates_match(
@@ -2747,7 +2756,10 @@ def _run_exact_certification(
     active_strategy: Strategy,
     staged_strategies: tuple[StagedStrategy, ...],
     requested_top_k: int,
+    coarse: dict[str, Any],
+    resolved_profile: Mapping[str, Any], search_space_identity: Mapping[str, Any],
 ) -> _CertificationPassResult:
+    gaps: list[StudyRecord] = []
     if not certification_pool:
         raise StudyNoFeasibleError("two-phase certification received no explore candidates")
     primary_metric = _primary_objective_metric(definitions)
@@ -2757,9 +2769,8 @@ def _run_exact_certification(
     replay_code_version: str | None = None
     replay_data_digests: Mapping[str, str] | None = None
 
-    for explore_record in certification_pool:
-        candidate = _certification_candidate_from_record(explore_record)
-        results, _, _ = _evaluate_candidates(
+    def certify(candidate):
+        return _evaluate_candidates(
             [candidate],
             profile=profile,
             feedstock=feedstock,
@@ -2775,10 +2786,29 @@ def _run_exact_certification(
             skip_store_lookup=True,
             per_eval_timeout_seconds=config.per_eval_timeout_seconds,
         )
-        _, scored, _ = results[0]
-        _assert_honest_result(scored, definitions, profile=profile)
+
+    def final_coverage():
+        coarse.update(budget=config.budget, not_attempted=config.budget - coarse["proposed"])
+        return dict(_coverage(len(certified_records), gaps, None, coarse), budget=len(certification_pool))
+
+    for explore_record in certification_pool:
+        candidate = _certification_candidate_from_record(explore_record)
+        try:
+            results, _, _ = certify(candidate)
+            _, scored, _ = results[0]
+            _assert_honest_result(scored, definitions, profile=profile)
+        except (KeyboardInterrupt, StudyAbort):
+            _write_artifacts(out_dir, profile=resolved_profile, feedstock=feedstock, fidelity=fidelity,
+                             definitions=definitions, pareto=(), leaderboard=certified_records, winner=None,
+                             schema=schema, failure_counts=_failure_counts(certified_records), config=config,
+                             strategy=active_strategy, study_status=ABORTED_STATUS, write_store=store,
+                             coverage=final_coverage(), search_space_identity=search_space_identity)
+            raise
         certified = _to_record(candidate, scored, cache_hit=False)
-        certified_records.append(certified)
+        if certified.status == "not_evaluated":
+            gaps.append(certified)
+        else:
+            certified_records.append(certified)
         cache_state = _cache_state_from_scored(scored)
         explore_objective = _objective_value(explore_record, primary_metric)
         certified_objective = (
@@ -2832,6 +2862,8 @@ def _run_exact_certification(
     )
     artifact = {
         "candidates": certification_rows,
+        **({"evaluation_coverage": final_coverage(),
+            "failure_counts": dict(_failure_counts(certified_records))} if gaps or coarse["not_evaluated"] else {}),
         "aggregate_disagreement": _disagreement_aggregate(disagreements),
         "replay_metadata": {
             "seed": config.seed,
@@ -2858,8 +2890,8 @@ def _run_exact_certification(
             pareto=(),
             winner=None,
             artifact=artifact,
-            status=COMPLETED_NO_FEASIBLE_WINNER_STATUS,
-            reason=COMPLETED_NO_FEASIBLE_WINNER_STATUS,
+            status=COMPLETED_NO_FEASIBLE_WINNER_STATUS if certified_records else COMPLETED_STATUS,
+            reason=COMPLETED_NO_FEASIBLE_WINNER_STATUS if certified_records else "no result",
         )
     leaderboard = _rank_records(certified_feasible, definitions, profile=profile)
     selection = _select_pareto(
@@ -3031,8 +3063,6 @@ def resolve_strategy(
             stage0_seed_candidates=warm_start_seeds,
         )
     if strategy == "bayes":
-        from simulator.optimize.strategy import OptunaTPEStrategy
-
         return OptunaTPEStrategy(
             schema,
             seed=seed,
@@ -3042,8 +3072,6 @@ def resolve_strategy(
             warm_start_seeds=warm_start_seeds,
         )
     if strategy == "nsga2":
-        from simulator.optimize.strategy import OptunaNSGA2Strategy
-
         return OptunaNSGA2Strategy(
             schema,
             seed=seed,
@@ -4476,6 +4504,7 @@ def _strip_heavy_result(scored: ScoredResult) -> ScoredResult:
 # Completed-step stop records. Both light-trace projections spread this
 # tuple. A C4 time_cap that continues must stay on the ranking record.
 _CAMPAIGN_STOP_TRACE_KEYS = ("campaign_stops",)
+_TIME_LIMIT_TRACE_KEYS = ("last_simulated_hour", "timeout_seconds")
 
 
 def _light_backend_status_trace(scored: ScoredResult) -> Mapping[str, Any] | None:
@@ -4509,6 +4538,7 @@ def _light_backend_status_trace(scored: ScoredResult) -> Mapping[str, Any] | Non
             "refusal_diagnostic",
             "rump_terminal",
             *_CAMPAIGN_STOP_TRACE_KEYS,
+            *_TIME_LIMIT_TRACE_KEYS,
             "terminal_rump_by_species_kg",
             "composition_target",
             "vapor_pressure_source_report",
@@ -4836,6 +4866,7 @@ def _light_backend_status_trace_for_reference(
             "refusal_diagnostic",
             "rump_terminal",
             *_CAMPAIGN_STOP_TRACE_KEYS,
+            *_TIME_LIMIT_TRACE_KEYS,
             "terminal_rump_by_species_kg",
             "composition_target",
             "vapor_pressure_source_report",
@@ -5082,7 +5113,13 @@ def _sso2_objective_leaderboard_row(
     }
 
 
+def _wall_timeout(gates, notes, reason) -> bool:
+    return not {"optimizer_eval_timeout", "optimizer_eval_wall_timeout"}.isdisjoint((*gates, *notes, reason))
+
+
 def _status(scored: ScoredResult) -> str:
+    if _wall_timeout(scored.failing_gates, scored.notes, getattr(scored.run_reference, "reason", None)):
+        return "not_evaluated"
     if scored.failure_category is not None:
         return scored.failure_category.value
     if scored.run_reference is not None:
@@ -5391,6 +5428,33 @@ def _study_progress(
     return max(scalarized_scores), pareto_signature
 
 
+def _coverage(evaluated: int, gaps: Sequence[StudyRecord], strategy: Strategy | str | None,
+              coarse: dict[str, Any] | None = None) -> dict[str, Any]:
+    proposed = evaluated + len(gaps)
+    ranking = f"{evaluated} evaluated, {len(gaps)} not evaluated"
+    label = "best of " if evaluated else "no result, "
+    text = f"{proposed} proposed, {label}{ranking}"
+    if gaps and isinstance(strategy, StagedStrategy):
+        text += ", stage incomplete"
+    if gaps and isinstance(strategy, MorrisScreenStrategy):
+        text += ", screening design incomplete"
+    if coarse:
+        text = f"coarse phase {coarse['text'] or coarse['counts']}, final phase {text}"
+        ranking = (f"{ranking} (final); {coarse['evaluated']} evaluated, "
+                   f"{coarse['not_evaluated']} not evaluated (coarse)")
+    missing = bool(gaps or (coarse and coarse["not_evaluated"]))
+    return {
+        "proposed": proposed, "evaluated": evaluated, "not_evaluated": len(gaps),
+        "counts": text if coarse else f"{proposed} proposed, {ranking}", "text": text if missing else "",
+        "ranking": ranking if missing else "",
+        "gaps": [{"candidate_id": g.candidate_id, "patch": g.patch.to_nested(),
+                  "last_simulated_hour": g.trace_summary.get("last_simulated_hour"),
+                  "reason": "optimizer_eval_timeout", "notes": list(g.notes),
+                  "timeout_seconds": g.trace_summary.get("timeout_seconds")} for g in gaps],
+        **({"phase": "final", "coarse": coarse} if coarse else {}),
+    }
+
+
 def _write_artifacts(
     out: Path,
     *,
@@ -5414,6 +5478,7 @@ def _write_artifacts(
     prefix_evals_run: int = 0,
     process_cpu_seconds: float | None = None,
     staged_strategies: Sequence[Strategy] = (),
+    coverage: dict[str, Any] | None = None,
 ) -> dict[str, Path]:
     created_at = datetime.now(UTC).isoformat()
     resolved_study_status = study_status or (
@@ -5492,6 +5557,15 @@ def _write_artifacts(
         prefix_evals_run=prefix_evals_run,
         process_cpu_seconds=process_cpu_seconds,
     )
+    ranking = coverage["ranking"] if coverage else ""
+    if ranking:
+        counts = summary_payload["verdict_counts"]
+        counts.update({key: coverage[key] for key in ("proposed", "not_evaluated")})
+        summary_payload["budget"] = coverage.get("budget", summary_payload["budget"])
+        counts["not_attempted"] = max(0, summary_payload["budget"] - coverage["proposed"])
+        summary_payload["evaluation_coverage"] = pareto_payload["evaluation_coverage"] = coverage
+        summary_payload["honesty"]["diagnostic_warnings"].append(coverage["text"])
+        pareto_payload["selection_rule"] += " (" + coverage["text"] + ")"
     winner_written = False
     tap_sidecar_written = False
     with _store_write_context(write_store):
@@ -5508,12 +5582,12 @@ def _write_artifacts(
         search_provenance_path.write_text(
             json.dumps(
                 _json_member_payload(
-                    _search_provenance_payload(
+                    dict(_search_provenance_payload(
                         leaderboard,
                         winner=winner,
                         best_non_seeded=best_non_seeded,
                         strategy_provenance=strategy_provenance,
-                    )
+                    ), **({"evaluation_coverage": coverage} if ranking else {}))
                 ),
                 indent=2,
                 sort_keys=True,
@@ -5530,6 +5604,7 @@ def _write_artifacts(
             definitions,
             schema,
             profile=profile,
+            ranking=ranking,
         )
         profile_path.write_text(
             yaml.safe_dump(_jsonable_value(profile), sort_keys=True),
@@ -5582,7 +5657,7 @@ def _write_artifacts(
                 **dict(winner_patch),
             }
             winner_path.write_text(
-                yaml.safe_dump(winner_document, sort_keys=False),
+                (f"# {coverage['text']}\n" if ranking else "") + yaml.safe_dump(winner_document, sort_keys=False),
                 encoding="utf-8",
             )
             winner_written = True
@@ -6430,6 +6505,7 @@ def _write_aborted_artifacts_from_cache(
     fidelity: str,
     definitions: Sequence[ObjectiveDefinition],
     fallback_records: Sequence[StudyRecord] = (),
+    gaps: Sequence[StudyRecord] = (),
     schema: RecipeSchema,
     failure_counts: Mapping[str, int],
     search_space_identity: Mapping[str, Any] | None = None,
@@ -6454,7 +6530,7 @@ def _write_aborted_artifacts_from_cache(
     )
     if not records:
         records = tuple(fallback_records)
-    if not records:
+    if not records and not gaps:
         return False
 
     computed_failures = _failure_counts(records)
@@ -6480,6 +6556,7 @@ def _write_aborted_artifacts_from_cache(
         winner=None,
         schema=schema,
         failure_counts=resolved_failure_counts,
+        coverage=_coverage(len(records), gaps, strategy),
         search_space_identity=search_space_identity,
         strategy_provenance=strategy_provenance,
         config=config,
@@ -6936,6 +7013,7 @@ def _write_leaderboard(
     schema: RecipeSchema,
     *,
     profile: Mapping[str, Any] | None = None,
+    ranking: str = "",
 ) -> None:
     definitions = _leaderboard_definitions(leaderboard, definitions, profile)
     pareto_ids = {record.candidate_id for record in pareto}
@@ -6966,6 +7044,7 @@ def _write_leaderboard(
         "patch_json",
         "flagged_law_ids",
         "flagged_law_authority",
+        *(["evaluation_coverage"] if ranking else []),
     ]
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
@@ -6998,6 +7077,8 @@ def _write_leaderboard(
                     if name in record.feasibility_margins
                 }
             )
+            if ranking:
+                row["evaluation_coverage"] = ("best of " if row["is_winner"] else "") + ranking
             row.update(_coating_leaderboard_row(record, coating_fields))
             row.update(_composition_target_leaderboard_row(record, composition_target_fields))
             row.update(_sso2_objective_leaderboard_row(record, sso2_objective_fields))

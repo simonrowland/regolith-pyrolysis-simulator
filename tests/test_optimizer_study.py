@@ -1574,6 +1574,8 @@ def test_run_completed_resume_preserves_existing_provenance_rows(
     before_text = provenance_path.read_text(encoding="utf-8")
     before_rows = _read_provenance(out)
     assert before_rows
+    for name in ("study.summary.json", "pareto.json", "search_provenance.json"):
+        assert "evaluation_coverage" not in json.loads((out / name).read_text())
     assert all(row["cache_hit"] is False for row in before_rows)
 
     result = study.run(
@@ -6588,7 +6590,7 @@ def test_feasible_earned_rump_ood_cache_rejection_warns_and_study_continues(
 
 
 @pytest.mark.cpu_budget(150)
-def test_parallel_one_timeout_records_failure_and_continues(tmp_path) -> None:
+def test_parallel_one_timeout_records_gap_and_continues(tmp_path) -> None:
     result = study.run(
         PROFILE,
         FEEDSTOCK,
@@ -6611,7 +6613,18 @@ def test_parallel_one_timeout_records_failure_and_continues(tmp_path) -> None:
         "random-7-000001",
     ]
     assert provenance[0]["failure_category"] == "timeout"
-    assert provenance[0]["status"] == "timeout"
+    assert provenance[0]["status"] == "not_evaluated"
+    assert "best of 1 evaluated, 1 not evaluated" in result.reason
+    assert result.reason in (tmp_path / "pareto.json").read_text()
+    assert result.reason in (tmp_path / "winner.recipe.yaml").read_text()
+    assert result.reason in (tmp_path / "study.summary.json").read_text()
+    summary = json.loads((tmp_path / "study.summary.json").read_text())
+    gap, = summary["evaluation_coverage"]["gaps"]
+    assert gap["patch"] == provenance[0]["optimizer_patch"]
+    assert gap["last_simulated_hour"] is None
+    assert gap["reason"] == "optimizer_eval_timeout"
+    rows = list(csv.DictReader((tmp_path / "leaderboard.csv").open()))
+    assert [row["evaluation_coverage"] for row in rows] == ["best of 1 evaluated, 1 not evaluated"]
     assert provenance[1]["status"] == "ok"
 
 
@@ -6635,20 +6648,13 @@ def _all_slow_evaluator(
 # project wall guard enough room to record the timeout outcome.
 @pytest.mark.timeout(150)
 def test_parallel_all_timeouts_is_a_designed_no_winner_outcome(tmp_path) -> None:
-    """Every candidate timing out is a DESIGNED outcome, not a crash.
-
-    2026-07-25 t-419: under co-tenant load the one-timeout test above used
-    to degenerate into this all-timeout case and crash on winner=None —
-    proving the path was never asserted in its own right. Pin it: winner
-    is None, every provenance row records the timeout, and the study
-    completes with its no-feasible-winner status instead of raising.
-    """
+    """A study without observations has no result."""
     result = study.run(
         PROFILE,
         FEEDSTOCK,
         "random",
         "internal-analytical",
-        1,
+        2,
         2,
         tmp_path,
         seed=7,
@@ -6658,12 +6664,173 @@ def test_parallel_all_timeouts_is_a_designed_no_winner_outcome(tmp_path) -> None
 
     provenance = _read_provenance(tmp_path)
     assert result.winner is None
-    assert [row["status"] for row in provenance] == ["timeout", "timeout"]
-    assert [row["failure_category"] for row in provenance] == [
-        "timeout",
-        "timeout",
-    ]
-    assert result.status == "completed-no-feasible-winner"
+    assert [row["status"] for row in provenance] == ["not_evaluated"] * 2
+    assert not result.records and not result.leaderboard
+    assert "no result" in result.reason
+    summary = json.loads((tmp_path / "study.summary.json").read_text())
+    assert summary["evaluated"] == 0
+    assert summary["verdict_counts"] == {
+        "feasible": 0, "infeasible": 0, "not_attempted": 0, "proposed": 2, "not_evaluated": 2,
+    }
+
+
+@pytest.mark.parametrize("name", ["random", "bayes", "nsga2", "staged", "screen"])
+def test_missing_candidate_never_told(tmp_path, monkeypatch, name):
+    if name in {"bayes", "nsga2"}:
+        pytest.importorskip("optuna")
+    strategy = study.resolve_strategy(name, profile=PROFILE, schema=RecipeSchema(), seed=7)
+
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["gap"]))
+    result = study.run(PROFILE, FEEDSTOCK, strategy, "internal-analytical", 1, 1, tmp_path, seed=7)
+    assert strategy.tell_count == 0
+    if name in {"bayes", "nsga2"}:
+        trial, = strategy._study.trials
+        assert trial.state.name == "FAIL" and trial.values is None
+        assert not any("constraint" in key for key in trial.user_attrs)
+    if name in {"staged", "screen"}:
+        assert "incomplete" in result.reason
+
+
+def _script_attempts(outcomes, seen=None):
+    outcomes = iter(outcomes)
+
+    def evaluate_batch(candidates, *, profile, feedstock, fidelity, constraints, **kwargs):
+        candidate, = candidates
+        if seen is not None:
+            seen.append(candidate)
+        outcome = next(outcomes)
+        if outcome == "abort":
+            raise study.StudyAbort("stop")
+        if outcome in ("gap", "legacy"):
+            scored = ScoredResult(
+                candidate.id, None, None, False, FailureCategory.TIMEOUT,
+                notes=("optimizer_eval_timeout",),
+                failing_gates=("optimizer_eval_wall_timeout",) if outcome == "legacy" else (),
+                run_reference=RunReference(
+                    status="timeout" if outcome == "legacy" else "not_evaluated",
+                    reason="optimizer_eval_timeout",
+                ),
+            )
+        else:
+            scored = _journal_any_id_evaluator(
+                candidate.patch, feedstock, fidelity, profile=profile,
+                candidate_id=candidate.id, constraints=constraints,
+            )
+        return [(candidate, scored, False)], 0, None
+
+    return evaluate_batch
+
+
+@pytest.mark.parametrize("name", ["random", "bayes", "nsga2", "screen"])
+def test_successful_late_retry_preserves_history(tmp_path, monkeypatch, name):
+    if name in {"bayes", "nsga2"}:
+        pytest.importorskip("optuna")
+    seen = []
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["gap", "ok", "ok"], seen))
+    args = PROFILE, FEEDSTOCK, name, "internal-analytical", 1, 2, tmp_path
+    study.run(*args, seed=7)
+    path = tmp_path / "study.events.jsonl"
+    original = path.read_bytes()
+    study.run(*args, seed=7)
+    assert path.read_bytes().startswith(original)
+    first, second, retry = seen
+    assert retry.id == first.id and retry.patch.canonical_json() == first.patch.canonical_json()
+    for _ in range(2):
+        strategy = study.load_study_resume_state(tmp_path).strategy
+        assert [c.id for c, _ in strategy.results] == [second.id, first.id]
+        if name in {"bayes", "nsga2"}:
+            assert [t.state.name for t in strategy._study.trials] == ["FAIL", "COMPLETE", "COMPLETE"]
+        study.run(*args, seed=7)
+    assert len(seen) == 3
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_timeout_does_not_duplicate_queued_profile_seed(tmp_path, monkeypatch, retry):
+    pytest.importorskip("optuna")
+    profile = copy.deepcopy(PROFILE)
+    profile["seed_recipes"].append({
+        "id": "second", "source_campaign": "C0",
+        "patch": {"campaigns": {"C0": {"temp_range_C": [910, 940]}}},
+    })
+    seen = []
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["gap", "ok", "ok"], seen))
+    args = profile, FEEDSTOCK, "bayes", "internal-analytical", 1, 1 if retry else 3, tmp_path
+    study.run(*args, seed=7)
+    if retry:
+        study.run(*args, seed=7)
+        assert seen[1].id == seen[0].id
+    else:
+        assert seen[1].metadata["seed_id"] == "second"
+    trials = study.replay_study(tmp_path).strategy._study.trials
+    assert [trial.state.name for trial in trials] == ["FAIL", "WAITING" if retry else "COMPLETE", "COMPLETE"]
+
+
+def test_abort_during_retry_keeps_unresolved_gap(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["gap", "ok", "abort", "abort"], seen))
+    args = PROFILE, FEEDSTOCK, "random", "internal-analytical", 1, 2, tmp_path
+    study.run(*args, seed=7)
+    for _ in range(2):
+        with pytest.raises(study.StudyAbort):
+            study.run(*args, seed=7)
+        summary = json.loads((tmp_path / "study.summary.json").read_text())
+        assert summary["verdict_counts"]["not_evaluated"] == 1
+        assert summary["evaluation_coverage"]["gaps"][0]["candidate_id"] == seen[0].id
+
+
+def test_resume_retries_wall_gap_once(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["gap"] * 4, seen))
+    args = PROFILE, FEEDSTOCK, "random", "internal-analytical", 1, 2, tmp_path
+    study.run(*args, seed=7)
+    study.run(*args, seed=7)
+    assert len(seen) == 4 and seen[:2] == seen[2:]
+    replay = study.replay_study(tmp_path)
+    assert not replay.records and replay.strategy.tell_count == 0
+    assert replay.manifest["evaluation_coverage"]["not_evaluated"] == 2
+
+
+def test_refuse_legacy_timeout_before_replay(tmp_path, monkeypatch):
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["legacy"]))
+    args = PROFILE, FEEDSTOCK, "random", "internal-analytical", 1, 1, tmp_path
+    study.run(*args, seed=7)
+    journal = tmp_path / "study.events.jsonl"
+    original = journal.read_bytes()
+    monkeypatch.setattr(study, "_ask_batch", lambda *a, **k: pytest.fail("unexpected ask"))
+    with pytest.raises(study.StudyReplayError, match="1 candidate scored as infeasible.*start a new study"):
+        study.run(*args, seed=7)
+    assert journal.read_bytes() == original
+
+
+def test_report_legacy_timeouts_qualifies_winner(tmp_path, monkeypatch):
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["ok", "legacy", "legacy"]))
+    study.run(PROFILE, FEEDSTOCK, "random", "internal-analytical", 1, 3, tmp_path, seed=7)
+    replay = study.replay_study(tmp_path)
+    assert len(replay.records) == 1 and replay.records[0].feasible
+    assert "best of 1 evaluated, 2 not evaluated; the search itself was influenced by 2 timeouts" in replay.warnings[-1]
+
+
+def test_stage_transition_waits_for_original_member(tmp_path, monkeypatch):
+    profile = {**PROFILE, "staged": {"beam_width": 1, "children_per_parent": 2}}
+    seen = []
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["gap", "ok", "ok", "ok"], seen))
+    args = profile, FEEDSTOCK, "staged", "internal-analytical", 1, 3, tmp_path
+    first = study.run(*args, seed=7)
+    assert "stage incomplete" in first.reason and len(seen) == 2
+    study.run(*args, seed=7)
+    assert seen[2].id == seen[0].id
+    assert [candidate.metadata["stage_index"] for candidate in seen] == [0, 0, 0, 1]
+    assert [r.candidate_id for r in study.replay_study(tmp_path).records] == [c.id for c in seen[1:]]
+
+
+@pytest.mark.parametrize("prior", [[], ["ok"]])
+def test_abort_retains_coverage(tmp_path, monkeypatch, prior):
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["gap", *prior, "abort"]))
+    with pytest.raises(study.StudyAbort):
+        study.run(PROFILE, FEEDSTOCK, "random", "internal-analytical", 1, 3, tmp_path, seed=7)
+    coverage = json.loads((tmp_path / "study.summary.json").read_text())["evaluation_coverage"]
+    assert coverage["evaluated"] == len(prior) and coverage["not_evaluated"] == 1
+    assert "evaluation_coverage" in (tmp_path / "leaderboard.csv").read_text().splitlines()[0]
 
 
 def test_all_infeasible_completes_with_no_feasible_winner(tmp_path) -> None:
@@ -6688,6 +6855,11 @@ def test_all_infeasible_completes_with_no_feasible_winner(tmp_path) -> None:
     assert result.pareto == ()
     assert len(result.records) == 3
     assert len(result.leaderboard) == 3
+    summary = json.loads((tmp_path / "study.summary.json").read_text())
+    assert summary["verdict_counts"]["infeasible"] == 3
+    assert "not_evaluated" not in summary["verdict_counts"]
+    assert "best of" not in pareto_payload["selection_rule"]
+    assert "evaluation_coverage" not in leaderboard_rows[0]
     assert pareto_payload["pareto"] == []
     assert pareto_payload["status"] == "completed-no-feasible-winner"
     assert pareto_payload["winner_candidate_id"] is None
@@ -8606,6 +8778,57 @@ def _two_phase_exact_best_raw_candidate_degraded_evaluate_patch(
     return scored
 
 
+def test_certification_abort_reports_final_gaps(tmp_path, monkeypatch):
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(["ok", "ok", "gap", "abort"]))
+    with pytest.raises(study.StudyAbort):
+        study.run(PROFILE, FEEDSTOCK, "random", "internal-analytical", 1, 2, tmp_path,
+                  seed=7, two_phase_certify={"enabled": True, "top_k": 2})
+    summary = json.loads((tmp_path / "study.summary.json").read_text())
+    assert summary["verdict_counts"] == {
+        "feasible": 0, "infeasible": 0, "not_evaluated": 1, "proposed": 1, "not_attempted": 1,
+    }
+    assert summary["evaluation_coverage"]["coarse"]["evaluated"] == 2
+    # No certification report exists yet; the summary still carries the final gap.
+    assert not (tmp_path / "two_phase_certification.json").exists()
+    assert "coarse ranking: " + summary["evaluation_coverage"]["text"] in study.replay_study(tmp_path).warnings
+    for broken in (b'{"evaluation_coverage": {"coa', b'{"evaluation_coverage": "text"}', b"[]", b'{"a": "\xc3',
+                   b'{"evaluation_coverage": {"coarse": {}, "text": 1}}'):
+        (tmp_path / "study.summary.json").write_bytes(broken)
+        assert len(study.replay_study(tmp_path).records) == 2
+
+
+@pytest.mark.parametrize("final_gap", [False, True])
+def test_two_phase_coverage_keeps_phase_populations_distinct(tmp_path, monkeypatch, final_gap):
+    outcomes = ["ok", "ok", "gap", "ok"] if final_gap else ["gap", "ok", "ok", "ok", "ok"]
+    monkeypatch.setattr(study, "_evaluate_candidates", _script_attempts(outcomes))
+    result = study.run(
+        PROFILE, FEEDSTOCK, "random", "internal-analytical", 1, 2 if final_gap else 3, tmp_path,
+        seed=7, two_phase_certify={"enabled": True, "top_k": 2},
+    )
+    summary = json.loads((tmp_path / "study.summary.json").read_text())
+    coverage = summary["evaluation_coverage"]
+    assert coverage["text"] == result.reason
+    assert coverage["coarse"]["not_evaluated"] == int(not final_gap)
+    assert coverage["not_evaluated"] == int(final_gap)
+    assert "coarse phase" in result.reason and "final phase" in result.reason
+    assert "coarse ranking: " + result.reason in study.replay_study(tmp_path).warnings
+    for name in ("search_provenance.json", "pareto.json", "two_phase_certification.json"):
+        assert json.loads((tmp_path / name).read_text())["evaluation_coverage"] == coverage
+    with (tmp_path / "leaderboard.csv").open() as handle:
+        rows = list(csv.DictReader(handle))
+    assert list(rows[0])[-1] == "evaluation_coverage"
+    assert summary["budget"] == summary["verdict_counts"]["proposed"] == 2
+    assert summary["verdict_counts"]["not_attempted"] == 0
+    assert coverage["coarse"]["budget"] == (2 if final_gap else 3)
+    assert coverage["coarse"]["not_attempted"] == 0
+    expected = ("1 evaluated, 1 not evaluated (final); 2 evaluated, 0 not evaluated (coarse)"
+                if final_gap else
+                "2 evaluated, 0 not evaluated (final); 2 evaluated, 1 not evaluated (coarse)")
+    assert len(rows) == 2 - int(final_gap)
+    for row in rows:
+        assert row["evaluation_coverage"] == ("best of " if row["is_winner"] == "True" else "") + expected
+
+
 def test_two_phase_loop_certifies_top_k_and_reports_certified_winner(tmp_path) -> None:
     out = tmp_path / "two-phase"
     result = study.run(
@@ -8632,6 +8855,8 @@ def test_two_phase_loop_certifies_top_k_and_reports_certified_winner(tmp_path) -
     assert certification_path.exists()
     certification = json.loads(certification_path.read_text())
     assert certification["candidates"]
+    assert "evaluation_coverage" not in certification and "failure_counts" not in certification
+    assert all("wall_seconds" not in row for row in certification["candidates"])
     assert "aggregate_disagreement" in certification
     assert certification["aggregate_disagreement"]["max"] > 0.0
     assert "replay_metadata" in certification

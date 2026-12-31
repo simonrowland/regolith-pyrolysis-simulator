@@ -4,6 +4,7 @@ from collections.abc import Callable
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import replace
+import functools
 import json
 import os
 import pickle
@@ -68,6 +69,35 @@ _DATA_DIGESTS = {
     "species_catalog": "species-catalog-digest",
     "profile": "profile-digest",
 }
+
+
+def test_no_default_eval_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(pool_module.EVAL_TIMEOUT_ENV, raising=False)
+    assert resolve_eval_timeout_seconds() is None
+    monkeypatch.setenv(pool_module.EVAL_TIMEOUT_ENV, "9")
+    assert resolve_eval_timeout_seconds() == 9
+    assert resolve_eval_timeout_seconds(3) == 3
+
+
+def test_timeout_preserves_measured_zero_hour(tmp_path):
+    (tmp_path / "last-hour").write_text("0")
+    task = pool_module._PoolTask(
+        index=0, profile=_profile(), patch=_patch(2), feedstock_id="lunar_mare_low_ti",
+        fidelity="fast", candidate_id="slow", output_dir=str(tmp_path),
+    )
+    result = pool_module._timeout_result(task, timeout_seconds=1, elapsed_seconds=1.1)
+    assert result.run_reference.trace["last_simulated_hour"] == 0
+    assert "last simulated hour 0" in result.run_reference.error_message
+
+
+def _assert_not_evaluated(result: ScoredResult) -> None:
+    assert result.run_reference.status == "not_evaluated"
+    assert result.run_reference.reason == "optimizer_eval_timeout"
+    assert result.run_reference.trace["last_simulated_hour"] is None
+    assert "last simulated hour unknown" in result.run_reference.error_message
+    assert result.objectives is None
+    assert not result.feasibility_margins and not result.failing_gates
+    assert result.eval_spec is result.cache_key is None
 
 
 @pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
@@ -143,6 +173,41 @@ def test_supervised_pool_retries_broken_pool_inflight_tasks_before_failing_one()
     ]
 
 
+def test_supervised_pool_keeps_a_result_that_lands_between_wait_and_expiry() -> None:
+    class FakeExecutor:
+        def submit(self, *_args):
+            return Future()
+
+        def shutdown(self, *, wait, cancel_futures):
+            del wait, cancel_futures
+
+    calls = []
+
+    def wait_fn(futures, *, timeout, return_when):
+        del timeout, return_when
+        calls.append(len(futures))
+        if len(calls) > 1:
+            return tuple(futures), ()
+        time.sleep(0.02)
+        for future in futures:
+            future.set_result("physical refusal")
+        return (), tuple(futures)
+
+    results = supervised_process_map(
+        ("late",),
+        lambda task: task,
+        max_workers=1,
+        timeout_seconds=0.01,
+        wait_fn=wait_fn,
+        executor_factory=lambda *_args: FakeExecutor(),
+        abort_executor=lambda *_args: True,
+        handle_timeout=lambda *_args: "not evaluated",
+    )
+
+    assert results == ("physical refusal",)
+    assert calls == [1, 1]
+
+
 def test_eval_timeout_rejects_numpy_bool_scalars() -> None:
     np = pytest.importorskip("numpy")
     for value in (np.True_, np.False_):
@@ -178,7 +243,7 @@ def test_eval_timeout_does_not_charge_queue_wait_before_execution_start() -> Non
     assert running == (future,)
 
     startup = pool_module._startup_timeout_seconds(1.0)
-    assert startup == 30.0
+    assert startup == 300.0
     never_started = pool_module._expired_futures(
         {future: dummy_task},  # type: ignore[dict-item]
         submitted_at={future: now - startup},
@@ -186,6 +251,25 @@ def test_eval_timeout_does_not_charge_queue_wait_before_execution_start() -> Non
         timeout_seconds=1.0,
     )
     assert never_started == (future,)
+
+
+@pytest.mark.parametrize("limit", [1.0, float("inf")])
+def test_worker_startup_failure_is_never_a_candidate_timeout(monkeypatch, limit):
+    class StalledExecutor:
+        def submit(self, *args):
+            return Future()
+
+        def shutdown(self, **kwargs):
+            pass
+
+    monkeypatch.setattr("simulator.supervised_process_pool.startup_timeout_seconds", lambda _: 0)
+    with pytest.raises(TimeoutError, match="startup"):
+        supervised_process_map(
+            ("waiting",), str, max_workers=1, timeout_seconds=limit,
+            has_started=lambda _: False, executor_factory=lambda *_: StalledExecutor(),
+            abort_executor=lambda *_: True,
+            handle_timeout=lambda *_: pytest.fail("startup charged to candidate"),
+        )
 
 
 def _mark_fake_eval_started(task: object) -> None:
@@ -727,6 +811,55 @@ def _slow_or_abort_evaluate(
     )
 
 
+@pytest.mark.parametrize("limited", [False, True])
+def test_hour_marker_lifetime(monkeypatch, tmp_path, limited):
+    task = replace(_pool_task(0, feedstock_id="lunar_mare_low_ti", stage0_subprocess_required=False),
+                   output_dir=str(tmp_path), track_hour=limited)
+    marker = tmp_path / "last-hour"
+
+    @functools.wraps(pool_module.evaluate)
+    def evaluate(*args, hour_marker=None, **kwargs):
+        assert hour_marker == (marker if limited else None)
+        if limited:
+            marker.write_text("1")
+        return _fake_evaluate(*args, output_dir=str(tmp_path), **kwargs)
+
+    monkeypatch.setattr(pool_module, "evaluate", evaluate)
+    pool_module._evaluate_pool_task(task, evaluate)
+    # The parent still reads the hour if the limit passes while the result travels.
+    assert marker.exists() is limited
+    pool_module._clear_hour(task)
+    assert not marker.exists()
+
+
+def test_warm_start_marker_during_last_wait(monkeypatch, tmp_path):
+    task = replace(_pool_task(0, feedstock_id="lunar_mare_low_ti", stage0_subprocess_required=False),
+                   output_dir=str(tmp_path))
+    future = Future()
+
+    class Pool:
+        def submit(self, request, *, timeout_s):
+            return future
+
+        def close(self, **kwargs):
+            pass
+
+    def wait(*args, **kwargs):
+        if not (tmp_path / pool_module._EVAL_STARTED_MARKER).exists():
+            _mark_fake_eval_started(task)
+            return set(), {future}
+        future.set_result(pool_module._evaluate_pool_task(task, _fake_evaluate))
+        return {future}, set()
+
+    monkeypatch.setattr(pool_module, "wait", wait)
+    monkeypatch.setattr("simulator.supervised_process_pool.startup_timeout_seconds", lambda _: 0)
+    result, = pool_module._evaluate_tasks_in_engine_worker_pool(
+        (task,), _fake_evaluate, max_workers=1, per_eval_timeout_seconds=5,
+        warm_runtime_spec=pool_module._warm_runtime_spec((task,)), engine_worker_pool=Pool(),
+    )
+    assert result.feasible
+
+
 def test_engine_worker_pool_timeout_evicts_only_hung_slot(tmp_path: Path) -> None:
     slow = replace(
         _pool_task(
@@ -762,6 +895,9 @@ def test_engine_worker_pool_timeout_evicts_only_hung_slot(tmp_path: Path) -> Non
         ),
     )
 
+    _assert_not_evaluated(results[0])
+    assert results[0].run_reference.trace["wall_seconds"] is None
+    assert results[0].run_reference.trace["timeout_seconds"] == 0.2
     assert results[0].run_reference.backend_status_reason == 'optimizer_eval_timeout'
     assert results[1].candidate_id == 'fast'
 
@@ -1636,9 +1772,7 @@ def test_process_pool_timeout_records_failure_and_continues(
     )
 
     assert [result.candidate_id for result in results] == ["slow", "fast"]
-    assert results[0].failure_category is FailureCategory.TIMEOUT
-    assert results[0].run_reference is not None
-    assert results[0].run_reference.reason == "optimizer_eval_timeout"
+    _assert_not_evaluated(results[0])
     assert results[0].run_reference.backend_status == "not_converged"
     assert results[0].run_reference.trace["backend_status"] == "not_converged"
     timeout_spec = replace(
@@ -1704,7 +1838,8 @@ def test_process_pool_timeout_records_failure_with_fake_executor(
     )
 
     assert [result.candidate_id for result in results] == ["slow", "fast-a", "fast-b"]
-    assert results[0].failure_category is FailureCategory.TIMEOUT
+    _assert_not_evaluated(results[0])
+    assert results[0].run_reference.trace["wall_seconds"] > 0
     assert [result.feasible for result in results[1:]] == [True, True]
 
 
@@ -1819,11 +1954,51 @@ def test_pool_unavailable_serial_fallback_timeout_records_and_continues(
     )
 
     assert [result.candidate_id for result in results] == ["slow", "fast"]
-    assert results[0].failure_category is FailureCategory.TIMEOUT
-    assert results[0].run_reference is not None
-    assert results[0].run_reference.reason == "optimizer_eval_timeout"
+    _assert_not_evaluated(results[0])
     assert results[1].feasible is True
     assert not (tmp_path / "pool" / "eval-000000" / "artifact.txt").exists()
+
+
+@pytest.mark.cpu_budget(120)
+@pytest.mark.timeout(120)
+@pytest.mark.parametrize("serial", [False, True])
+def test_interrupt_reaps_unlimited_worker_and_child(tmp_path, monkeypatch, spawnable_process_pool, serial):
+    from multiprocessing.process import BaseProcess
+
+    monkeypatch.delenv(pool_module.EVAL_TIMEOUT_ENV, raising=False)
+    output = tmp_path / "eval-000000"
+    child = output / "normal-child.pid"
+
+    def interrupt(*args, **kwargs):
+        deadline = time.monotonic() + 60
+        while not (child.exists() and child.read_text()) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert child.exists()
+        raise KeyboardInterrupt
+
+    request = PoolEvaluationRequest(_patch(1), "lunar_mare_low_ti", "fast", candidate_id="hang")
+    kwargs = dict(profile=_profile(), output_root=tmp_path, evaluate_fn=_normal_child_then_hang_evaluate)
+    if serial:
+        original = BaseProcess.join
+        def join(process, timeout=None):
+            if timeout is None:
+                interrupt()
+            return original(process, timeout)
+        monkeypatch.setattr(BaseProcess, "join", join)
+    else:
+        monkeypatch.setattr(pool_module, "wait", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        if serial:
+            pool_module.evaluate_request_supervised(request, **kwargs)
+        else:
+            evaluate_batch([request], max_workers=1, **kwargs)
+    for path in (child, output / pool_module._EVAL_STARTED_MARKER):
+        pid = int(path.read_text())
+        deadline = time.monotonic() + 5
+        while pool_module._process_is_alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        with pytest.raises(ProcessLookupError):
+            os.kill(pid, 0)
 
 
 @pytest.mark.cpu_budget(10)
@@ -1849,7 +2024,7 @@ def test_process_pool_timeout_kills_worker_process_group(
     )
 
     time.sleep(1.2)
-    assert results[0].failure_category is FailureCategory.TIMEOUT
+    _assert_not_evaluated(results[0])
     assert not (tmp_path / "eval-000000" / "grandchild-survived.txt").exists()
 
 
@@ -1892,9 +2067,7 @@ def test_process_pool_timeout_reaps_normal_subprocess_child(
         "spawns-normal-child",
         "fast-after-timeout",
     ]
-    assert results[0].failure_category is FailureCategory.TIMEOUT
-    assert results[0].run_reference is not None
-    assert results[0].run_reference.reason == "optimizer_eval_timeout"
+    _assert_not_evaluated(results[0])
     assert results[1].feasible is True
     assert results[1].failure_category is None
     assert not (tmp_path / "eval-000000" / "normal-child-survived.txt").exists()

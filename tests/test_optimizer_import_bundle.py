@@ -464,6 +464,25 @@ def _export_bundle(tmp_path: Path, members: dict[str, bytes]) -> Path:
     return export_study_bundle(run_dir, output_path=tmp_path / f"{run_dir.name}.rpstudy.zip")
 
 
+def test_optional_coverage_column_round_trips_without_becoming_an_objective(tmp_path):
+    members = _members(tmp_path)
+    reader = csv.DictReader(io.StringIO(members["leaderboard.csv"].decode()))
+    original, = reader
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=[*reader.fieldnames, "evaluation_coverage"])
+    writer.writeheader()
+    label = "best of 1 evaluated, 1 not evaluated"
+    writer.writerow({**original, "evaluation_coverage": label})
+    members["leaderboard.csv"] = output.getvalue().encode()
+    imported = import_study_bundle(
+        _export_bundle(tmp_path, members), tmp_path / "runs",
+        verification_tier=0, evaluator=_evaluator(oxygen=10.0),
+    )
+    row, = import_bundle_module._read_leaderboard(imported.path / "leaderboard.csv")
+    assert row == {**original, "evaluation_coverage": label}
+    assert import_bundle_module._leaderboard_objectives(row) == import_bundle_module._leaderboard_objectives(original)
+
+
 def test_import_accepts_current_schema_version_bundle(tmp_path: Path) -> None:
     bundle = _write_zip(tmp_path / "current-version.rpstudy.zip", _members(tmp_path))
 
