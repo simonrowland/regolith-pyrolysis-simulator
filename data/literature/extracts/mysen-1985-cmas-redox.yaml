@@ -16,16 +16,14 @@ extraction:
   - pdftotext-layout.txt
   table_layout_check: 'The 600-dpi PDF renders of pages 4 and 6 were checked. Table 2 contains 88 sample rows: 53 CAS and
     35 MAS rows. The MinerU draft body count of 89 includes the single MgO system heading on draft row 57. At data row 23,
-    the draft label CASVIIIF5+ was render-corrected to CASVIIF5†; at row 77, MASIXIF5 was render-corrected to MASIXF5. The
-    six underlined 77 K spectra are data rows 23, 37, 48, 77, 80, and 84, located by the Table 2 footnote.'
+    the draft label CASVIIIF5+ was render-corrected to CASVIIF5†; at row 77, MASIXIF5 was render-corrected to MASIXF5.
+    Rows 59 and 68 read MASVIIF5 on the 600-dpi render. The six underlined 77 K spectra are data rows 23, 37, 48, 77, 80, and 84, located by the Table 2 footnote.'
   table_qa: 'MinerU/pdftotext numeric agreement: Table 1 0.821; Table 2 0.742. All stored table cells were checked against
     the page renders because QA flagged numeric disagreement.'
   condition_notes: Table 2 values are Fe3+/ΣFe fractions as printed. Table 2 prints -log fO2; each exact positive printed
     number is retained in the point record and fO2_as_printed. point_conditions.fO2_log carries its signed absolute-log coordinate
     for the existing identity path. The Table 2 CO-CO2 experiments are at 1 atm as stated in the abstract.
   figure_read_candidates:
-  - 'Figure 2: nominal iron-free end-member oxide composition coordinates; not digitized. Table 2 sample codes and F5/F10
-    additions are retained.'
   - 'Figures 7-8: redox curves plotted against oxygen fugacity and melt composition; figure-only values are deferred.'
   printed_row_count:
     Table 1: 6
@@ -52,7 +50,7 @@ experiments:
   condition_method: CO-CO2 gas mixtures; oxygen fugacity monitored with a Y2O3-doped ZrO2 sensor, calibrated against NNO and
     IW buffers and calculated from CO/CO2. The source reports ±0.05 log-unit accuracy and better than 0.02 log-unit precision.
     Temperatures were accurate to ±5 C and precise to ±1 C.
-  composition_method: Nominal iron-free compositions are identified by sample codes and Figure 2; F5/F10 denote 5/10 wt% Fe2O3
+  composition_method: Nominal iron-free compositions are identified by sample codes, Table 3 and Figure 2; F5/F10 denote 5/10 wt% Fe2O3
     addition. Run-product microprobe analyses are available upon request, not printed.
 fidelity_samples:
 - path: species.Fe.observations[mysen_1985_table2_mossbauer_fe3_sumfe].values.points[0].value
@@ -135,7 +133,7 @@ species:
               note: Ratios were obtained from relative areas of fitted doublets; raw spectra and doublet areas are not tabulated.
           output_unit: fraction
         sample_composition_note: CAS and MAS sample codes identify nominal compositions; the Roman-numeral iron-free end-member
-          compositions are in Figure 2. F5 and F10 denote 5 and 10 wt% Fe2O3 added, respectively. No run-product microprobe
+          compositions are in Table 3 and Figure 2. F5 and F10 denote 5 and 10 wt% Fe2O3 added, respectively. No run-product microprobe
           values are printed.
         points:
         - row: 1
@@ -181,16 +179,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '9.500000', Al2O3: '5.795000', SiO2: '79.705000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASI iron-free SiO2 83.9, Al2O3 6.1 wt%, balance CaO. Mean of 300 and 400 dpi ternary
+                  readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p. 318 F5
+                  taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -244,16 +250,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '14.250000', Al2O3: '8.550000', SiO2: '72.200000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASII iron-free SiO2 76.0, Al2O3 9.0 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -307,16 +321,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '23.845000', Al2O3: '14.250000', SiO2: '56.905000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASIII iron-free SiO2 59.9, Al2O3 15.0 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -370,16 +392,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIVF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '30.969653', Al2O3: '19.113186', SiO2: '44.917161', Fe2O3: '5'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASIVF5 iron-free NBO/T=0.65, Al/(Al+Si)=0.334. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F5 taken as
+                  5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured valence. Per 100
+                  g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -433,16 +464,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASVF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '37.014910', Al2O3: '22.574016', SiO2: '35.411074', Fe2O3: '5'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASVF5 iron-free NBO/T=0.85, Al/(Al+Si)=0.429. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F5 taken as
+                  5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured valence. Per 100
+                  g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -496,16 +536,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASV_AF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '33.304000', Al2O3: '14.225522', SiO2: '47.470478', Fe2O3: '5'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASV_AF5 iron-free NBO/T=0.85, Al/(Al+Si)=0.261. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F5 taken as
+                  5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured valence. Per 100
+                  g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -559,16 +608,16 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASV_B
               state:
                 tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                reason: Table 2 row 7 omits the F suffix. Table 3 lists CASV_BF5 without linking it to this run.
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                table: '3'
+                note: Table 2 row 7 omits the F suffix. Table 3 lists CASV_BF5 without linking it to this run.
             quench_state:
               state:
                 tag: value
@@ -622,16 +671,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASV_CF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '28.249129', Al2O3: '2.853500', SiO2: '63.897371', Fe2O3: '5'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASV_CF5 iron-free NBO/T=0.85, Al/(Al+Si)=0.050. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F5 taken as
+                  5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured valence. Per 100
+                  g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -685,16 +743,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASVIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '42.940000', Al2O3: '15.580000', SiO2: '36.480000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASVI iron-free SiO2 38.4, Al2O3 16.4 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -748,16 +814,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIF10
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '9.000000', Al2O3: '5.490000', SiO2: '75.510000', Fe2O3: '10'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASI iron-free SiO2 83.9, Al2O3 6.1 wt%, balance CaO. Mean of 300 and 400 dpi ternary
+                  readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p. 318 F10
+                  taken as 10 wt% total Fe as Fe2O3 in final mixture (90 g host), independent of measured
+                  valence. Per 100 g host gives 9.091 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -811,16 +885,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIIF10
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '13.500000', Al2O3: '8.100000', SiO2: '68.400000', Fe2O3: '10'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASII iron-free SiO2 76.0, Al2O3 9.0 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F10 taken as 10 wt% total Fe as Fe2O3 in final mixture (90 g host), independent of
+                  measured valence. Per 100 g host gives 9.091 wt% instead. No correction for reported Pt wire
+                  iron loss up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -874,16 +956,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIIIF10
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '22.590000', Al2O3: '13.500000', SiO2: '53.910000', Fe2O3: '10'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASIII iron-free SiO2 59.9, Al2O3 15.0 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F10 taken as 10 wt% total Fe as Fe2O3 in final mixture (90 g host), independent of
+                  measured valence. Per 100 g host gives 9.091 wt% instead. No correction for reported Pt wire
+                  iron loss up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -937,16 +1027,16 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASVF10
               state:
                 tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                reason: Table 3 CASVF10 prints Al/(Al+Si)=0.529, conflicting with 0.429 for V in Figure 7A and the 0.43 maximum on p. 318.
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                table: '3'
+                note: Table 3 CASVF10 prints Al/(Al+Si)=0.529, conflicting with 0.429 for V in Figure 7A and the 0.43 maximum on p. 318.
             quench_state:
               state:
                 tag: value
@@ -1000,16 +1090,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASVIF5
             quench_state:
               state:
                 tag: value
@@ -1063,16 +1144,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIIF5
             quench_state:
               state:
                 tag: value
@@ -1126,16 +1198,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIIIF5
             quench_state:
               state:
                 tag: value
@@ -1189,16 +1252,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -1252,16 +1306,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASVF5
             quench_state:
               state:
                 tag: value
@@ -1315,16 +1360,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASV_BF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '30.654819', Al2O3: '8.265617', SiO2: '56.079564', Fe2O3: '5'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASV_BF5 iron-free NBO/T=0.85, Al/(Al+Si)=0.148. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F5 taken as
+                  5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured valence. Per 100
+                  g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -1378,16 +1432,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASV_CF5
             quench_state:
               state:
                 tag: value
@@ -1441,16 +1486,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASVIF5
             quench_state:
               state:
                 tag: value
@@ -1504,16 +1540,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASVIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '35.150000', Al2O3: '17.860000', SiO2: '41.990000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASVII iron-free SiO2 44.2, Al2O3 18.8 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -1567,16 +1611,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASVIIF5
             quench_state:
               state:
                 tag: value
@@ -1637,16 +1672,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASVIIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '25.840000', Al2O3: '20.615000', SiO2: '48.545000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASVIII iron-free SiO2 51.1, Al2O3 21.7 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -1700,16 +1743,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIXF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '18.861988', Al2O3: '22.727348', SiO2: '53.410664', Fe2O3: '5'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASIXF5 iron-free NBO/T=0.17, Al/(Al+Si)=0.334. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F5 taken as
+                  5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured valence. Per 100
+                  g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -1763,16 +1815,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASXF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '33.250000', Al2O3: '22.705000', SiO2: '39.045000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASX iron-free SiO2 41.1, Al2O3 23.9 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -1826,16 +1886,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASXIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '29.165000', Al2O3: '14.725000', SiO2: '51.110000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASXI iron-free SiO2 53.8, Al2O3 15.5 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -1889,16 +1957,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASXIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '27.645000', Al2O3: '12.065000', SiO2: '55.290000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 CASXII iron-free SiO2 58.2, Al2O3 12.7 wt%, balance CaO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -1952,16 +2028,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASXIIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '25.938369', Al2O3: '8.259256', SiO2: '60.802375', Fe2O3: '5'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASXIIIF5 iron-free NBO/T=0.65, Al/(Al+Si)=0.138. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F5 taken as
+                  5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured valence. Per 100
+                  g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -2015,16 +2100,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -2078,16 +2154,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIXF5
             quench_state:
               state:
                 tag: value
@@ -2141,16 +2208,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -2204,16 +2262,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -2267,16 +2316,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIXF5
             quench_state:
               state:
                 tag: value
@@ -2330,16 +2370,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -2393,16 +2424,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -2456,16 +2478,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -2526,16 +2539,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIXF5
             quench_state:
               state:
                 tag: value
@@ -2589,16 +2593,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -2652,16 +2647,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIIF5
             quench_state:
               state:
                 tag: value
@@ -2715,16 +2701,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -2778,16 +2755,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASVF5
             quench_state:
               state:
                 tag: value
@@ -2841,16 +2809,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASV_AF5
             quench_state:
               state:
                 tag: value
@@ -2904,16 +2863,25 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &CASIVF10
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {CaO: '29.339671', Al2O3: '18.107229', SiO2: '42.553100', Fe2O3: '10'}
               locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                page: 9
+                pdf_page_index: 8
+                published_page: 325
+                note: >-
+                  Table 3 CASIVF5 iron-free NBO/T=0.65, Al/(Al+Si)=0.334. Per tetrahedral cation, CaO=(n+a)/2,
+                  Al2O3=a/2 and SiO2=1-a mol (n=NBO/T, a=Al fraction). Normalize masses using 56.077, 101.960077
+                  and 60.083 g/mol respectively. Assumptions: nominal starting bulk. Methods p. 318 F10 taken as
+                  10 wt% total Fe as Fe2O3 in final mixture (90 g host), independent of measured valence. Per
+                  100 g host gives 9.091 wt% instead. No correction for reported Pt wire iron loss up to 5%
+                  relative.
             quench_state:
               state:
                 tag: value
@@ -2967,16 +2935,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASVF10
             quench_state:
               state:
                 tag: value
@@ -3030,16 +2989,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASVF10
             quench_state:
               state:
                 tag: value
@@ -3093,16 +3043,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -3156,16 +3097,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -3226,16 +3158,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIXF5
             quench_state:
               state:
                 tag: value
@@ -3289,16 +3212,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -3352,16 +3266,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -3415,16 +3320,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -3478,16 +3374,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *CASIVF5
             quench_state:
               state:
                 tag: value
@@ -3541,16 +3428,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '7.125000', Al2O3: '6.460000', SiO2: '81.415000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASI iron-free SiO2 85.7, Al2O3 6.8 wt%, balance MgO. Mean of 300 and 400 dpi ternary
+                  readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p. 318 F5
+                  taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -3604,16 +3499,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '10.450000', Al2O3: '9.215000', SiO2: '75.335000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASII iron-free SiO2 79.3, Al2O3 9.7 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -3667,16 +3570,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASIIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '18.145000', Al2O3: '15.675000', SiO2: '61.180000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASIII iron-free SiO2 64.4, Al2O3 16.5 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -3730,16 +3641,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASIVF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '24.795000', Al2O3: '21.185000', SiO2: '49.020000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASIV iron-free SiO2 51.6, Al2O3 22.3 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -3793,16 +3712,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASIVF10
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '23.490000', Al2O3: '20.070000', SiO2: '46.440000', Fe2O3: '10'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASIV iron-free SiO2 51.6, Al2O3 22.3 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F10 taken as 10 wt% total Fe as Fe2O3 in final mixture (90 g host), independent of
+                  measured valence. Per 100 g host gives 9.091 wt% instead. No correction for reported Pt wire
+                  iron loss up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -3816,7 +3743,7 @@ species:
         - row: 59
           table_row_number: 63
           table_column_number: 10
-          sample_code_as_published: MASVIF5
+          sample_code_as_published: MASVIIF5
           value: 0.457
           value_as_published: '0.457'
           T_C: 1650
@@ -3856,16 +3783,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASVIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '29.450000', Al2O3: '19.855000', SiO2: '45.695000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASVII iron-free SiO2 48.1, Al2O3 20.9 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -3919,16 +3854,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASVIIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '19.950000', Al2O3: '22.610000', SiO2: '52.440000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASVIII iron-free SiO2 55.2, Al2O3 23.8 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -3982,16 +3925,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASIXF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '14.155000', Al2O3: '24.415000', SiO2: '56.430000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASIX iron-free SiO2 59.4, Al2O3 25.7 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -4045,16 +3996,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASXF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '26.410000', Al2O3: '25.650000', SiO2: '42.940000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASX iron-free SiO2 45.2, Al2O3 27.0 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -4108,16 +4067,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASXIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '23.180000', Al2O3: '16.340000', SiO2: '55.480000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASXI iron-free SiO2 58.4, Al2O3 17.2 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -4171,16 +4138,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASXIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '21.945000', Al2O3: '12.920000', SiO2: '60.135000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASXII iron-free SiO2 63.3, Al2O3 13.6 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -4234,16 +4209,24 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
+            composition: &MASXIIIF5
               state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
+                tag: value
+                value:
+                  basis: derived_composition
+                  amount_basis: mass_percent
+                  input_provenance: printed_starting_bulk
+                  components: {MgO: '20.520000', Al2O3: '9.025000', SiO2: '65.455000', Fe2O3: '5'}
               locator:
                 page: 3
                 pdf_page_index: 2
                 published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+                note: >-
+                  Figure 2 MASXIII iron-free SiO2 68.9, Al2O3 9.5 wt%, balance MgO. Mean of 300 and 400 dpi
+                  ternary readings, estimated ±0.6 wt% per oxide. Assumptions: nominal starting bulk. Methods p.
+                  318 F5 taken as 5 wt% total Fe as Fe2O3 in final mixture (95 g host), independent of measured
+                  valence. Per 100 g host gives 4.762 wt% instead. No correction for reported Pt wire iron loss
+                  up to 5% relative.
             quench_state:
               state:
                 tag: value
@@ -4297,16 +4280,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIIIF5
             quench_state:
               state:
                 tag: value
@@ -4360,16 +4334,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF5
             quench_state:
               state:
                 tag: value
@@ -4383,7 +4348,7 @@ species:
         - row: 68
           table_row_number: 72
           table_column_number: 10
-          sample_code_as_published: MASVIF5
+          sample_code_as_published: MASVIIF5
           value: 0.553
           value_as_published: '0.553'
           T_C: 1550
@@ -4423,16 +4388,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASVIIF5
             quench_state:
               state:
                 tag: value
@@ -4486,16 +4442,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASVIIIF5
             quench_state:
               state:
                 tag: value
@@ -4549,16 +4496,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIXF5
             quench_state:
               state:
                 tag: value
@@ -4612,16 +4550,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASXF5
             quench_state:
               state:
                 tag: value
@@ -4675,16 +4604,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASXIF5
             quench_state:
               state:
                 tag: value
@@ -4738,16 +4658,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASXIIF5
             quench_state:
               state:
                 tag: value
@@ -4801,16 +4712,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -4864,16 +4766,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF5
             quench_state:
               state:
                 tag: value
@@ -4927,16 +4820,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIXF5
             quench_state:
               state:
                 tag: value
@@ -4990,16 +4874,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIXF5
             quench_state:
               state:
                 tag: value
@@ -5060,16 +4935,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -5123,16 +4989,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF5
             quench_state:
               state:
                 tag: value
@@ -5186,16 +5043,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF5
             quench_state:
               state:
                 tag: value
@@ -5256,16 +5104,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIXF5
             quench_state:
               state:
                 tag: value
@@ -5319,16 +5158,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -5382,16 +5212,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF5
             quench_state:
               state:
                 tag: value
@@ -5445,16 +5266,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF5
             quench_state:
               state:
                 tag: value
@@ -5515,16 +5327,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIXF5
             quench_state:
               state:
                 tag: value
@@ -5578,16 +5381,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASXIIIF5
             quench_state:
               state:
                 tag: value
@@ -5641,16 +5435,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF5
             quench_state:
               state:
                 tag: value
@@ -5704,16 +5489,7 @@ species:
                 published_page: 317
                 section: Abstract
                 note: The abstract states that the measurements were made at 1 atm pressure.
-            composition:
-              state:
-                tag: unknown
-                reason: Table 2 gives a nominal sample code; the numerical iron-free composition is shown only in Figure 2,
-                  and run-product microprobe analyses are available from the authors upon request.
-              locator:
-                page: 3
-                pdf_page_index: 2
-                published_page: 319
-                note: Figure 2 gives the nominal iron-free end-member composition coordinates; figure values are deferred.
+            composition: *MASIVF10
             quench_state:
               state:
                 tag: value

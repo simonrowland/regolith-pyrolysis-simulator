@@ -169,13 +169,23 @@ species:
   SiO:
     observations:
     - observation_id: jacobson_2024_t1_factsage_2500k_predicted_psat
+      notices:
+      - kind: stated_default
+        affected_quantities: [p_partial]
+        origin: jacobson_2024_t1_factsage_2500k_predicted_psat
+        reason: Treat the ten oxides totaling 99.75 as the nominal mass-percent charge for 12022.
+        stated_default:
+          axis: composition
+          assumed_value: Snyder analysis as initial mass percent without Cr
+          original_reason: Table 1 gives no unit in the chemical analysis header.
+          basis: The ten oxides sum to 99.75 and the footnote excludes Cr from the calculation.
       type: rate_series
       locator:
         table: '1'
         page: 19
         published_page: 18
         pdf_page_index: 18
-        note: Predicted vapor species of a lunar basalt at 2500 K (from FactSage ref. 115 calculations)
+        note: Predicted vapor species of a lunar basalt at 2500 K (from FactSage ref. 115 calculations); pdftotext-layout.txt lines 885-924.
       T_range_K:
       - 2500.0
       - 2500.0
@@ -187,6 +197,17 @@ species:
         quantity: partial_pressure
         method_class: model_derived
         basis_as_printed: Lunar basalt sample 12022; chemical analysis in Table 1 (Snyder et al. [117]).
+        composition_wt_pct:
+          SiO2: 43.2
+          TiO2: 5.16
+          Al2O3: 9.04
+          FeO: 21.44
+          MnO: 0.25
+          MgO: 10.43
+          CaO: 9.56
+          Na2O: 0.47
+          K2O: 0.07
+          P2O5: 0.13
         factsage_note: factsage_model_output_not_measurement
         model_as_printed: SLAG database in FactSage at 2500 K
         cited_primary: '[115] Bale CW et al., FactSage thermochemical software and databases, CAL 26 (2002)

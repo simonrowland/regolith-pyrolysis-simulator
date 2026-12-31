@@ -966,7 +966,8 @@ def test_sato_1976_migrates_all_numeric_table_cells() -> None:
         )
         assert route.selected is not None
         assert route.selected.route == "observation_fO2_log"
-        assert route.selected.value.point == expected_log
+        # The observation retains log10(atm). The command uses 1 atm = 1.01325 bar.
+        assert route.selected.value.point == expected_log + Decimal("1.01325").log10()
 
 
 def test_van_limpt_k2o_series_uses_section_and_figure_provenance() -> None:

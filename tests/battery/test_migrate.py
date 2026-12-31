@@ -15190,18 +15190,40 @@ def test_demaria_fe_rows_use_the_pure_iron_reference_state(tmp_path: Path) -> No
 def test_demaria_partial_alkalis_do_not_become_a_complete_composition(
     tmp_path: Path,
 ) -> None:
-    result = _migrate_real_extract(tmp_path, "kems-022-demaria-1971.yaml")
-    rows = {
-        obs.observation_id.split("::", 1)[1]: obs
-        for obs in result.observations.values()
-        if obs.source_id == "kems-022-demaria-1971"
-    }
-    for prefix in (
+    name = "kems-022-demaria-1971.yaml"
+    prefixes = (
         "demaria_1971_na_psat_figure1_sample_12022_digitized",
         "demaria_1971_na_psat_figure1_sample_12065_digitized",
-    ):
-        related = [obs for key, obs in rows.items() if key.startswith(prefix)]
-        assert related
+    )
+    source = REPO_ROOT / "data" / "literature" / "extracts" / name
+    doc = yaml.safe_load(source.read_text(encoding="utf-8"))
+    complete = _migrate_real_extract(tmp_path / "bulk", name)
+    # Revert the bulk binding and its role, leaving the reported alkalis.
+    for row in doc["species"]["Na"]["observations"]:
+        if row["observation_id"] in prefixes:
+            for point in row["values"]["points"]:
+                del point["point_conditions"]
+                del point["composition_role"]
+    partial = _migrate_real_extract(tmp_path / "partial", name, extract_doc=doc)
+    for prefix, count, has_chromium in zip(prefixes, (6, 14), (False, True), strict=True):
+        bound, related = (
+            [obs for key, obs in result.observations.items() if prefix in key]
+            for result in (complete, partial)
+        )
+        assert len(bound) == len(related) == count
+        # Only the 12065 bulk assay includes Cr2O3.
+        assert all(
+            ("Cr2O3" in dict(obs.identity.composition.value.components)) == has_chromium
+            for obs in bound
+        )
+        assert all(obs.identity.composition.is_value for obs in bound)
+        assert all(
+            any(
+                n.stated_default and n.stated_default.axis == "composition"
+                for n in obs.notices
+            )
+            for obs in bound
+        )
         assert all(obs.identity.composition is not None for obs in related)
         assert all(obs.identity.composition.is_unknown for obs in related)
         assert all(

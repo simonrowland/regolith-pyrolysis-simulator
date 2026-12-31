@@ -8,9 +8,9 @@ imports this module. It is a leaf: it does not import the migrator or the
 scorer.
 
 Printed gas descriptions and their evaluation temperature are interpreted
-here as part of the same oxygen identity domain. Predictor inputs stay the
-printed log; these helpers resolve only the pascal identity and admission
-evidence inputs.
+here as part of the same oxygen identity domain. The row retains the
+printed log. Engine commands use bar and comparison identities retain the
+exact pascal conversion.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from simulator.physical_constants import BAR_PA_DECIMAL
 
 # 1 bar = 1e5 Pa exactly. An atmosphere frame passes 101325 Pa instead.
 BAR_PA = BAR_PA_DECIMAL
+
 
 def log10_fo2_to_pa(
     log10_fO2: Decimal, reference_pressure_pa: Decimal = BAR_PA
@@ -68,6 +69,22 @@ def _oxygen_pressure_point(located: object) -> Decimal | None:
     if isinstance(raw, Decimal) and raw.is_finite():
         return raw
     return None
+
+
+def _printed_oxygen_input(observation: object) -> tuple[Decimal, Decimal] | None:
+    """Return (log10 bar, exact Pa) for a printed point, without rounding through float."""
+    conditions = getattr(observation, "point_conditions", None) or {}
+    located = conditions.get("fO2_log")
+    log = _oxygen_pressure_point(located)
+    if log is None or located.inference is not None:
+        return None
+    # For x = log10(f/P0), log10(f/bar) = x + log10(P0/bar).
+    # Only non-bar logs carry P0. Compute Pa directly from x so a rounded
+    # or conflicting comparison pressure can never select the command.
+    reference = _oxygen_pressure_point(conditions.get("fO2_log_reference_Pa"))
+    if reference is None:
+        return log, log10_fo2_to_pa(log)
+    return log + (reference / BAR_PA).log10(), log10_fo2_to_pa(log, reference)
 
 
 def _gas_mixture_evaluation_temperature(

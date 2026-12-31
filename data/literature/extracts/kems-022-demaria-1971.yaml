@@ -91,6 +91,16 @@ species:
   O2:
     observations:
     - observation_id: demaria_1971_o2_psat_table1_alkali_range
+      notices: &alkali_charge_notice
+      - kind: stated_default
+        affected_quantities: [p_partial]
+        origin: demaria_1971_alkali_vaporization
+        reason: Use the sample's nominal bulk charge because alkali depletion changes the melt.
+        stated_default:
+          axis: composition
+          assumed_value: Sample-specific initial bulk analysis
+          original_reason: No instantaneous composition accompanies the pressures.
+          basis: Smales Tables 1-3 with De Maria p. 1369 alkali contents for 12022.
       type: psat_series
       locator:
         source_path: text/kems-022-demaria-1971/mineru/source/vlm/source.md
@@ -118,30 +128,89 @@ species:
           p_atm: 5.54e-09
           p_Pa: 0.0005613405
           sample: '12022'
+          <<: &alkali_12022
+            composition_role: initial_charge_only
+            point_conditions:
+              composition:
+                state:
+                  tag: value
+                  value:
+                    basis: natural_bulk_oxide_mass_percent
+                    amount_basis: mass_percent
+                    components:
+                      SiO2: 42.3
+                      Al2O3: 8.2
+                      FeO: 21.6
+                      MgO: 11.9
+                      CaO: 9.0
+                      Na2O: 0.36
+                      K2O: 0.068
+                      TiO2: 4.9
+                      MnO: 0.31
+                locator:
+                  published_page: 1369
+                  pdf_page_index: 2
+                  note: >-
+                    Smales (1971), pp. 1254-1255, Tables 1-3, sample 12022,
+                    smales_1971_apollo_12022_bulk_composition_tables1_2_3.
+                    De Maria p. 1369 line 56 gives 0.36 wt% Na2O and 0.068 wt% K2O,
+                    replacing 0.23 and 0.061 from the Smales map.
         - T_K: 1475.0
           p_atm: 4.96e-08
           p_Pa: 0.00502572
           sample: '12022'
+          <<: *alkali_12022
         - T_K: 1433.0
           p_atm: 3.78e-09
           p_Pa: 0.0003830085
           sample: '12065'
+          <<: &alkali_12065
+            composition_role: initial_charge_only
+            point_conditions:
+              composition:
+                state:
+                  tag: value
+                  value:
+                    basis: natural_bulk_oxide_mass_percent
+                    amount_basis: mass_percent
+                    components: &bulk_12065
+                      SiO2: 47.1
+                      Al2O3: 9.8
+                      FeO: 20.0
+                      MgO: 9.2
+                      CaO: 10.1
+                      Na2O: 0.24
+                      K2O: 0.063
+                      TiO2: 3.1
+                      MnO: 0.26
+                      Cr2O3: 0.50
+                locator:
+                  published_page: 1369
+                  pdf_page_index: 2
+                  note: >-
+                    Smales (1971), pp. 1254-1255, Tables 1-3, sample 12065,
+                    smales_1971_apollo_12065_bulk_composition_tables1_2_3.
+                    De Maria p. 1369 Fig. 1 and Table 1 lines 106-108 identify 12065.
         - T_K: 1482.0
           p_atm: 1.22e-08
           p_Pa: 0.001236165
           sample: '12065'
+          <<: *alkali_12065
         - T_K: 1499.0
           p_atm: 2.11e-08
           p_Pa: 0.0021379575
           sample: '12065'
+          <<: *alkali_12065
         - T_K: 1471.0
           p_atm: 1.27e-08
           p_Pa: 0.0012868274999999999
           sample: '12065'
+          <<: *alkali_12065
         - T_K: 1459.0
           p_atm: 8.78e-09
           p_Pa: 0.0008896335
           sample: '12065'
+          <<: *alkali_12065
         co_measured_context: same alkali T window as Na/K figure series (Figs 1–2); tabulated co-species
           O2 only
       uncertainty:
@@ -1371,17 +1440,7 @@ species:
               composition. Above about 2000 K DeMaria's stepwise KEMS measures a depleted residue,
               and no step-specific residue composition is printed.
             composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
-            sample_oxide_composition_wt_pct:
-              SiO2: 47.1
-              Al2O3: 9.8
-              FeO: 20.0
-              MgO: 9.2
-              CaO: 10.1
-              Na2O: 0.24
-              K2O: 0.063
-              TiO2: 3.1
-              MnO: 0.26
-              Cr2O3: 0.50
+            sample_oxide_composition_wt_pct: *bulk_12065
           T_K: 2360.0
           p_atm: 6.9e-07
           p_Pa: 0.06991425
@@ -1949,6 +2008,7 @@ species:
             paragraph: rhenium containers; passivated Re for 12065
             line_range: 32-56
     - observation_id: demaria_1971_na_psat_figure1_sample_12022_digitized
+      notices: *alkali_charge_notice
       experiment: demaria-1971-na-figure1
       type: psat_series
       locator:
@@ -2075,6 +2135,7 @@ species:
             visual digitization. Held-out only.
         points:
         - T_K: 1439.68
+          <<: *alkali_12022
           invT_times_1e4_K_inv: 6.946
           log10_p_atm: -6.039
           p_atm: 9.1411324e-07
@@ -2091,6 +2152,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018427, repeatability: 0.010374, total: 0.028932}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.018717, total: 0.061774}
         - T_K: 1421.06
+          <<: *alkali_12022
           invT_times_1e4_K_inv: 7.037
           log10_p_atm: -6.145
           p_atm: 7.1614341e-07
@@ -2107,6 +2169,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000641, total: 0.019123}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.000135, total: 0.043192}
         - T_K: 1377.03
+          <<: *alkali_12022
           invT_times_1e4_K_inv: 7.262
           log10_p_atm: -6.716
           p_atm: 1.9230917e-07
@@ -2123,6 +2186,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000438, total: 0.018920}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.001314, total: 0.044371}
         - T_K: 1358.33
+          <<: *alkali_12022
           invT_times_1e4_K_inv: 7.362
           log10_p_atm: -7.148
           p_atm: 7.1121351e-08
@@ -2139,6 +2203,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000665, total: 0.019147}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.001943, total: 0.045000}
         - T_K: 1334.94
+          <<: *alkali_12022
           invT_times_1e4_K_inv: 7.491
           log10_p_atm: -7.460
           p_atm: 3.4673685e-08
@@ -2155,6 +2220,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000620, total: 0.019102}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.001950, total: 0.045007}
         - T_K: 1297.35
+          <<: *alkali_12022
           invT_times_1e4_K_inv: 7.708
           log10_p_atm: -8.037
           p_atm: 9.1833260e-09
@@ -2190,6 +2256,7 @@ species:
             paragraph: rhenium containers
             line_range: '32'
     - observation_id: demaria_1971_na_psat_figure1_sample_12065_digitized
+      notices: *alkali_charge_notice
       experiment: demaria-1971-na-figure1
       type: psat_series
       locator:
@@ -2227,8 +2294,8 @@ species:
         <<: &composition_12065
           composition_source_gap: >-
             DeMaria 1971 does not print a bulk composition for sample 12065. The p. 1375 section reports
-            differences in chemical composition without tabulating the charge oxides; no external
-            composition is imported.
+            differences in chemical composition without tabulating the charge oxides.
+            The points use the Smales bulk analysis as a nominal starting charge.
         prior_figure_digitization_present: true
         first_observed_T_K: 1250.0
         selection_context_note: >-
@@ -2328,6 +2395,7 @@ species:
             visual digitization. Held-out only.
         points:
         - T_K: 1522.77
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.567
           log10_p_atm: -6.463
           p_atm: 3.4434993e-07
@@ -2344,6 +2412,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000660, total: 0.019142}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.003505, total: 0.046562}
         - T_K: 1497.23
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.679
           log10_p_atm: -6.739
           p_atm: 1.8238957e-07
@@ -2360,6 +2429,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000128, total: 0.018610}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.000238, total: 0.043295}
         - T_K: 1477.98
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.766
           log10_p_atm: -6.945
           p_atm: 1.1350108e-07
@@ -2376,6 +2446,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.001287, total: 0.019769}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.000999, total: 0.044056}
         - T_K: 1486.99
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.725
           log10_p_atm: -7.117
           p_atm: 7.6383578e-08
@@ -2392,6 +2463,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.025690, repeatability: 0.000727, total: 0.026548}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.002015, total: 0.045072}
         - T_K: 1464.99
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.826
           log10_p_atm: -7.170
           p_atm: 6.7608298e-08
@@ -2408,6 +2480,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.003059, total: 0.021541}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.001083, total: 0.044140}
         - T_K: 1455.18
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.872
           log10_p_atm: -7.186
           p_atm: 6.5162839e-08
@@ -2424,6 +2497,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.001061, total: 0.019543}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.001434, total: 0.044491}
         - T_K: 1472.10
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.793
           log10_p_atm: -7.248
           p_atm: 5.6493697e-08
@@ -2440,6 +2514,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000599, total: 0.019081}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.000546, total: 0.043603}
         - T_K: 1464.34
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.829
           log10_p_atm: -7.313
           p_atm: 4.8640721e-08
@@ -2456,6 +2531,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000317, total: 0.018799}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.002153, total: 0.045210}
         - T_K: 1451.59
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.889
           log10_p_atm: -7.409
           p_atm: 3.8994199e-08
@@ -2472,6 +2548,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000583, total: 0.019065}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.001300, total: 0.044357}
         - T_K: 1442.38
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 6.933
           log10_p_atm: -7.467
           p_atm: 3.4119291e-08
@@ -2488,6 +2565,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000472, total: 0.018954}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.000505, total: 0.043562}
         - T_K: 1408.25
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 7.101
           log10_p_atm: -8.025
           p_atm: 9.4406088e-09
@@ -2504,6 +2582,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000715, total: 0.019197}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.002175, total: 0.045232}
         - T_K: 1399.19
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 7.147
           log10_p_atm: -8.136
           p_atm: 7.3113908e-09
@@ -2520,6 +2599,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000787, total: 0.019269}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.000211, total: 0.043268}
         - T_K: 1364.44
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 7.329
           log10_p_atm: -8.706
           p_atm: 1.9678863e-09
@@ -2536,6 +2616,7 @@ species:
             x: {calibration_residual: 0.000131, marker_half_width: 0.018351, repeatability: 0.000544, total: 0.019026}
             y: {calibration_residual: 0.003188, marker_half_width: 0.039869, repeatability: 0.000885, total: 0.043942}
         - T_K: 1328.20
+          <<: *alkali_12065
           invT_times_1e4_K_inv: 7.529
           log10_p_atm: -9.413
           p_atm: 3.8636698e-10
@@ -2776,6 +2857,7 @@ species:
             paragraph: rhenium containers; passivated Re for 12065
             line_range: 32-56
     - observation_id: demaria_1971_k_psat_figure2_digitized
+      notices: *alkali_charge_notice
       experiment: demaria-1971-k-figure2
       type: psat_series
       locator:
@@ -2805,13 +2887,13 @@ species:
         sample_pair: Apollo_12_12022_and_12065
         points:
         - T_K: 1366.12
-          <<: *composition_12022
+          <<: [*composition_12022, *alkali_12022]
           invT_times_1e4_K_inv: 7.32
           log10_p_atm: -7.35
           p_atm: 4.466836e-08
           series: sample_12022_circle_line
         - T_K: 1314.06
-          <<: *composition_12022
+          <<: [*composition_12022, *alkali_12022]
           invT_times_1e4_K_inv: 7.61
           log10_p_atm: -7.60
           p_atm: 2.511886e-08
@@ -2830,17 +2912,7 @@ species:
                   value:
                     basis: natural_bulk_oxide_mass_percent
                     amount_basis: mass_percent
-                    components:
-                      SiO2: 47.1
-                      Al2O3: 9.8
-                      FeO: 20.0
-                      MgO: 9.2
-                      CaO: 10.1
-                      Na2O: 0.24
-                      K2O: 0.063
-                      TiO2: 3.1
-                      MnO: 0.26
-                      Cr2O3: 0.50
+                    components: *bulk_12065
                 locator:
                   published_page: 1370
                   pdf_page_index: 3

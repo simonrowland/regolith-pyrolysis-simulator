@@ -40,6 +40,7 @@ from simulator.battery.migrate import (
     _unrecognized_printed_chemical_components,
     invalid_run_composition,
 )
+from simulator.battery.oxygen_identity import _printed_oxygen_input
 from simulator.battery.records import (
     Bench,
     Composition,
@@ -2313,15 +2314,16 @@ def _c_co_pressure_Pa(
 def oxygen_condition(
     experiment: Experiment, bench: Bench | None, observation: Observation | None = None
 ) -> WaypointResult:
-    """log10(fO2), never an uncontrolled default. A landed printed log is
-    kept as the author stated it, never converted between pressure frames:
-    an atm-referenced print stays the author's number (~0.0057 dex from the
-    bar frame), and the frame offset is recorded in the locator note only
-    when a companion atm pressure lands. Derived routes are
-    log10(pO2 Pa / 1 bar)."""
+    """The printed log is kept as the author stated it on the observation.
+    Engine waypoints use log10(pO2 Pa / 1 bar) for both framed logs and
+    pressure routes. A bare log retains its migration convention.
+    """
     routes: list[Waypoint] = []
     printed = _point_condition(experiment, observation, "fO2_log", "oxygen_condition")
     if printed is not None:
+        command = _printed_oxygen_input(observation)
+        if command is not None:
+            printed = replace(printed, value=replace(printed.value, point=command[0]))
         routes.append(printed)
     point_pressure = _point_condition(experiment, observation, "fO2_Pa", "oxygen_condition")
     if point_pressure is not None:

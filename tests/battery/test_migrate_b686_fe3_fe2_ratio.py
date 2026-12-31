@@ -862,9 +862,13 @@ _IW_1473_MINUS_2 = evaluate_buffer("IW", Decimal(1473)).log10_fO2_bar + Decimal(
             _IW_1473_MINUS_2,
         ),
         (
-            # log10(Pa) is not an absolute frame this collector accepts, and
-            # it is not a buffer offset. It must not inherit the series point.
             {"log_fO2": {"value": -8, "units": "log10(Pa)"}},
+            Decimal("1E-8"),
+            None,
+        ),
+        (
+            # An unsupported log unit must not inherit the series point.
+            {"log_fO2": {"value": -8, "units": "log10(torr)"}},
             None,
             None,
         ),
