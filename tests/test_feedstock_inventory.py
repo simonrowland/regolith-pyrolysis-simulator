@@ -177,23 +177,26 @@ def test_apply_decision_refuses_before_record_mutation_on_bad_campaign_config():
     assert sim.melt.campaign is before_campaign
 
 
-def test_builtin_feedstocks_initially_conserve_batch_mass():
-    data_path = Path(__file__).parent.parent / "data" / "feedstocks.yaml"
-    feedstocks = yaml.safe_load(data_path.read_text())
+_FEEDSTOCKS = yaml.safe_load(
+    (Path(__file__).parent.parent / "data" / "feedstocks.yaml").read_text()
+)
 
-    for key in feedstocks:
-        if str(feedstocks[key].get("status", "")).startswith("blocked_"):
-            continue
-        sim = _sim(feedstocks)
-        required_c = 0.0
-        if PyrolysisSimulator._uses_mars_carbon_cleanup(feedstocks[key]):
-            required_c = PyrolysisSimulator._carbon_reductant_required_kg(
-                feedstocks[key], 1000.0)
-        additives = {"C": required_c} if required_c > 0.0 else None
-        sim.load_batch(key, mass_kg=1000.0, additives_kg=additives)
-        snapshot = sim._make_snapshot()
 
-        assert snapshot.mass_balance_error_pct == pytest.approx(0.0), key
+@pytest.mark.parametrize("key", [
+    key for key, entry in _FEEDSTOCKS.items() if not is_blocked_feedstock(entry)
+])
+def test_builtin_feedstocks_initially_conserve_batch_mass(key):
+    sim = _sim(_FEEDSTOCKS)
+    feed = _FEEDSTOCKS[key]
+    required_c = 0.0
+    if PyrolysisSimulator._uses_mars_carbon_cleanup(feed):
+        required_c = PyrolysisSimulator._carbon_reductant_required_kg(feed, 1000.0)
+    additives = {"C": required_c} if required_c > 0.0 else None
+    sim.load_batch(key, mass_kg=1000.0, additives_kg=additives)
+
+    assert sim._make_snapshot().mass_balance_error_pct == pytest.approx(0.0), key
+    assert sim.atom_ledger.assert_balanced()
+    assert not sim.atom_ledger.unresolved_origin_atom_moles_by_account()
 
 
 def test_cited_trace_components_without_stage0_routes_remain_in_cleaned_melt():

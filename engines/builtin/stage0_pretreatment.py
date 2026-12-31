@@ -545,6 +545,24 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
                 control_audit=control_audit,
             )
 
+        # Well-mixed oxygen: every product gets the same feed fraction,
+        # n_feed * O_per_feed / (n_feed * O_per_feed + 2 * n_O2).
+        sources = {}
+        feed_o = mol_feed * feed_formula.elements.get("O", 0)
+        if feed_o and "reservoir.stage0_oxidant" in debits:
+            feed_share = feed_o / (feed_o + 2 * mol_oxidant)
+            for account, products in credits.items():
+                for product, mol in products.items():
+                    formula = resolve_species_formula(product, registry)
+                    atoms = mol * formula.elements.get("O", 0)
+                    if atoms:
+                        sources.setdefault(account, {})[product] = {"O": [
+                            {"account": "process.stage0_volatile_feed", "species": species,
+                             "mol_atoms": atoms * feed_share},
+                            {"account": "reservoir.stage0_oxidant", "species": OXYGEN_SPECIES,
+                             "mol_atoms": atoms * (1 - feed_share)},
+                        ]}
+
         atom_proof = build_atom_balance_proof(
             debits, credits, registry, resolve_species_formula,
         )
@@ -560,6 +578,7 @@ class BuiltinStage0PretreatmentProvider(ChemistryProvider):
             transition=proposal,
             control_audit=control_audit,
             diagnostic={
+                **({"_origin_credit_sources": sources} if sources else {}),
                 "reaction_family": REACTION_FAMILY_COMPLETE_OXIDATION,
                 "species": species,
                 "feed_kg": feed_kg,
