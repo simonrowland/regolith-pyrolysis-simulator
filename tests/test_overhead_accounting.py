@@ -4787,13 +4787,10 @@ def test_hourly_vacuum_trace_is_the_stock_not_the_command(monkeypatch):
 
     sim = _c4_crown_simulator()
     _hold_hour_wall_controls(sim)
-    # Premise: this test measures the deliberately tiny loaded headspace
-    # stock, not its subsequent melt redox response. The hour's pre-batch
-    # Kress call could consume that stock before the wall snapshot; skip only
-    # that reaction here so the wall reader sees the loaded mol O2 unchanged.
-    # Limit: the production hour path and wall snapshot still run normally.
+    # Keep the loaded O2 stock for the wall reader. Outflow hours now
+    # settle melt uptake once after the batch, before the outlet drawdown.
     monkeypatch.setattr(
-        sim, "_apply_fe_redox_respeciation", lambda **_kwargs: None
+        sim, "_settle_evaporative_redox_after_batch", lambda **_kwargs: None
     )
     sim.melt.campaign = CampaignPhase.C2B
     sim.melt.atmosphere = Atmosphere.HARD_VACUUM
@@ -4866,12 +4863,10 @@ def test_hourly_small_stock_segment_law_is_the_stock_not_the_share(monkeypatch):
 
     sim = _c4_crown_simulator()
     _hold_hour_wall_controls(sim)
-    # Premise: this compares wall pressure with a deliberately tiny loaded
-    # headspace stock. Pre-batch Kress respeciation can consume some of that
-    # stock, which would test redox instead of the wall segment law; isolate
-    # the loaded mol O2 for this reader check. Limit: step and wall routing run.
+    # Keep the loaded O2 stock for the wall reader. Outflow hours now
+    # settle melt uptake once after the batch, before the outlet drawdown.
     monkeypatch.setattr(
-        sim, "_apply_fe_redox_respeciation", lambda **_kwargs: None
+        sim, "_settle_evaporative_redox_after_batch", lambda **_kwargs: None
     )
     sim.melt.campaign = CampaignPhase.C2B
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2

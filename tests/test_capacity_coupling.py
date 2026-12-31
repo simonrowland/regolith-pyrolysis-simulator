@@ -1628,9 +1628,8 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     ) <= _NONTRIVIAL_FLUX_KG_HR
     # The one-hour release counts the full oxide vapour. Condensation
     # returns O2 to the gas (4 CrO2 -> 2 Cr2O3 + O2 and 4 CrO3 ->
-    # 2 Cr2O3 + 3 O2), which Fe reabsorbs. In kg, melt loss therefore
-    # equals vapour + bleed + gas stock change minus this return. With
-    # no condensation or stock change only vapour and bleed remain.
+    # 2 Cr2O3 + 3 O2). After melt uptake, the rest leaves through the
+    # bleed or stays in the initially empty headspace as pV/(RT) mol.
     returned_o2_kg = math.fsum(
         lot.species_kg.get(OXYGEN_SPECIES, 0.0)
         for transition in sim.atom_ledger.transitions
@@ -1638,9 +1637,16 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         for lot in transition.credits if lot.account == "process.overhead_gas"
     )
     assert returned_o2_kg > 0.0
-    assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
-        OXYGEN_SPECIES, 0.0
-    ) == 0.0
+    surface = sim._surface_backpressure_diagnostic
+    retained_pa = surface["retained_partials_Pa"][OXYGEN_SPECIES]
+    assert 0.0 < retained_pa < surface["partial_pressures_Pa"][OXYGEN_SPECIES]
+    retained_mol = retained_pa * sim._headspace_volume_m3() / (
+        GAS_CONSTANT * sim._headspace_temperature_K()
+    )
+    assert sim.atom_ledger.mol_by_account("process.overhead_gas")[OXYGEN_SPECIES] == (
+        pytest.approx(retained_mol, rel=1e-9, abs=0.0)
+    )
+    retained_o2_kg = sim.atom_ledger.kg_by_account("process.overhead_gas")[OXYGEN_SPECIES]
     bleed_o2_kg = 0.0
     for transition in sim.atom_ledger.transitions:
         if transition.reason != "overhead_bleed":
@@ -1652,7 +1658,7 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     )
     assert abs(snapshot.melt_mass_kg - source_after_kg) <= _NONTRIVIAL_FLUX_KG_HR
     assert abs(
-        (source_before_kg - source_after_kg) - (released_kg_hr + bleed_o2_kg - returned_o2_kg)
+        (source_before_kg - source_after_kg) - (released_kg_hr + bleed_o2_kg + retained_o2_kg - returned_o2_kg)
     ) <= _NONTRIVIAL_FLUX_KG_HR
     assert sim._subsolidus_pending_release is None
     assert snapshot.mass_balance_error_pct <= 5.0e-12

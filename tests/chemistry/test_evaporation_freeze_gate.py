@@ -827,69 +827,23 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     # A logical read is one consumer request for gate authority. Resolver
     # acquisition belongs to its caller; a concrete-curve helper is a new
     # request only when that same caller chain did not just resolve the curve.
-    # The measured 62 requests are 12 hours * (1 + 2 + 1 + 1) requests at
-    # four consumer sites, plus one SENTINEL resolve attributed to
-    # `_melt_redox_liquid_fraction_factor` at hours 10 and 11:
-    # `_langmuir_melt_redox_capacity_mol_per_ln_fO2` calls
-    # `_melt_redox_source_capacity_mol_per_ln_fO2` without `gate_authority`.
-    # Thus 10 * 5 + 2 * 6 = 62. Counts are unitless requests grouped into
-    # 50 (site, hour) bins, not curve rows or elapsed hours. The 12-hour run
-    # covers hours 0..11; the final hour has six requests and hour 12 has none.
-    # This measured structure is 62, not the previous 74-event accounting.
-    # Pin every observed (consumer site, melt hour) pair, and retain each
-    # request's curve row so site accounting cannot hide curve drift.
-    expected_logical_gate_reads: dict[tuple[str, int], int] = {
-        ('simulator.core._apply_oxygen_reservoir_exchange', 0): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 1): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 2): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 3): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 4): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 5): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 6): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 7): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 8): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 9): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 10): 1,
-        ('simulator.core._apply_oxygen_reservoir_exchange', 11): 1,
-        ('simulator.core._apply_fe_redox_respeciation', 0): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 1): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 2): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 3): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 4): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 5): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 6): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 7): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 8): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 9): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 10): 2,
-        ('simulator.core._apply_fe_redox_respeciation', 11): 2,
-        ('simulator.core._apply_native_fe_saturation_split', 0): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 1): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 2): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 3): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 4): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 5): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 6): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 7): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 8): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 9): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 10): 1,
-        ('simulator.core._apply_native_fe_saturation_split', 11): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 0): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 1): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 2): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 3): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 4): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 5): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 6): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 7): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 8): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 9): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 10): 1,
-        ('simulator.evaporation._freeze_gate_liquid_fraction_factor', 11): 1,
-        ('simulator.core._melt_redox_liquid_fraction_factor', 10): 1,
-        ('simulator.core._melt_redox_liquid_fraction_factor', 11): 1,
+    # Outflow hours open with the temperature verdict instead of passive
+    # exchange. Both standalone Fe reads give way to one settlement that
+    # shares its curve with capacity and respeciation. Native Fe and the
+    # evaporation gate still read once each. Langmuir requests capacity
+    # separately in hours 10 and 11, giving 12 * 4 + 2 = 50 reads.
+    expected_logical_gate_reads = {
+        (site, hour): 1
+        for hour in range(12)
+        for site in (
+            'simulator.core._melt_redox_temperature_shift_is_liquid',
+            'simulator.core._apply_native_fe_saturation_split',
+            'simulator.evaporation._freeze_gate_liquid_fraction_factor',
+            'simulator.core._settle_outflow_oxygen',
+        )
     }
+    for hour in (10, 11):
+        expected_logical_gate_reads['simulator.core._melt_redox_liquid_fraction_factor', hour] = 1
     observed: dict[str, list[tuple]] = {}
     rebuild_counts: dict[str, int] = {}
     freeze_gate_dispatch_counts: dict[str, int] = {}
@@ -6736,6 +6690,10 @@ def test_redox_operation_holds_failed_authority_until_recovery_next_operation(
     )
 
 
+def _unexpected_passive_exchange():
+    pytest.fail('outflow hours must defer oxygen exchange until settlement')
+
+
 def test_full_tick_pins_failed_authority_and_poisoned_retry(
     monkeypatch,
     vapor_pressure_data,
@@ -6851,7 +6809,9 @@ def test_full_tick_pins_failed_authority_and_poisoned_retry(
     )
     monkeypatch.setattr(tick_sim, '_get_equilibrium', lambda: _equilibrium())
     monkeypatch.setattr(tick_sim, '_update_temperature', lambda: None)
-    monkeypatch.setattr(tick_sim, '_apply_oxygen_reservoir_exchange', lambda: None)
+    monkeypatch.setattr(
+        tick_sim, '_apply_oxygen_reservoir_exchange', _unexpected_passive_exchange,
+    )
 
     transition_count_before_attempt = len(tick_sim.atom_ledger.transitions)
     with pytest.raises(
@@ -6863,11 +6823,25 @@ def test_full_tick_pins_failed_authority_and_poisoned_retry(
     assert type(first_error.value) is RuntimeError
     failed_hour_authority = tick_sim._melt_redox_gate_authority_this_tick
     assert tick_curve_calls == 1
-    assert len(resolved_authorities) >= 6
+    # Opening temperature verdict, native Fe resolution and its liquid
+    # verdict, then evaporation's failed fraction read. The abort precedes
+    # the single post-batch settlement in an outflow hour.
+    assert len(resolved_authorities) == 4
     assert all(
         authority is tick_sim._melt_redox_gate_authority_this_tick
         for authority in resolved_authorities
     )
+    # The oxidizing hour no longer commits Fe before evaporation. Retry
+    # below Fe saturation so native Fe partitions before the same failure.
+    # The partition also reads capacity for its booked oxygen source.
+    assert len(tick_sim.atom_ledger.transitions) == transition_count_before_attempt
+    assert tick_sim._poisoned_hour is None
+    tick_sim.melt.oxygen_reservoir.melt_intrinsic_fO2_log = -14.0
+    tick_sim._sync_oxygen_reservoir_mirror()
+    with pytest.raises(RuntimeError, match='transient tick liquidus failure'):
+        tick_sim.step()
+    assert tick_curve_calls == 1
+    assert all(authority is failed_hour_authority for authority in resolved_authorities)
     first_tick_redox = [
         transition
         for transition in tick_sim.atom_ledger.transitions
@@ -6917,7 +6891,7 @@ def test_abort_before_any_commit_allows_same_hour_retry_with_pinned_authority(
         'path': ((1000.0, 0.0), (1700.0, 1.0)),
     }
     curve_calls = 0
-    exchange_calls = 0
+    uses_surface_outflow = sim._uses_surface_outflow
     original_dispatch = sim._dispatch_only
     original_resolve = sim._resolved_melt_redox_gate_authority
     resolved_authorities = []
@@ -6931,10 +6905,10 @@ def test_abort_before_any_commit_allows_same_hour_retry_with_pinned_authority(
         )
 
     def abort_once_before_commit():
-        nonlocal exchange_calls
-        exchange_calls += 1
-        if exchange_calls == 1:
-            raise RuntimeError('pre-commit retry probe')
+        # The outflow decision immediately follows the pin. Restore the
+        # real decision for the retry and all downstream readers.
+        monkeypatch.setattr(sim, '_uses_surface_outflow', uses_surface_outflow)
+        raise RuntimeError('pre-commit retry probe')
 
     def fake_dispatch(intent, *args, **kwargs):
         if intent is ChemistryIntent.EVAPORATION_FLUX:
@@ -6959,8 +6933,11 @@ def test_abort_before_any_commit_allows_same_hour_retry_with_pinned_authority(
     monkeypatch.setattr(sim, '_get_equilibrium', lambda: _equilibrium())
     monkeypatch.setattr(sim, '_update_temperature', lambda: None)
     monkeypatch.setattr(
+        sim, '_apply_oxygen_reservoir_exchange', _unexpected_passive_exchange,
+    )
+    monkeypatch.setattr(
         sim,
-        '_apply_oxygen_reservoir_exchange',
+        '_uses_surface_outflow',
         abort_once_before_commit,
     )
 
@@ -6979,7 +6956,6 @@ def test_abort_before_any_commit_allows_same_hour_retry_with_pinned_authority(
     snapshot = sim.step()
 
     assert snapshot.hour == 1
-    assert exchange_calls == 2
     assert curve_calls == 1
     assert resolved_authorities
     assert all(
