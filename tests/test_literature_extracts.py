@@ -5973,7 +5973,9 @@ _UNCOVERED_EXTRACTS_CEILING = 646
 # The seven reviewed pureres reservoir pins add no unattested samples to
 # b280's 3879 census. The two R106zf-3 Shornikov rows add two more; the
 # four t-2067 Richter starting-material pins are source-attested.
-_UNATTESTED_SAMPLES_CEILING = 3881
+# t-2161 Norris Table 5.6 adds 160 unattested observation-value pins; all 160
+# new rows are covered, so the uncovered-observation ceiling stays unchanged.
+_UNATTESTED_SAMPLES_CEILING = 4041
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
 # the corpus is mounted. Each entry names the extract and observation/field.

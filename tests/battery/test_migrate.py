@@ -974,6 +974,28 @@ def test_norris_2016_table_5_7_migrates_all_retention_rows_with_conditions(
         if observation.source_id == "norris-2016-trace-volatility-thesis"
         and observation.locator.table == "5.7"
     ]
+    norris_rows = [
+        observation
+        for observation in result.observations.values()
+        if observation.source_id == "norris-2016-trace-volatility-thesis"
+    ]
+    time_series_rows = [
+        observation for observation in norris_rows
+        if observation.locator.table == "5.6"
+    ]
+    assert len(time_series_rows) == 160
+    assert len(norris_rows) == 224
+    assert {
+        str(observation.locator.note or "").partition("row=")[2].partition(";")[0]
+        for observation in time_series_rows
+    } == {
+        "F006", "F007", "F008", "F010", "F012", "F013", "F014",
+        "F015", "F018", "F019",
+    }
+    assert len({observation.experiment_id for observation in time_series_rows}) == 10
+    assert {observation.admission.status.value for observation in time_series_rows} == {
+        "rejected"
+    }
     # Independently transcribed from the rendered Table 5.7, physical p.232 /
     # folio 202: pairs are FM, printed sigma, in log fO2 order -7,-9,-11,-13.
     printed = {
