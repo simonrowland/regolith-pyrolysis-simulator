@@ -42,10 +42,11 @@ _OPENIMCC_DEFAULT_REDOX_PACK_DIGEST = (
 )
 # t-2137 gives activities their own method default, so only the default= text of
 # the method_unknown notice changed ("engine-native equilibrium activity without
-# measurement correction"); every other field of the line is the same. Before it:
-# 3ab147dae0083f05e2653dccfbdd9944fc774307a30139959d62ffd98cb91b01
+# measurement correction"); every other field of the line is the same. On this
+# OpenIMCC version, restoring the former default text gives back
+# 14163a94dd0976cd2b9da0ae90735e0402c13c098b8515b07396328d42ecfdeb exactly.
 _DISTIN_1880_RESIDUAL_SHA256 = (
-    "14163a94dd0976cd2b9da0ae90735e0402c13c098b8515b07396328d42ecfdeb"
+    "374d4d6d4facd44575056cf953f459da22cbce66f5903eb5c5c442a9f064ad7f"
 )
 _DISTIN_1880_RESIDUAL_DEX = Decimal("-0.003980084850405924")
 _INTERNAL_RESIDUAL_SHA256 = (
