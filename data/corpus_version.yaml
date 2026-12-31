@@ -6,8 +6,7 @@
 # code/data/provider fingerprints. This changes identity shape, not physics.
 # Prior corpus rows are intentionally non-interoperable so old and new key
 # shapes cannot collide after fingerprints become provenance-only.
-corpus_version: "analytical-corpus-2026-12-07-ferric-first-c3-shuttle-v1"
+# b-1338 changes surface oxygen and outlet balances. Expire all earlier rows.
+corpus_version: "analytical-corpus-2026-12-31-b1338-surface-balance-v1"
 interoperable_versions:
-  - "analytical-corpus-2026-12-07-ferric-first-c3-shuttle-v1"
-  - "analytical-corpus-2026-11-19-c2a-staged-pressure-v1"
-  - "analytical-corpus-2026-07-31-vapour-rail-key-v2"
+  - "analytical-corpus-2026-12-31-b1338-surface-balance-v1"

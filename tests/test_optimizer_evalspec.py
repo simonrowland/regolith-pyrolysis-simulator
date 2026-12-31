@@ -593,7 +593,7 @@ def test_data_corpus_digests_change_evalspec_cache_key() -> None:
 
 def test_corpus_version_names_b1338_surface_balance_change() -> None:
     assert current_corpus_version() == (
-        "analytical-corpus-2026-12-03-b1338-fixed-total-surface-balance-v1"
+        "analytical-corpus-2026-12-31-b1338-surface-balance-v1"
     )
 
 
