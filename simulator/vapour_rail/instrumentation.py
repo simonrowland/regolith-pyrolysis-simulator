@@ -515,15 +515,27 @@ def _freeze_notice(value: Any) -> Any:
 def _dedupe_notices(
     notices: Sequence[Mapping[str, Any]],
 ) -> tuple[dict[str, Any], ...]:
+    return _dedupe_copied_notices(
+        [_copy_public_notice(notice) for notice in notices]
+    )
+
+
+def _dedupe_copied_notices(
+    notices: Sequence[dict[str, Any]],
+) -> tuple[dict[str, Any], ...]:
+    """Collapse exact duplicates among notices this module already copied."""
+
+    # Evaluations run this per species and hour, nearly always on one notice.
+    if len(notices) < 2:
+        return tuple(notices)
     seen: set[Any] = set()
     kept: list[dict[str, Any]] = []
     for notice in notices:
-        copied = _copy_public_notice(notice)
-        identity = _freeze_notice(copied)
+        identity = _freeze_notice(notice)
         if identity in seen:
             continue
         seen.add(identity)
-        kept.append(copied)
+        kept.append(notice)
     return tuple(kept)
 
 
@@ -561,7 +573,7 @@ def public_carrier_notices(carrier: Any) -> dict[str, tuple[dict[str, Any], ...]
         if isinstance(attributes, Mapping):
             take(attributes)
     return {
-        key: _dedupe_notices(items)
+        key: _dedupe_copied_notices(items)
         for key, items in collected.items()
         if items
     }
@@ -639,7 +651,9 @@ def merge_public_notice(
             *_iter_notice_mappings(target.get(key)),
             *_iter_notice_mappings(target.get("extrapolation_notices")),
         ]
-        merged = _dedupe_notices((*current, notice))
+        merged = _dedupe_copied_notices(
+            (*current, _copy_public_notice(notice))
+        )
         if existing_primary:
             primary = existing_primary[0]
         elif plural_source or not merged:
@@ -661,7 +675,7 @@ def merge_public_notice(
         return
     existing = target.get(key)
     current = list(_iter_notice_mappings(existing))
-    merged = _dedupe_notices((*current, notice))
+    merged = _dedupe_copied_notices((*current, _copy_public_notice(notice)))
     target[key] = list(merged)
 
 
