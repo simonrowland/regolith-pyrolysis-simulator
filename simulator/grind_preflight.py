@@ -315,14 +315,13 @@ def assert_strict_vapor_pt1_row(
     )
     if (
         artifact_name == "freeze_gate_curve"
-        and vapor_provider is None
         and vapor_selection is not None
-        and not vapor_active
-        and not payload.get("last_vapor_pressures_source")
+        and set(payload) == {"curve"}
     ):
-        # A liquid-fraction curve does not depend on vapour pressure, and its
-        # row stores none. The replay key names the resolved provider, so that
-        # is the identity to check. A row with vapour results needs its own.
+        # Live capture stores the curve and nothing else. A liquid-fraction
+        # curve does not depend on vapour pressure; the replay key names the
+        # resolved provider, so that is the identity to check. A row with any
+        # other field needs its own.
         vapor_provider = {"resolved_provider_id": vapor_selection}
     if artifact_name == "equilibrium_post_record" or vapor_selection is not None:
         assert_strict_vapor_provider_identity(

@@ -1258,6 +1258,14 @@ def test_strict_vapor_result_store_requires_report_for_vapor_active_result(
             {"curve": {}, "equilibrium_result": {}},
             False,
         ),
+        (
+            "freeze_gate_curve",
+            "builtin-vapor-pressure",
+            {"curve": {}, "last_vapor_pressure_diagnostic": {
+                "vapor_pressures_Pa": {"Na": 1.0},
+            }},
+            False,
+        ),
         ("equilibrium_post_record", "builtin-vapor-pressure", {"curve": {}}, False),
     ],
 )
