@@ -1552,7 +1552,7 @@ class EvaporationMixin:
         source_mol_hr = self._project_evaporation_overhead_source_mol_hr(
             rates, {}
         )
-        oxygen_mol_hr = max(0.0, float(source_mol_hr.get('O2', 0.0) or 0.0))
+        oxygen_mol_hr = float(source_mol_hr.get('O2', 0.0) or 0.0)
         fixed_vapour_flows, fixed_oxygen_flow = (
             self._native_fe_fixed_surface_flows_mol_s()
         )
@@ -1567,7 +1567,7 @@ class EvaporationMixin:
                 flow_mol_s * formula.molar_mass_kg_per_mol() * 3600.0
             )
         oxygen_mol_hr += fixed_oxygen_flow * 3600.0
-        if oxygen_mol_hr > 0.0:
+        if oxygen_mol_hr != 0.0:
             oxygen_formula = resolve_species_formula(
                 'O2', self.species_formula_registry
             )
@@ -1586,14 +1586,30 @@ class EvaporationMixin:
     ) -> dict[str, float]:
         """Project a fixed committed flux through the same-step balance."""
 
+        diagnostic = self._fixed_flux_surface_state(
+            self._surface_backpressure_source_flux(flux),
+            vapour_flux=flux, equilibrium_pressures_Pa=equilibrium_pressures_Pa,
+        )
+        self._surface_backpressure_diagnostic = diagnostic
+        self._surface_backpressure_partials_Pa = dict(diagnostic['partial_pressures_Pa'])
+        return self._surface_backpressure_partials_Pa
+
+    def _fixed_flux_surface_state(
+        self,
+        balance_flux: EvaporationFlux,
+        *,
+        vapour_flux: EvaporationFlux | None = None,
+        equilibrium_pressures_Pa: Mapping[str, float] | None = None,
+    ) -> dict[str, Any]:
+        """Evaluate the projected source, including signed O2, without publishing."""
         from simulator.overhead import OverheadConfigurationError
 
+        flux = vapour_flux if vapour_flux is not None else balance_flux
         prior = getattr(self, '_surface_backpressure_diagnostic', None)
         retained_terms = self._copy_closed_form_terms(
             prior.get('closed_form_terms') if isinstance(prior, Mapping) else None
         )
         cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
-        balance_flux = self._surface_backpressure_source_flux(flux)
         species_ids = tuple(sorted(
             str(species)
             for species, rate in balance_flux.species_kg_hr.items()
@@ -1626,7 +1642,6 @@ class EvaporationMixin:
             ]
             if sealed and 'closed_line' not in prior_flags:
                 prior_flags.append('closed_line')
-            self._surface_backpressure_partials_Pa = dict(cover)
             diagnostic = {
                 'partial_pressures_Pa': dict(cover),
                 'committed_flux_balance': True,
@@ -1646,8 +1661,7 @@ class EvaporationMixin:
                 diagnostic['flags'] = prior_flags
             if retained_terms:
                 diagnostic['closed_form_terms'] = retained_terms
-            self._surface_backpressure_diagnostic = diagnostic
-            return self._surface_backpressure_partials_Pa
+            return diagnostic
         cover_sum_Pa = sum(
             max(0.0, float(pressure)) for pressure in cover.values()
         )
@@ -1844,7 +1858,6 @@ class EvaporationMixin:
                 'carrier_partial_pressure_Pa'
             ),
         )
-        self._surface_backpressure_partials_Pa = surface_partials
         diagnostic = {
             **state,
             'partial_pressures_Pa': dict(surface_partials),
@@ -1871,8 +1884,8 @@ class EvaporationMixin:
                 r['species']: flux.species_kg_hr.get(r['species'], 0.) /
                 (3600 * r['molar_mass_kg_mol']) for r in records
             }
-            oxygen = self._native_fe_fixed_surface_flows_mol_s()[1] + math.fsum(
-                flows[r['species']] * r['nu_o2'] for r in records
+            oxygen = balance_flux.species_kg_hr.get('O2', 0.) / (
+                3600 * resolve_species_formula('O2', self.species_formula_registry).molar_mass_kg_per_mol()
             )
             film = self.overhead_model._oxygen_film(records, pressure, area, reference)
             diagnostic['interface_oxygen_Pa'] = max(
@@ -2021,8 +2034,7 @@ class EvaporationMixin:
                 published_flags.append('crown_flux_clipped')
         if published_flags != list(diagnostic.get('flags') or []):
             diagnostic['flags'] = published_flags
-        self._surface_backpressure_diagnostic = diagnostic
-        return surface_partials
+        return diagnostic
 
     def _surface_backpressure_vector_for_committed_flux(
         self,

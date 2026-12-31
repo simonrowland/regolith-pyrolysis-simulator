@@ -3479,10 +3479,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
     def _settle_outflow_oxygen(self, same_hour_inlet_o2_mol: float) -> None:
         surface = self._surface_backpressure_diagnostic
         q = surface['balance_flux_kg_hr'].get('O2', 0.) / OXYGEN_MOLAR_MASS_KG_PER_MOL
-        cover = self.overhead_model.surface_cover_partials_Pa(self.melt).get('O2', 0.)
-        interface = surface.get(
-            'interface_oxygen_Pa', self._surface_backpressure_partials_Pa.get('O2', cover),
-        )
+
+        def interface_pressure(state):
+            value = state.get('interface_oxygen_Pa', state['partial_pressures_Pa'].get('O2', 0.))
+            if not math.isfinite(value) or value < 0.:
+                raise EvaporationFluxRefusal('surface_backpressure_input_unavailable', state)
+            return value
+
+        interface = interface_pressure(surface)
         reservoir = self.melt.oxygen_reservoir
         T_K = self.melt.temperature_C + 273.15
         gate = self._resolved_melt_redox_gate_authority()
@@ -3497,29 +3501,38 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         gas = self._overhead_holdup_mol().get('O2', 0.)
         iron = self.atom_ledger.mol_by_account('process.cleaned_melt')
 
-        # Only the source contribution to interface pressure scales with
-        # remaining flow. At q=0 the cover alone sets p [Pa]. Integrating
-        # passive exchange for 1 h gives U=C_m alpha ln(p/f) [mol O2].
-        # Bisect the increasing residual on the physically funded interval:
-        # 0.1 mol Fe2O3 can supply at most 0.05 mol O2. A root outside
-        # the interval settles at the corresponding exhausted stock.
+        # Only the signed oxygen leg changes. Re-solve cover displacement,
+        # escape and film resistance at the funded net source q - U [mol/h].
         def pressure(u):
-            return cover + (interface - cover) * (1 - u / q) if q else cover
+            if u == 0.:
+                return interface
+            rates = dict(surface['balance_flux_kg_hr'])
+            rates['O2'] = (q - u) * OXYGEN_MOLAR_MASS_KG_PER_MOL
+            trial = self._fixed_flux_surface_state(EvaporationFlux(species_kg_hr=rates))
+            return interface_pressure(trial)
 
         low = -iron.get('Fe2O3', 0.) / 2
         high = min(gas, iron.get('FeO', 0.) / 4)
         floor = self._oxygen_numerical_floor_bar()
         ln_f = base * math.log(10.)
-        for _ in range(80):
-            u = (low + high) / 2
-            if u == low or u == high:
-                break
+
+        def residual(u):
             log_ratio = math.log(max(floor, pressure(u) / PA_PER_BAR)) - ln_f
-            if u < capacity * alpha * log_ratio:
-                low = u
-            else:
-                high = u
-        uptake = (low + high) / 2 if capacity > OXYGEN_RESERVOIR_NOOP_MOL else 0.
+            return u - capacity * alpha * log_ratio
+
+        uptake = 0.
+        if capacity > OXYGEN_RESERVOIR_NOOP_MOL:
+            from scipy.optimize import brentq
+
+            # If the root lies beyond the available stock, exhaust that stock.
+            initial = residual(0.)
+            bound = high if initial < 0. else low
+            if initial and bound:
+                if (residual(bound) < 0.) == (initial < 0.):
+                    uptake = bound
+                else:
+                    uptake = brentq(residual, min(0., bound), max(0., bound),
+                                    xtol=math.ulp(0.), rtol=1e-10)
         diagnostic = self._apply_fe_redox_respeciation(
             outflow_uptake_mol=uptake, update_reservoir_state=False, gate_authority=gate,
         )
@@ -3540,6 +3553,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             same_hour_inlet_o2_mol=same_hour_inlet_o2_mol,
             committed_overhead_o2_before_respeciation_mol=gas,
         )
+        self._last_fe_redox_respeciation_diagnostic = dict(diagnostic)
         self._fe_redox_respeciation_diagnostics_this_hr[-1] = dict(diagnostic)
         if applied:
             post = diagnostic['post_uptake_oxygen_Pa']
@@ -4816,7 +4830,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         """Read O2 from the d-485 upstream surface-partial owner."""
 
         cached = getattr(self.melt, '_hour_wall_oxygen_cache', None)
-        if cached and cached[0] == ('surface',):
+        if getattr(self.melt, '_hour_wall_oxygen_locked', False) and cached and cached[1] is not None:
             return cached[1] / PA_PER_BAR
         pressure_Pa = float(
             self._evaporation_bulk_partial_pressure_pa(OXYGEN_SPECIES)
@@ -8486,7 +8500,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             diagnostic.setdefault('flags', []).append('rating_limits_unset')
         rating = equipment if equipment is not None else (0. if unset else math.inf)
         binding_cause = 'rating_limits_unset' if unset else 'pipe'
-        rates = diagnostic['balance_flux_kg_hr']
+        rates = {sp: max(0., rate) for sp, rate in diagnostic['balance_flux_kg_hr'].items()}
         inlet = math.fsum(rates.values())
         available = self._overhead_holdup_mol()
         masses = self._overhead_holdup_species_kg(available)
@@ -8558,7 +8572,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 area = 2 * geometry['A_crown_m2'] * (1 - geometry['view_factor'])
             flow = math.fsum(
                 rate / (3600 * resolve_species_formula(sp, self.species_formula_registry).molar_mass_kg_per_mol())
-                for sp, rate in diagnostic['balance_flux_kg_hr'].items()
+                for sp, rate in rates.items()
                 if not crown or sp == 'O2'
             )
             if crown:

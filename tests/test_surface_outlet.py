@@ -440,9 +440,7 @@ def test_steady_stock_unchanged():
         assert stock * (1 - old) + feed * (1 - new) == pytest.approx(stock, rel=1e-9)
 
 
-def _split_hour(monkeypatch, *, opening=0., interface=10**-3.58, temperature=1600.,
-                liquid=True, crown=False, q=.97):
-    from simulator.core import OXYGEN_MOLAR_MASS_KG_PER_MOL
+def _split_sim(monkeypatch, *, temperature=1600., liquid=True, crown=False):
     from simulator.state import Atmosphere, CampaignPhase
     from tests.test_overhead_accounting import _gas_train_sim
 
@@ -459,31 +457,45 @@ def _split_hour(monkeypatch, *, opening=0., interface=10**-3.58, temperature=160
     melt.pO2_mbar = .2 if crown else 0.
     if not crown:
         melt.campaign = CampaignPhase.C3_NA
-        melt.atmosphere = Atmosphere.PN2_SWEEP
+        melt.p_total_mbar = 0.
     monkeypatch.setattr(sim, "_resolved_melt_redox_gate_authority", lambda *a, **kw: None)
     monkeypatch.setattr(sim, "_melt_redox_temperature_shift_is_liquid", lambda *a, **kw: liquid)
     monkeypatch.setattr(sim, "_melt_redox_source_capacity_mol_per_ln_fO2", lambda **kw: 4.62)
     monkeypatch.setattr(sim, "_oxygen_exchange_effective_melt_depth_m", lambda: .079992)
     monkeypatch.setattr(sim, "_oxygen_exchange_k_m_s", lambda t: (2e-5, "test"))
+    sim._reset_redox_source_diagnostics_for_hour()
+    return sim
+
+
+def _split_hour(monkeypatch, *, opening=0., interface=10**-3.58, temperature=1600.,
+                liquid=True, crown=False, q=.97):
+    from simulator.core import OXYGEN_MOLAR_MASS_KG_PER_MOL
+    from simulator.state import EvaporationFlux
+
+    sim = _split_sim(monkeypatch, temperature=temperature, liquid=liquid, crown=crown)
+    melt = sim.melt
     ledger = sim.atom_ledger
     ledger.load_external_mol("process.cleaned_melt", {"Fe2O3": .1},
                              source="test", material_origin="feedstock")
     if opening:
         ledger.load_external_mol("process.overhead_gas", {"O2": opening},
                                  source="test", material_origin="feedstock")
-    sim._reset_redox_source_diagnostics_for_hour()
     sim._refresh_oxygen_reservoir_without_exchange(
         melt_intrinsic_fO2_log=-3.95, reference_T_K=temperature + 273.15,
     )
     if q:
         ledger.load_external_mol("process.overhead_gas", {"O2": q},
                                  source="test", material_origin="feedstock")
-    sim._surface_backpressure_partials_Pa = {"O2": interface * 1e5}
-    sim._surface_backpressure_diagnostic = {
-        "committed_flux_balance": True,
-        "balance_flux_kg_hr": {"O2": q * OXYGEN_MOLAR_MASS_KG_PER_MOL},
-        "interface_oxygen_Pa": interface * 1e5,
-    }
+    # Choose constant escape conductance to reproduce the linear hand case.
+    conductance = q / (3600 * (interface * 1e5 - melt.pO2_mbar * 100))
+    if crown:
+        melt.melt_surface_area_m2 = conductance / _crown_oxygen_escape(1., temperature + 273.15, .9)
+    else:
+        monkeypatch.setattr(sim.overhead_model, "_duct_conductances",
+                            lambda *args: ({"O2": conductance}, "declared"))
+    sim._surface_backpressure_vector_for_flux(EvaporationFlux(
+        species_kg_hr={"O2": q * OXYGEN_MOLAR_MASS_KG_PER_MOL},
+    ))
     before = ledger.mol_by_account("process.cleaned_melt")
     sim._settle_evaporative_redox_after_batch(same_hour_inlet_o2_mol=0.)
     after = ledger.mol_by_account("process.cleaned_melt")
@@ -548,3 +560,82 @@ def test_outflow_oxygen_withheld(monkeypatch, temperature, liquid):
                                 if liquid else "fe_redox_respeciation_not_liquid")
     transport = sim._surface_transport(sim._cold_train_capacity_policy()[0], {})
     assert transport.outflow_mol["O2"] > 0.
+
+
+@pytest.mark.parametrize("cover,fugacity,q,film,other", [
+    (20., 17., -.075, 5 / .075, 0.),
+    (100., 60., .1, 50., 55.),
+    (5., 10., 0., 50., 0.),
+])
+def test_signed_oxygen_balance(monkeypatch, cover, fugacity, q, film, other):
+    from simulator.core import OXYGEN_MOLAR_MASS_KG_PER_MOL, resolve_species_formula
+    from simulator.state import EvaporationFlux
+
+    sim = _split_sim(monkeypatch)
+    melt = sim.melt
+    melt.p_total_mbar = melt.pO2_mbar = cover / 100
+    monkeypatch.setattr(sim, "_melt_redox_source_capacity_mol_per_ln_fO2", lambda **kw: 1.)
+    monkeypatch.setattr(sim, "_oxygen_exchange_effective_melt_depth_m", lambda: .072)
+    sim._refresh_oxygen_reservoir_without_exchange(
+        melt_intrinsic_fO2_log=math.log10(fugacity / 1e5), reference_T_K=1873.15,
+    )
+    ledger = sim.atom_ledger
+    ledger.load_external_mol("process.cleaned_melt", {"Fe2O3": .4 if other else .1},
+                             source="test", material_origin="feedstock")
+    ledger.load_external_mol("process.overhead_gas", {"O2": .1},
+                             source="test", material_origin="feedstock")
+    species = "CrO3" if q < 0 else "SiO2"
+    mass = resolve_species_formula(species, sim.species_formula_registry).molar_mass_kg_per_mol()
+    if q < 0:
+        # 1/2 Cr2O3 + 3/4 O2 -> CrO3
+        debit = .75 * OXYGEN_MOLAR_MASS_KG_PER_MOL / mass
+        sim.vapor_pressures["oxide_vapors"][species] = dict(
+            parent_oxide="Cr2O3", stoich_oxide_per_vapor=1 - debit, stoich_O2_per_vapor=-debit,
+        )
+    rates = {species: .1 * mass}
+    if q > 0:
+        rates["O2"] = q * OXYGEN_MOLAR_MASS_KG_PER_MOL
+    # Other vapour escapes freely or contributes 55 Pa. O2 contributes
+    # 50 Pa per mol/h, displacing an equal pressure of commanded cover.
+    conductances = {species: .1 / (3600 * other) if other else 1e10, "O2": 1 / (3600 * 50)}
+    monkeypatch.setattr(sim.overhead_model, "_duct_conductances", lambda *args: (conductances, "declared"))
+    sim._surface_equilibrium_species_records = [dict(
+        species=species, molar_mass_kg_mol=mass, reference_film_pressure_Pa=cover,
+        oxygen_film_reference=film * 3600 * melt.melt_surface_area_m2, r_gas=0.,
+    )]
+    sim._surface_backpressure_vector_for_flux(EvaporationFlux(species_kg_hr=rates))
+    published = sim._surface_backpressure_diagnostic
+    sim._settle_outflow_oxygen(0.)
+    assert sim._surface_backpressure_diagnostic is published
+    report = sim._redox_source_breakdown_diagnostic()
+    split = report["fe_redox_respeciation"]
+    assert split == report["fe_redox_respeciation_attempts"][-1]
+    assert split["released_o2_mol"] == pytest.approx(q)
+    u = split["melt_o2_uptake_mol"]
+    p = cover - other + film * (q - u)
+    assert split["interface_oxygen_Pa"] == pytest.approx(cover - other + film * q)
+    assert split["post_uptake_oxygen_Pa"] == pytest.approx(p)
+    if q:
+        assert u == pytest.approx((1 - math.exp(-1)) * math.log(p / fugacity))
+        assert u == pytest.approx(-.02148 if q < 0 else -.07156, abs=1e-5)
+    else:
+        assert u == pytest.approx(-.05)
+        assert p > 5.
+
+
+def test_stagnant_wall_transport(monkeypatch):
+    from simulator.overhead import read_hour_wall_oxygen_partial_Pa, store_hour_wall_oxygen_partial_Pa
+    from simulator.state import Atmosphere, EvaporationFlux
+
+    sim = _split_sim(monkeypatch, temperature=1400.)
+    sim.melt.atmosphere = Atmosphere.HARD_VACUUM
+    opening = {"O2": .001}
+    sim.atom_ledger.load_external_mol("process.overhead_gas", opening,
+                                      source="test", material_origin="feedstock")
+    store_hour_wall_oxygen_partial_Pa(sim.melt, opening, host=sim, lock=True)
+    partials = sim._surface_backpressure_vector_for_flux(EvaporationFlux(species_kg_hr={"SiO2": .001}))
+    sim._lock_surface_wall_oxygen(partials)
+    reservoir = sim._refresh_oxygen_reservoir_transport_pO2_for_vapor()
+    expected = .001 * GAS_CONSTANT * 1673.15
+    assert read_hour_wall_oxygen_partial_Pa(sim.melt) == pytest.approx(expected)
+    assert reservoir.headspace_transport_pO2_bar * 1e5 == pytest.approx(expected)
