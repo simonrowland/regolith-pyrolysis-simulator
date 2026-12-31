@@ -2675,6 +2675,8 @@ def _oracle_transport_pO2_bar(snapshot: object) -> float | None:
     """
 
     flux = getattr(snapshot, "evap_flux", None)
+    if hasattr(flux, "_interface_pO2_bar"):
+        return _oracle_positive_bar(flux._interface_pO2_bar)
     record = getattr(flux, "evaluated_transport_pO2", None)
     if (
         isinstance(record, Mapping)
@@ -2794,7 +2796,7 @@ def _oracle_ceiling_kg_hr(
             return None
         try:
             activity_exponent = float(getattr(law, "activity_exponent", 0.0))
-            oxygen_exponent = float(getattr(law, "pO2_exponent", 0.0))
+            oxygen_exponent = float(law.pO2_exponent)
             reference_bar = float(getattr(law, "pO2_reference_bar", 1.0))
             unit_pa = float(getattr(law, "p_unit_pa"))
         except (TypeError, ValueError, AttributeError):
@@ -2836,11 +2838,9 @@ def _oracle_ceiling_kg_hr(
                 legacy = None
         oxides = legacy.get("oxide_vapors") if isinstance(legacy, Mapping) else None
         row = oxides.get(species) if isinstance(oxides, Mapping) else None
-        grams = row.get("molar_mass_g_mol") if isinstance(row, Mapping) else None
-        if not isinstance(grams, bool) and isinstance(grams, int | float):
-            molar_mass = float(grams) / 1000.0
-            if not math.isfinite(molar_mass) or molar_mass <= 0.0:
-                molar_mass = None
+        formula = row.get("formula") if isinstance(row, Mapping) else None
+        if formula:
+            molar_mass = resolve_species_formula(formula).molar_mass_kg_per_mol()
     if molar_mass is None:
         return None
     alpha = 1.0
