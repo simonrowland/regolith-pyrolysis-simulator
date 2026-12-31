@@ -335,7 +335,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 5873,
+        "line": 5914,
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
@@ -1015,7 +1015,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 9023,
+        "line": 8993,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -1063,7 +1063,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_held_curve_record': {
         "path": 'simulator/evaporation.py',
-        "line": 5463,
+        "line": 5504,
         "kind": 'store',
         "name": '_freeze_gate_held_curve_record',
         "carries_disclosure": True,
@@ -1071,7 +1071,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 6119,
+        "line": 6160,
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
@@ -1079,7 +1079,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:computing_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 5947,
+        "line": 5988,
         "kind": 'store',
         "name": 'computing_cache',
         "carries_disclosure": False,
@@ -1423,7 +1423,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:published_cache': {
         "path": 'simulator/core.py',
-        "line": 6114,
+        "line": 6081,
         "kind": 'store',
         "name": 'published_cache',
         "carries_disclosure": False,
@@ -1567,6 +1567,15 @@ def _extra_cache_line(
     A line that matches none of these stays unclassified.
     """
 
+    if (path, stripped) in {
+        ("simulator/core.py", "self.melt._hour_wall_oxygen_cache = (('surface',), pressure)"),
+        ("simulator/overhead.py", "melt._hour_wall_oxygen_cache = (signature, value)"),
+    }:
+        return (
+            "inert",
+            "The hourly oxygen partial pressure is an input to the wall law. The law is evaluated separately.",
+            None,
+        )
     if path == "simulator/evaporation.py" and stripped.startswith(
         "shared_curve_cache = getattr("
     ):
