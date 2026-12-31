@@ -22,6 +22,7 @@ import sys
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
+from openvapour.engines import alphamelts as native
 from scripts.compare_engine_routes import (
     ROOT, NATIVE_ENV, native_os, battery_cell, emit, exact, melts_dispatch, observe, observe_warnings,
     qualification_cell, without_vaporock,
@@ -200,6 +201,7 @@ def executable(stack, log, case):
     starts = 0
     local_os = native_os()
     stack.enter_context(patch.object(am, "os", local_os))
+    stack.enter_context(patch.object(native, "os", local_os))
     if case == "backend.absent":
         selected = local.find_alphamelts_binary()
         exists = Path.exists
@@ -213,6 +215,7 @@ def executable(stack, log, case):
     clock = NS(now=0.)
     clock.monotonic = lambda: clock.now
     stack.enter_context(patch.object(am, "time", clock))
+    stack.enter_context(patch.object(native, "time", clock))
 
     read = Path.read_text
 
@@ -264,7 +267,7 @@ def executable(stack, log, case):
         return NS(communicate=communicate, poll=lambda: status, wait=lambda timeout=None: status,
                   returncode=status)
 
-    stack.enter_context(patch.object(am, "subprocess", NS(**{**vars(subprocess), "Popen": launch})))
+    stack.enter_context(patch.object(native, "subprocess", NS(**{**vars(subprocess), "Popen": launch})))
 
 
 def payload(message):

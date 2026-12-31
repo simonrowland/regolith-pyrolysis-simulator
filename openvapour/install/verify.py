@@ -12,6 +12,7 @@ import subprocess
 import sys
 import zipfile
 
+from openvapour.engines.alphamelts import solve_args
 from .build import command_failure
 from .find import checkout_matches_pin, engine_install_path, real_path, sha256_combined, sha256_file
 from .patches import verified_patches
@@ -87,7 +88,7 @@ Initial Pressure: 1
 Log fO2 Path: Absolute
 Log fO2 Offset: -9
 """)
-    result = subprocess.run([exe, "1"], input="1\ninput.melts\n4\n1\n1\nx\n",
+    result = subprocess.run(solve_args(exe), input="1\ninput.melts\n4\n1\n1\nx\n",
                             **options)
     if pin.version not in result.stdout + result.stderr:
         raise ValueError("wrong alphaMELTS banner")

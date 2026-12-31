@@ -282,17 +282,18 @@ def change_alphamelts(change, monkeypatch):
 
         monkeypatch.setattr(backend, "_parse_system_main_output", dropped)
     elif change == "am_sign":
-        offset = am._format_melts_file_fO2_offset
+        offset = alpha.native._format_melts_file_fO2_offset
 
         def opposite(fO2_offset):
             return offset(-fO2_offset)
 
-        monkeypatch.setattr(am, "_format_melts_file_fO2_offset", opposite)
+        monkeypatch.setattr(alpha.native, "_format_melts_file_fO2_offset", opposite)
     elif change == "am_temperature":
         def unrounded(temperature_C):
             return temperature_C
 
         monkeypatch.setattr(am, "serialize_melts_file_temperature_C", unrounded)
+        monkeypatch.setattr(alpha.native, "serialize_melts_file_temperature_C", unrounded)
     elif change == "am_extra":
         run = am._run_alphamelts_subprocess
 

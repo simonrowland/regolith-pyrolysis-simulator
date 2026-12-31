@@ -40,10 +40,14 @@ from simulator.fe_redox import (
     REDOX_STATE_REFERENCE_T_K,
     RedoxState,
 )
+from openvapour.engines.alphamelts import (
+    ALPHAMELTS_MELTS_FILE_TEMPERATURE_DECIMALS,
+    _cleanup_alphamelts_subprocess,
+    _run_alphamelts_subprocess,
+)
 from simulator.melt_backend.alphamelts import (
     ALPHAMELTS_DESCENDANT_CONTAINMENT,
     ALPHAMELTS_EXECUTED_T_TOLERANCE_C,
-    ALPHAMELTS_MELTS_FILE_TEMPERATURE_DECIMALS,
     ALPHAMELTS_REASON_CALC_MODE_MISMATCH,
     ALPHAMELTS_REASON_EXECUTED_T_MISMATCH,
     ALPHAMELTS_REASON_MISSING_BINARY,
@@ -58,8 +62,6 @@ from simulator.melt_backend.alphamelts import (
     ALPHAMELTS_REASON_VAPOR_PROJECTION_EMPTY,
     AlphaMELTSBackend,
     VaporPressureActivityRefusal,
-    _cleanup_alphamelts_subprocess,
-    _run_alphamelts_subprocess,
     AlphaMELTSConfigurationError,
     AlphaMELTSSubprocessContractError,
     AlphaMELTSSubprocessRunMode,
@@ -4143,7 +4145,7 @@ def test_alphamelts_timeout_cleanup_oserror_is_secondary_to_typed_status(
         raise PermissionError(1, 'poisoned process-group kill')
 
     monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.os.killpg',
+        'openvapour.engines.alphamelts.os.killpg',
         deny_process_group_kill,
     )
     monkeypatch.setenv(
@@ -4153,7 +4155,7 @@ def test_alphamelts_timeout_cleanup_oserror_is_secondary_to_typed_status(
     monkeypatch.setenv('ALPHAMELTS_TEST_LAUNCHER', str(launcher))
     caplog.set_level(
         'WARNING',
-        logger='simulator.melt_backend.alphamelts',
+        logger='openvapour.engines.alphamelts',
     )
 
     escaped_pid = None
@@ -4258,7 +4260,7 @@ def test_alphamelts_cleanup_reaps_launcher_after_retry_kill(monkeypatch):
             return -signal.SIGKILL
 
     monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts._kill_alphamelts_process_group',
+        'openvapour.engines.alphamelts._kill_alphamelts_process_group',
         lambda _process: events.append(('kill',)) or True,
     )
 

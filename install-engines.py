@@ -237,7 +237,7 @@ def verify(python: Path, lock: EngineLock, root: Path) -> None:
     if checkout_matches_pin(
         magemin_pin, engine_install_path(lock, root, "magemin")
     ) and magemin.exists():
-        from simulator.melt_backend.alphamelts import (
+        from openvapour.engines.alphamelts import (
             _run_alphamelts_subprocess,
         )
         from openvapour.engines.magemin import child_env

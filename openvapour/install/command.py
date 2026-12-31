@@ -12,6 +12,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory, gettempdir, mkdtemp
 
+from openvapour.engines.alphamelts import run_env
 from . import build
 from .find import (
     Registration, engine_install_path, engine_install_root, real_path,
@@ -54,9 +55,7 @@ def _verify(key, src, exe, te):
     with TemporaryDirectory() as directory:
         env = _process_env(directory)
         if key == "alphamelts":
-            env.update(ALPHAMELTS_CALC_MODE="MELTS", ALPHAMELTS_RUN_MODE="isobaric",
-                       ALPHAMELTS_DELTAT="0", ALPHAMELTS_MINT="1200", ALPHAMELTS_MAXT="1200",
-                       ALPHAMELTS_CELSIUS_OUTPUT="true")
+            env.update(run_env("MELTS", 0, "1200", "1200"))
         if te:
             env.update(DYLD_LIBRARY_PATH=str(te / "lib"), DYLD_FALLBACK_LIBRARY_PATH=str(te / "lib"))
         # Always verify with the invoking version of openvapour.

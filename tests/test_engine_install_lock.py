@@ -649,7 +649,7 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
 ) -> None:
     from contextlib import contextmanager
     from types import SimpleNamespace
-    from simulator.melt_backend import alphamelts as alphamelts_backend
+    from openvapour.engines import alphamelts as alphamelts_backend
     from simulator.melt_backend import magemin as magemin_backend
 
     installer = _load_install_engines_module()
