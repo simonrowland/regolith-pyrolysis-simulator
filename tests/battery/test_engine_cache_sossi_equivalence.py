@@ -32,6 +32,14 @@ def test_scored_sossi_residues_match_off_cold_warm_and_parallel_cache(
             "10.1016/j.gca.2019.06.021::experiment::sossi-2019-run-1m-ps2",
         ),
         required_reason="sossi_trace_element_not_modelled",
+        # Two runs with 21 admitted elements each: 8 from the first
+        # transcription and 13 from Table 2. The added elements trigger no
+        # additional run predictions, so the test stays small.
+        max_rows=42,
+        # Table 2 elements the residue scorer does not model yet (t-2156).
+        unsupported_species=frozenset(
+            "Ag Cd Cr Cu Ga Ge K Li Mo Na Pb Rb Zn".split()
+        ),
     )
 
 
