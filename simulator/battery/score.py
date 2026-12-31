@@ -11395,6 +11395,11 @@ def _scored_valence_basis_shape(basis: ValenceBasis) -> tuple[int, str] | None:
     return None
 
 
+_IRON_FREE_REDOX_PACKS = {
+    "Cr": ("openimcc-redox-v6.json", "Simulator default"),
+    "Ti": ("openimcc-redox-cr-ti-candidate-v4.json", "Opt-in"),
+}
+
 # A pack can cover several couples. Only the active row's anchors matter.
 # The two 2021 studies have no extract in the current store.
 _OPENIMCC_REDOX_ANCHORS = {
@@ -12352,17 +12357,13 @@ def _predict_redox(
         redox_kwargs: dict[str, object] = {
             "lambda_imposed": float(fo2_log) * math.log(10.0)
         }
-        # The original candidate has a different FeO standard from the
-        # installed v4 melt pack. Use the matching pair for Fe-free melts.
         iron_free = not inventory.get("Fe") and not trace_cr
         if candidate_fields is not None and not trace_cr:
-            pack_path = (
-                Path(openimcc.__file__).resolve().parent
-                / "data"
-                / "packs"
-                / ("openimcc-redox-cr-ti-candidate-v4.json" if iron_free
-                   else "openimcc-redox-cr-ti-candidate.json")
-            )
+            if iron_free:
+                filename, pack_role = _IRON_FREE_REDOX_PACKS[redox_element]
+            else:
+                filename = "openimcc-redox-cr-ti-candidate.json"
+            pack_path = Path(openimcc.__file__).resolve().parent / "data" / "packs" / filename
             redox_kwargs["redox_pack_path"] = pack_path
         try:
             temperature = float(material.temperature)
@@ -12448,7 +12449,7 @@ def _predict_redox(
                 band="melt T >= 1700 K, trace <= 1 mol% per component, calibrated compositions",
                 affected_quantities=(Quantity.VALENCE_RATIO,),
                 reason=(
-                    f"Opt-in {version}. Imposed oxygen, Fe-free {redox_element}. Melt T={temperature:g} K "
+                    f"{pack_role} {version}. Imposed oxygen, Fe-free {redox_element}. Melt T={temperature:g} K "
                     f"({'below' if temperature < 1700 else 'at or above'} 1700 K lower limit). "
                     f"{trace}. Composition extrapolation and quench effects are uncertified. "
                     "Melt prediction excludes water "

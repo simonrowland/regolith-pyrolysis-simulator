@@ -108,7 +108,15 @@ def test_imposed_request_and_membership(
     assert (t, mode) == (temperature, "imposed")
     assert pressure == pytest.approx(oxygen_bar, abs=0, rel=1e-9)
     assert float(candidate.value.point) == pytest.approx(ratio, rel=5e-5)
-    assert candidate.engine.version == "openimcc-redox-cr-ti-candidate-v4@1.9.0-cr-ti-candidate"
+    if "Cr" in inventory:
+        assert candidate.engine.version == "openimcc-redox-v6@1.8.0"
+        assert "Berry et al. (2006)" in candidate.engine.coefficient_sources
+        role = "Simulator default"
+    else:
+        assert candidate.engine.version == "openimcc-redox-cr-ti-candidate-v4@1.9.0-cr-ti-candidate"
+        role = "Opt-in"
+    assert any(n.reason.startswith(f"{role} {candidate.engine.version}.")
+               for n in residual.notices if n.kind is score.NoticeKind.OUT_OF_CERTIFIED_BAND)
     assert candidate.authority is score.Authority.EXTRAPOLATED
     trace = "mol% within 1%" if anchor else "mol% exceeds 1%"
     assert any(n.kind is score.NoticeKind.OUT_OF_CERTIFIED_BAND and trace in n.reason
