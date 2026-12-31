@@ -29636,10 +29636,26 @@ def _all_numeric_fact(
         not rail
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
-        or (
-            point_error_eligible(row.get("status"))
-            and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
-        )
+    ):
+        return None
+    quantity = _residual_key_quantity(row.get("key"))
+    strata = _flagged_payload_strata(row)
+    # The catalogue supplies a melt assay, not the measured gas pressure.
+    # With no band, log10(predicted Pa / observed Pa) still describes the
+    # measurement. Count it only as flagged, never credit the quoted copy.
+    if (
+        quantity == Quantity.P_PARTIAL.value
+        and row.get("status") == ResidualStatus.NO_BAND.value
+        and numeric.get("decision_band") is None
+        and FLAGGED_STRATUM_CATALOGUE_COMPOSITION in strata
+    ):
+        if not _reference_has_measured_evidence(
+            observation, exclusions=row.get("exclusions")
+        ):
+            return None
+    elif (
+        point_error_eligible(row.get("status"))
+        and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
     ):
         return None
     if value is None:
@@ -29653,13 +29669,13 @@ def _all_numeric_fact(
     return _AllNumericFact(
         rail=rail,
         engine=engine,
-        quantity=_residual_key_quantity(row.get("key")),
+        quantity=quantity,
         operation=str(numeric.get("operation") or ""),
         unit=str(numeric.get("unit") or ""),
         value=value,
         status=str(row.get("status") or ""),
         score_eligible=bool(row.get("score_eligible")),
-        strata=_flagged_payload_strata(row),
+        strata=strata,
         source_id=_all_numeric_source_id(str(row.get("reference") or ""), observation),
         certified=certified,
     )
