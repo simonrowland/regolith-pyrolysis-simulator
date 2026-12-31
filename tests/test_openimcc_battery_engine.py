@@ -617,6 +617,10 @@ def test_openimcc_battery_solves_plante_oxygen_balance_anchor() -> None:
         if row.get("kind") == "fo2_oxygen_balance_effusion_solved"
     )
     ratio = notice["pO2_bar"] * 1.0e5 / cell.gas_partial_pressures_Pa["K"]
+    # Re-pinned from 0.22444037883428292 (+97.3 ppm) with the OpenIMCC update
+    # 66ec4a3d -> 3a34ae3a. New K2SiO3, K2Si2O5 and K2Si4O9 melt constants raise
+    # a(K2O) of this melt by 0.0284 dex, which alone gives +96.6 ppm; rounding in
+    # the gas table gives the other 0.7 ppm. K2O(l) and K(g) data are unchanged.
     assert ratio == pytest.approx(0.22446221548960008, abs=1e-8)
     assert notice["relative_residual"] < 1.0e-8
     assert notice["bracket_log10_bar"] == [-30.0, 0.0]
