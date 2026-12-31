@@ -1578,7 +1578,11 @@ class EvaporationMixin:
         ]
         vented_species = tuple(row["species"] for row in vented_rows)
         carrier, _ = self.overhead_model._resolve_surface_carrier_flow(self.melt, None)
-        if not species_ids and not vented_rows and not carrier:
+        # A fixed credit in a sealed volume has no steady pressure root.
+        # Retain it all. Transport publishes nRT/V once the ledger is funded.
+        sealed = (self._uses_surface_outflow() and self.melt.campaign != CampaignPhase.C4
+                  and self.overhead_model._outlet_mass_limit() == 0)
+        if (not species_ids or sealed) and not vented_rows and not carrier:
             from simulator.overhead import read_hour_wall_oxygen_partial_Pa
 
             prior_wall_rows = [
@@ -1593,11 +1597,13 @@ class EvaporationMixin:
                 for flag in list(prior_mapping.get('flags') or [])
                 if isinstance(flag, str)
             ]
+            if sealed and 'closed_line' not in prior_flags:
+                prior_flags.append('closed_line')
             self._surface_backpressure_partials_Pa = dict(cover)
             diagnostic = {
                 'partial_pressures_Pa': dict(cover),
                 'committed_flux_balance': True,
-                'balance_flux_kg_hr': {},
+                'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
                 'duct_wall_pO2_Pa': read_hour_wall_oxygen_partial_Pa(
                     self.melt
                 ),
@@ -1614,7 +1620,7 @@ class EvaporationMixin:
             if retained_terms:
                 diagnostic['closed_form_terms'] = retained_terms
             self._surface_backpressure_diagnostic = diagnostic
-            return dict(cover)
+            return self._surface_backpressure_partials_Pa
         cover_sum_Pa = sum(
             max(0.0, float(pressure)) for pressure in cover.values()
         )
@@ -1822,6 +1828,7 @@ class EvaporationMixin:
         if state.get('regime') == 'crown_capture':
             # Diffuse return is a kinetic boundary only. At F=.9 a 5 Pa
             # oxygen cover sees 5.161 Pa at the melt, still 5 Pa in stock.
+            diagnostic['crown_impingement_Pa'] = dict(state['partial_pressures_Pa'])
             diagnostic['interface_oxygen_Pa'] = (
                 cover.get('O2', 0.) + state['partial_pressures_Pa'].get('O2', 0.)
             )
@@ -7977,11 +7984,9 @@ class EvaporationMixin:
             # Units mbar. A trace vapour under a 10 mbar command must
             # not become that total, and the total must not be written
             # back into a species partial.
-            vapour_partial_sum_mbar = sum(surface_partials_mbar.values())
-            chamber_total_mbar = max(
-                float(transport['pressure_mbar']),
-                vapour_partial_sum_mbar,
-            )
+            chamber_total_mbar = float(transport['pressure_mbar'])
+            if self.melt.campaign != CampaignPhase.C4:
+                chamber_total_mbar = max(chamber_total_mbar, sum(surface_partials_mbar.values()))
             self.condensation_model.configure_operating_conditions(
                 overhead_pressure_mbar=chamber_total_mbar,
                 species_partial_pressures_mbar=surface_partials_mbar,

@@ -1352,12 +1352,20 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     series = sim._last_evaporation_flux_diagnostic[
         "evaporation_series_resistance"
     ]
-    partials = surface["partial_pressures_Pa"]
     records = {
         str(record["species"]): record
         for record in sim._surface_equilibrium_species_records
     }
-    published_oxygen_pa = float(partials.get("O2", 0.0))
+    # FeO -> Fe + 1/2 O2. At the melt P_Fe scales as 1/sqrt(pO2),
+    # approaching its reference at pO2_ref. The signed film drop puts
+    # this interface at .0645 Pa while the bulk is at .0303 Pa.
+    published_oxygen_pa = surface["interface_oxygen_Pa"]
+    fe = records["Fe"]
+    assert fe["p_o2_exponent"] == -0.5
+    assert series["Fe"]["P_eq_Pa"] == pytest.approx(
+        fe["p_eq_ref_Pa"] * math.sqrt(fe["p_o2_ref_Pa"] / published_oxygen_pa),
+        rel=1.0e-12, abs=1.0e-12,
+    )
     # A first-order stock with draw D [kg/h] from mass m [kg] loses
     # m*(1-exp(-x)) in dt hours, x=D*dt/m. Divide by D*dt to get
     # each carrier's common parent factor, tending to one at zero draw.
@@ -1390,8 +1398,8 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         assert species in series
         # Premise: closed_form_terms retain the inner solve operands, while a
         # depletion-coupled commit republishes the actual surface vector on
-        # the series row. Algebra compares that row to the published O2
-        # partial, not to the pre-depletion solve's pO2. Units are Pa (series
+        # the series row. Algebra compares that row to the published interface
+        # oxygen pressure, not to the pre-depletion solve's pO2. Units are Pa (series
         # stores bar). Limit: both vectors coincide when inventory depletion
         # does not change the solved flow.
         assert float(series[species]["pO2_bar"]) * PA_PER_BAR == pytest.approx(
@@ -1816,14 +1824,16 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert sim.melt.campaign == CampaignPhase.C4
     bakeout = getattr(sim, "_last_subsolidus_bakeout", None) or {}
     assert "transport_cap" not in bakeout
-    # A finite outlet carries q=C*(p-p_sink) [mol/s], C in mol/(s Pa).
-    # Inlet / solved throughput tends to one at steady flow. Excess
-    # demand at the command instead requires p_solved > p_command,
-    # with equality when the commanded pressure just carries the load.
-    notice = sim._surface_backpressure_diagnostic["overpressure"]
-    assert notice["solved_Pa"] > notice["commanded_Pa"]
-    assert notice["context"] == "surface_overpressure"
-    assert notice["context"] in snapshot.surface_backpressure_flags
+    # At the crown a return q/C [Pa] raises interface oxygen only.
+    # As q -> 0 the interface returns to the 5 Pa cover.
+    surface = sim._surface_backpressure_diagnostic
+    assert "overpressure" not in surface
+    assert "surface_overpressure" not in snapshot.surface_backpressure_flags
+    assert surface["partial_pressures_Pa"]["O2"] == pytest.approx(5.)
+    assert surface["interface_oxygen_Pa"] == pytest.approx(
+        5. + surface["crown_impingement_Pa"]["O2"]
+    )
+    assert surface["crown_impingement_Pa"]["Al2O"] > 0.
 
     reasons = [transition.reason for transition in sim.atom_ledger.transitions]
     reason_set = set(reasons)
@@ -1833,9 +1843,10 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
         "evaporate_Ti",
         "evaporate_TiO",
         "evaporate_TiO2_gas",
-        "crown_capture",
     ):
         assert required in reason_set, required
+    # Direct ledger moves carry their operation in name, with an empty reason.
+    assert any(t.name == "crown_capture" for t in sim.atom_ledger.transitions)
 
     from simulator.account_ids import CROWN_ACCOUNT
     from simulator.overhead import CROWN_VIEW_FACTOR

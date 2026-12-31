@@ -1426,7 +1426,8 @@ def drop_cover_only_condenser_oxygen_mbar(
         cover_pa = float(cover["O2"])
     except (TypeError, ValueError):
         return
-    if abs(inlet_pa - cover_pa) <= 1.0e-9:
+    # Makeup can occupy only part of the commanded cover after displacement.
+    if inlet_pa - cover_pa <= 1.0e-9:
         species_partials_mbar.pop("O2", None)
 
 
@@ -2628,6 +2629,9 @@ class OverheadGasModel:
                 if math.isfinite(float(pressure)) and float(pressure) > 0.0
             }
             if melt.campaign == CampaignPhase.C4:
+                # Vapour impingement drives wall exchange even at zero
+                # gas pressure. Returning oxygen belongs at the interface.
+                result.update({sp: p for sp, p in source_partials_Pa.items() if sp != 'O2'})
                 return result
             command = sum(result.values())
             makeup = max(0., max(command, self._downstream_Pa()) - sum(sources.values()))
@@ -4876,7 +4880,8 @@ class OverheadGasModel:
             return 0., 0.
         if crown_area:
             escape = _crown_oxygen_escape(crown_area, temperature, CROWN_VIEW_FACTOR)
-        elif self.pipe_diameter_m <= 0 or self.pipe_length_m <= 0:
+        elif (self.pipe_diameter_m <= 0 or self.pipe_length_m <= 0
+              or min(rating, self._outlet_mass_limit()) == 0):
             return 0., 0.
         if feed_mass is None:
             feed_mass = mass

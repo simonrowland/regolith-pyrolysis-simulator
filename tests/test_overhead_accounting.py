@@ -2537,7 +2537,9 @@ def test_pn2_sweep_uses_flagged_default_carrier_throughput():
     assert state["carrier_molar_flow_mol_s"] == pytest.approx(
         DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
     )
-    assert state["flags"] == ["sweep_throughput_defaulted"]
+    assert state["flags"] == [
+        "molecular_long_tube_extrapolation", "sweep_throughput_defaulted",
+    ]
     assert state["partial_pressures_Pa"]["Na"] == pytest.approx(
         expected_na_partial_Pa
     )
@@ -2640,6 +2642,26 @@ def test_zero_pn2_carrier_throughput_uses_duct_balance():
     )
 
 
+def _expected_duct_conductance(model, temperature, mass, upstream, downstream, kn):
+    from simulator.transport_regime import dynamic_viscosity_sutherland_pa_s
+
+    # Integrate Poiseuille over the pressure drop, then add molecular
+    # speed times Knudsen's J (1 at vacuum). Divide m³/s by RT to get
+    # mol/(s Pa), limited by sonic flow divided by ΔP. For d=.12 m
+    # and L=1 m the transmission probability is .16.
+    d, length = model.pipe_diameter_m, model.pipe_length_m
+    area = math.pi * d**2 / 4
+    rt = GAS_CONSTANT * temperature
+    mean = (upstream + downstream) / 2
+    viscosity = dynamic_viscosity_sutherland_pa_s(temperature)
+    viscous = math.pi * d**4 * mean / (128 * viscosity * length)
+    molecular = area * math.sqrt(8 * rt / (math.pi * mass)) / 4 * min(1., 4*d/(3*length))
+    x = mean / (2 * upstream * kn)
+    speed = viscous + molecular * (1 + 2.507*x) / (1 + 3.095*x)
+    sonic = area * upstream * math.sqrt(1.3 / (rt * mass)) * (2/2.3)**(2.3/.6)
+    return min(speed / rt, sonic / (upstream - downstream))
+
+
 def test_c3_na_backpressure_keeps_defaulted_duct():
     """C3_NA is not the crown. The same cover stays on the defaulted duct."""
 
@@ -2692,7 +2714,7 @@ def test_c3_na_backpressure_keeps_defaulted_duct():
     assert low_rate["regime"] == high_rate["regime"] == "transitional"
     assert low_rate["geometry_defaulted"] is True
     assert low_rate["flags"] == [
-        "transitional_flow", "defaulted_duct_geometry",
+        "transitional_flow", "molecular_long_tube_extrapolation", "defaulted_duct_geometry",
         "sink_pressure_extrapolation",
         "sink_peq_unavailable",
     ]
@@ -2716,25 +2738,14 @@ def test_c3_na_backpressure_keeps_defaulted_duct():
     assert high_rate["sink_pressures_Pa"]["Na"] == pytest.approx(
         low_rate["sink_pressures_Pa"]["Na"]
     )
-    from simulator.transport_regime import (
-        beskok_karniadakis_civan_conductance_m3_s,
-        dynamic_viscosity_sutherland_pa_s,
-    )
-
     temperature_K = sim.melt.temperature_C + 273.15
     for state, rate in ((low_rate, 0.009), (high_rate, 0.159)):
         sink = state["sink_pressures_Pa"]["Na"]
         pressure = state["partial_pressures_Pa"]["Na"]
-        # The same cover is present at both ends of the default duct.
-        mean_Pa = sum(cover.values()) + (pressure + sink) / 2.0
-        speed = beskok_karniadakis_civan_conductance_m3_s(
-            sim.overhead_model.pipe_diameter_m,
-            sim.overhead_model.pipe_length_m,
-            mean_Pa,
-            dynamic_viscosity_sutherland_pa_s(temperature_K),
-            knudsen_number=state["knudsen_number"],
+        conductance = _expected_duct_conductance(
+            sim.overhead_model, temperature_K, MOLAR_MASS["Na"] / 1000,
+            sum(cover.values()) + pressure, sink, state["knudsen_number"],
         )
-        conductance = speed / (GAS_CONSTANT * temperature_K)
         assert state["conductance_mol_s_Pa"]["Na"] == pytest.approx(
             conductance, rel=1.0e-6
         )
@@ -3923,11 +3934,11 @@ def test_c4_na_backpressure_closes_in_same_step():
         low_rate["partial_pressures_Pa"]["Na"], rel=1.0e-6
     )
     assert condenser_na_Pa != pytest.approx(19.77)
-    # Cover oxygen contributes to chamber pressure even though it is
-    # omitted from the flowing condensable species map.
+    # Na impingement drives capture but adds zero to chamber gas pressure.
+    # Only the cover contributes, with 100 Pa per mbar.
     assert "O2" not in sim.condensation_model.species_partial_pressures_mbar
     assert sim.condensation_model.overhead_pressure_mbar == pytest.approx(
-        (sum(cover.values()) + condenser_na_Pa) / 100.0
+        sum(cover.values()) / 100.0
     )
 
     sim._apply_analytic_evaporation_depletion = lambda flux: flux
@@ -5580,15 +5591,6 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
 ):
     from simulator.condensation import _knudsen_number
     from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
-    from simulator.transport_regime import (
-        KnudsenRegime,
-        beskok_karniadakis_civan_conductance_m3_s,
-        classify_knudsen_regime,
-        dynamic_viscosity_sutherland_pa_s,
-        molecular_tube_conductance_m3_s,
-        poiseuille_conductance_m3_s,
-    )
-
     config = load_config_bundle(DEFAULT_DATA_DIR)
     backend = InternalAnalyticalBackend()
     backend.initialize({})
@@ -5713,51 +5715,19 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     )
     sink_o2_Pa = diagnostic["sink_pressures_Pa"]["O2"]
     temperature_K = sim.melt.temperature_C + 273.15
-    viscosity_Pa_s = dynamic_viscosity_sutherland_pa_s(temperature_K)
     surface_total_Pa = sum(sim._surface_backpressure_partials_Pa.values())
     pipe_diameter_m = sim.overhead_model.pipe_diameter_m
-    pipe_length_m = sim.overhead_model.pipe_length_m
     expected_kn = _knudsen_number(
         surface_total_Pa,
         temperature_K,
         pipe_diameter_m,
         carrier_gas=sim._resolve_condensation_carrier_gas(),
     )
-    regime = classify_knudsen_regime(expected_kn)
-    downstream_Pa = sum(cover.values()) + sum(diagnostic["sink_pressures_Pa"].values())
-    mean_Pa = (surface_total_Pa + downstream_Pa) / 2.0
-    if regime is KnudsenRegime.FREE_MOLECULAR:
-        transmission = min(
-            1.0,
-            4.0 * pipe_diameter_m / (3.0 * pipe_length_m),
-        )
-        escape_speed_m3_s = molecular_tube_conductance_m3_s(
-            pipe_diameter_m,
-            pipe_length_m,
-            temperature_K,
-            MOLAR_MASS["O2"] / 1000.0,
-            transmission_probability=transmission,
-            knudsen_number=expected_kn,
-        )
-    elif regime is KnudsenRegime.TRANSITIONAL:
-        escape_speed_m3_s = beskok_karniadakis_civan_conductance_m3_s(
-            pipe_diameter_m,
-            pipe_length_m,
-            mean_Pa,
-            viscosity_Pa_s,
-            knudsen_number=expected_kn,
-        )
-    else:
-        escape_speed_m3_s = poiseuille_conductance_m3_s(
-            pipe_diameter_m,
-            pipe_length_m,
-            max(1.0e-12, mean_Pa),
-            viscosity_Pa_s,
-        )
-    # The production geometry resolver returns volumetric speed S in m³/s.
-    # q=S*Δp/(RT), so the independent test conductance is C=S/(RT).
-    expected_o2_conductance = escape_speed_m3_s / (
-        GAS_CONSTANT * temperature_K
+    # SiO2 -> SiO + 1/2 O2. Both see the same mixture speed.
+    mixture = (2 * MOLAR_MASS["SiO"] + MOLAR_MASS["O2"]) / 3000
+    expected_o2_conductance = _expected_duct_conductance(
+        sim.overhead_model, temperature_K, mixture, surface_total_Pa,
+        sum(diagnostic["sink_pressures_Pa"].values()), expected_kn,
     )
     expected_o2_Pa = (
         sink_o2_Pa + q_o2_mol_s / expected_o2_conductance
@@ -6091,8 +6061,13 @@ def test_surface_transport_cold_train_rating(monkeypatch, enforced, rating, caus
     assert transport.pipe_capacity_kg_hr > transport.demand_flux_kg_hr > 0.1
     assert transport.equipment_capacity_kg_hr == rating
     assert transport.binding_cause == cause
-    expected = (rating or 0.0) if enforced else transport.demand_flux_kg_hr
-    assert transport.swallowed_flux_kg_hr == expected
+    # Empty opening + 10 mol fed = withdrawal + PV/RT. With the
+    # outlet shut all 10 mol remain after one hour.
+    retained = sim._surface_backpressure_partials_Pa["O2"] * .01 / (GAS_CONSTANT * 1800)
+    expected = (10 - retained) * MOLAR_MASS["O2"] / 1000
+    if enforced:
+        assert transport.swallowed_flux_kg_hr <= (rating or 0.0)
+    assert transport.swallowed_flux_kg_hr == pytest.approx(expected)
     assert transport.outflow_mol["O2"] * MOLAR_MASS["O2"] / 1000 == pytest.approx(expected)
     flags = sim._make_snapshot().surface_backpressure_flags
     assert ("rating_limits_unset" in flags) == (enforced and rating is None)
@@ -6138,7 +6113,17 @@ def test_h29_surface_outflow_keeps_only_solved_stock(o2_mol, closed):
         if not closed:
             if o2_mol == 160.0:
                 notice = sim._surface_backpressure_diagnostic["overpressure"]
-                assert notice["commanded_Pa"] < 150.0 < notice["solved_Pa"] < 220.0
+                # For a choked outlet Q/P=A sqrt(γ/(RTM)) f(γ) in
+                # mol/(s Pa). M=(4Na+O2)/3. 480 mol/h requires 390.667 Pa,
+                # proportional to load until pipe friction takes over.
+                mass = (4 * MOLAR_MASS["Na"] + MOLAR_MASS["O2"]) / 3000
+                sonic = math.pi * .06**2 * math.sqrt(1.3 / (GAS_CONSTANT * 1423.15 * mass))
+                required = (480 / 3600) / (sonic * (2/2.3)**(2.3/.6))
+                assert notice["commanded_Pa"] < required
+                assert notice["solved_Pa"] == pytest.approx(required)
             else:
                 assert "overpressure" not in sim._surface_backpressure_diagnostic
-                assert transport.swallowed_flux_kg_hr == transport.demand_flux_kg_hr
+                retained = sum(sim._overhead_holdup_species_kg(stock).values())
+                assert transport.swallowed_flux_kg_hr + retained == pytest.approx(
+                    transport.demand_flux_kg_hr
+                )

@@ -3986,6 +3986,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         return 'N2'
 
+    def _surface_gas_partials(self, partials_Pa):
+        # Only cover contributes to crown gas stock and Dalton pressure.
+        # A 5 Pa cover plus 1 Pa impingement still gives 5 Pa of gas.
+        if self.melt.campaign == CampaignPhase.C4:
+            return self.overhead_model.surface_cover_partials_Pa(self.melt)
+        return partials_Pa
+
     def _configure_condensation_operating_conditions(
         self,
         evap_flux: EvaporationFlux,
@@ -4008,7 +4015,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'pipe_temperature_C': self.overhead_model.resolve_pipe_temperature_C(self.melt),
                 'conductance_temperature_C': self.melt.temperature_C,
                 'pressure_mbar': max(
-                    self.melt.p_total_mbar, math.fsum(surface_partials_Pa.values()) / 100.0,
+                    self.melt.p_total_mbar,
+                    math.fsum(self._surface_gas_partials(surface_partials_Pa).values()) / 100.0,
                 ),
             }
         else:
@@ -4051,11 +4059,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # at 10 mbar. Publishing the partial sum as that total collapses
         # the wall pressure onto the vapour. The partials are not
         # replaced by the total.
-        vapour_partial_sum_mbar = sum(surface_partials_mbar.values())
-        chamber_total_mbar = max(
-            float(transport['pressure_mbar']),
-            vapour_partial_sum_mbar,
-        )
+        chamber_total_mbar = float(transport['pressure_mbar'])
+        if self.melt.campaign != CampaignPhase.C4:
+            chamber_total_mbar = max(chamber_total_mbar, sum(surface_partials_mbar.values()))
         self.condensation_model.configure_operating_conditions(
             wall_temperature_C=transport['pipe_temperature_C'],
             overhead_pressure_mbar=chamber_total_mbar,
@@ -7428,7 +7434,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         from simulator.thermal_train import FiniteCapacity
 
         partials = self._surface_backpressure_partials_Pa
-        solved = math.fsum(partials.values())
+        solved = math.fsum(self._surface_gas_partials(partials).values())
         command = float(self.melt.p_total_mbar or 0.0) * 100.0
         diagnostic = self._surface_backpressure_diagnostic
         if diagnostic.get('regime') == 'carrier_balance':
@@ -7448,7 +7454,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         downstream = model._downstream_Pa() / PA_PER_BAR
         crown = diagnostic.get('regime') == 'crown_capture' or self.melt.campaign == CampaignPhase.C4
         equipment = capacity.value_kg_hr if isinstance(capacity, FiniteCapacity) and not crown else None
-        binding_cause = 'pipe'
+        unset = not crown and getattr(capacity, 'reason', None) == 'rating_limits_unset'
+        if unset:
+            diagnostic.setdefault('flags', []).append('rating_limits_unset')
+        rating = equipment if equipment is not None else (0. if unset else math.inf)
+        binding_cause = 'rating_limits_unset' if unset else 'pipe'
         rates = diagnostic['balance_flux_kg_hr']
         inlet = math.fsum(rates.values())
         available = self._overhead_holdup_mol()
@@ -7483,7 +7493,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             initial_share, feed_share = model._drawdown(
                 stock, mol_per_Pa, temperature, old_kg / stock if stock else 0.,
                 feed_mol=incoming, feed_mass=new_kg / incoming if incoming else 0.,
-                carrier=carrier, rating=equipment / 3600 if equipment is not None else math.inf,
+                carrier=carrier, rating=rating / 3600,
                 crown_area=self.melt.melt_surface_area_m2 if crown else None,
             )
             for sp, amount in available.items():
@@ -7503,11 +7513,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                                     available.get(sp, 0.) - outflow.get(sp, 0.)) / mol_per_Pa
                 solved = max(solved, math.fsum(partials.values()))
                 diagnostic['partial_pressures_Pa'] = dict(partials)
+                # The funded end stock owns the final flowing wall pressure.
+                self._lock_surface_wall_oxygen(partials)
         withdrawal = math.fsum(self._overhead_holdup_species_kg(outflow).values())
         pipe = max(inlet, withdrawal)
         if not crown and model._conductance_override is not None:
             pipe = 3600 * float(model._conductance_override)
-        limit = min(pipe, equipment) if equipment is not None else pipe
+        limit = min(pipe, rating)
         if equipment is not None and equipment <= pipe:
             binding_cause = 'controlled_o2_equipment'
         if solved > command and 'cover_pressure_not_held' not in diagnostic:
@@ -17027,7 +17039,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         }
         self._melt_headspace_composition_mbar = {
             species: pressure / 100.0
-            for species, pressure in surface_partials_Pa.items()
+            for species, pressure in self._surface_gas_partials(surface_partials_Pa).items()
             if pressure > 0.0
         }
         if surface_outflow:
@@ -17101,11 +17113,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             transport_inlet_flux=inlet_flux,
             effective_transport_capacity=effective_transport_capacity,
         )
-        # The committed surface vector was published before redox settlement
-        # and the bleed, so Kress and transport refresh share the same value.
         if finite_headspace_enabled:
-            # The next-hour transport refresh consumes the exact partial vector
-            # committed above, including the jointly solved oxygen coproduct.
+            # Read the funded post-bleed vector, as the wall cache does.
             self._refresh_oxygen_reservoir_transport_pO2_for_vapor()
         # Track cumulative O₂ vented and stored
         if not finite_headspace_enabled:
