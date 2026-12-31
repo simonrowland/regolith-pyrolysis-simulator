@@ -258,7 +258,10 @@ def _surface_dilution_closure(captured):
     assert reported_o2_mol_hr == pytest.approx(
         expected_source_o2_mol_hr, rel=1.0e-9, abs=1.0e-15
     )
-    outlet_o2_mol_hr = max(0.0, inlet_o2_mol_hr + reported_o2_mol_hr)
+    # p = P (n_in + q - U)/(n_sweep + n_vapour + n_in + q - U) + (q - U) R T L/(Sh D A)
+    uptake_mol_hr = sim._last_fe_redox_respeciation_diagnostic["melt_o2_uptake_mol"]
+    net_o2_mol_hr = reported_o2_mol_hr - uptake_mol_hr
+    outlet_o2_mol_hr = max(0.0, inlet_o2_mol_hr + net_o2_mol_hr)
     total_mol_hr = sweep_mol_hr + vapor_mol_hr + outlet_o2_mol_hr
     # One-hour fluxes all share mol/hour units. The mole fraction multiplies
     # total cover pressure in bar to recover the reported surface pO2.
@@ -270,17 +273,13 @@ def _surface_dilution_closure(captured):
     )
     # The melt sees the bulk plus the drop of its own O2 across the gas film.
     # Molar flux J = Sh D (p_s - p_b)/(R T L) [mol/(m2 s)], so the drop is
-    # q R T L/(Sh D A) [Pa]; laminar Sh = 3.66 and L = 0.12 m pipe bore.
-    # Sweep inlet O2 never crosses the film. D ~ 1/P, so the drop doubles
-    # from 10 to 20 mbar. At 1923 K, 10 mbar N2, D = 0.0476 m2/s and
-    # 0.41006 m2, 0.2075 mol/h gives 1.548 Pa on a 5.302 Pa bulk. R is CODATA, as
-    # in the film kernel; the 6-digit R of simulator.state is 3.1e-7 lower.
+    # (q - U) R T L/(Sh D A) [Pa]. Sweep inlet O2 never crosses the film.
     temperature_K = float(sim.melt.temperature_C) + 273.15
     diffusivity_m2_s = _chapman_enskog_d_ab_m2_s(
         "O2", temperature_K, total_pressure_bar * 1.0e5, carrier=carrier
     )
     film_Pa = (
-        reported_o2_mol_hr / 3600.0
+        net_o2_mol_hr / 3600.0
         * GAS_CONSTANT * temperature_K * 0.12
         / (3.66 * diffusivity_m2_s * sim.melt.melt_surface_area_m2)
     )
@@ -538,6 +537,10 @@ def test_smoke_rows_have_owner_readable_schema_and_source_label_reader(
         "mass_balance_error_pct",
     }
     assert required <= set(row)
+    assert row["oxygen_reservoir_exchange_o2_mol"] is None
+    assert row["oxygen_reservoir_exchange_direction"] == "absent:outflow_single_settlement"
+    assert row["first_respeciation_status"] == "absent"
+    assert row["first_respeciation_reason"] == "outflow_single_settlement"
     assert "fO2_log" not in row
     assert row["fO2_diagnostic_status"].startswith("diagnostic_only")
     assert row["native_fe_vapor_escape_fraction_denominator"] == (
@@ -1366,6 +1369,7 @@ def test_map_live_semantics_parity_is_computed_from_live_owner_tick(smoke_payloa
         probe["native_fe_pool_mol"]
     )
     assert parity["passed"] is True
+    assert "state preparation" in parity["detail"]
     assert "map_pO2_bar=" in parity["detail"]
     assert "live_pO2_bar=" in parity["detail"]
     assert "map_SiO_kg_hr=" in parity["detail"]

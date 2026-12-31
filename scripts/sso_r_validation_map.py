@@ -20,10 +20,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from simulator.yaml_cache import load_cached_safe_yaml  # noqa: E402
 from simulator.config import _load_setpoints_file  # noqa: E402
-from simulator.core import (
-    FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS,
-    PyrolysisSimulator,
-)
+from simulator.core import PyrolysisSimulator
 from simulator.optimize.recipe import RecipePatch, RecipeSchema
 from simulator.optimize.sso_r_owner_surface import (
     OWNER_CERTIFICATION_ASSERTION,
@@ -489,52 +486,34 @@ def run_row(
     sim.campaign_mgr.overrides["C2A_staged"] = {"stage3_route": "through"}
     sim.melt.temperature_C = float(temperature_C)
     sim.melt.target_temperature_C = float(temperature_C)
+    sim.melt.campaign_hour = 0
+    sim._update_temperature = lambda: None
     _configure_gas_state(sim, gas)
-    pinned_hour = int(sim.melt.hour)
-    # Hold one production authority through this sampled row's redox updates.
-    sim._melt_redox_gate_authority_row_pin_hour = pinned_hour
-    sim._establish_melt_redox_gate_authority_for_current_hour()
-    T_K = float(temperature_C) + 273.15
-    sim._re_reference_melt_fO2_to_temperature(T_K)
-    exchange = sim._apply_oxygen_reservoir_exchange()
-    first_respeciation = sim._apply_fe_redox_respeciation()
-    split = sim._apply_native_fe_saturation_split(sample_time_h=SAMPLE_TIME_H)
-    sim._refresh_oxygen_reservoir_transport_pO2_for_vapor()
-    equilibrium = sim._get_equilibrium()
-    # Match the production owner tick: the provider pressure and flux must use
-    # the same-hour implicit surface balance, including this batch's O2
-    # coproduct. An open-loop provider call reports the requested cover only
-    # and cannot establish live parity.
-    evap_flux = sim._calculate_surface_closed_evaporation(equilibrium)
+    sim.campaign_mgr.apply_c2a_staged_gas_controls = lambda melt: None
+    sim._melt_redox_gate_authority_row_pin_hour = int(sim.melt.hour)
+    snapshot = sim.step()
+    evap_flux = snapshot.evap_flux
     evaporation_diagnostic = dict(
         getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
     )
     freeze_gate_diagnostic = dict(
         getattr(sim, "_last_freeze_gate_diagnostic", {}) or {}
     )
-    if evap_flux.total_kg_hr > 0.0:
-        sim._configure_condensation_operating_conditions(evap_flux)
-        sim._apply_lab_surface_temperatures(sample_time_h=SAMPLE_TIME_H)
-        sim._route_to_condensation(evap_flux)
-    sim._update_melt_composition(evap_flux)
-    if sim._has_remaining_fe_redox_internal_o2_capacity():
-        second_respeciation = sim._apply_fe_redox_respeciation(
-            oxygen_source=FE_REDOX_OXYGEN_SOURCE_EVAPORATIVE_METAL_LOSS,
-        )
-    else:
-        second_respeciation = sim._apply_fe_redox_respeciation()
-
-    snapshot = sim._make_snapshot()
-    snapshot.evap_flux = evap_flux
-    snapshot.fe_redox_split = sim._compute_fe_redox_split_diagnostic()
-    snapshot.redox_source_breakdown = sim._redox_source_breakdown_diagnostic()
     summary = build_per_hour_summary(sim, snapshot, include_fe_redox_split=True)
     redox = dict(summary.get("redox_source_breakdown", {}) or {})
     ferric_divergence = dict(
         redox.get("ferric_divergence", {})
         or snapshot.oxygen_reservoir.get("ferric_divergence", {})
-        or sim._ledger_ferric_fraction_diagnostic()
     )
+    second_respeciation = redox["fe_redox_respeciation"]
+    if sim._outflow_exchange is not None:
+        exchange_direction = "absent:outflow_single_settlement"
+        exchange_mol = None
+        first_respeciation = {"status": "absent", "reason": "outflow_single_settlement"}
+    else:
+        exchange_direction = snapshot.oxygen_reservoir["exchange_direction"]
+        exchange_mol = snapshot.oxygen_reservoir["exchange_o2_mol"]
+        first_respeciation = redox["fe_redox_respeciation_attempts"][0]
     partition = dict(snapshot.fe_redox_split.get("native_fe_partition", {}) or {})
     stage3 = dict(summary.get("stage_3_capture", {}) or {})
     melt_mol = sim.atom_ledger.mol_by_account("process.cleaned_melt")
@@ -679,8 +658,8 @@ def run_row(
         "stage_3_SiO2_capture_kg": _positive(sim.train.stages[3].collected_kg.get("SiO2", 0.0))
         if len(sim.train.stages) > 3
         else 0.0,
-        "oxygen_reservoir_exchange_direction": str(exchange.exchange_direction),
-        "oxygen_reservoir_exchange_o2_mol": float(exchange.exchange_o2_mol),
+        "oxygen_reservoir_exchange_direction": exchange_direction,
+        "oxygen_reservoir_exchange_o2_mol": exchange_mol,
         "first_respeciation_status": str(first_respeciation.get("status", "")),
         "first_respeciation_reason": str(first_respeciation.get("reason", "")),
         "second_respeciation_status": str(second_respeciation.get("status", "")),
@@ -691,8 +670,6 @@ def run_row(
         abs(row["mass_balance_error_pct"]) <= MASS_BALANCE_LIMIT_PCT
         and not row["ferric_divergence_material"]
     )
-    sim._clear_melt_redox_gate_authority_for_completed_hour(pinned_hour)
-    sim._melt_redox_gate_authority_row_pin_hour = None
     return row
 
 
@@ -972,6 +949,7 @@ def _map_live_semantics_parity(
         and native_escape_ok
     )
     detail = (
+        "Checks map and probe state preparation before the shared production step. "
         f"map_pO2_bar={map_pO2:.12g} live_pO2_bar={live_pO2:.12g} "
         f"map_SiO_kg_hr={map_sio:.12g} live_SiO_kg_hr={live_sio:.12g} "
         f"native_split_observed={bool(live_probe.get('native_split_observed'))} "
