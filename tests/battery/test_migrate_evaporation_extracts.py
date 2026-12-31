@@ -540,12 +540,12 @@ def test_markova_table2_residue_values_keep_row_temperature(tmp_path: Path) -> N
             if "markova_1984_table2_residual_melt_VI_lherzolite" in item.observation_id
             and item.identity.species.formula == formula
             and item.identity.temperature_K.is_value
-            and item.identity.temperature_K.value == Decimal("1748.15")
+            and item.identity.temperature_K.value == Decimal("1749.15")
         )
         assert row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
         assert row.value.kind is ValueKind.POINT
         assert row.value.point == value
-        assert row.point_conditions["temperature_K"].state.value == Decimal("1748.15")
+        assert row.point_conditions["temperature_K"].state.value == Decimal("1749.15")
         assert row.point_conditions["composition"].state.value.components
 
     table2_rows = [

@@ -3088,7 +3088,7 @@ def test_markova_1984_apparatus_inputs_migrate_from_the_printed_method() -> None
         for observation in block.get("observations") or []
     }
     expected_render_values = (
-        ("VI_lherzolite", Decimal("1748.15"), Decimal("0.0146")),
+        ("VI_lherzolite", Decimal("1749.15"), Decimal("0.0146")),
         ("VI_lherzolite", Decimal("1765.15"), Decimal("0.0416")),
         ("V_alumina_basalt", Decimal("1913.15"), Decimal("0.1441")),
         ("V_alumina_basalt", Decimal("2528.15"), Decimal("0.9799")),

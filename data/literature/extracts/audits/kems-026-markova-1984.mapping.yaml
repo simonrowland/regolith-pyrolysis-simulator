@@ -66,7 +66,7 @@ extraction:
       sample_mass: Unknown at p. 509; no charge mass is printed.
   render_verified:
     - panel: VI_lherzolite
-      temperature_C: 1475
+      temperature_C: 1476
       printed_mass_loss_percent: 1.46
       migrated_mass_loss_fraction: 0.0146
       locator: {published_page: 510, pdf_page_index: 1, table: '2'}
@@ -92,13 +92,13 @@ extraction:
     numeric_cells: 168
     audit_file: kems-026-markova-1984.cells.csv
     method: Every temperature, mass-loss, and oxide cell in both 12-row panels was checked against the rendered table; all 168 printed numeric cells are recorded in the cell audit.
-    machine_read_reconciliation: The MinerU draft differs from the retained transcription at 10 cells; each was resolved against the render, with earlier damaged-glyph decisions retained in the extract correction ledger.
+    machine_read_reconciliation: The MinerU draft differs from the retained transcription at 17 cells; each was resolved against the render, with earlier damaged-glyph decisions retained in the extract correction ledger.
     render: The render confirms the panel split and row/column assignment; printed Table 2 is on PDF page 1.
   compare_tool_limit:
     result: compare reports zero mapped cells because it reads values.points or scalar fields, not the existing values.series representation.
     summary: matched=0 no-match=0 mismatch=0 presence-only=0 needs_mapping=0 locator-error=0 unverifiable=0 total=0
     output: kems-026-markova-1984.compare.csv
-    scope: No Table 2 measurement values changed; numeric value comparison remains outside this conditions-only edit.
+    scope: The cell audit records Table 2 values independently of this empty comparison.
   schema_gap:
     observation: markova_1984_table1_initial_sample_compositions
     quantity: starting_bulk_oxide_composition
@@ -109,9 +109,9 @@ extraction:
     ruling: b-716 directs identity composition to each panel's Table 2 T=0 initial charge; the residual melt remains point_conditions.composition.
     table_1_sample_V_wt_pct:
       SiO2: 50.01
-      Al2O3: 11.29
+      Al2O3: 18.29
       FeO: 3.93
-      MgO: 5.95
+      MgO: 5.96
       CaO: 12.36
     table_2_T0_sample_V_wt_pct:
       SiO2: 52.32

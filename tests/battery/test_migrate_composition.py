@@ -8816,10 +8816,10 @@ def test_markova_table2_migrates_both_quantities_and_printed_charge(tmp_path: Pa
         assert temperature["locator"]["table"] == "2", observation_id
 
     printed_cells = {
-        ("VI", "1748.15", "MgO"): Decimal("36.92"),
+        ("VI", "1749.15", "MgO"): Decimal("36.92"),
         ("VI", "1999.15", "SiO2"): Decimal("41.77"),
-        ("VI", "1999.15", "CaO"): Decimal("8.79"),
-        ("VI", "2156.15", "SiO2"): Decimal("13.6"),
+        ("VI", "1999.15", "CaO"): Decimal("8.89"),
+        ("VI", "2156.15", "SiO2"): Decimal("18.6"),
         ("VI", "2311.15", "MgO"): Decimal("0.0"),
         ("V", "1992.15", "MgO"): Decimal("8.11"),
         ("V", "2473.15", "CaO"): Decimal("18.57"),
@@ -8975,7 +8975,7 @@ def test_markova_residue_uses_its_point_map_without_parent_lookup(
         item = kwargs["item"]["item"]
         if (
             isinstance(item, dict)
-            and item.get("T_C") == 1475
+            and item.get("T_C") == 1476
             and "MgO_wt_pct" in item
             and as_decimal(str(item.get("MgO_wt_pct"))) == Decimal("36.92")
         ):

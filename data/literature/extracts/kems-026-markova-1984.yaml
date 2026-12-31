@@ -16,9 +16,8 @@ extraction:
     I–IV are referred by the authors to Markova et al. 14th LPS (1983) 460 and are not tabulated here.
     Dissipation percentages in the Discussion are model_derived (calculated from this-work vapor forms
     plus an escape-velocity model), kept distinct from the tabulated residual-melt compositions. Damaged
-    typewriter 8/3/4/6 glyphs on Table 2 were resolved only when an independent printed-page constraint
-    (monotonic mass-loss or T, or Table 1 recast of sample VI) selects one reading; each such change is
-    a corrections entry. Unreadable Table 1 cells are omitted, not guessed.
+    glyphs in Tables 1 and 2 were checked against the scan, oxide totals and mass balance where
+    available. The corrections ledger distinguishes glyph-only readings. Unreadable Table 1 cells are omitted, not guessed.
   date: '2026-09-12'
   worker: extract-kems-026
   provenance_path: raw/kems-026-markova-1984/kems-026-markova-1984.pdf
@@ -40,9 +39,7 @@ corrections:
   new: 8.79
   page: 510
   table: '2'
-  quote: Table 2 left panel, T=1726 row, CaO column. MinerU HTML read 4.79. The 400 dpi glyph is a damaged
-    8/4. With the other four oxides as printed (41.77, 5.83, 1.57, 41.95) CaO=8.79 closes the five-oxide
-    sum to 99.91; neighboring CaO cells are 7.70 (1632 C) and 11.27 (1796 C).
+  quote: MinerU read 4.79. The first review restored the leading 8 but missed the damaged tenths digit.
 - observation_id: markova_1984_table2_residual_melt_VI_lherzolite
   field: series[T_C=1960].mass_loss_pct
   old: 36.05
@@ -72,14 +69,117 @@ corrections:
     sum to 100.00. Neighboring MgO cells are 7.17 (1640 C) and 7.20 (1790 C); 3.11 would be a one-row
     collapse and rebound.
 - observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
-  field: series[T_C=1809].T_C
+  field: series[T_C=1869].T_C
   old: 1309
   new: 1809
   page: 510
   table: '2'
-  quote: Table 2 right panel, row after T=1790. MinerU HTML read 1309 C. Temperature is monotonic in every
-    other V row (1790 then 1957). The 400 dpi glyph is a damaged 8/3; 1809 C is the reading consistent
-    with increasing T.
+  quote: MinerU read 1309. The first review restored the hundreds digit but missed the damaged 6.
+- observation_id: markova_1984_table1_initial_sample_compositions
+  field: samples[4].oxides_wt_pct.Al2O3
+  old: 19.29
+  new: 18.29
+  page: 510
+  table: '1'
+  quote: Broken 8. Together with MgO 5.96 this restores the printed total 100.10 and reproduces the Table 2 initial recast within 0.01 at two decimal places.
+- observation_id: markova_1984_table1_initial_sample_compositions
+  field: samples[4].oxides_wt_pct.MgO
+  old: 5.95
+  new: 5.96
+  page: 510
+  table: '1'
+  quote: Damaged 6. With Al2O3 18.29 the total is 100.10 and the Table 2 initial recast agrees within 0.01 at two decimal places.
+- observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
+  field: series[T_C=1869].T_C
+  old: 1809
+  new: 1869
+  page: 510
+  table: '2'
+  quote: This value was read from the digit shape, not confirmed by arithmetic. At M 66.01 the broken 6 differs from the complete zeros in the mass-loss column. The row lies between 1790 and 1957 C.
+- observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
+  field: series[T_C=1476].SiO2_wt_pct
+  old: 52.4
+  new: 52.46
+  page: 510
+  table: '2'
+  quote: This value was read from the digit shape, not confirmed by arithmetic. Damaged final 6.
+- observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
+  field: series[T_C=1476].FeO_wt_pct
+  old: 8.63
+  new: 8.68
+  page: 510
+  table: '2'
+  quote: This value was read from the digit shape, not confirmed by arithmetic. Broken final 8.
+- observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
+  field: series[T_C=1544].mass_loss_pct
+  old: 4.39
+  new: 4.89
+  page: 510
+  table: '2'
+  quote: Broken 8. Al2O3 implies 4.92% loss and CaO 4.86%.
+- observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
+  field: series[T_C=1790].Al2O3_wt_pct
+  old: 41.13
+  new: 41.18
+  page: 510
+  table: '2'
+  quote: Broken 8. The total is 100.01 and Al2O3 implies about 53.55% loss.
+- observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
+  field: series[T_C=2030].CaO_wt_pct
+  old: 34.3
+  new: 34.38
+  page: 510
+  table: '2'
+  quote: Damaged final 8 restores the total to 100.00.
+- observation_id: markova_1984_table2_residual_melt_VI_lherzolite
+  field: series[T_C=1476].T_C
+  old: 1475
+  new: 1476
+  page: 510
+  table: '2'
+  quote: This value was read from the digit shape, not confirmed by arithmetic. The final glyph reads 6, matching the first heated step of V.
+- observation_id: markova_1984_table2_residual_melt_VI_lherzolite
+  field: series[T_C=1492].FeO_wt_pct
+  old: 5.33
+  new: 5.38
+  page: 510
+  table: '2'
+  quote: An earlier ticket and both blind readers initially favored 5.34. The H-like broken 8 also appears in 5.83 at 1726 C. The total is 100.00 with 5.38 versus 99.96 with 5.34, outside the usual 0.01 spread of consistent rows.
+- observation_id: markova_1984_table2_residual_melt_VI_lherzolite
+  field: series[T_C=1632].SiO2_wt_pct
+  old: 44.9
+  new: 44.96
+  page: 510
+  table: '2'
+  quote: Broken final 6 restores the total to 100.00.
+- observation_id: markova_1984_table2_residual_melt_VI_lherzolite
+  field: series[T_C=1726].CaO_wt_pct
+  old: 8.79
+  new: 8.89
+  page: 510
+  table: '2'
+  quote: The damaged tenths digit is another 8. The total is 100.01 and CaO implies 21.82% loss against 21.80%.
+- observation_id: markova_1984_table2_residual_melt_VI_lherzolite
+  field: series[T_C=1883].SiO2_wt_pct
+  old: 13.6
+  new: 18.60
+  page: 510
+  table: '2'
+  quote: Broken 8. The total is 96.43 with printed CaO and reaches 100 with implied CaO 19.91.
+- observation_id: markova_1984_table2_residual_melt_VI_lherzolite
+  field: series[T_C=1960].CaO_wt_pct
+  old: 43.2
+  new: 48.20
+  page: 510
+  table: '2'
+  quote: Broken 8 restores the total to 100.01.
+- observation_id: markova_1984_table2_residual_melt_VI_lherzolite
+  field: series[T_C=2291].mass_loss_pct
+  old: 98.34
+  new: 98.84
+  page: 510
+  table: '2'
+  quote: This value was read from the digit shape, not confirmed by arithmetic. Both 8s show the same broken shape.
 fidelity_samples:
 - path: species.SiO2.observations[markova_1984_table1_initial_sample_compositions].values.samples[0].oxides_wt_pct.SiO2
   value: 42.94
@@ -116,7 +216,7 @@ fidelity_samples:
     table: '2'
     published_page: 510
     pdf_page_index: 1
-    note: Table 2 left panel (VI), T=1475 C, MgO column = 36.92
+    note: Table 2 left panel (VI), T=1476 C, MgO column = 36.92
 - path: species.SiO2.observations[markova_1984_table2_residual_melt_V_alumina_basalt].values.series[4].MgO_wt_pct
   value: 8.11
   locator:
@@ -345,11 +445,11 @@ species:
           oxides_wt_pct:
             SiO2: 50.01
             TiO2: 0.95
-            Al2O3: 19.29
+            Al2O3: 18.29
             FeO: 3.93
             Fe2O3: 5.59
             MnO: 0.2
-            MgO: 5.95
+            MgO: 5.96
             CaO: 12.36
             Na2O: 2.39
             K2O: 0.42
@@ -486,7 +586,7 @@ species:
             table: '2'
             pdf_page_index: 1
             note: Table 2 left panel (composition VI), printed T=0 / M%=0 initial charge
-        - T_C: 1475
+        - T_C: 1476
           point_conditions: &markova_temperature_step_point_conditions
             pressure_kind: *markova_pressure_kind_unknown
             fO2_Pa: *markova_oxygen_unknown
@@ -509,13 +609,13 @@ species:
             published_page: 510
             table: '2'
             pdf_page_index: 1
-            note: Table 2 left panel (composition VI), T=1475 C; oxide wt% and mass-loss row
+            note: Table 2 left panel (composition VI), T=1476 C; oxide wt% and mass-loss row
         - T_C: 1492
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 4.16
           SiO2_wt_pct: 44.9
           Al2O3_wt_pct: 4.75
-          FeO_wt_pct: 5.33
+          FeO_wt_pct: 5.38
           MgO_wt_pct: 37.72
           CaO_wt_pct: 7.25
           locator:
@@ -526,7 +626,7 @@ species:
         - T_C: 1632
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 9.74
-          SiO2_wt_pct: 44.9
+          SiO2_wt_pct: 44.96
           Al2O3_wt_pct: 5.05
           FeO_wt_pct: 3.23
           MgO_wt_pct: 39.06
@@ -543,7 +643,7 @@ species:
           Al2O3_wt_pct: 5.83
           FeO_wt_pct: 1.57
           MgO_wt_pct: 41.95
-          CaO_wt_pct: 8.79
+          CaO_wt_pct: 8.89
           locator:
             published_page: 510
             table: '2'
@@ -565,7 +665,8 @@ species:
         - T_C: 1883
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 65.21
-          SiO2_wt_pct: 13.6
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, CaO 16.34 wt%, closure and Al2O3 imply 19.9 to 20.0.'
+          SiO2_wt_pct: 18.60
           Al2O3_wt_pct: 13.09
           FeO_wt_pct: 1.79
           MgO_wt_pct: 46.61
@@ -582,7 +683,7 @@ species:
           Al2O3_wt_pct: 32.64
           FeO_wt_pct: 1.66
           MgO_wt_pct: 16.34
-          CaO_wt_pct: 43.2
+          CaO_wt_pct: 48.20
           locator:
             published_page: 510
             table: '2'
@@ -617,6 +718,7 @@ species:
         - T_C: 2207
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 95.51
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, Al2O3 79.28 wt%, closure implies 78.28.'
           SiO2_wt_pct: 0.0
           Al2O3_wt_pct: 79.28
           FeO_wt_pct: 0.08
@@ -629,7 +731,7 @@ species:
             note: Table 2 left panel (composition VI), T=2207 C; oxide wt% and mass-loss row
         - T_C: 2291
           point_conditions: *markova_temperature_step_point_conditions
-          mass_loss_pct: 98.34
+          mass_loss_pct: 98.84
           SiO2_wt_pct: 0.0
           Al2O3_wt_pct: 74.65
           FeO_wt_pct: 0.0
@@ -640,7 +742,7 @@ species:
             table: '2'
             pdf_page_index: 1
             note: Table 2 left panel (composition VI), T=2291 C; oxide wt% and mass-loss row
-        row_sum_note: Most VI rows close to 100 wt% on the five printed oxides after the FeO and CaO glyph corrections. The T=1883 C row sums to 91.43 as printed and was not renormalized. The T=1960 C row sums to 95.01 as printed after the M% correction and was not renormalized.
+        row_sum_note: VI totals are within 0.01 wt% of 100 except at 1883 C (96.43) and 2207 C (101.00). Printed inconsistencies retained.
       uncertainty:
         note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
     - observation_id: markova_1984_table2_residual_melt_V_alumina_basalt
@@ -696,9 +798,10 @@ species:
         - T_C: 1476
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 1.17
-          SiO2_wt_pct: 52.4
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 1.17%, Al2O3 and CaO imply about 0.1%, row total 99.48.'
+          SiO2_wt_pct: 52.46
           Al2O3_wt_pct: 19.15
-          FeO_wt_pct: 8.63
+          FeO_wt_pct: 8.68
           MgO_wt_pct: 6.25
           CaO_wt_pct: 12.94
           locator:
@@ -708,7 +811,7 @@ species:
             note: Table 2 right panel (composition V), T=1476 C; oxide wt% and mass-loss row
         - T_C: 1544
           point_conditions: *markova_temperature_step_point_conditions
-          mass_loss_pct: 4.39
+          mass_loss_pct: 4.89
           SiO2_wt_pct: 52.74
           Al2O3_wt_pct: 20.12
           FeO_wt_pct: 7.01
@@ -735,6 +838,7 @@ species:
         - T_C: 1719
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 37.17
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, M 37.17%, both Al2O3 and CaO imply 35.2%.'
           SiO2_wt_pct: 40.46
           Al2O3_wt_pct: 29.51
           FeO_wt_pct: 1.97
@@ -749,7 +853,7 @@ species:
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 53.53
           SiO2_wt_pct: 22.94
-          Al2O3_wt_pct: 41.13
+          Al2O3_wt_pct: 41.18
           FeO_wt_pct: 1.03
           MgO_wt_pct: 7.2
           CaO_wt_pct: 27.66
@@ -758,7 +862,7 @@ species:
             table: '2'
             pdf_page_index: 1
             note: Table 2 right panel (composition V), T=1790 C; oxide wt% and mass-loss row
-        - T_C: 1809
+        - T_C: 1869
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 66.01
           SiO2_wt_pct: 4.43
@@ -770,7 +874,7 @@ species:
             published_page: 510
             table: '2'
             pdf_page_index: 1
-            note: Table 2 right panel (composition V), T=1809 C; oxide wt% and mass-loss row
+            note: Table 2 right panel (composition V), T=1869 C; oxide wt% and mass-loss row
         - T_C: 1957
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 69.35
@@ -791,7 +895,7 @@ species:
           Al2O3_wt_pct: 65.62
           FeO_wt_pct: 0.0
           MgO_wt_pct: 0.0
-          CaO_wt_pct: 34.3
+          CaO_wt_pct: 34.38
           locator:
             published_page: 510
             table: '2'
@@ -800,6 +904,7 @@ species:
         - T_C: 2119
           point_conditions: *markova_temperature_step_point_conditions
           mass_loss_pct: 76.19
+          reason: 'source_internally_inconsistent: printed_value_inconsistent, CaO 25.29 wt%, closure implies 25.79.'
           SiO2_wt_pct: 0.0
           Al2O3_wt_pct: 74.21
           FeO_wt_pct: 0.0
@@ -836,7 +941,7 @@ species:
             table: '2'
             pdf_page_index: 1
             note: Table 2 right panel (composition V), T=2255 C; oxide wt% and mass-loss row
-        row_sum_note: Most V rows close to 100 wt% on the five printed oxides after the MgO glyph correction. The T=1476 C row sums to 99.37 as printed (FeO 8.63 kept; not forced to 9.26). The T=2030 C CaO is printed to one decimal (34.3).
+        row_sum_note: V totals are within 0.01 wt% of 100 except at 1476 C (99.48) and 2119 C (99.50). Printed inconsistencies retained.
       uncertainty:
         note: No per-cell uncertainty printed. Damaged-glyph corrections are in the correction ledger.
     - observation_id: markova_1984_text_basalt_ANT_window
@@ -885,7 +990,7 @@ species:
         note: THE TRENDS OF THE COMPOSITIONAL EVOLUTION DURING THE VAPORIZATION IN COMPARISON WITH THE
           COMPOSITION OF LUNAR HIGHLAND ROCKS
       T_range_K:
-      - 1748.15
+      - 1749.15
       - 2564.15
       phase: l
       condensed_form:
@@ -931,7 +1036,7 @@ species:
           paragraph: The experiments were carried out in the step-wise heating regime till the complete
             vaporization of the sample under study
         T_range_K:
-        - 1748.15
+        - 1749.15
         - 2564.15
         phase: l
         condensed_form:
@@ -1173,7 +1278,7 @@ species:
         paragraph: As the experiments show, iron is more volatile than silica, but we haven't any signs
           of its depletion
       T_range_K:
-      - 1748.15
+      - 1749.15
       - 2564.15
       phase: gas
       condensed_form:
@@ -1207,7 +1312,7 @@ species:
         paragraph: the residual melts are depleted in Na, K, Fe and Si and are enriched in Ca, Ti and
           Al
       T_range_K:
-      - 1748.15
+      - 1749.15
       - 2564.15
       phase: l
       condensed_form:
@@ -1253,8 +1358,7 @@ deepening:
     pdf_page_index: 1
     completeness: full_with_glyph_corrections
     note: Twelve rows each for residual melts of composition VI (left) and V (right). T=0 is the initial
-      five-oxide recast. Six damaged-glyph cells corrected against independent printed-page constraints
-      (see corrections).
+      five-oxide recast. See corrections for damaged glyphs and row reasons for inconsistent printed values.
   class_ledger:
     measured:
     - markova_1984_table1_initial_sample_compositions
