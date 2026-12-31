@@ -32,6 +32,10 @@ def test_scored_sossi_residues_match_off_cold_warm_and_parallel_cache(
             "10.1016/j.gca.2019.06.021::experiment::sossi-2019-run-1m-ps2",
         ),
         required_reason="sossi_trace_element_not_modelled",
+        # Two runs with 21 admitted elements each: 8 from the first
+        # transcription and 13 from Table 2. The cost is the two integrations,
+        # which the added elements share.
+        max_rows=42,
     )
 
 

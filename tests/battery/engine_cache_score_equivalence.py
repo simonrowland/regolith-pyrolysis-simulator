@@ -18,6 +18,7 @@ def assert_residue_score_cache_equivalence(
     source: str,
     test_experiment_ids: tuple[str, ...],
     required_reason: str | None,
+    max_rows: int = 20,
 ) -> None:
     import pytest
 
@@ -61,7 +62,8 @@ def assert_residue_score_cache_equivalence(
     )
 
     assert off
-    assert len(off.splitlines()) <= 20
+    # Keeps the test small: a source with more printed cells per run states its own count.
+    assert len(off.splitlines()) <= max_rows
     # These admitted cohorts are not outside-species refusals; Sossi's
     # missing-channel rows carry the typed notice asserted below.
     assert b'"outside_supported_species"' not in off
