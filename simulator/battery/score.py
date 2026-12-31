@@ -8816,6 +8816,7 @@ def _printed_uncertainty_band(
     reference: Decimal,
     *,
     source_observation: Observation | None = None,
+    dimerized: bool = False,
     method: MethodToken | None = None,
     band_basis: str = "row_printed",
     confidence_level_override: str | None = None,
@@ -9160,6 +9161,11 @@ def _printed_uncertainty_band(
             converted = sigma_log10_r * confidence_width_scale
             converted_unit = "dex"
 
+    if dimerized:
+        # An absolute width belongs to the printed point, before squaring
+        # or changing phase. 0.20 ± 0.01 maps to [0.0361, 0.0441].
+        assert source_observation is not None and source_observation.value.point is not None
+        reference = source_observation.value.point
     ticket = _metric_uncertainty_width(
         operation,
         quantity,
@@ -9175,6 +9181,11 @@ def _printed_uncertainty_band(
                 "original": raw_text,
             }
     )
+    if dimerized:
+        # ln(a_parent) = 2 ln(a_single), so double the resolved dex width
+        # before confidence scaling and quadrature with the phase uncertainty.
+        assert operation is MetricOperation.DEX
+        ticket *= 2
     if confidence_level == "one_sigma" and kind == "printed_1sigma":
         ticket *= NORMAL_95_TICKET_MULTIPLIER
     unit = (
@@ -24284,6 +24295,13 @@ def _compile_residual_with_lineage(
                 band_uncertainty,
                 ref_point,
                 source_observation=source_reference,
+                dimerized=(
+                    quantity is Quantity.ACTIVITY
+                    and isinstance(source_identity, Identity)
+                    and source_identity.species is not None
+                    and source_identity.species.formula in _DIMER_ACTIVITY_COMPONENTS
+                    and reference.identity.species.formula != source_identity.species.formula
+                ),
                 method=(
                     experiment.method.value
                     if experiment is not None and experiment.method.is_value
