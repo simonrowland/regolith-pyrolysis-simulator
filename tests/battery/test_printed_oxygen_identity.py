@@ -279,12 +279,15 @@ def test_printed_log_frame_reaches_engine_and_comparison(tmp_path, units, expect
 
 @pytest.mark.parametrize(("unit", "reference"), [("atm", PA_PER_ATM_DEC), ("Pa", Decimal(1))])
 @pytest.mark.parametrize("cell", [Locator(page=1, table="1"), Locator(note="row=1")])
-def test_retained_log_keeps_reference_with_companion(unit, reference, cell):
+@pytest.mark.parametrize("number", [
+    Decimal("-2"), Value(kind=ValueKind.POINT, point=Decimal("-2")),
+], ids=["decimal", "typed-point"])
+def test_retained_log_keeps_reference_with_companion(unit, reference, cell, number):
     from types import SimpleNamespace
 
     from simulator.battery.oxygen_identity import _printed_oxygen_input
 
-    retained = Located(State.of(Decimal("-2")), locator=cell)
+    retained = Located(State.of(number), locator=cell)
     conditions, _, _, _ = Migrator(root=ROOT)._merge_printed_oxygen(
         "experiment", {"fO2_log": retained}, ({
             "log_fO2": {"value": "-2", "units": f"log10({unit})"},

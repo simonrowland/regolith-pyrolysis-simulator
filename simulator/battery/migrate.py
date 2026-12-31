@@ -27050,11 +27050,15 @@ class Migrator:
         merged = dict(point_conditions or {})
         if facts.log_fO2 is not None:
             log = merged.setdefault("fO2_log", facts.log_fO2)
-            # Row and column can live in the locator note. Accept only the
-            # original cell or that same cell with the generated offset note.
+            # Same number in the same cell, whether stored as a Decimal or a
+            # typed point. Row and column can live in the locator note, so
+            # accept only the original locator or it with the offset note.
+            printed = (facts.original_log_fO2, facts.log_fO2)
             if (
                 facts.log_fO2_reference_Pa != _BAR_PA
-                and log in (facts.original_log_fO2, facts.log_fO2)
+                and _oxygen_pressure_point(log) == _oxygen_pressure_point(printed[0])
+                and log.inference == printed[0].inference
+                and log.locator in tuple(cell.locator for cell in printed)
             ):
                 merged["fO2_log_reference_Pa"] = Located(
                     State.of(facts.log_fO2_reference_Pa), locator=log.locator
