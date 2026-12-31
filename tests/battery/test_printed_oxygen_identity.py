@@ -299,6 +299,25 @@ def test_retained_log_keeps_reference_with_companion(unit, reference, cell, numb
     assert 10**float(command) == pytest.approx(float(reference) * 1e-7, rel=1e-13, abs=0)
 
 
+def test_collected_inferred_log_keeps_reference_after_annotation():
+    # The offset note replaces the inference, so original and annotated log
+    # differ in both fields. Each is compared as a whole.
+    conditions, facts, _, _ = Migrator(root=ROOT)._merge_printed_oxygen(
+        "experiment", {}, ({
+            "point_conditions": {"fO2_log": {
+                "state": {"tag": "value", "value": {"kind": "point", "point": "-2"}},
+                "units": "log10(atm)", "locator": {"page": 1},
+                "inference": {"relation": "stated", "inputs": ["gas ratio"],
+                              "output_unit": "log10(atm)"},
+            }},
+            "oxygen_partial_pressure": {"value": "0.01", "units": "atm"},
+        },), Locator(page=1),
+    )
+    assert facts.original_log_fO2.inference is not None
+    assert facts.log_fO2.inference is None
+    assert conditions["fO2_log_reference_Pa"].state.value == PA_PER_ATM_DEC
+
+
 @pytest.mark.parametrize("units", ["log10(atm)", "log10(Pa)", ""])
 def test_companion_within_bar_tolerance_only(units):
     # -2.048 in bar is below -2.05 in atm. Only a bare log may try both.

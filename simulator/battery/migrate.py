@@ -27053,12 +27053,11 @@ class Migrator:
             # Same number in the same cell, whether stored as a Decimal or a
             # typed point. Row and column can live in the locator note, so
             # accept only the original locator or it with the offset note.
-            printed = (facts.original_log_fO2, facts.log_fO2)
-            if (
-                facts.log_fO2_reference_Pa != _BAR_PA
-                and _oxygen_pressure_point(log) == _oxygen_pressure_point(printed[0])
-                and log.inference == printed[0].inference
-                and log.locator in tuple(cell.locator for cell in printed)
+            def cell(entry: Located) -> tuple[object, ...]:
+                return _oxygen_pressure_point(entry), entry.inference, entry.locator
+
+            if facts.log_fO2_reference_Pa != _BAR_PA and cell(log) in (
+                cell(facts.original_log_fO2), cell(facts.log_fO2)
             ):
                 merged["fO2_log_reference_Pa"] = Located(
                     State.of(facts.log_fO2_reference_Pa), locator=log.locator
