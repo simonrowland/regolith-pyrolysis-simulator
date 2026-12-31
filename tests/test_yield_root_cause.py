@@ -219,9 +219,23 @@ def test_pyrolysis_track_c5_reduces_feo_without_additives(
     #   1.29e-03 kg    81686919c0, d-388: C4 ends once residual melt Na is at
     #                  most 0.05 % of feed Na, instead of holding longer
     #   1.9680e-03 kg  2b4fd5b650, b-776: C3 alkali reduces Fe2O3 before FeO
-    # The last two steps were measured before and after their commits
-    # (2026-12-30).
-    assert na2o_left == pytest.approx(0.001967959426292441, abs=1e-6)
+    #   1.4491e-03 kg  OpenIMCC 6baec5da (e02ada499f -> 06f028baf5): C4 runs
+    #                  one hour longer. At hour 61 the old run was below the
+    #                  limit of 0.03315 mol Na2O (0.03175), the new one above
+    #                  it (0.04180); it crossed at hour 62 (0.02338). The
+    #                  limit is 0.05 % of 132.583 mol Na atoms, as mol Na2O.
+    #                  Reason: log fO2 of the melt is 0.09 higher after the
+    #                  1750 C hold (Fe2O3 82.56 -> 85.73 mol) and 0.056
+    #                  higher on average over hours 45-61. The Na vapour
+    #                  pressure goes with pO2^(-1/4), so Na leaves
+    #                  1 - 10^(-0.056/4) = 3.2 % more slowly. Over the 6.52
+    #                  e-folds of that ramp this gives 1.028 (hour 45) *
+    #                  exp(6.52 * 0.032) = 1.27 times the old Na2O; the log
+    #                  shows 1.317, the rest fits the run being up to 1 C
+    #                  cooler. Both runs conserve 132.5827 mol Na atoms.
+    # The steps before the last were measured before and after their commits
+    # (2026-12-30), the last from an hourly log of both versions.
+    assert na2o_left == pytest.approx(0.0014490868354416402, abs=1e-6)
     # The rule behind it: d-388's limit, from the settings and the loaded Na.
     feed_na_mol = sum(
         load.origin_atom_moles.get(origin, {}).get("Na", 0.0)
