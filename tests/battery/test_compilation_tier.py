@@ -3248,7 +3248,7 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
         ),
     )
     residuals = tmp_path / "residuals.jsonl"
-    residuals.write_text("", encoding="utf-8")
+    residuals.write_text('{"kind":"battery_store_stamp","residual_format":2}\n', encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"
     args = [
         "--residuals",
@@ -9791,7 +9791,7 @@ def test_t2074_legacy_residual_and_v21_observation_notice_round_trip(tmp_path) -
 
     legacy_row = {"residual_id": "legacy", "notices": []}
     residual_path = tmp_path / "legacy-residual.jsonl"
-    residual_path.write_text(json.dumps(legacy_row) + "\n", encoding="utf-8")
+    residual_path.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + json.dumps(legacy_row) + "\n", encoding="utf-8")
     assert load_residuals_jsonl(residual_path) == (legacy_row,)
 
     observation = _t2074_unknown_phase_cp_observation()

@@ -92,12 +92,14 @@ def _report_selected_species_count(
     stream: _ResidualJsonlStream,
 ) -> None:
     from simulator.battery.reality_panel import partition_panel_rows
+    from simulator.battery.score_report_data import counts_as_constraint
 
     public_refs, _held_out_refs = partition_panel_rows(
         prepared.refs,
         resolver=stream.panel_identity_resolver,
         catalog=stream.catalog,
     )
+    public_refs = tuple(filter(counts_as_constraint, public_refs))
     stream.selected_reference_ids.update(obs.observation_id for obs in public_refs)
     if species_formulas:
         print(
@@ -1291,20 +1293,23 @@ def _materialize_failed_score_shard(
                         if not line.endswith(b"\n"):
                             break
                         try:
+                            payload = json.loads(line)
+                        except (UnicodeDecodeError, json.JSONDecodeError):
+                            payload = None
+                        # A stamp has no order entry, so only the preceding rows are safe.
+                        if is_store_stamp_payload(payload):
+                            break
+                        try:
                             order_line = next(order_lines)
                         except StopIteration:
                             break
                         if not order_line.endswith(b"\n"):
                             break
                         try:
-                            payload = json.loads(line)
                             order_value = json.loads(order_line)
                         except (UnicodeDecodeError, json.JSONDecodeError):
                             continue
-                        if (
-                            not isinstance(payload, Mapping)
-                            or is_store_stamp_payload(payload)
-                        ):
+                        if not isinstance(payload, Mapping):
                             continue
                         order_record = _parse_score_shard_order_record(order_value)
                         if order_record is None:
@@ -1366,6 +1371,7 @@ def _score_store_to_jsonl(
     from simulator.battery.score import (
         _ResidualJsonlStream,
         _ResidualReportMetadata,
+        ResidualLedgerFormatError,
         _partition_score_refs,
         _prepare_score_run,
         _score_store_with_decisions,
@@ -1563,14 +1569,15 @@ def _score_store_to_jsonl(
                         ):
                             if shard.readline() != header:
                                 raise ValueError("score shard store stamp mismatch")
-                            for line in shard:
+                            for number, line in enumerate(shard, start=2):
                                 if not line.strip():
                                     continue
                                 payload = json.loads(line)
-                                if (
-                                    not isinstance(payload, dict)
-                                    or is_store_stamp_payload(payload)
-                                ):
+                                if is_store_stamp_payload(payload):
+                                    raise ResidualLedgerFormatError(
+                                        f"{shard.name}:{number}: second battery_store_stamp"
+                                    )
+                                if not isinstance(payload, dict):
                                     continue
                                 order_record = _parse_score_shard_order_record(
                                     json.loads(order_file.readline())

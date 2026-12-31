@@ -190,6 +190,7 @@ from simulator.battery.migrate import (
     FERRIC_FRACTION_RELATION,
     canonicalize_rail,
     collect_printed_oxygen,
+    locator_from_mapping,
     iter_extract_observations,
     iter_observation_store_paths,
     load_migrated_benches,
@@ -286,6 +287,7 @@ from simulator.battery.score_report import (
     store_stamp_has_known_revision,
 )
 from simulator.battery.score_report_data import (
+    counts_as_constraint,
     AssumedBandReport,
     eligibility_failure_census,
     element_retention_report_data,
@@ -504,6 +506,8 @@ COMPILATION_SOURCE_MARKERS: frozenset[str] = frozenset(
 CIRCULARITY_WARNING = "Do not validate an engine against a compilation it consumes."
 
 STORE_STAMP_KIND = "battery_store_stamp"
+# Earlier ledgers can omit same_constraint even on dependent refusals.
+_RESIDUAL_FORMAT = 2
 STORE_REVISION_PATHS: tuple[str, ...] = (
     "data/literature/observations-v2",
     "data/literature/extracts-v2",
@@ -23410,6 +23414,8 @@ def _refused_residual(
     all_notices = union_notices(notices, extra_notices)
     result_mode = fo2_mode or _fo2_mode_from_notices(all_notices)
     excl = exclusions or ("status_match_or_mismatch",)
+    if not counts_as_constraint(reference):
+        excl = (*excl, "same_constraint")
     if (
         not _reference_has_measured_evidence(reference)
         and "reference_measured_evidence" not in excl
@@ -23459,6 +23465,8 @@ def _excluded_residual(
 ) -> tuple[Residual, None]:
     result_mode = fo2_mode or _fo2_mode_from_notices(notices)
     exclusions = ("status_match_or_mismatch",)
+    if not counts_as_constraint(reference):
+        exclusions += ("same_constraint",)
     if not _reference_has_measured_evidence(reference):
         exclusions += ("reference_measured_evidence",)
     return (
@@ -25577,7 +25585,7 @@ def _compile_residual_with_lineage(
         conjuncts = replace(conjuncts, identity_equal=equal.kind is IdentityEqualKind.EQUAL)
     if is_sf04_workbook(reference):
         conjuncts = replace(conjuncts, reference_measured_evidence=False)
-    dependent = bool((reference.provenance or {}).get("same_constraint"))
+    dependent = not counts_as_constraint(reference)
     eligible = conjuncts.eligible() and not dependent
     assumed_details = None
     # d-443 controller clarification: keep NO_BAND, eligibility and all old
@@ -25886,7 +25894,7 @@ def load_score_context(
                     continue
                 node = values.get("oxygen_partial_pressure")
                 if isinstance(node, Mapping) and node.get("unit_inference"):
-                    unit_pressures[f"{source_id}::{raw['observation_id']}"] = node
+                    unit_pressures[f"{source_id}::{raw['observation_id']}"] = values
     # Persisted observations may predate the extract declaration.
     for key, row in observations.items():
         if row.source_id in source_provenance:
@@ -25900,18 +25908,24 @@ def load_score_context(
                     row = replace(row, provenance={**facts, **(row.provenance or {})})
             observations[key] = row
         if key in unit_pressures:
-            facts = collect_printed_oxygen(
-                [{"oxygen_partial_pressure": unit_pressures[key]}], row.locator,
-            )
+            values = unit_pressures[key]
+            facts = collect_printed_oxygen([values], row.locator)
             pressure = facts.oxygen_partial_pressure_Pa
             if pressure is not None:
+                conditions = {**(row.point_conditions or {}), "fO2_Pa": pressure}
+                gas = values.get("point_conditions", {}).get("gas_mix")
+                if gas and "gas_mix" in conditions:
+                    conditions["gas_mix"] = replace(
+                        conditions["gas_mix"], locator=locator_from_mapping(gas["locator"]),
+                    )
                 observations[key] = replace(
                     row, identity=replace(row.identity, fO2_Pa=State.of(pressure.state.value.point)),
-                    point_conditions={**(row.point_conditions or {}), "fO2_Pa": pressure},
+                    point_conditions=conditions,
                     notices=union_notices(row.notices, (Notice(
                         kind=NoticeKind.SOURCE_DISAGREEMENT,
                         affected_quantities=(quantity_token(row.identity),),
-                        reason=unit_pressures[key]["unit_inference"], origin="oxygen_partial_pressure",
+                        reason=values["oxygen_partial_pressure"]["unit_inference"],
+                        origin="oxygen_partial_pressure",
                     ),)),
                 )
     preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
@@ -26215,6 +26229,8 @@ def score_proprietary_aggregate(
             raise ValueError(
                 f"observation_id {observation_id!r} is not admitted"
             )
+        if not counts_as_constraint(observation):
+            continue
         identity = observation.identity
         if not isinstance(identity, Identity):
             raise ValueError(f"observation_id {observation_id!r} has no typed identity")
@@ -26372,6 +26388,7 @@ def derive_store_stamp(root: Path | None = None) -> dict[str, object]:
 def dumps_store_stamp(stamp: Mapping[str, object]) -> str:
     payload = {
         "kind": STORE_STAMP_KIND,
+        "residual_format": _RESIDUAL_FORMAT,
         "revision": str(stamp["revision"]),
         "rows_in": int(stamp["rows_in"]),
         "observations": int(stamp["observations"]),
@@ -26428,16 +26445,38 @@ def is_store_stamp_payload(payload: object) -> bool:
     return isinstance(payload, Mapping) and payload.get("kind") == STORE_STAMP_KIND
 
 
+class ResidualLedgerFormatError(ValueError):
+    """A ledger cannot be replayed with the current constraint rules."""
+
+
+def _read_residual_header(
+    path: Path, stream: Iterable[str | bytes],
+) -> tuple[int, dict[str, object]]:
+    """Consume the stamp before exposing any rows, including in archived ledgers."""
+    found = "missing"
+    for number, line in enumerate(stream, start=1):
+        if not line.strip():
+            continue
+        try:
+            stamp = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{number}: invalid JSON") from exc
+        if is_store_stamp_payload(stamp):
+            found = stamp.get("residual_format", "missing")
+            if type(found) is int and found == _RESIDUAL_FORMAT:
+                return number, stamp
+        break
+    raise ResidualLedgerFormatError(
+        f"{path}: old or incompatible residual format (found {found}, "
+        f"need {_RESIDUAL_FORMAT}). Supply a refreshed ledger."
+    )
+
+
 def load_residuals_stamp(path: Path) -> dict[str, object] | None:
     if not path.is_file():
         return None
     with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if not line.strip():
-                continue
-            payload = json.loads(line)
-            return dict(payload) if is_store_stamp_payload(payload) else None
-    return None
+        return _read_residual_header(path, stream)[1]
 
 
 def store_stamp_mismatch_warning(
@@ -26528,12 +26567,46 @@ def write_residuals_jsonl(
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
 
+def _read_residual_ledger(
+    path: Path, stream: Iterable[str | bytes], *, strict: bool = False,
+) -> tuple[dict[str, object], Iterator[tuple[int, dict[str, object]]]]:
+    """Read one stamp and stream numbered rows, even across gzip members."""
+    stream = iter(stream)
+    header, stamp = _read_residual_header(path, stream)
+
+    def rows() -> Iterator[tuple[int, dict[str, object]]]:
+        for number, line in enumerate(stream, start=header + 1):
+            if not line.strip():
+                continue
+            try:
+                payload = json.loads(line)
+            except json.JSONDecodeError as exc:
+                if strict:
+                    raise ValueError(f"{path}:{number}: {exc.msg}") from exc
+                if isinstance(line, bytes):
+                    raise ValueError(f"{path}:{number}: invalid JSON") from exc
+                raise
+            if not isinstance(payload, dict):
+                if strict:
+                    raise ValueError(f"{path}:{number}: residual row is not an object")
+                continue
+            if is_store_stamp_payload(payload):
+                raise ResidualLedgerFormatError(
+                    f"{path}:{number}: second battery_store_stamp "
+                    f"(found {payload.get('residual_format', 'missing')}, "
+                    f"need one format {_RESIDUAL_FORMAT} ledger). Supply a refreshed ledger."
+                )
+            yield number, payload
+
+    return stamp, rows()
+
+
 def iter_residual_payloads(
     path: Path, *, strict: bool = False
 ) -> Iterator[tuple[int, dict[str, object]]]:
     """Yield ``(line_number, object)`` for one residual ledger.
 
-    Blank lines and the store-stamp line are skipped. A missing file yields
+    Blank lines are skipped. A second stamp is an error. A missing file yields
     nothing. ``strict`` raises ``ValueError`` naming ``path:line`` when a
     line is not JSON or not an object. Otherwise a non-object line is
     skipped and invalid JSON propagates as ``JSONDecodeError``.
@@ -26542,22 +26615,8 @@ def iter_residual_payloads(
     if not path.is_file():
         return
     with path.open(encoding="utf-8") as stream:
-        for number, line in enumerate(stream, start=1):
-            if not line.strip():
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError as exc:
-                if strict:
-                    raise ValueError(f"{path}:{number}: {exc.msg}") from exc
-                raise
-            if not isinstance(payload, dict):
-                if strict:
-                    raise ValueError(f"{path}:{number}: residual row is not an object")
-                continue
-            if is_store_stamp_payload(payload):
-                continue
-            yield number, payload
+        _, rows = _read_residual_ledger(path, stream, strict=strict)
+        yield from rows
 
 
 def load_residuals_jsonl(path: Path) -> tuple[dict[str, object], ...]:
@@ -26730,7 +26789,9 @@ def _iqr(values: Sequence[Decimal]) -> Decimal | None:
 
 
 def counts_for_accuracy(row: Residual | Mapping[str, object]) -> bool:
-    """OpenIMCC redox anchor residuals measure fit fidelity only."""
+    """Exclude repeated constraints and OpenIMCC calibration diagnostics."""
+    if not counts_as_constraint(row):
+        return False
     if isinstance(row, Residual):
         return not (
             row.source_relation is SourceRelation.TRAINING
@@ -27651,7 +27712,7 @@ def measured_engine_rail_records(
     groups: dict[tuple[str, str, str], list[Mapping[str, object]]] = defaultdict(list)
     certified: set[int] = set()
     flagged: dict[int, bool] = {}
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         rail = str(residual.get("rail") or "")
         if not rail:
             continue
@@ -29803,7 +29864,6 @@ def _all_numeric_fact(
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
         or not counts_for_accuracy(row)
-        or "same_constraint" in (row.get("exclusions") or ())
         or (
             point_error_eligible(row.get("status"))
             and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
@@ -30243,7 +30303,7 @@ def _short_refusal_token(detail_reason: object) -> str | None:
 
 def refusal_census(residuals: Sequence[Residual]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         if residual.status is not ResidualStatus.REFUSED or residual.refusal is None:
             continue
         reason = residual.refusal.reason.value
@@ -30266,7 +30326,7 @@ def admission_census(
     pending_candidates = 0
     admitted_candidates = 0
     if context is not None:
-        for obs in comparison_candidates(context):
+        for obs in filter(counts_as_constraint, comparison_candidates(context)):
             if obs.admission.status is AdmissionStatus.PENDING:
                 pending_candidates += 1
             elif obs.admission.status is AdmissionStatus.ADMITTED:
@@ -30275,7 +30335,7 @@ def admission_census(
     admission_alone = 0
     admission_alone_refs: set[str] = set()
     with_admission_refs: set[str] = set()
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         if "admission_admitted" not in residual.exclusions:
             continue
         with_admission += 1
@@ -30297,7 +30357,7 @@ def admission_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str,
     with_admission = 0
     admission_alone = 0
     admission_alone_refs: set[str] = set()
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         exclusions = tuple(row.get("exclusions") or ())
         if "admission_admitted" not in exclusions:
             continue
@@ -30314,7 +30374,7 @@ def admission_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str,
 
 def notice_backlog(residuals: Sequence[Residual]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for residual in residuals:
+    for residual in filter(counts_as_constraint, residuals):
         for notice in residual.notices:
             counts[notice.kind.value] = counts.get(notice.kind.value, 0) + 1
     return dict(sorted(counts.items()))
@@ -30451,7 +30511,7 @@ def candidate_rail_census(
         for rail in Rail
     }
     unassigned: dict[str, dict[str, object]] = {}
-    for obs in comparison_candidates(context):
+    for obs in filter(counts_as_constraint, comparison_candidates(context)):
         identity = obs.identity
         quantity = quantity_token(identity) if isinstance(identity, Identity) else None
         formula = (
@@ -30781,7 +30841,7 @@ def _render_score_report_from_payloads_legacy(
     )
     pending = 0
     admitted = 0
-    for observation in comparison_candidates(context):
+    for observation in filter(counts_as_constraint, comparison_candidates(context)):
         if observation.admission.status is AdmissionStatus.PENDING:
             pending += 1
         elif observation.admission.status is AdmissionStatus.ADMITTED:
@@ -30828,7 +30888,7 @@ def _render_score_report_from_payloads_legacy(
 
 def refusal_census_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         if row.get("status") != ResidualStatus.REFUSED.value:
             continue
         refusal = row.get("refusal") or {}
@@ -31458,7 +31518,8 @@ class _ResidualJsonlStream:
             ):
                 self.panel_rows.append(payload)
         if static_key is not None:
-            self.static_refusal_counts[static_key] += 1
+            if counts_as_constraint(payload):
+                self.static_refusal_counts[static_key] += 1
             return
         numeric = payload.get("numeric")
         band = numeric.get("decision_band") if isinstance(numeric, Mapping) else None
@@ -32352,6 +32413,8 @@ class _ScorePayloadAccumulator:
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
         metadata = row_metadata or self._row_metadata(row)
+        if not counts_as_constraint(row):
+            return metadata
         if not counts_for_accuracy(row):
             self.diagnostic_count += 1
             return metadata
@@ -32766,7 +32829,7 @@ def _write_headline_summary_payload_json(
 
 def notice_backlog_payloads(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
     counts: dict[str, int] = {}
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         for notice in row.get("notices") or ():
             if isinstance(notice, Mapping) and notice.get("kind"):
                 kind = str(notice["kind"])

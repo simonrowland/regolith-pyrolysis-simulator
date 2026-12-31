@@ -7384,6 +7384,7 @@ def compilation_tier_census(
         _validated_score_engines,
         match_status,
         comparison_candidates,
+        counts_as_constraint,
         is_compilation_source,
         is_internal_consistency,
         is_sf04_workbook,
@@ -7400,7 +7401,7 @@ def compilation_tier_census(
     )
     buckets: dict[tuple[str, str], dict[str, object]] = {}
     measured: dict[str, int] = defaultdict(int)
-    for obs in comparison_candidates(context):
+    for obs in filter(counts_as_constraint, comparison_candidates(context)):
         quantity = quantity_token(obs.identity) if isinstance(obs.identity, Identity) else None
         formula = (
             obs.identity.species.formula

@@ -122,7 +122,8 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only(
     battery = tmp_path / "data" / "battery"
     battery.mkdir(parents=True)
     (battery / "residuals.jsonl").write_text(
-        "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
+        '{"kind":"battery_store_stamp","residual_format":2}\n'
+        + "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
         encoding="utf-8",
     )
     panel = reality_panel_report_payloads(

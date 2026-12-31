@@ -249,7 +249,7 @@ def _assert_certified_counts_match_fixture(
 # Empty thermochemistry routes reach the writer. This fixture stubs compile,
 # so those rows are the authored residuals, not an engine result.
 PIN_RESIDUAL_JSONL = """\
-{"experiments":7001,"hard_issues":1685,"kind":"battery_store_stamp","observations":186648,"queue":124428,"revision":"2043bca61","rows_in":91208,"works":785}
+{"experiments":7001,"hard_issues":1685,"kind":"battery_store_stamp","observations":186648,"queue":124428,"residual_format":2,"revision":"2043bca61","rows_in":91208,"works":785}
 {"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-00::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"0"},"rail":"thermochemistry","reference":"fixture-derived-00","score_eligible":false,"source_relation":"unknown","status":"no_band"}
 {"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-01::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"0"},"rail":"thermochemistry","reference":"fixture-derived-01","score_eligible":false,"source_relation":"unknown","status":"no_band"}
 {"exclusions":[],"execution":{"state":"not_probed"},"key":"fixture::fixture-derived-02::internal-analytical","notices":[],"numeric":{"operation":"absolute","unit":"kJ_per_declared_mol_basis","value":"0"},"rail":"thermochemistry","reference":"fixture-derived-02","score_eligible":false,"source_relation":"unknown","status":"no_band"}

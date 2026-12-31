@@ -2,7 +2,11 @@
 
 from dataclasses import replace
 from decimal import Decimal
+import gzip
+import json
 import math
+import sqlite3
+from types import SimpleNamespace
 
 import pytest
 
@@ -83,6 +87,7 @@ def test_only_pressure_unit_inferred(context):
     for row in rows:
         resolved = resolve_row_fo2(context.experiments[row.experiment_id], None, row)
         assert resolved is not None and resolved.tier == 1
+        assert "100 mL/min" in row.point_conditions["gas_mix"].locator.note
         if "_r02_" in row.observation_id:
             assert 10**resolved.log10_fO2_bar == pytest.approx(9.06e-18 * 1.01325, abs=1e-28)
 
@@ -94,3 +99,274 @@ def test_natural_v_oxybarometer_cannot_test_its_input(context):
         residual, _ = score.compile_residual(row, Engine.INTERNAL_ANALYTICAL, context=context)
         assert residual.numeric is None
         assert residual.refusal.detail["reason"] == "oxygen_inferred_from_predicted_quantity"
+
+
+@pytest.fixture(scope="module")
+def activity_pairs(context):
+    control, = _rows(context, "p004_t01_r03_c11")
+    dependent = [
+        row for row in _rows(context, "p004_t01_") if "_c10::" in row.observation_id
+    ]
+    assert len(dependent) == 48
+    engines = (Engine.OPENIMCC,)
+    pairs = [
+        score.compile_residual(row, engines[0], context=context)
+        for row in [control, *dependent]
+    ]
+    assert all(residual.numeric is not None for residual, _ in pairs)
+    return pairs
+
+
+def test_dependent_activities_are_diagnostics_only(context, activity_pairs, tmp_path):
+    from scripts import battery_hero_plot as hero, battery_residuals_report as reports
+    from scripts.source_battery_report import _score_rows
+    from simulator.battery.compilation_tier import compilation_tier_census
+    from simulator.battery.leaderboard import leaderboard
+    from simulator.battery.reality_panel import reality_panel_report_payloads
+
+    engines = (Engine.OPENIMCC,)
+    pairs = activity_pairs
+    base = tmp_path / "control.jsonl"
+
+    def totals(selected, path):
+        residuals = [r for r, _ in selected]
+        rows = [score.residual_to_plain(*pair) for pair in selected]
+        path.write_text(
+            '{"kind":"battery_store_stamp","residual_format":2}\n'
+            + "".join(json.dumps(row) + "\n" for row in rows)
+        )
+        observations = {r.reference: context.observations[r.reference] for r in residuals}
+        subset = replace(context, observations=observations)
+        aggregate = score._ScorePayloadAccumulator.from_rows(rows, context=subset, engines=engines)
+        with sqlite3.connect(":memory:") as db:
+            hero._collection_row_database(path, db, bin_width_K=100)
+            collection = db.execute("SELECT * FROM collection_rows").fetchall()
+        return {
+            "candidates": score.candidate_rail_census(subset),
+            "compilation": compilation_tier_census(
+                subset, engines=(Engine.INTERNAL_ANALYTICAL,),
+            )["measured_candidates_by_rail"],
+            "admission": score.admission_census(residuals, context=subset),
+            "eligibility": score.eligibility_failure_census(
+                rows, conjunct_names=score.SCORE_ELIGIBLE_CONJUNCTS,
+                observations=observations, engine_for_row=score._engine_from_payload,
+            ),
+            "measured": score.measured_engine_rail_records(rows, context=subset, engines=engines),
+            "headline": score.headline_records(residuals, context=subset, engines=engines),
+            "payload": score.headline_payload_records(rows, engines=engines, observations=observations),
+            "flagged": score.flagged_stratum_rows(residuals, engines=engines),
+            "flagged_payload": score.flagged_stratum_payloads(rows, engines),
+            "stream": (aggregate.count, aggregate.flagged_records(), aggregate.summary_payload(None)),
+            "notices": score.notice_backlog(residuals),
+            "source": _score_rows(residuals),
+            "hero": hero._hero_metric_records(rows),
+            "deck": score._battery_hero_deck_records(rows, observations=observations),
+            "plot": hero.read_scores(path, scratch_dir=tmp_path).summaries,
+            "collection": collection,
+            "funnel": reports.funnel_report(path),
+            "band": reports.band_report(path, t_min=Decimal(1800), t_max=Decimal(1900)),
+            "diff": reports.rowdiff_report(base, path),
+            "leaderboard": leaderboard(rows, feedstock="all", catalog=observations),
+            "panel": reality_panel_report_payloads(rows, observations=observations, engines=engines),
+        }
+
+    expected = totals(pairs[:1], base)
+    assert expected["stream"][0] == 1 and expected["flagged"]
+    full = tmp_path / "all.jsonl"
+    actual = totals(pairs, full)
+    assert len(list(score._iter_residuals_jsonl(full))) == 49
+    for name, result in expected.items():
+        assert actual[name] == result, name
+
+
+@pytest.mark.parametrize("version", [None, 1])
+def test_old_ledger_stops_before_replay(tmp_path, version):
+    from scripts import battery_hero_plot as hero, battery_residuals_report as reports
+    from scripts import battery_cache_equivalence, battery_score as cli, cache_smoke
+    from simulator.battery import leaderboard, reality_panel
+
+    path = tmp_path / "data" / "battery" / "residuals.jsonl"
+    path.parent.mkdir(parents=True)
+    stamp = {"kind": "battery_store_stamp"}
+    if version is not None:
+        stamp["residual_format"] = version
+    path.write_text(json.dumps(stamp) + '\n{"status":"refused"}\n')
+    sidecar = path.with_name("reality-panels.json")
+    sidecar.write_text('{"panel_id":"reality-panel-v1","classes":{},"headline_rows":[]}')
+    with sqlite3.connect(":memory:") as db, path.open("rb") as stream:
+        for read in (
+            lambda: score.load_residuals_stamp(path),
+            lambda: score.load_residuals_jsonl(path),
+            lambda: battery_cache_equivalence._canonical_rows(path),
+            lambda: cache_smoke._canonical_rows(path),
+            lambda: cli.main(["--report-only", "--root", str(tmp_path)]),
+            lambda: hero.read_scores(path, scratch_dir=tmp_path),
+            lambda: hero._collection_row_database(path, db, bin_width_K=100),
+            lambda: reports.funnel_report(path),
+            lambda: reports.band_report(path, t_min=Decimal(1800), t_max=Decimal(1900)),
+            lambda: reports.rowdiff_report(path, path),
+            lambda: tuple(leaderboard._iter_residual_jsonl_rows(stream, path)),
+            lambda: reality_panel.load_reality_panel_report(sidecar),
+            lambda: reality_panel.write_reality_panel_report(sidecar, json.loads(sidecar.read_text())),
+        ):
+            with pytest.raises(ValueError, match="refreshed ledger") as error:
+                read()
+            assert isinstance(error.value, score.ResidualLedgerFormatError)
+            assert str(path) in str(error.value)
+            assert f"found {version or 'missing'}, need 2" in str(error.value)
+    assert not path.with_name("score-summary.json").exists()
+
+
+def test_headerless_ledger_is_rejected(tmp_path):
+    path = tmp_path / "residuals.jsonl"
+    path.write_text('{"status":"refused"}\n')
+    with pytest.raises(ValueError, match="found missing, need 2.*refreshed ledger") as error:
+        score.load_residuals_jsonl(path)
+    assert isinstance(error.value, score.ResidualLedgerFormatError)
+
+
+def test_concatenated_ledgers_stop_at_second_stamp(tmp_path):
+    from scripts import battery_cache_equivalence, battery_residuals_report as reports
+    from simulator.battery import reality_panel
+
+    path = tmp_path / "residuals.jsonl"
+    stamp = '{"kind":"battery_store_stamp","residual_format":2}\n'
+    path.write_text(stamp + '{"key":"a","elapsed_s":1}\n')
+    assert battery_cache_equivalence._canonical_rows(path) == ['{"key":"a"}']
+    sidecar = path.with_name("reality-panels.json")
+    panel = {"panel_id": "reality-panel-v1", "classes": {}, "headline_rows": []}
+    reality_panel.write_reality_panel_report(sidecar, panel)
+    with path.open("a") as stream:
+        stream.write(stamp + '{"key":"b"}\n')
+    for read in (
+        lambda: score.load_residuals_jsonl(path),
+        lambda: reports.funnel_report(path),
+        lambda: battery_cache_equivalence._canonical_rows(path),
+        lambda: reality_panel.load_reality_panel_report(sidecar),
+        lambda: reality_panel.write_reality_panel_report(sidecar, panel),
+    ):
+        with pytest.raises(ValueError, match="residuals.jsonl:3: second battery_store_stamp") as error:
+            read()
+        assert isinstance(error.value, score.ResidualLedgerFormatError)
+
+
+def test_joined_gzip_members_cannot_introduce_old_refusals(tmp_path):
+    from scripts import battery_hero_plot as hero
+    from simulator.battery import leaderboard
+
+    path = tmp_path / "residuals.jsonl.gz"
+    current = b'{"kind":"battery_store_stamp","residual_format":2}\n\n'
+    old = b'{"kind":"battery_store_stamp"}\n{"key":"CSC1 c10","status":"refused"}\n'
+    path.write_bytes(gzip.compress(current) + gzip.compress(old))
+    with sqlite3.connect(":memory:") as db, leaderboard._open_residual_jsonl(path) as stream:
+        for read in (
+            lambda: tuple(leaderboard._iter_residual_jsonl_rows(stream, path)),
+            lambda: hero.read_scores(path, scratch_dir=tmp_path),
+            lambda: hero._collection_row_database(path, db, bin_width_K=100),
+        ):
+            with pytest.raises(ValueError, match=":3: second battery_store_stamp.*refreshed ledger") as error:
+                read()
+            assert isinstance(error.value, score.ResidualLedgerFormatError)
+
+
+def test_current_ledger_needs_no_catalog(tmp_path, monkeypatch, activity_pairs):
+    from scripts import battery_hero_plot as hero
+
+    path = tmp_path / "residuals.jsonl"
+    line = score.dumps_residual_line(*activity_pairs[1])
+    path.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + line + "\n")
+    monkeypatch.setattr(hero, "ROOT", tmp_path)
+    monkeypatch.setattr(score, "REPO_ROOT", tmp_path)
+    row, = score.load_residuals_jsonl(path)
+    assert "same_constraint" in row["exclusions"]
+    assert not hero.read_scores(path, scratch_dir=tmp_path).summaries
+    with path.open("a") as stream:
+        stream.write(score.dumps_residual_line(*activity_pairs[0]) + "\n")
+    assert hero.read_scores(path, scratch_dir=tmp_path).summaries
+
+
+def test_report_only_binds_panel_to_all_rows(context, activity_pairs, tmp_path, monkeypatch):
+    from scripts import battery_score as cli
+    from simulator.battery.reality_panel import write_reality_panel_report
+
+    stamp = score.derive_store_stamp(score.REPO_ROOT)
+    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: context)
+    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: stamp)
+    path = tmp_path / "data" / "battery" / "residuals.jsonl"
+    path.parent.mkdir(parents=True)
+    panel = {"panel_id": "reality-panel-v1", "classes": {}, "headline_rows": []}
+
+    def summary(pairs):
+        path.write_text(
+            score.dumps_store_stamp(stamp) + "\n"
+            + "".join(score.dumps_residual_line(*pair) + "\n" for pair in pairs)
+        )
+        write_reality_panel_report(path.with_name("reality-panels.json"), panel)
+        assert cli.main(["--report-only", "--root", str(tmp_path), "--engines", "openimcc"]) == 0
+        payload = json.loads(path.with_name("score-summary.json").read_text())
+        assert payload["reality_panels"] == panel
+        return payload["records"]
+
+    assert summary(activity_pairs[:1]) == summary(activity_pairs)
+
+
+@pytest.mark.parametrize("available", [False, True])
+def test_proprietary_aggregate_skips_dependent_activity(context, available):
+    row, = _rows(context, "p004_t01_r03_c10")
+
+    def scalar(request):
+        return score.ProprietaryProduced(
+            observation_id=request.observation_id, quantity=request.quantity,
+            scalar=Decimal("1"), unit=score.QUANTITY_UNITS[request.quantity],
+            engine_version="test", datafile_fingerprint="sha256:test",
+        )
+
+    assert score.score_proprietary_aggregate(
+        context, engine=Engine.PROPRIETARY_REMOTE, observation_ids=[row.observation_id],
+        provider=SimpleNamespace(score=scalar) if available else None,
+    ) == ()
+
+
+@pytest.mark.parametrize("duplicate", ["base", "tip"])
+def test_rowdiff_validates_dependent_keys(activity_pairs, tmp_path, duplicate):
+    from scripts import battery_residuals_report as reports
+
+    line = score.dumps_residual_line(*activity_pairs[1]) + "\n"
+    base, tip = tmp_path / "base", tmp_path / "tip"
+    for path in (base, tip):
+        path.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + line * (2 if path.name == duplicate else 1))
+    with pytest.raises(reports.DuplicateResidualKey) as error:
+        reports.rowdiff_report(base, tip)
+    assert error.value.key == activity_pairs[1][0].key
+
+
+@pytest.mark.parametrize("mode", [[], ["--measured-headline"]])
+def test_cli_labels_written_and_independent_counts(
+    mode, context, activity_pairs, tmp_path, monkeypatch, capsys,
+):
+    from scripts import battery_score as cli
+
+    def emit(context, *, engines=None, _stream=None, **kwargs):
+        for residual, candidate in activity_pairs:
+            _stream.append(residual, candidate)
+        _stream.finalize(context=context, engines=engines)
+        return (), {}, []
+
+    (tmp_path / "data" / "battery").mkdir(parents=True)
+    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: context)
+    monkeypatch.setattr(cli, "_write_compilation_comparisons_jsonl", lambda context, path, **kw: path.touch())
+    monkeypatch.setattr(cli, "subprocess", SimpleNamespace(run=lambda *a, **kw: SimpleNamespace(stdout="test")))
+    stamp = score.derive_store_stamp(score.REPO_ROOT)
+    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: stamp)
+    monkeypatch.setattr(score, "derive_store_stamp", lambda root=None: stamp)
+    monkeypatch.setattr(score, "_score_store_with_decisions", emit)
+    assert cli.main([*mode, "--root", str(tmp_path), "--engines", "openimcc"]) == 0
+    output = capsys.readouterr().out
+    ledger, = (tmp_path / "data" / "battery").rglob("residuals.jsonl")
+    assert len(list(score._iter_residuals_jsonl(ledger))) == 49
+    assert "residuals=49 " in output and "independent=1 " in output
+
+
+def test_constraint_exclusion_is_an_exact_token():
+    assert score.counts_as_constraint({"exclusions": "not_same_constraint"})
+    assert not score.counts_as_constraint({"exclusions": "same_constraint"})
