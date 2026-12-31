@@ -11534,14 +11534,18 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path() -> Non
     assert evidence["metal_product_path"]["Fe_kg"] == pytest.approx(0.0)
     assert evidence["metal_product_path"]["product_ledger_Fe_kg"] > 0.0
     fallback = evidence["prototype_alpha_fallback_provenance"]
-    # CrO2 is predicted using the Cr proxy, but 0.5 Cr2O3 + 0.25 O2 -> CrO2
-    # consumes overhead O2. With no O2 inventory, depletion commits no CrO2;
-    # provider fallback warnings and committed-run authority have distinct scopes.
-    assert "CrO2" not in execution.simulator._alpha_authority_status_by_species_engaged
-    assert not any(
-        transition.reason == "evaporate_CrO2"
-        for transition in execution.simulator.atom_ledger.transitions
-    )
+    # 0.5 Cr2O3 + 0.25 O2 -> CrO2 can draw on oxygen evolved by
+    # other reactions in this hour even with zero opening O2 stock.
+    def assert_cr_proxy_committed(sim):
+        assert sim._alpha_authority_status_by_species_engaged["CrO2"] == "proxy/bridge"
+        assert any(
+            lot.species_kg.get("CrO2", 0.0) > 0.0
+            for transition in sim.atom_ledger.transitions
+            for lot in transition.credits
+            if lot.account == "process.overhead_gas"
+        )
+
+    assert_cr_proxy_committed(execution.simulator)
     assert fallback["total_engagement_count"] > 0
     assert fallback == {
         "severity": "warning",
@@ -11565,11 +11569,7 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path() -> Non
     # Legacy opt-in controls cannot remove a flagged CrO2 prediction.
     default_sim, missing_by_hour = _sso2_sim_alpha_fallback_disabled(hours=3)
     assert all("CrO2" not in hourly for hourly in missing_by_hour)
-    assert not any(
-        transition.reason == "evaporate_CrO2"
-        for transition in default_sim.atom_ledger.transitions
-    )
-    assert "CrO2" not in default_sim._alpha_authority_status_by_species_engaged
+    assert_cr_proxy_committed(default_sim)
 
 
 def test_sso2_owner_gate_timeout_uses_flagged_floor_and_completes(monkeypatch):
