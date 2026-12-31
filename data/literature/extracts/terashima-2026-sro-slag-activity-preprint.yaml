@@ -28,7 +28,8 @@ extraction:
   publication_status_as_printed: Preprint; not peer reviewed.
   oxygen_unit_ruling: &table4_unit 'Table 4 does not print a unit for P_O2. Unit inferred as atm by the controller ruling: A-0
     abstract 4.70e-11 Pa / Table 4 A-0 4.64e-16 = 1.013e5 Pa per Table 4 unit = 1 atm. The table number remains
-    verbatim; no Pa conversion is stored as a printed value.'
+    verbatim; no Pa conversion is stored as a printed value. At all seven temperatures Table 4 gives
+    higher pressures than Ueda (2008) Table 1, e.g. 9.06e-18 versus 7.55e-18 at 1473 K.'
 experiments:
 - experiment_id: terashima_2026_a_0
   method: quench_equilibration
@@ -199,11 +200,13 @@ species:
             state:
               tag: value
               value: CO
-            locator: &id001
-              page: 8
-              pdf_page_index: 7
-              note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO
-                equilibrium.'
+            locator: &ueda_co
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              record: Ueda et al.[14]
+              note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1.
+                Graphite crucible, CO at 100 mL/min and 1 atm, C–CO equilibrium.
         oxygen_partial_pressure:
           value: '0.00000000000000000906'
           units: atm
@@ -262,7 +265,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000166'
           units: atm
@@ -321,7 +324,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000293'
           units: atm
@@ -380,7 +383,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000498'
           units: atm
@@ -439,7 +442,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000821'
           units: atm
@@ -498,7 +501,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.000000000000000131'
           units: atm
@@ -557,7 +560,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.000000000000000205'
           units: atm
@@ -614,7 +617,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.00000000000000000906'
           units: atm
@@ -674,7 +677,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.00000000000000000906'
           units: atm
@@ -735,7 +738,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000166'
           units: atm
@@ -795,7 +798,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000166'
           units: atm
@@ -856,7 +859,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000293'
           units: atm
@@ -916,7 +919,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000293'
           units: atm
@@ -977,7 +980,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000498'
           units: atm
@@ -1037,7 +1040,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000498'
           units: atm
@@ -1098,7 +1101,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000821'
           units: atm
@@ -1158,7 +1161,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.0000000000000000821'
           units: atm
@@ -1219,7 +1222,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.000000000000000131'
           units: atm
@@ -1279,7 +1282,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.000000000000000131'
           units: atm
@@ -1340,7 +1343,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.000000000000000205'
           units: atm
@@ -1400,7 +1403,7 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: *ueda_co
         oxygen_partial_pressure:
           value: '0.000000000000000205'
           units: atm
@@ -1466,7 +1469,11 @@ species:
             state:
               tag: value
               value: CO
-            locator: *id001
+            locator: &id001
+              page: 8
+              pdf_page_index: 7
+              note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO
+                equilibrium.'
         oxygen_partial_pressure:
           value: '4.70e-11'
           units: Pa

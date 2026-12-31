@@ -95,6 +95,7 @@ from simulator.battery.leaderboard import (  # noqa: E402
     _state_value,
 )
 from simulator.battery.score import (  # noqa: E402
+    counts_as_constraint,
     _BATTERY_HERO_DECK_CHART_IDS,
     _BATTERY_HERO_DECK_SOURCE_RAILS,
     BATTERY_HERO_FINGERPRINT_BAND_BOUNDARIES,
@@ -622,7 +623,7 @@ def _hero_metric_rows_database(
     database = sqlite3.connect(":memory:")
     _battery_hero_create_metric_rows(database)
     pending: list[tuple[object, ...]] = []
-    for row in residuals:
+    for row in filter(counts_as_constraint, residuals):
         rail = str(row.get("rail") or "")
         engine = _engine_name(row)
         numeric = row.get("numeric")
@@ -995,6 +996,8 @@ def read_scores(
                     if row.get("kind") != "battery_store_stamp":
                         raise ValueError(f"{path}: line 1 is not a battery_store_stamp")
                     stamp = row
+                    continue
+                if not counts_as_constraint(row):
                     continue
                 if not point_error_eligible(row.get("status")):
                     engine = _engine_name(row)
@@ -3390,6 +3393,8 @@ def _collection_row_database(
             if not isinstance(row, Mapping) or row.get("kind") == "battery_store_stamp":
                 continue
             rail = str(row.get("rail") or "")
+            if not counts_as_constraint(row):
+                continue
             if rail not in COLLECTION_SCORE_RAILS:
                 continue
             status = residual_status_token(row.get("status"))

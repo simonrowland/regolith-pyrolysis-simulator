@@ -96,6 +96,7 @@ from simulator.battery.enums import (  # noqa: E402
     residual_status_token,
 )
 from simulator.battery.score import (  # noqa: E402
+    counts_as_constraint,
     NO_HEADLINE_RAIL_TOKEN,
     _engine_from_payload,
     _median_rms_from_float64,
@@ -339,7 +340,9 @@ def iter_residual_rows(path: Path) -> Iterator[tuple[int, dict[str, object]]]:
 
     if not path.is_file():
         return
-    yield from iter_residual_payloads(path, strict=True)
+    for line, row in iter_residual_payloads(path, strict=True):
+        if counts_as_constraint(row):
+            yield line, row
 
 
 def _duplicate_key(path: Path, line: int, key: str, out: TextIO | None) -> NoReturn:

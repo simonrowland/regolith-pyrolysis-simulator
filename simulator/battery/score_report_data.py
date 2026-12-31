@@ -24,6 +24,14 @@ from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.records import Observation, Residual, Uncertainty
 
 
+def counts_as_constraint(row: Observation | Residual | Mapping[str, object]) -> bool:
+    """A second prediction from the same constraint is diagnostic only."""
+    if isinstance(row, Observation):
+        return not (row.provenance or {}).get("same_constraint")
+    exclusions = row.get("exclusions") if isinstance(row, Mapping) else getattr(row, "exclusions", ())
+    return "same_constraint" not in (exclusions or ())
+
+
 _RETENTION_LOSS_BINS = (
     "negative (FM > 1)",
     "0–1%",
@@ -209,7 +217,7 @@ def eligibility_failure_census(
     numeric_sources: dict[tuple[str, str], set[str]] = defaultdict(set)
     source_counts_available = observations is not None
     first_counts: dict[tuple[str, str, str], int] = defaultdict(int)
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         if not isinstance(row.get("numeric"), Mapping) or not row.get("rail"):
             continue
         rail = str(row["rail"])

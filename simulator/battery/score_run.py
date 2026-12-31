@@ -92,12 +92,14 @@ def _report_selected_species_count(
     stream: _ResidualJsonlStream,
 ) -> None:
     from simulator.battery.reality_panel import partition_panel_rows
+    from simulator.battery.score_report_data import counts_as_constraint
 
     public_refs, _held_out_refs = partition_panel_rows(
         prepared.refs,
         resolver=stream.panel_identity_resolver,
         catalog=stream.catalog,
     )
+    public_refs = tuple(filter(counts_as_constraint, public_refs))
     stream.selected_reference_ids.update(obs.observation_id for obs in public_refs)
     if species_formulas:
         print(

@@ -1343,6 +1343,7 @@ def reality_panel_report_payloads(
     """Build exposure-split aggregates and suppress independent groups below K."""
 
     from simulator.battery.score import (
+        counts_as_constraint,
         FLAGGED_STRATUM_CATALOGUE_COMPOSITION,
         _flagged_payload_strata,
         as_decimal,
@@ -1372,7 +1373,7 @@ def reality_panel_report_payloads(
     }
     unresolved_counts: dict[str, int] = {}
     withheld_counts: dict[str, int] = {}
-    for row in rows:
+    for row in filter(counts_as_constraint, rows):
         if not isinstance(row, Mapping) or is_store_stamp_payload(row):
             continue
         resolution = identity_resolver.resolve(row)

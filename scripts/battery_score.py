@@ -65,6 +65,7 @@ from simulator.battery.score import (  # noqa: E402
     update_decision_band_ratchet,
     _write_headline_summary_from_accumulator_json,
     _write_headline_summary_from_public_payloads_json,
+    counts_as_constraint,
     measured_engine_rail_records,
 )
 from simulator.battery.reality_panel import (  # noqa: E402
@@ -356,6 +357,8 @@ def _run_measured_headline(
             residuals_path,
             metadata=metadata,
         )
+        if metadata.aggregate is not None:
+            written = metadata.aggregate.count
         records = measured_engine_rail_records(
             residuals, context=context, engines=engines
         )
@@ -789,7 +792,7 @@ def main(argv: list[str] | None = None) -> int:
             resolver=resolver,
             catalog=context.observations,
         )
-        public_ids = {id(row) for row in public_inputs}
+        public_ids = {id(row) for row in public_inputs if counts_as_constraint(row)}
         public_payloads = tuple(row for row in payloads if id(row) in public_ids)
         public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
         report_observations = public_observations(
@@ -1137,7 +1140,7 @@ def main(argv: list[str] | None = None) -> int:
             staged_path.unlink(missing_ok=True)
     if subset:
         print(
-            f"residuals={written} scored={scored} "
+            f"residuals={report_aggregate.count} scored={scored} "
             f"references={metadata.selected_reference_count} "
             f"wall_seconds={time.perf_counter() - run_started_wall:.3f} "
             f"process_cpu_seconds={time.process_time() - run_started_cpu:.3f} "
@@ -1146,7 +1149,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         print(
-            f"residuals={written} scored={scored} "
+            f"residuals={report_aggregate.count} scored={scored} "
             f"pin_failures={len(failures)} host={context.hostname}"
         )
     return 0

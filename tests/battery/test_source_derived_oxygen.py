@@ -2,7 +2,9 @@
 
 from dataclasses import replace
 from decimal import Decimal
+import json
 import math
+import sqlite3
 
 import pytest
 
@@ -83,6 +85,7 @@ def test_only_pressure_unit_inferred(context):
     for row in rows:
         resolved = resolve_row_fo2(context.experiments[row.experiment_id], None, row)
         assert resolved is not None and resolved.tier == 1
+        assert "100 mL/min" in row.point_conditions["gas_mix"].locator.note
         if "_r02_" in row.observation_id:
             assert 10**resolved.log10_fO2_bar == pytest.approx(9.06e-18 * 1.01325, abs=1e-28)
 
@@ -94,3 +97,74 @@ def test_natural_v_oxybarometer_cannot_test_its_input(context):
         residual, _ = score.compile_residual(row, Engine.INTERNAL_ANALYTICAL, context=context)
         assert residual.numeric is None
         assert residual.refusal.detail["reason"] == "oxygen_inferred_from_predicted_quantity"
+
+
+def test_dependent_activities_are_diagnostics_only(context, tmp_path):
+    from scripts import battery_hero_plot as hero, battery_residuals_report as reports
+    from scripts.source_battery_report import _score_rows
+    from simulator.battery.compilation_tier import compilation_tier_census
+    from simulator.battery.leaderboard import leaderboard
+    from simulator.battery.reality_panel import reality_panel_report_payloads
+
+    control, = _rows(context, "p004_t01_r03_c11")
+    dependent = [
+        row for row in _rows(context, "p004_t01_") if "_c10::" in row.observation_id
+    ]
+    assert len(dependent) == 48
+    engines = (Engine.OPENIMCC,)
+    pairs = [
+        score.compile_residual(row, engines[0], context=context)
+        for row in [control, *dependent]
+    ]
+    assert all(residual.numeric is not None for residual, _ in pairs)
+    base = tmp_path / "control.jsonl"
+
+    def totals(selected, path):
+        residuals = [r for r, _ in selected]
+        rows = [score.residual_to_plain(*pair) for pair in selected]
+        path.write_text(
+            '{"kind":"battery_store_stamp"}\n'
+            + "".join(json.dumps(row) + "\n" for row in rows)
+        )
+        observations = {r.reference: context.observations[r.reference] for r in residuals}
+        subset = replace(context, observations=observations)
+        aggregate = score._ScorePayloadAccumulator.from_rows(rows, context=subset, engines=engines)
+        with sqlite3.connect(":memory:") as db:
+            hero._collection_row_database(path, db, bin_width_K=100)
+            collection = db.execute("SELECT * FROM collection_rows").fetchall()
+        return {
+            "candidates": score.candidate_rail_census(subset),
+            "compilation": compilation_tier_census(
+                subset, engines=(Engine.INTERNAL_ANALYTICAL,),
+            )["measured_candidates_by_rail"],
+            "admission": score.admission_census(residuals, context=subset),
+            "eligibility": score.eligibility_failure_census(
+                rows, conjunct_names=score.SCORE_ELIGIBLE_CONJUNCTS,
+                observations=observations, engine_for_row=score._engine_from_payload,
+            ),
+            "measured": score.measured_engine_rail_records(rows, context=subset, engines=engines),
+            "headline": score.headline_records(residuals, context=subset, engines=engines),
+            "payload": score.headline_payload_records(rows, engines=engines, observations=observations),
+            "flagged": score.flagged_stratum_rows(residuals, engines=engines),
+            "flagged_payload": score.flagged_stratum_payloads(rows, engines),
+            "stream": (aggregate.count, aggregate.flagged_records(), aggregate.summary_payload(None)),
+            "notices": score.notice_backlog(residuals),
+            "source": _score_rows(residuals),
+            "hero": hero._hero_metric_records(rows),
+            "deck": score._battery_hero_deck_records(rows, observations=observations),
+            "plot": hero.read_scores(path, scratch_dir=tmp_path).summaries,
+            "collection": collection,
+            "funnel": reports.funnel_report(path),
+            "band": reports.band_report(path, t_min=Decimal(1800), t_max=Decimal(1900)),
+            "diff": reports.rowdiff_report(base, path),
+            "leaderboard": leaderboard(rows, feedstock="all", catalog=observations),
+            "panel": reality_panel_report_payloads(rows, observations=observations, engines=engines),
+        }
+
+    expected = totals(pairs[:1], base)
+    assert expected["stream"][0] == 1 and expected["flagged"]
+    full = tmp_path / "all.jsonl"
+    actual = totals(pairs, full)
+    assert len(list(score._iter_residuals_jsonl(full))) == 49
+    for name, result in expected.items():
+        assert actual[name] == result, name

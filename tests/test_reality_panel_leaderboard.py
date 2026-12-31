@@ -2060,7 +2060,7 @@ def test_nasa9_outcome_invariant_survives_sidecar_and_report_only(
             json.dumps(stamp) + "\n", encoding="utf-8"
         )
         metadata = SimpleNamespace(
-            aggregate=SimpleNamespace(scored_count=0, reality_panel=None),
+            aggregate=SimpleNamespace(count=0, scored_count=0, reality_panel=None),
             held_out_panel_rows=(),
             shard_failures=(),
             selected_reference_count=0,
