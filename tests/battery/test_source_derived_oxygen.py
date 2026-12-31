@@ -173,24 +173,39 @@ def test_accuracy_outputs_exclude_dependent_and_calibration_rows(
             if path.stem == "fit":
                 assert "1 fit-fidelity residual" in report
 
-        # Distinct widths and no flags isolate band membership from strata.
+        # Distinct widths, no flags and a bridge prediction isolate band membership.
+        bridge = score.Authority.BRIDGE
         banded = [
-            replace(r, notices=(), numeric=replace(
+            replace(r, notices=(), candidate_authority=bridge, numeric=replace(
                 r.numeric, decision_band=score.DecisionBand(Decimal(i), "dimensionless", "fixture"),
             ))
             for i, r in enumerate(residuals, 1)
         ]
         typed = score._ResidualRowsPayloadView(banded, subset)
-        stream = score._ResidualJsonlStream(
-            path.with_suffix(".bands"), root=tmp_path, store_stamp=stamp,
-            observations=observations, identity_index=context._reality_panel_identity_index,
-        )
-        try:
-            for r, (_, candidate) in zip(banded, selected):
-                stream.append(r, candidate)
-            stream.finalize(context=subset, engines=engines)
-        finally:
-            stream.close()
+
+        def streamed(authority):
+            stream = score._ResidualJsonlStream(
+                path.with_suffix(f".{authority.value}.bands"), root=tmp_path, store_stamp=stamp,
+                observations=observations, identity_index=context._reality_panel_identity_index,
+            )
+            try:
+                for r, (_, candidate) in zip(banded, selected):
+                    stream.append(
+                        replace(r, candidate_authority=authority),
+                        replace(candidate, authority=authority),
+                    )
+                stream.finalize(context=subset, engines=engines)
+            finally:
+                stream.close()
+            return stream
+
+        stream = streamed(bridge)
+        # An extrapolated prediction is not certified, so its width does not count.
+        extrapolated = score.Authority.EXTRAPOLATED
+        assert not score._ResidualRowsPayloadView(
+            [replace(r, candidate_authority=extrapolated) for r in banded], subset
+        ).metadata.headline_band_values
+        assert not streamed(extrapolated).headline_band_values
         # Supply a matching second engine for every potential pair.
         partner = Engine.INTERNAL_ANALYTICAL.value
         paired = score._paired_engine_rail_comparisons(
