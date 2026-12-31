@@ -17994,6 +17994,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._establish_melt_redox_gate_authority_for_current_hour()
         surface_outflow = self._uses_surface_outflow()
         if surface_outflow:
+            # The crucible sets the melt area (0.410 m2 for 1 t), replacing
+            # the 0.2 m2 default. Passive exchange used to do this by reading
+            # the headspace volume. Without it the first hour's native Fe
+            # split saw half the area and half the escape, 1.78 of 3.64 mol/h.
+            self._get_turbine_spec()
             # Clear last hour's exchange and refresh the opening pressure.
             # Wait for the committed hourly source before exchanging atoms.
             self._re_reference_melt_fO2_to_temperature()

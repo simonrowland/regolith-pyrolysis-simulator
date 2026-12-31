@@ -5626,13 +5626,10 @@ def test_pn2_native_fe_partition_e2e_drains_tap_and_reports_stage3_fe_wt() -> No
     assert partition["native_fe_pool_mol"] > 0.0
     assert partition["native_fe_tap_mol"] > partition["native_fe_vapor_mol"]
     # At 1973.15 K the native pool sees 1000 Pa N2 and zero bulk Fe.
-    # Kn = 3.54e-4 selects the full gas film. J = (46.7507 - 0) Pa /
-    # (67930.5 + 271620.2) m/s = 1.37684e-4 kg/(m² s). Over 0.2 m²
-    # for 3600 s this gives 1.77514 mol Fe (55.845 g/mol), divided by
-    # 1842.72 mol in the pool. The ratio to the pin is 0.48773. Halving
-    # pipe pressure would still need a factor 0.97547, but neither outlet
-    # mean pressure nor entrance conductance enters this upstream flux.
-    # Keep the pin pending reconciliation of the old state.
+    # Kn = 3.54e-4 selects the full gas film. J = 46.7507 Pa /
+    # (67930.5 + 271620.2) m/s = 1.37684e-4 kg/(m2 s). Over the crucible's
+    # 0.41006 m2 for 3600 s that is 3.6396 mol Fe (55.845 g/mol) of the
+    # 1842.72 mol pool. The 0.2 m2 default area would give 0.48773 of it.
     assert partition["native_fe_vapor_escape_fraction_of_pool"] == pytest.approx(
         0.0019750990648993625,
         rel=0.0,
