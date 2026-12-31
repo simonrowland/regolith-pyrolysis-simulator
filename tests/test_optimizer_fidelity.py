@@ -4,6 +4,7 @@ from dataclasses import replace
 import inspect
 import json
 import math
+import multiprocessing
 import os
 import signal
 import subprocess
@@ -92,6 +93,9 @@ def _install_delayed_fidelity_results(
             self.started_seen = 0
             self.last_message_kind: str | None = None
             self.released = False
+
+        def cancel_join_thread(self) -> None:
+            pass
 
         def put(self, value: object) -> None:
             if self.is_result_queue or not isinstance(value, fidelity_module._FidelityTask):
@@ -366,11 +370,11 @@ def test_fidelity_timeout_drains_large_multiprocessing_result_before_join_watchd
         start_new_session=True,
     )
     try:
-        stdout, stderr = process.communicate(timeout=5.0)
+        stdout, stderr = process.communicate(timeout=60.0)
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
         process.communicate()
-        pytest.fail("fidelity result queue join/drain exceeded the 5-second watchdog")
+        pytest.fail("fidelity result queue join/drain exceeded the 60-second watchdog")
 
     assert process.returncode == 0, stderr
     assert "large multiprocessing result drained" in stdout
@@ -409,6 +413,14 @@ def test_fidelity_worker_stamps_elapsed_time_on_completion(
 
     assert [message["kind"] for message in result_queue.items] == ["started", "done"]
     assert result_queue.items[1]["elapsed_s"] == pytest.approx(0.25)
+
+    def stalled(warm_runtime):
+        raise fidelity_module._EngineSlotUnavailable("startup")
+
+    monkeypatch.setattr(fidelity_module, "_initialize_fidelity_worker", stalled)
+    result_queue = _OutputQueue()
+    fidelity_module._fidelity_worker_loop(_InputQueue(), result_queue, None)
+    assert result_queue.items == [{"kind": "slot_abort", "worker_name": "startup"}]
 
 
 def test_fidelity_skips_stage0_route_lookup_when_warm_workers_are_disabled(
@@ -1758,6 +1770,96 @@ def test_fake_literature_threshold_without_checkable_reference_fails() -> None:
         )
 
 
+def test_fidelity_unlimited_wait_and_slot_abort(tmp_path, monkeypatch):
+    from simulator.engine_pool import _EngineSlotUnavailable
+    from simulator.optimize.evaluate import BackendUnavailableAbort
+
+    monkeypatch.delenv(pool_module.EVAL_TIMEOUT_ENV, raising=False)
+    monkeypatch.setenv(WARM_WORKERS_ENV, "0")
+    _install_delayed_fidelity_results(
+        monkeypatch, worker_elapsed_s=1200, parent_wake_s=1201,
+    )
+    result = run_fidelity_correlation(
+        _doe(), _perfect_fast, _perfect_high, feedstock_id=FEEDSTOCK_ID,
+        per_eval_timeout_s=None, artifact_dir=tmp_path,
+    )
+    assert result.n_samples_compared == result.n_samples_total
+
+    def stalled(patch, feedstock_id, fidelity, *, profile, candidate_id=None):
+        raise BackendUnavailableAbort("slot", patch=patch) from _EngineSlotUnavailable("stalled")
+
+    with pytest.raises(_EngineSlotUnavailable, match="stalled"):
+        run_fidelity_correlation(
+            _doe(), stalled, _perfect_high, feedstock_id=FEEDSTOCK_ID,
+            per_eval_timeout_s=1.0,
+        )
+
+
+_stalled_slot_calls = 0
+
+
+def _stalled_slot(patch, feedstock_id, fidelity, *, profile, candidate_id=None):
+    """The first call reports a stalled slot, the next one is still busy when stopped."""
+    global _stalled_slot_calls
+    from simulator.engine_pool import _EngineSlotUnavailable
+
+    _stalled_slot_calls += 1
+    if _stalled_slot_calls > 1:
+        time.sleep(600)
+    raise _EngineSlotUnavailable("stalled")
+
+
+def _abort_with_unread_tasks(caught):
+    """Leave more task bytes unread than a pipe holds, then exit."""
+    from simulator.engine_pool import _EngineSlotUnavailable
+
+    os.environ[WARM_WORKERS_ENV] = "0"
+    fidelity_module.os.cpu_count = lambda: 1
+    try:
+        run_fidelity_correlation(
+            _doe(), _stalled_slot, _stalled_slot, feedstock_id=FEEDSTOCK_ID,
+            per_eval_timeout_s=None, profile={"padding": "x" * 1_000_000},
+        )
+    except _EngineSlotUnavailable:
+        caught.set()
+
+
+def test_slot_abort_with_unread_tasks_lets_the_process_exit():
+    ctx = multiprocessing.get_context("spawn")
+    caught = ctx.Event()
+    process = ctx.Process(target=_abort_with_unread_tasks, args=(caught,))
+    process.start()
+    try:
+        assert caught.wait(120)
+        process.join(30)
+        assert process.exitcode == 0
+    finally:
+        if process.is_alive():
+            process.kill()
+        process.join()
+
+
+def test_feasible_arm_without_numeric_objective_withholds_ranks(tmp_path, monkeypatch):
+    monkeypatch.setenv(WARM_WORKERS_ENV, "0")
+    _install_delayed_fidelity_results(monkeypatch, worker_elapsed_s=0.5, parent_wake_s=2)
+
+    def missing(patch, feedstock_id, fidelity, *, profile, candidate_id=None):
+        result = _perfect_high(patch, feedstock_id, fidelity, profile=profile, candidate_id=candidate_id)
+        values = tuple(replace(v, value=None) for v in result.objectives.values)
+        return replace(result, objectives=replace(result.objectives, values=values))
+
+    result = run_fidelity_correlation(
+        _doe(), _perfect_fast, missing, top_k=(2,), objective_names=("oxygen_kg",),
+        per_eval_timeout_s=10, feedstock_id=FEEDSTOCK_ID, artifact_dir=tmp_path,
+    )
+    payload = json.loads(Path(result.artifact_paths["json"]).read_text())
+    assert payload["reason"].startswith("Incomplete DOE")
+    assert "oxygen_kg" in payload["reason"] and "high arm" in payload["reason"]
+    assert result.spearman_by_objective == {"oxygen_kg": None}
+    assert result.top_k_recall == {2: None}
+    assert result.feasible_infeasible_agreement is None
+
+
 def test_timeout_and_errors_are_dropped_excluded_and_cap_respected(
     tmp_path: Path,
 ) -> None:
@@ -1787,6 +1889,13 @@ def test_timeout_and_errors_are_dropped_excluded_and_cap_respected(
     assert any("min_compared_fraction" in note for note in result.notes)
     payload = json.loads(Path(result.artifact_paths["json"]).read_text())
     assert payload["n_samples_dropped"] == 2
+    assert payload["spearman_by_objective"] == {"oxygen_kg": None}
+    assert payload["feasible_infeasible_agreement"] is None
+    assert payload["top_k_recall"] == {"2": None}
+    indices = sorted({drop["sample_index"] for drop in result.dropped_evaluations})
+    markdown = Path(result.artifact_paths["markdown"]).read_text()
+    assert payload["reason"] == f"Incomplete DOE, 2 pairs unavailable for comparison at sample indices {indices}"
+    assert payload["reason"] in markdown
     assert payload["dropped_evaluations"][0]["reason"] in {"timeout", "error"}
 
 

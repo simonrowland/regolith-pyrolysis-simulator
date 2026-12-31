@@ -2235,6 +2235,10 @@ def _store_cold(
         connection.execute("DELETE FROM cold.engine_values WHERE row_seq=?", (row_seq,))
 
 
+# Process-local dispatch count, including uncached solves but never hits.
+_solve_starts = 0
+
+
 def cached_engine_call(
     engine_id: str,
     request: Any,
@@ -2250,6 +2254,13 @@ def cached_engine_call(
     by default. Only ``engine_cache_off`` tests opt out.
     """
 
+    raw_solve = solve
+
+    def solve():
+        global _solve_starts
+        _solve_starts += 1
+        return raw_solve()
+
     if _CACHE_BYPASSED.get():
         return live_hot(solve())
     path_value = _configured_engine_cache_path()
@@ -2264,7 +2275,7 @@ def cached_engine_call(
     if (
         engine_id in ENGINE_CHEMISTRY_VERSION
         and _active_cache_is_runner_file(path_value)
-        and _solve_is_test_double(solve)
+        and _solve_is_test_double(raw_solve)
     ):
         # One check, before lookup. A double is a mock, a test-module
         # callable, or an adapter method that is no longer the class-body

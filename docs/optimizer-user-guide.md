@@ -106,8 +106,10 @@ Candidate evaluations have no wall-clock limit by default. Removing the former
 2,700-second default changes the study manifest and therefore the study ID.
 To set an evaluation limit, use
 `--per-eval-timeout-seconds` or `REGOLITH_OPTIMIZER_EVAL_TIMEOUT_SECONDS`.
-The command-line value takes precedence. Worker startup, individual engine
-calls and simulated hours keep their own limits.
+The command-line value takes precedence. The limit counts wall time, waiting
+for a free MAGEMin slot included, so set it well above a busy machine's waits.
+Worker startup, individual engine calls and simulated hours keep their own
+limits.
 
 An expired evaluation is **not evaluated**. It uses one proposal and contributes
 no objective, penalty or constraint. The provenance row retains the patch,

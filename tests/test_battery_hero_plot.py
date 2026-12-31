@@ -156,6 +156,26 @@ def _score_file(path: Path) -> None:
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
+def test_environment_timeout_excluded_from_hero_coverage(tmp_path):
+    from scripts.battery_hero_plot import _coverage_table_rows
+
+    path = tmp_path / "residuals.jsonl"
+    _score_file(path)
+    row = _record(engine="openimcc", experiment="late", formula="SiO2",
+                  temperature_K=1000, residual=None, status="refused")
+    row["refusal"] = {"reason": "attempted_unavailable", "detail": {
+        "reason": "engine_timeout", "backend_failure_disposition": "environment",
+    }}
+    with path.open("a") as stream:
+        print(json.dumps(row), file=stream)
+    data = read_scores(path)
+    assert data.summaries["openimcc"].timed_out_by_rail == {"vapour": 1}
+    coverage = next(r for r in _coverage_table_rows(data)
+                    if r["engine"] == "openimcc" and r["rail"] == "vapour")
+    assert coverage["other_refused_n"] == 0
+    assert coverage["scored_percent"] == "100"
+
+
 def test_binning_averages_same_experiment_duplicates_and_excludes_refusals(tmp_path: Path) -> None:
     residuals = tmp_path / "residuals.jsonl"
     _score_file(residuals)

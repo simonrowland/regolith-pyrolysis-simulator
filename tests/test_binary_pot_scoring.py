@@ -16,6 +16,7 @@ from simulator.yaml_cache import load_cached_safe_yaml
 from scripts.calibration_battery import envelope, rail_for
 from simulator.diagnostic_helpers.binary_pot_battery import (
     REFUSAL_COMPOSITION_PROJECTED,
+    REFUSAL_TIMEOUT,
     EquilibrateCell,
     Po2Request,
     composition_kg_and_mol,
@@ -411,6 +412,17 @@ def test_refusing_engine_yields_typed_refusal_envelope() -> None:
     assert all(r["predicted"] is None for r in rows)
     assert all(not r["score_eligible"] for r in rows)
     assert all(r["engine"] == "magemin" for r in rows)
+
+    timeout = replace(
+        _refusal_cell(pot, engine="magemin"),
+        refusal_reason=REFUSAL_TIMEOUT, backend_failure_disposition="environment",
+    )
+    rows = score_scoring_arm(
+        pots=(pot,), cells=(timeout,), comparators=iter_activity_comparators(),
+        envelope=envelope, rail_for=rail_for,
+    )
+    assert rows and all(not row["selected"] for row in rows)
+    assert all(row["comparator_status"] == REFUSAL_TIMEOUT for row in rows)
 
 
 def test_composition_projected_is_typed_refusal_envelope() -> None:

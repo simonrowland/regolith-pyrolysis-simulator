@@ -100,6 +100,7 @@ from contextlib import contextmanager, nullcontext
 from decimal import Decimal, InvalidOperation
 import fcntl
 import json
+import logging
 import math
 import os
 import re
@@ -268,18 +269,21 @@ def _magemin_subprocess_slot(timeout_s: float) -> Iterator[None]:
             # of a short call. Never time the queue as a whole.
             previous = None
             unchanged_since = time.monotonic()
+            report_at = unchanged_since + 600
             while True:
                 # Equal records prove one holder from the end of the scan that
                 # first saw it to the start of this one. A waiter paused around
                 # either scan must not count its own pause.
                 scan_started = time.monotonic()
                 holders = []
+                records = []
                 for lock_file in lock_files:
                     fd = lock_file.fileno()
                     try:
                         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError:
                         record = os.pread(fd, 128, 0)
+                        records.append(record)
                         # A legacy holder can inherit a killed writer's record.
                         # A dead PID cannot prove a stall on a mixed-version host.
                         try:
@@ -298,6 +302,11 @@ def _magemin_subprocess_slot(timeout_s: float) -> Iterator[None]:
                     )
                     break
                 else:
+                    if scan_started >= report_at:
+                        logging.getLogger(__name__).warning(
+                            'Waiting ten minutes for a MAGEMin slot, holders=%r', records
+                        )
+                        report_at = math.inf
                     if holders != previous:
                         previous = holders
                         unchanged_since = time.monotonic()

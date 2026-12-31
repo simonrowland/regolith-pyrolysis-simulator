@@ -10,8 +10,12 @@ import importlib
 from importlib import metadata as importlib_metadata
 import inspect
 import json
+import logging
 import math
 import re
+import threading
+import time
+from contextlib import contextmanager
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
 from typing import Any, Mapping, Sequence
@@ -882,11 +886,8 @@ def evaluate(
     )
 
     try:
-        run_execution = _execute_run(
-            active_executor,
-            run_config,
-            worker_runtime=runtime,
-        )
+        with _watch_hours(active_executor, candidate_id):
+            run_execution = _execute_run(active_executor, run_config, worker_runtime=runtime)
     except PT0NonFinitePayload as exc:
         return _non_finite_payload_result(
             candidate_id,
@@ -1093,7 +1094,7 @@ def evaluate(
                 candidate_id=candidate_id,
                 eval_spec=spec,
                 cache_key_value=key,
-            )
+            ) from failure_exc
         if _is_numerical_overflow_message(error_message):
             return _numerical_overflow_result(
                 candidate_id,
@@ -1434,6 +1435,42 @@ def _trace_payload_with_interpolation_feasibility(
     payload = dict(trace_payload) if isinstance(trace_payload, Mapping) else {}
     payload["interpolation_feasibility_verdict"] = verdict
     return MappingProxyType(payload)
+
+
+@contextmanager
+def _watch_hours(executor: Any, candidate_id: str | None):
+    # Unlimited process waits and serial joins have no supervisor polling.
+    if not isinstance(executor, RunExecutor):
+        yield
+        return
+    from simulator import engine_cache
+
+    baseline = engine_cache._solve_starts
+    done = threading.Event()
+    start = (0, time.monotonic())
+    if vars(executor).setdefault("_hour_progress", start) is not start:
+        yield
+        return
+
+    def watch():
+        reported = None
+        while not done.wait(30):
+            hour, since = executor._hour_progress
+            if since != reported and time.monotonic() - since >= 1800:
+                logging.getLogger(__name__).warning(
+                    "optimizer candidate=%s hour=%s unchanged for 30 minutes, engine solves=%s",
+                    candidate_id, hour, engine_cache._solve_starts - baseline,
+                )
+                reported = since
+
+    monitor = threading.Thread(target=watch, daemon=True)
+    monitor.start()
+    try:
+        yield
+    finally:
+        done.set()
+        monitor.join()
+        del executor._hour_progress
 
 
 def _execute_run(
@@ -7174,6 +7211,19 @@ def _thaw_value(value: Any) -> Any:
     return value
 
 
+def _exception_chain(exc: BaseException | None):
+    seen: set[int] = set()
+    stack: list[BaseException | None] = [exc]
+    while stack:
+        current = stack.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        yield current
+        stack.append(current.__cause__)
+        stack.append(current.__context__)
+
+
 def _is_backend_unavailable(
     exc: BaseException | None = None,
     *,
@@ -7187,13 +7237,7 @@ def _is_backend_unavailable(
     transported type names, ``reason_code``, or
     ``backend_status==unavailable``.
     """
-    seen: set[int] = set()
-    stack: list[BaseException | None] = [exc]
-    while stack:
-        current = stack.pop()
-        if current is None or id(current) in seen:
-            continue
-        seen.add(id(current))
+    for current in _exception_chain(exc):
         if isinstance(current, _TYPED_ABSENCE_EXCEPTION_CLASSES):
             return True
         if getattr(current, "exc_name", None) in _TYPED_ABSENCE_EXCEPTION_NAMES:
@@ -7213,8 +7257,6 @@ def _is_backend_unavailable(
             return True
         if str(getattr(current, "backend_status", "") or "") == "unavailable":
             return True
-        stack.append(current.__cause__)
-        stack.append(current.__context__)
     if carrier is None:
         return False
     if str(getattr(carrier, "backend_status", "") or "") == "unavailable":
