@@ -52,6 +52,12 @@ fidelity_samples:
       section: Discussion
       note: Reported evaporation coefficient for liquid silicon dioxide.
 benches:
+  - id: table1_reducing_container
+    identity:
+      basis: described_in_this_work
+    cell_materials: &table1_mo
+      - state: {tag: value, value: Mo}
+        locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: Reducing-condition caption states evaporation from a molybdenum container.}
   - id: table2_molybdenum_knudsen_cell
     identity:
       basis: described_in_this_work
@@ -184,7 +190,8 @@ benches:
           table: '2'
           note: No temperature uncertainty is stated.
 experiments:
-  - experiment_id: table1_oxide_comparison
+  - &table1_comparison
+    experiment_id: table1_oxide_comparison
     method: tabulation
     locator:
       page: 3
@@ -239,6 +246,9 @@ experiments:
         regime_class:
           tag: unknown
           reason: not_published
+  - <<: *table1_comparison
+    experiment_id: table1_reducing
+    bench_id: table1_reducing_container
   - experiment_id: table2_melt_series
     bench_id: table2_molybdenum_knudsen_cell
     method: knudsen_effusion
@@ -494,7 +504,12 @@ species:
         locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 140, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
-        experiment: table1_oxide_comparison
+        experiment: table1_reducing
+        notices: &mo_reduction
+          - kind: reactive_cell_not_modelled
+            affected_quantities: [p_partial]
+            origin: shornikov_2008_table1
+            reason: The congruent oxygen balance does not model Mo reduction for this tabulation.
         regime: tabulation
         units: atm as printed
         uncertainty:
@@ -547,7 +562,8 @@ species:
         locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 141, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
-        experiment: table1_oxide_comparison
+        experiment: table1_reducing
+        notices: *mo_reduction
         regime: tabulation
         units: atm as printed
         uncertainty:
@@ -600,7 +616,8 @@ species:
         locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 142, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
-        experiment: table1_oxide_comparison
+        experiment: table1_reducing
+        notices: *mo_reduction
         regime: tabulation
         units: atm as printed
         uncertainty:
@@ -653,7 +670,8 @@ species:
         locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 143, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
-        experiment: table1_oxide_comparison
+        experiment: table1_reducing
+        notices: *mo_reduction
         regime: tabulation
         units: atm as printed
         uncertainty:
@@ -706,7 +724,8 @@ species:
         locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: "pdftotext-layout.txt lines 134–139 and 144, oxide column"}
         T_range_K: [2000.0, 2000.0]
         phase: gas
-        experiment: table1_oxide_comparison
+        experiment: table1_reducing
+        notices: *mo_reduction
         regime: tabulation
         units: atm as printed
         uncertainty:
@@ -1364,9 +1383,7 @@ species:
         values:
           quantity: compiled_oxide_run_apparatus
           method_class: quoted_unattributed
-          cell_materials:
-            - state: {tag: value, value: Mo}
-              locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: Reducing-condition caption states evaporation from a molybdenum container.}
+          cell_materials: *table1_mo
           cell_liner:
             state: {tag: unknown, reason: not_published}
             locator: {page: 3, published_page: 726, pdf_page_index: 2, table: '1', note: Caption identifies a molybdenum container but no liner.}
