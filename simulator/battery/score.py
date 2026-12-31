@@ -6143,7 +6143,19 @@ def _fusion_comparison_reference_with_verdict(
     # the fusion bridge below. Within 25 K of the melting crossing the row is
     # flagged and still inferred.
     pending_condensed_notice: Notice | None = None
-    if _unprinted_pure_condensed_reference(standard_state.endmember):
+    # The oxides of _FUSION_ENTHALPY_ESTIMATES have no JANAF crystal/liquid
+    # pair, so an explicitly solid reference without a named polymorph takes
+    # the same estimate as an inferred solid. Equal chemical potential:
+    #   mu_l0 + RT ln a_l = mu_s0 + RT ln a_s
+    #   ln(a_l/a_s) = -dG_fus/RT, dG_fus = dH_fus (1 - T/Tm), dCp neglected.
+    # MnO, 1873 K: 43932 J/mol * (1 - 1873/2115) = 5027 J/mol, so
+    # a_l = 0.724 a_s (-0.140 dex). At T = Tm the factor is 1.
+    if _unprinted_pure_condensed_reference(standard_state.endmember) or (
+        observed_reference_phase is Phase.CR
+        and formula in janaf_owner._FUSION_ENTHALPY_ESTIMATES
+        and temperature_K <= janaf_owner._FUSION_ENTHALPY_ESTIMATES[formula].melting_K
+        and _source_polymorph_is_unspecified(standard_state.endmember.polymorph)
+    ):
         decided = _decide_unprinted_condensed_phase(
             reference, identity, standard_state, formula, temperature_K
         )
