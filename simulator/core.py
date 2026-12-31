@@ -1712,6 +1712,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._pt0_determinism_store: Any | None = None
         self._last_reduced_real_cache_state: str | None = None
         self._rump_expectation_warnings: list[str] = []
+        # Notices of the interim overhead-oxygen limit. A simulator can be
+        # stepped without load_batch, which clears this list for a new batch.
+        self._overhead_o2_supply_limited: list[dict[str, Any]] = []
         # Shuttle-physics-gate refusals: the post-V1c JANAF Ellingham +
         # S1b shuttle T-acceptance gate refuses K→FeO at any practical
         # melt T and Na→FeO above the 1181.5 °C crossover.  When the
