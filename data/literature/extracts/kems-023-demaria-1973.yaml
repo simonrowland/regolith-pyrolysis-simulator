@@ -1,5 +1,18 @@
 schema_version: literature_extract.v1
 source_id: kems-023-demaria-1973
+provenance:
+  # Table I, p. 176, comparison columns 12022 and 12065 (ref. 4, p. 177).
+  # Both samples in each series come from the same runs on different grids.
+  # 1971 Figs. 3–7 lack stored numeric series for the other five species.
+  same_constraint:
+    demaria_1973_na_psat_table1_quoted_demaria_1971: kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12022_digitized, kems-022-demaria-1971::demaria_1971_na_psat_figure1_sample_12065_digitized
+    demaria_1973_mg_psat_table1_quoted_demaria_1971: kems-022-demaria-1971::demaria_1971_mg_psat_table3_lunar_basalt
+  possible_duplicate:
+    demaria_1973_fe_psat_table1_quoted_demaria_1971: kems-022-demaria-1971
+    demaria_1973_sio_psat_table1_quoted_demaria_1971: kems-022-demaria-1971
+    demaria_1973_al_psat_table1_quoted_demaria_1971: kems-022-demaria-1971
+    demaria_1973_tio_psat_table1_quoted_demaria_1971: kems-022-demaria-1971
+    demaria_1973_ca_psat_table1_quoted_demaria_1971: kems-022-demaria-1971
 source:
   citation: De Maria, G. & Piacente, V. (1973), "Vaporization Study of Selected Lunar Samples", Lunar
     Science IV, 175-177. ADS bibcode 1973LPI.....4..175D.

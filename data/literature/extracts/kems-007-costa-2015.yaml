@@ -1,5 +1,10 @@
 schema_version: literature_extract.v1
 source_id: kems-007-costa-2015
+provenance:
+  # PDF p. 9, Re cell comparators. Piacente 1975 has no numeric pressure series.
+  possible_duplicate:
+    costa_2015_fe_partial_pressure_re_piacente_comparator: kems-093-piacente-1975
+    costa_2015_mg_partial_pressure_re_piacente_comparator: kems-093-piacente-1975
 source:
   citation: Costa, G. C. C. & Jacobson, N. S. (2015), "Vaporization Studies of Olivine via Knudsen Effusion
     Mass Spectrometry", NASA NTRS 20150002321
