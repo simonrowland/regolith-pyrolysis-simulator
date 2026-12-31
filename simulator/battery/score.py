@@ -6115,7 +6115,7 @@ def _fusion_comparison_reference_with_verdict(
     if _unprinted_pure_condensed_reference(standard_state.endmember) or (
         observed_reference_phase is Phase.CR
         and formula in janaf_owner._FUSION_ENTHALPY_ESTIMATES
-        and temperature_K < janaf_owner._FUSION_ENTHALPY_ESTIMATES[formula].melting_K
+        and temperature_K <= janaf_owner._FUSION_ENTHALPY_ESTIMATES[formula].melting_K
         and _source_polymorph_is_unspecified(standard_state.endmember.polymorph)
     ):
         decided = _decide_unprinted_condensed_phase(

@@ -928,3 +928,34 @@ def test_removing_the_pure_component_basis_returns_phase_unknown() -> None:
         "raoultian_pure_liquid_endmember",
     )
     assert "phase_unknown" in label
+
+
+def test_explicit_solid_mno_uses_burcat_for_chen_and_shi() -> None:
+    for row in (
+        _printed_activity("chen-2022-sio2-mno-slag-activities.yaml",
+                          "chen22_table2_mno_activity_row_01", "0.001569"),
+        _printed_activity("shi-2025-mno-activity-eaf-spinel.yaml",
+                          "shi2025_table6_row_1_mno_activity", "0.04137"),
+    ):
+        assert row.identity.reference_state.value.endmember.phase.value is Phase.CR
+        temperature = row.identity.temperature_K.value
+        melting = Decimal("2115")
+        enthalpy = _burcat_mno_enthalpy_J_per_mol(melting)
+        factor = (-enthalpy * (1 - temperature / melting) / (Decimal("8.31441") * temperature)).exp()
+        converted = _score(row)
+        assert converted.identity.reference_state.value.endmember.phase.value is Phase.L
+        assert abs(converted.value.point / row.value.point - factor) < Decimal("1e-20")
+        at_1873 = _score(_at_temperature(row, Decimal("1873")))
+        assert abs(at_1873.value.point / row.value.point - Decimal("0.724127688552726")) < Decimal("1e-15")
+
+
+def test_explicit_solid_mno_at_melting_boundary() -> None:
+    row = _printed_activity("di-donato-granati-2000.yaml", "di_donato_2000_t4_slag1_r1", "0.034")
+    below, at, above = (
+        _score(_at_temperature(row, Decimal(t))) for t in ("2114.99", "2115", "2115.01")
+    )
+    assert below.value.point < at.value.point == above.value.point == row.value.point
+    for converted in (below, at):
+        assert converted.identity.reference_state.value.endmember.phase.value is Phase.L
+        assert _near_melting(converted) is not None
+    assert above.identity.reference_state.value.endmember.phase.value is Phase.CR
