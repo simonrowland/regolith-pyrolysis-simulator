@@ -3541,9 +3541,33 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             committed_overhead_o2_before_respeciation_mol=gas,
         )
         self._fe_redox_respeciation_diagnostics_this_hr[-1] = dict(diagnostic)
-        if diagnostic.get('reason') or applied > 0.:
+        if applied:
+            post = diagnostic['post_uptake_oxygen_Pa']
+            # Fe and SiO have oxygen order -1/2. Use the exchange law's
+            # numerical floor at vacuum while publishing the actual pressures.
+            if post > 0.:
+                factor = math.sqrt(interface / post)
+            else:
+                floor_pa = floor * PA_PER_BAR
+                factor = math.sqrt(max(interface, floor_pa) / floor_pa)
+            direction = 'uptake' if applied > 0. else 'release'
             self._redox_source_notices_this_hr.append({
-                'kind': 'melt_o2_uptake_withheld' if not applied else 'melt_o2_uptake',
+                'kind': f'melt_o2_{direction}',
+                'reason': diagnostic.get('reason', f'evaporation_priced_before_{direction}'),
+                'interface_oxygen_Pa': interface,
+                'post_uptake_oxygen_Pa': post,
+                'rate_factor_bound': factor,
+                'message': (
+                    'Evaporation uses interface O2 before melt uptake. Fe and SiO '
+                    'rates may be understated by up to the reported factor.'
+                    if applied > 0. else
+                    'Evaporation uses interface O2 before melt release. Fe and SiO '
+                    'rates may be overstated by up to the reciprocal of the reported factor.'
+                ),
+            })
+        elif diagnostic.get('reason'):
+            self._redox_source_notices_this_hr.append({
+                'kind': 'melt_o2_uptake_withheld',
                 'reason': diagnostic.get('reason', 'evaporation_priced_before_uptake'),
                 'message': 'Evaporation uses interface O2 before uptake. At high U/q, '
                            'Fe and SiO may be understated by at most sqrt(p_int/p(U)).',

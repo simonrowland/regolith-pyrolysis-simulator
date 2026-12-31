@@ -525,8 +525,16 @@ def test_outflow_oxygen_split(monkeypatch, crown):
 
 
 def test_outflow_oxygen_release(monkeypatch):
-    u, _, sim = _split_hour(monkeypatch, interface=1e-10)
+    u, breakdown, sim = _split_hour(monkeypatch, interface=1e-10)
     assert u < 0.
+    notice, = breakdown["notices"]
+    assert notice["kind"] == "melt_o2_release"
+    assert "overstated" in notice["message"]
+    # Zero O2 cover. Release adds -u mol to the 0.97 mol source.
+    assert notice["interface_oxygen_Pa"] == pytest.approx(1e-5)
+    assert notice["post_uptake_oxygen_Pa"] == pytest.approx(1e-5 * (1 - u / .97))
+    assert notice["rate_factor_bound"] == pytest.approx(math.sqrt(.97 / (.97 - u)))
+    assert notice["rate_factor_bound"] < 1.
     assert sim.atom_ledger.mol_by_account("process.cleaned_melt").get("Fe2O3", 0.) == 0.
 
 
