@@ -189,6 +189,8 @@ from simulator.battery.migrate import (
     with_oxide_reference,
     FERRIC_FRACTION_RELATION,
     canonicalize_rail,
+    collect_printed_oxygen,
+    iter_extract_observations,
     iter_observation_store_paths,
     load_migrated_benches,
     load_migrated_context,
@@ -12130,8 +12132,17 @@ def _predict_redox(
 
     oxygen = _printed_fe_redox_oxygen(observation, identity)
     fo2_log, fo2_pa = oxygen if oxygen is not None else (None, None)
+    derived_bar = None
     if quantity_token(identity) is Quantity.VALENCE_RATIO:
-        from simulator.battery.fo2_ladder import fo2_tier_notice
+        from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
+
+        if fo2_log is None and (observation.provenance or {}).get("derived_oxygen"):
+            resolved = resolve_row_fo2(experiment, bench, observation, quantity=Quantity.VALENCE_RATIO)
+            if resolved is not None and resolved.route == "source_derived_oxygen":
+                derived_bar = resolved.po2_bar
+                fo2_log = Decimal(str(resolved.log10_fO2_bar))
+                fo2_pa = Decimal(str(derived_bar)) * PA_PER_BAR_DEC
+                material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, resolved))
 
         identity, air = _valence_pressure_input(
             identity, observation, experiment, bench, material_notices
@@ -12195,10 +12206,20 @@ def _predict_redox(
             if candidate_fields is not None and identity.species is not None
             else "Fe"
         )
-        # The scored element is the missing input for this row. Iron is a
-        # solver requirement (openimcc refuses a zero Fe inventory), checked
-        # after the scored element so a Cr or Ti row that also lacks iron is
-        # not reported as total_iron.
+        # Imposed oxygen supports Fe-free chromium. Use the activity request's
+        # total-Cr inventory and default pack, never the analysed valence split.
+        trace_cr = derived_bar is not None and redox_element == "Cr" and not inventory.get("Fe")
+        if trace_cr:
+            from simulator.battery.generators.bench import _openimcc_parent_moles
+            from simulator.battery.waypoints import identity_composition_waypoint
+
+            waypoint = identity_composition_waypoint(observation)
+            if waypoint is None:
+                return refused(RefusalReason.IDENTITY_INCOMPLETE, {"reason": "missing_mole_map"})
+            parents = _openimcc_parent_moles(
+                {k: float(v) for k, v in waypoint.value.items()}, chromium_trace=True,
+            )
+            inventory = _oxide_element_inventory(parents, amount_basis=AmountBasis.MOL_INVENTORY)
         if (
             redox_element != "Fe"
             and inventory.get(redox_element, 0.0) <= 0.0
@@ -12210,7 +12231,7 @@ def _predict_redox(
                     "input": f"total_{redox_element.lower()}",
                 },
             )
-        if inventory.get("Fe", 0.0) <= 0.0:
+        if not trace_cr and inventory.get("Fe", 0.0) <= 0.0:
             return refused(
                 RefusalReason.IDENTITY_INCOMPLETE,
                 {
@@ -12231,7 +12252,7 @@ def _predict_redox(
         redox_kwargs: dict[str, object] = {
             "lambda_imposed": float(fo2_log) * math.log(10.0)
         }
-        if candidate_fields is not None:
+        if candidate_fields is not None and not trace_cr:
             redox_kwargs["redox_pack_path"] = (
                 Path(openimcc.__file__).resolve().parent
                 / "data"
@@ -12239,16 +12260,20 @@ def _predict_redox(
                 / "openimcc-redox-cr-ti-candidate.json"
             )
         try:
-            from simulator.melt_backend.openimcc_bridge import evaluate_redox
-
             temperature = float(material.temperature)
-            result = evaluate_redox(
-                inventory,
-                temperature,
-                "imposed",
-                entry="openimcc.evaluate_redox",
-                **redox_kwargs,
-            )
+            if trace_cr:
+                # Like resolve_trace_activity, keep the default pack's full
+                # valence ledger. The Fe-only cache record omits chromium.
+                result = openimcc.evaluate_redox(
+                    inventory, temperature, "imposed", lambda_imposed=math.log(derived_bar),
+                )
+            else:
+                from simulator.melt_backend.openimcc_bridge import evaluate_redox
+
+                result = evaluate_redox(
+                    inventory, temperature, "imposed", entry="openimcc.evaluate_redox",
+                    **redox_kwargs,
+                )
         except openimcc.ImccRefusal as exc:
             return refused(
                 RefusalReason.METRIC_DOMAIN,
@@ -12308,7 +12333,7 @@ def _predict_redox(
             identity=prediction_identity,
             version=(
                 "openimcc-redox-cr-ti-candidate"
-                if candidate_fields is not None
+                if candidate_fields is not None and not trace_cr
                 else "openimcc-redox"
             ),
         )
@@ -16330,7 +16355,7 @@ def _engine_prediction_or_unparseable_component(
     from simulator.accounting.exceptions import UnparseableCompositionComponent
 
     try:
-        return _predict_with_engine(
+        prediction = _predict_with_engine(
             engine,
             observation,
             handles=handles,
@@ -16341,6 +16366,9 @@ def _engine_prediction_or_unparseable_component(
             phase_siblings=phase_siblings,
             phase_sibling_refusal=phase_sibling_refusal,
         )
+        if prediction.authority is Authority.CERTIFIED and (observation.provenance or {}).get("derived_oxygen"):
+            return replace(prediction, authority=Authority.EXTRAPOLATED)
+        return prediction
     except UnparseableCompositionComponent as exc:
         identity = (
             observation.identity
@@ -18256,6 +18284,11 @@ def _predict_with_engine(
             return prediction
         return replace(prediction, notices=disclosure + prediction.notices)
 
+    constraint = (
+        (observation.provenance or {}).get("same_constraint")
+        if engine is Engine.OPENIMCC and formula == "CrO" and quantity is Quantity.ACTIVITY
+        else None
+    )
     if quantity in MELT_ACTIVITY_QUANTITIES and experiment is not None:
         # Activity rows use the melt-activity contract. A gap is a typed
         # refusal. No engine fO2 default is an input on this path.
@@ -19910,7 +19943,7 @@ def _predict_with_engine(
         magnitude = value
     else:
         matched, activity_repair_warnings = _match_reported_species_with_notices(
-            compared,
+            "Cr2O3" if constraint else compared,
             reported,
             oxide_activity=quantity in MELT_ACTIVITY_QUANTITIES,
             species=identity.species,
@@ -19919,7 +19952,8 @@ def _predict_with_engine(
             _name, magnitude = matched
     if (
         engine is Engine.OPENIMCC and quantity is Quantity.ACTIVITY
-        and formula == "Cr2O3" and magnitude is not None
+        and (formula == "Cr2O3" or constraint)
+        and magnitude is not None
         and activity_payload is not None and "Cr2O3" in moles
     ):
         magnitude, chromium_notice = _openimcc_chromium_activity(
@@ -19927,6 +19961,16 @@ def _predict_with_engine(
             None if activity_payload.get("fO2_defaulted") else activity_fo2_bar,
             magnitude,
         )
+        if constraint:
+            # OpenIMCC's effective CrO has no pure liquid standard. Convert
+            # a(Cr2O3,l) to solid before halving the chemical potential.
+            # CrO(l) + 1/4 O2 = CrO1.5(s), so a2 = sqrt(a_s) exp(ΔG°/RT) / p^0.25.
+            fusion = janaf_owner.janaf_fusion_energy("Cr2O3", T)
+            shift = _liquid_activity_from_solid(Decimal(1), fusion.delta_g_fus_kJ_per_mol * 1000, T)
+            pressure_atm = activity_fo2_bar * float(BAR_PA_DECIMAL / ATM_PA_DECIMAL)
+            magnitude = math.sqrt(magnitude / float(shift)) * math.exp(
+                float(constraint["delta_g_J_mol"]) / (8.314 * float(T))
+            ) / pressure_atm ** 0.25
         if chromium_notice is not None:
             # The bulk cell owns the dilute limits. Apply its warning only
             # to iron-free chromium, never to other activities in this melt.
@@ -23764,6 +23808,14 @@ def _compile_residual_with_lineage(
             fo2_mode=fo2_mode,
         )
 
+    circular = (reference.provenance or {}).get("oxygen_inferred_from_predicted_quantity")
+    if circular:
+        return _refused(
+            RefusalReason.CYCLIC_DERIVATION,
+            {"reason": "oxygen_inferred_from_predicted_quantity", "detail": circular},
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+        )
+
     duplicate_detail = _duplicate_observation_refusal_detail(context, reference)
     if duplicate_detail is not None:
         source_relation = (
@@ -25366,7 +25418,8 @@ def _compile_residual_with_lineage(
         conjuncts = replace(conjuncts, identity_equal=equal.kind is IdentityEqualKind.EQUAL)
     if is_sf04_workbook(reference):
         conjuncts = replace(conjuncts, reference_measured_evidence=False)
-    eligible = conjuncts.eligible()
+    dependent = bool((reference.provenance or {}).get("same_constraint"))
+    eligible = conjuncts.eligible() and not dependent
     assumed_details = None
     # d-443 controller clarification: keep NO_BAND, eligibility and all old
     # headline contributions intact. A literature band is additive metadata.
@@ -25409,7 +25462,7 @@ def _compile_residual_with_lineage(
             score_eligible=eligible,
             assumed_band=True if assumed_details is not None and "band" in assumed_details else None,
             assumed_band_details=assumed_details,
-            exclusions=conjuncts.exclusions(),
+            exclusions=conjuncts.exclusions() + (("same_constraint",) if dependent else ()),
             notices=notices,
             candidate=candidate.observation_id,
             candidate_request=None,
@@ -25623,7 +25676,8 @@ def load_score_context(
     )
     origins: dict[str, str] = {}
     extract_review: dict[str, str | None] = {}
-    oxide_references = {}
+    source_provenance = {}
+    unit_pressures = {}
     literature = root / "data" / "literature"
     for directory in (literature / "extracts-v2", literature / "observations-v2"):
         if not directory.is_dir():
@@ -25663,11 +25717,44 @@ def load_score_context(
             )
             provenance = doc.get("provenance")
             if isinstance(provenance, Mapping):
-                oxide_references[source_id] = provenance
+                source_provenance[source_id] = provenance
+            extraction = doc.get("extraction")
+            if not isinstance(extraction, Mapping) or not extraction.get("oxygen_unit_ruling"):
+                continue
+            for _, raw in iter_extract_observations(doc):
+                values = raw.get("values")
+                if not isinstance(values, Mapping):
+                    continue
+                node = values.get("oxygen_partial_pressure")
+                if isinstance(node, Mapping) and node.get("unit_inference"):
+                    unit_pressures[f"{source_id}::{raw['observation_id']}"] = node
     # Persisted observations may predate the extract declaration.
     for key, row in observations.items():
-        if row.source_id in oxide_references:
-            observations[key] = with_oxide_reference(row, oxide_references[row.source_id])
+        if row.source_id in source_provenance:
+            declarations = source_provenance[row.source_id]
+            row = with_oxide_reference(row, declarations)
+            table = row.locator.table if row.locator else None
+            oxygen = declarations.get("oxygen_by_table", {}).get(table)
+            if oxygen and quantity_token(row.identity) in (Quantity.ACTIVITY, Quantity.VALENCE_RATIO):
+                facts = oxygen.get(row.identity.species.formula)
+                if facts:
+                    row = replace(row, provenance={**facts, **(row.provenance or {})})
+            observations[key] = row
+        if key in unit_pressures:
+            facts = collect_printed_oxygen(
+                [{"oxygen_partial_pressure": unit_pressures[key]}], row.locator,
+            )
+            pressure = facts.oxygen_partial_pressure_Pa
+            if pressure is not None:
+                observations[key] = replace(
+                    row, identity=replace(row.identity, fO2_Pa=State.of(pressure.state.value.point)),
+                    point_conditions={**(row.point_conditions or {}), "fO2_Pa": pressure},
+                    notices=union_notices(row.notices, (Notice(
+                        kind=NoticeKind.SOURCE_DISAGREEMENT,
+                        affected_quantities=(quantity_token(row.identity),),
+                        reason=unit_pressures[key]["unit_inference"], origin="oxygen_partial_pressure",
+                    ),)),
+                )
     preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
         root, works=works, experiments=experiments, tokens=tokens
     )
@@ -29516,6 +29603,7 @@ def _all_numeric_fact(
         not rail
         or not isinstance(numeric, Mapping)
         or row.get("status") == ResidualStatus.EXCLUDED.value
+        or "same_constraint" in (row.get("exclusions") or ())
         or (
             point_error_eligible(row.get("status"))
             and _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())

@@ -633,6 +633,23 @@ def engine_point_requests(inputs: ConsumerInputs) -> tuple[GeneratedInput, ...]:
     return tuple(results)
 
 
+def _openimcc_parent_moles(moles: dict[str, float], chromium_trace: bool) -> dict[str, float]:
+    from simulator.chemistry.structural_activity import (
+        normalize_formula_unit_moles,
+    )
+
+    parent_moles, unsupported = normalize_formula_unit_moles(moles)
+    parent_moles.update(
+        {species: moles[species] for species in unsupported}
+    )
+    if chromium_trace and "CrO" in parent_moles:
+        # Both the cell and the imposed split take total Cr as
+        # Cr2O3. Two CrO supply the Cr atoms of one parent unit.
+        cro = parent_moles.pop("CrO")
+        parent_moles["Cr2O3"] = parent_moles.get("Cr2O3", 0.0) + cro / 2
+    return parent_moles
+
+
 def melt_activity_requests(
     inputs: ConsumerInputs, *, experiment=None, bench=None, observation=None,
     fo2_mode: Fo2Mode = Fo2Mode.SHARED_LADDER,
@@ -808,7 +825,11 @@ def melt_activity_requests(
         )
         chromium_trace = (
             engine == "openimcc" and inputs.activity_quantity == "activity"
-            and state.endmember.formula == "Cr2O3"
+            and (
+                state.endmember.formula == "Cr2O3"
+                or (state.endmember.formula == "CrO" and observation is not None
+                    and (observation.provenance or {}).get("same_constraint"))
+            )
             and composition.selected is not None
             and isinstance(composition.selected.value, Mapping)
             and not any(
@@ -866,20 +887,7 @@ def melt_activity_requests(
                     raise UnsupportedValue("normalized_composition." + species)
                 moles[species] = float(value)
             if engine == "openimcc":
-                from simulator.chemistry.structural_activity import (
-                    normalize_formula_unit_moles,
-                )
-
-                parent_moles, unsupported = normalize_formula_unit_moles(moles)
-                parent_moles.update(
-                    {species: moles[species] for species in unsupported}
-                )
-                if chromium_trace and "CrO" in parent_moles:
-                    # Both the cell and the imposed split take total Cr as
-                    # Cr2O3. Two CrO supply the Cr atoms of one parent unit.
-                    cro = parent_moles.pop("CrO")
-                    parent_moles["Cr2O3"] = parent_moles.get("Cr2O3", 0.0) + cro / 2
-                moles = parent_moles
+                moles = _openimcc_parent_moles(moles, chromium_trace)
             temperature_K = _point(inputs, "temperature_K")
             if temperature_K <= 0 or not any(moles.values()):
                 raise UnsupportedValue("physical_inputs")
@@ -915,6 +923,7 @@ def melt_activity_requests(
                     payload["fO2_bar"] = shared.po2_bar
                 if shared.defaulted:
                     payload["fO2_defaulted"] = True
+                if shared.defaulted or shared.route == "source_derived_oxygen":
                     payload["fO2_notice"] = shared.notice
                 routes["fO2_log"] = {
                     "waypoint": "fo2_ladder",
@@ -928,7 +937,7 @@ def melt_activity_requests(
                     "borrowed": shared.borrowed,
                     "because": list(redox),
                 }
-                if shared.defaulted:
+                if "fO2_notice" in payload:
                     routes["fO2_log"]["notice"] = payload["fO2_notice"]
             results.append(GeneratedInput(readiness, payload, {**provenance, "output_routes": routes}))
         except UnsupportedValue as exc:

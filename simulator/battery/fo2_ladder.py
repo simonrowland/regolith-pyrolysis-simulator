@@ -2,7 +2,7 @@
 
 The general ladder is the seeding order from d-160/d-163:
 
-1. printed fO2;
+1. printed fO2, followed by explicitly admitted source-derived pressure (tier 5);
 2. printed Fe3+/ΣFe through the Kress91 inverse;
 3. the experiment's controlled atmosphere or buffer, including the
    effusion oxygen-mass-balance closure; unsupported FeO(l) metal-saturation
@@ -18,7 +18,7 @@ first, then use a measured same-cell oxygen condition, then congruent effusion
 before composition-only redox estimates. If its melt composition or
 temperature is missing, the row does not resolve.
 
-Tiers 1, 2 and 4 share one numeric fO2. Tier 3 can be a numeric measured
+Tiers 1, 2, 4 and 5 share one numeric fO2. Tier 3 can be a numeric measured
 same-cell pressure, or an effusion closure whose shared input is not a number.
 
 Tiers 1 and the atmosphere part of tier 3 reuse ``oxygen_condition`` routes.
@@ -349,6 +349,8 @@ def fo2_tier_notice(quantity: Quantity, resolved: ResolvedFo2) -> Notice:
     elif resolved.route.endswith("rys_pO2_provenance_unknown"):
         reason += "; row-level pO2 provenance unknown; treated as non-independent"
         kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    elif resolved.route == "source_derived_oxygen":
+        kind = NoticeKind.OUT_OF_CERTIFIED_BAND
     elif resolved.defaulted:
         kind = NoticeKind.FALLBACK
     elif resolved.route == "source_declared_oxygen_pressure_interval":
@@ -368,7 +370,7 @@ def fo2_tier_notice(quantity: Quantity, resolved: ResolvedFo2) -> Notice:
     )
     authority = (
         Authority.EXTRAPOLATED
-        if resolved.defaulted
+        if resolved.defaulted or resolved.route == "source_derived_oxygen"
         else Authority.BRIDGE if resolved.borrowed else None
     )
     return Notice(
@@ -505,6 +507,9 @@ def resolve_row_fo2(
     """
 
     identity = _identity(observation)
+    provenance = (observation.provenance or {}) if observation else {}
+    if provenance.get("oxygen_inferred_from_predicted_quantity"):
+        return None
     if temperature_K is _TEMPERATURE_UNSET:
         temperature = _temperature_K(identity, None)
     elif isinstance(temperature_K, (int, float)):
@@ -583,6 +588,21 @@ def resolve_row_fo2(
             log, 1, "identity_fO2_Pa", False, po2_bar=bar,
             physics_rung=1 if knudsen_vapour else None,
         )
+    reason = provenance.get("derived_oxygen")
+    if reason and observation is not None and not rys_row_oxygen_unverified:
+        from simulator.battery.source_oxygen import oxygen_pressure_point
+
+        point = oxygen_pressure_point(observation)
+        if point is not None and derived_fo2_condition(observation):
+            value = point.state.value
+            bar = _pascal_point_to_bar(value if isinstance(value, Value) else Value.point_of(value))
+            if bar is not None:
+                if provenance.get("oxygen_caveat"):
+                    reason += " " + provenance["oxygen_caveat"]
+                return ResolvedFo2(
+                    math.log10(bar), 5, "source_derived_oxygen", False,
+                    po2_bar=bar, notice=reason,
+                )
     if static_oxygen_pressure is not None:
         located_pressure, source_reason = static_oxygen_pressure
         assert located_pressure.state.is_value
