@@ -7422,13 +7422,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
     def _surface_transport(self, capacity):
         from engines.builtin.overhead_bleed import _SurfaceTransport
-        from simulator.overhead import _required_finite_nonnegative_float
+        from simulator.overhead import _CoverPressureNotice
         from simulator.thermal_train import FiniteCapacity
 
         partials = self._surface_backpressure_partials_Pa
         solved = math.fsum(partials.values())
         command = float(self.melt.p_total_mbar or 0.0) * 100.0
         diagnostic = self._surface_backpressure_diagnostic
+        if diagnostic.get('regime') == 'carrier_balance':
+            # Use the actual pressure root. Summing rounded partials can
+            # turn a held 1000 Pa command into 1000.0000000000001 Pa.
+            solved = diagnostic.get('cover_pressure_not_held', {}).get('solved_Pa', command)
         if solved > command:
             notice = _SurfaceOverpressureNotice(
                 context='surface_overpressure', commanded_Pa=command, solved_Pa=solved,
@@ -7455,29 +7459,50 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         downstream = model._finite_nonnegative_downstream_pressure_bar(
             model._downstream_pressure_override or 0.0, 'downstream_pressure_bar',
         )
-        # Physical restrictions limit withdrawal. Enforcement also holds
-        # the gas when the required equipment rating is unavailable.
-        # The finite cold train partitions oxygen separately in the bleed.
-        outlet = model._conductance_override
-        if downstream > 0.0 and downstream * PA_PER_BAR >= solved:
-            outlet = 0.0
-        equipment = capacity.value_kg_hr if isinstance(capacity, FiniteCapacity) else None
-        pipe = inlet if outlet is None else 3600.0 * _required_finite_nonnegative_float(
-            outlet, 'overhead_headspace.conductance_kg_s',
-        )
-        limit = min(pipe, equipment) if equipment is not None else pipe
-        withdrawal = demand if outlet is None else min(demand, pipe)
+        crown = diagnostic.get('regime') == 'crown_capture' or self.melt.campaign == CampaignPhase.C4
+        equipment = capacity.value_kg_hr if isinstance(capacity, FiniteCapacity) and not crown else None
         binding_cause = 'pipe'
-        if equipment is not None:
-            withdrawal = min(withdrawal, equipment)
-            if limit < pipe:
-                binding_cause = 'controlled_o2_equipment'
-        elif capacity.reason != 'runtime_enforcement_disabled':
-            limit = withdrawal = 0.0
-            binding_cause = capacity.reason
-            diagnostic.setdefault('flags', []).append(binding_cause)
-        if withdrawal < demand:
-            outflow = {sp: mol * (withdrawal / demand) for sp, mol in outflow.items()}
+        if not inlet and outflow:
+            stock = math.fsum(outflow.values())
+            if stock:
+                fraction = model._drawdown(
+                    stock, mol_per_Pa, self._headspace_temperature_K(), demand / stock,
+                    crown_area=self.melt.melt_surface_area_m2 if crown else None,
+                )
+                for sp, excess in outflow.items():
+                    outflow[sp] *= fraction
+                    partials[sp] = partials.get(sp, 0.) + (excess - outflow[sp]) / mol_per_Pa
+                solved = math.fsum(partials.values())
+                diagnostic['partial_pressures_Pa'] = dict(partials)
+        # The root has already applied downstream pressure and the rating.
+        # Only atom availability and the solved stock enter the debit.
+        withdrawal = math.fsum(self._overhead_holdup_species_kg(outflow).values())
+        pipe = max(inlet, withdrawal)
+        if not crown and model._conductance_override is not None:
+            pipe = 3600 * float(model._conductance_override)
+        limit = min(pipe, equipment) if equipment is not None else pipe
+        if equipment is not None and equipment <= pipe:
+            binding_cause = 'controlled_o2_equipment'
+        if solved > command and 'cover_pressure_not_held' not in diagnostic:
+            geometry = diagnostic.get('crown_geometry', {})
+            area = math.pi * (model.pipe_diameter_m / 2)**2
+            if crown and geometry:
+                # Equal faces expose 2A(1-F) m², .082 m² at A=.41,
+                # F=.9, closing at F=1. Count only edge escape.
+                area = 2 * geometry['A_crown_m2'] * (1 - geometry['view_factor'])
+            flow = math.fsum(
+                rate / (3600 * resolve_species_formula(sp, self.species_formula_registry).molar_mass_kg_per_mol())
+                for sp, rate in diagnostic['balance_flux_kg_hr'].items()
+                if not crown or sp == 'O2'
+            )
+            if crown:
+                flow += math.fsum(row['mol'] for row in diagnostic.get('crown_uncaptured_vented', [])) / 3600
+            diagnostic['cover_pressure_not_held'] = _CoverPressureNotice(
+                context='cover_pressure_not_held', commanded_Pa=command, solved_Pa=solved,
+                molar_flow_mol_s=flow, outlet_area_m2=area,
+                limiting_law=diagnostic.get('limiting_law', 'crown_edge' if crown else 'drawdown'),
+            )
+            diagnostic.setdefault('flags', []).append('cover_pressure_not_held')
         return _SurfaceTransport(
             outflow_mol=outflow, pipe_capacity_kg_hr=pipe,
             equipment_capacity_kg_hr=equipment, effective_capacity_kg_hr=limit,
@@ -16796,114 +16821,29 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             evaporation_campaign=evaporation_campaign,
             host=self,
         )
-        capacity_result = None
-        capacity_surface_partials_Pa = None
         if evaporation_campaign:
-            if (
-                self._overhead_headspace_enabled()
-                and hasattr(equilibrium, 'vapor_pressures_Pa')
-            ):
-                from simulator.capacity_coupling import (
-                    CapacityCouplingRefusalError,
-                    CapacityShadowRefusal,
-                )
+            from simulator.thermal_train import FiniteCapacity
 
-                from simulator.thermal_train import FiniteCapacity
-
-                capacity, cold_train = self._cold_train_capacity_policy()
+            # The same pressure solve owns finite and unrestricted hours.
+            # Ratings are kg/h, so 3.6 kg/h admits .001 kg/s. No rating
+            # under enforcement closes the line. The outdoor crown bypasses it.
+            capacity, _ = self._cold_train_capacity_policy()
+            rating = math.inf
+            if self._uses_surface_outflow() and self.melt.campaign != CampaignPhase.C4:
                 if isinstance(capacity, FiniteCapacity):
-                    assert cold_train is not None
-                    capacity_result = (
-                        self._compute_capacity_coupling_shadow(equilibrium)
+                    # Retain the vessel and accumulator refusal checks
+                    # before committing. The shadow no longer prices flux.
+                    from simulator.capacity_coupling import (
+                        CapacityCouplingRefusalError, CapacityShadowRefusal,
                     )
-                    if isinstance(capacity_result, CapacityShadowRefusal):
-                        raise CapacityCouplingRefusalError(capacity_result)
-            if capacity_result is not None:
-                capacity_surface_partials_Pa = (
-                    self.overhead_model.surface_cover_partials_Pa(self.melt)
-                )
-                for species, pressure in capacity_result.partial_pressures_Pa.items():
-                    label = str(species)
-                    capacity_surface_partials_Pa[label] = (
-                        capacity_surface_partials_Pa.get(label, 0.0)
-                        + max(0.0, float(pressure))
-                    )
-                self._surface_backpressure_partials_Pa = dict(
-                    capacity_surface_partials_Pa
-                )
-                live_raw_flux = self._calculate_evaporation(
-                    equilibrium,
-                    overhead_partials_override_Pa=(
-                        capacity_surface_partials_Pa
-                    ),
-                )
-                live_effective_flux = (
-                    self._apply_analytic_evaporation_depletion(live_raw_flux)
-                )
-                prior_terms = self._copy_closed_form_terms(
-                    (self._surface_backpressure_diagnostic or {}).get(
-                        'closed_form_terms'
-                    )
-                )
-                self._surface_backpressure_diagnostic = {
-                    'partial_pressures_Pa': dict(capacity_surface_partials_Pa),
-                    'committed_flux_balance': True,
-                    'balance_flux_kg_hr': dict(
-                        self._surface_backpressure_source_flux(
-                            live_effective_flux
-                        ).species_kg_hr
-                    ),
-                }
-                if prior_terms:
-                    self._surface_backpressure_diagnostic[
-                        'closed_form_terms'
-                    ] = prior_terms
-                solved_rates = {
-                    species: float(rate)
-                    for species, rate in (
-                        capacity_result.evaporation_flux_kg_hr.items()
-                    )
-                    if float(rate) > 1.0e-12
-                }
-                live_rates = {
-                    species: float(rate)
-                    for species, rate in live_effective_flux.species_kg_hr.items()
-                    if float(rate) > 1.0e-12
-                }
-                assert set(live_rates) == set(solved_rates)
-                assert all(
-                    math.isclose(
-                        live_rates[species],
-                        solved_rates[species],
-                        rel_tol=1.0e-12,
-                        abs_tol=1.0e-15,
-                    )
-                    for species in solved_rates
-                )
-                evap_flux.species_kg_hr = {
-                    species: float(rate)
-                    for species, rate in (
-                        solved_rates.items()
-                    )
-                    if float(rate) > 1.0e-12
-                }
-                evap_flux.alpha_authority_status_by_species = {
-                    species: status
-                    for species, status in (
-                        live_effective_flux.alpha_authority_status_by_species.items()
-                    )
-                    if species in evap_flux.species_kg_hr
-                }
-                evap_flux.carrier_authority_by_species = copy.deepcopy(
-                    live_effective_flux.carrier_authority_by_species
-                )
-                evap_flux.update_totals()
-            else:
-                evap_flux = self._calculate_surface_closed_evaporation(
-                    equilibrium
-                )
-        # C0 bakeout and the finite-capacity shadow retain their existing
-        # same-tick coupling; ordinary surface flux was closed above.
+                    shadow = self._compute_capacity_coupling_shadow(equilibrium)
+                    if isinstance(shadow, CapacityShadowRefusal):
+                        raise CapacityCouplingRefusalError(shadow)
+                    rating = capacity.value_kg_hr / 3600
+                elif capacity.reason != 'runtime_enforcement_disabled':
+                    rating = 0.
+            self.overhead_model._equipment_kg_s = rating
+            evap_flux = self._calculate_surface_closed_evaporation(equilibrium)
         bakeout_diag = self._apply_c0_bakeout(
             liquid_fraction=getattr(equilibrium, "liquid_fraction", None),
             headspace_mbar=None,
@@ -17093,7 +17033,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 effective_transport_capacity = self._surface_transport(configured_capacity)
                 self._effective_transport_capacity_this_tick = effective_transport_capacity
             bleed_result = self._dispatch_overhead_bleed(
-                capacity_result=capacity_result,
                 effective_transport_capacity=effective_transport_capacity,
             )
             self._attribute_o2_bubbler_vented_from_bleed(bleed_result)
@@ -17142,17 +17081,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # The next-hour transport refresh consumes the exact partial vector
             # committed above, including the jointly solved oxygen coproduct.
             self._refresh_oxygen_reservoir_transport_pO2_for_vapor()
-        if capacity_result is not None and effective_transport_capacity is None:
-            self.overhead.transport_saturation_pct = (
-                capacity_result.saturation.combined * 100.0
-            )
-            self.overhead.transport_binding_cause = (
-                capacity_result.saturation.binding_cause
-            )
-            self.overhead.evap_exceeds_transport = (
-                capacity_result.saturation.combined > 1.0
-            )
-
         # Track cumulative O₂ vented and stored
         if not finite_headspace_enabled:
             bleed_result = self._dispatch_overhead_bleed(

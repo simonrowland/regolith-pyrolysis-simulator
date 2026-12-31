@@ -682,7 +682,23 @@ def test_default_lunar_c0_product_story_has_no_stage3_si_channel(
     assert payload["status"] == "ok"
     classification = payload["product_classification"]["classification"]
     metals_and_oxygen = classification["metals_plus_O2"]
-    assert "Na" in metals_and_oxygen["metals_kg"]
+    assert "Na" not in metals_and_oxygen["metals_kg"]
+    from simulator.account_ids import CROWN_ACCOUNT
+    from simulator.accounting import resolve_species_formula
+
+    accounts = ("process.cleaned_melt", "process.condensation_train",
+                "process.reagent_inventory", "terminal.offgas",
+                "process.overhead_gas", CROWN_ACCOUNT)
+    sodium = math.fsum(
+        mol * resolve_species_formula(species.removesuffix("_gas")).elements.get("Na", 0)
+        for account in accounts
+        for species, mol in payload["final_state"].get(account, {}).items()
+        if "Na" in species
+    )
+    closure = payload["yield_disposition"]["closure"]
+    initial = next(row["input_mol_atoms"] for row in closure["rows"] if row["element"] == "Na")
+    assert initial > 0.
+    assert sodium == pytest.approx(initial, rel=closure["limit_fraction"], abs=0.)
     assert "Si" not in metals_and_oxygen["metals_kg"]
     class_total = metals_and_oxygen["class_total_kg"]
     assert isinstance(class_total, (int, float))
@@ -1142,11 +1158,11 @@ def test_per_hour_alkali_series_separate_cumulative_condensate_from_live_product
 
     assert rows[8]["product_ledger_kg_at_hour"] == rows[8]["metal_yields_kg"]
     # d-137 splits the old 350 C Stage 4 into a 250 C Na/Mg collector and a
-    # 40 C K trap. Preserve a06a92246's absolute live-product pin across
+    # 40 C K trap. Exclude headspace vapour from live product across
     # the replay; the per-row identities independently verify separation
     # of cumulative condensate, reagent transfers, and live product.
     assert alkali_total(rows[7], "product_ledger_kg_at_hour") == pytest.approx(
-        7.693708697396846e-4, rel=1e-12, abs=1e-15
+        0.0005740004895762897, rel=1e-12, abs=1e-15
     )
     assert alkali_total(rows[8], "product_ledger_kg_at_hour") == 0.0
     for key in (

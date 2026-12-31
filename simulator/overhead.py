@@ -54,7 +54,7 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import Any, Callable, Mapping, Optional, Sequence, TypedDict
 
 from simulator.environment import (
     controlled_background_partial_pressure,
@@ -116,12 +116,6 @@ SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR = 1048576.0
 # partial this balance publishes and does not clamp P_eq.
 SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa = 1.0e-18
 
-# Line-of-sight crown (d-046): coproduct O2 is vented, not captured.
-# The duct drop is p_sink + q/C and refuses a non-finite conductance, so
-# the vent is a large finite C, not infinity. 1e3 mol/s is far above any
-# melt this model sizes. At 1e15 mol/(s·Pa) that source drops by 1e-12 Pa,
-# negligible beside a 20 Pa cover and float-safe. Not a fitted gain.
-CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA = 1.0e15
 # Reasons the wall law and the crown pole already write on an
 # extrapolation row. The crown copies these onto its flags list so the
 # degraded-path ledger can count them. An unregistered catalog status
@@ -266,6 +260,40 @@ _STAGE_AREA_ALIASES = {
     'stage_7': 'terminal',
     'terminal': 'terminal',
 }
+
+
+class _CoverPressureNotice(TypedDict):
+    context: str
+    commanded_Pa: float
+    solved_Pa: float
+    molar_flow_mol_s: float
+    outlet_area_m2: float
+    limiting_law: str
+
+
+class _DiluteFilmNotice(TypedDict):
+    context: str
+    ratio: float
+
+
+def _crown_oxygen_escape(area_m2: float, temperature_K: float, view: float) -> float:
+    # Diffuse reflections give Bc=F Bm, Bm=q+F Bc. Returning impingement
+    # F Bc=q F²/(1-F²) sets p via A/sqrt(2πMRT) [mol/(s Pa)].
+    # Escape vanishes at F=1. At F=.9, .41 m², 1853 K, 1 mol/h adds .161 Pa.
+    return _crown_capture_conductance_mol_s_Pa(
+        alpha_crown=1.0, area_m2=area_m2, temperature_K=temperature_K,
+        molar_mass_kg_mol=MOLAR_MASS['O2'] / 1000,
+    ) * (1 - view**2) / view**2
+
+
+def _sonic_conductance(area_m2: float, temperature_K: float, mass: float) -> float:
+    # Isentropic choking, hot gas approximation γ=1.3. N/P [mol/(s Pa)]
+    # is constant so N vanishes at vacuum. 553 mol/h through d=.12 m,
+    # T=2473 K, M=.040 kg/mol needs 584 Pa even with no pipe friction.
+    gamma = 1.3
+    return area_m2 * math.sqrt(gamma / (GAS_CONSTANT * temperature_K * mass)) * (
+        2 / (gamma + 1)
+    ) ** ((gamma + 1) / (2 * (gamma - 1)))
 
 
 class OverheadConfigurationError(ValueError):
@@ -1799,6 +1827,7 @@ class OverheadGasModel:
         self._temperature_model = str(merged.get('temperature_model') or 'melt')  # unitless — headspace temperature basis
         self._temperature_offset_K = merged.get('temperature_offset_K')  # K or None — headspace temperature offset
         self._bleed_model = str(merged.get('bleed_model') or 'poiseuille')  # unitless — bleed conductance model
+        self._equipment_kg_s = math.inf
         self._conductance_override = merged.get('conductance_kg_s')  # kg/s — finite-headspace bleed mass-flow override
         if self._conductance_override is None:
             self._conductance_override = merged.get('conductance_kg_s_per_bar')  # kg/s — deprecated compatibility alias
@@ -2565,6 +2594,14 @@ class OverheadGasModel:
         # discard the inlet flow whenever coproduct O2 is larger.
         return carrier_flow * oxygen_pressure / carrier_pressure
 
+    @staticmethod
+    def _cover_fraction(cover, source, crown):
+        # Makeup gas supplies only the unoccupied fraction of the command.
+        # 20 Pa of products under a 100 Pa command leaves 80% cover,
+        # falling to zero above command. Crown readings are impingement
+        # equivalents on two faces, not mixed gas displacing the cover.
+        return 1. if crown or not cover else max(0., 1 - source / cover)
+
     def surface_balance_full_partials(
         self,
         melt: MeltState,
@@ -2590,6 +2627,10 @@ class OverheadGasModel:
                 for species, pressure in cover_partials_Pa.items()
                 if math.isfinite(float(pressure)) and float(pressure) > 0.0
             }
+            fraction = self._cover_fraction(
+                sum(result.values()), sum(sources.values()), melt.campaign == CampaignPhase.C4
+            )
+            result = {sp: p * fraction for sp, p in result.items() if fraction}
             for species, pressure in sources.items():
                 result[species] = result.get(species, 0.0) + pressure
             return result
@@ -3154,57 +3195,25 @@ class OverheadGasModel:
         its published partial ``p_sink+q/C`` is not bounded by ``P_eq``,
         so that hour's bracket budgets the open-crown partial instead.
 
-        Middle, duct total pressure, oxygen held fixed. ``K_j`` falls with
-        ``P`` because the film diffusivity scales as ``1/P``, and ``C_j``
-        is constant (molecular) or increases with ``P`` (transitional and
-        continuum). Both make ``p_j`` fall, so
-        ``F(P)=P_cover+sum_j p_j(P)-P`` is strictly decreasing. The
-        increasing residual passed to bisection is ``-F``. Bracket
-        ``[P_cover, P_cover+sum_j max(P_eq,j, p_sink,j)+p_O2_budget]``.
-        ``F(P_cover)>=0`` because every source partial is nonnegative.
-        ``F(high)<=0`` because on a duct hour each vapour partial is at most
-        ``max(P_eq, p_sink)`` for any positive ``K`` and ``C``, and the
-        oxygen budget uses the largest ``K`` and the smallest ``C`` in the
-        bracket (both at ``P_cover`` when those monotonicities hold). When
-        ``p_sink<=P_eq`` the vapour part of the bracket is the ruled
-        ``[P_cover, P_cover+sum P_eq]``. A regime jump that breaks the
-        decrease is a missed bracket and raises.
+        Middle, duct pressure at fixed interface oxygen. The residual
+        is P-max(command, sum of source partials). Test the command
+        first. In one flow regime film resistance increases and pipe
+        resistance decreases with P, so the required drops fall. A mass
+        rating limits q_i in proportion to p_i/P. Use the equilibrium
+        partials and low-pressure oxygen drop to seed the high bracket,
+        expanding if a regime switch or the rating requires it. A crown
+        reports impingement in addition to the imposed cover.
 
-        Outer, shared coproduct oxygen, only when some ``nu_j`` is nonzero.
-        A zero stoichiometric coefficient leaves no coproduct unknown, and
-        the batch ``P_eq`` is kept. The bisected unknown is the duct drop.
-        The law's oxygen is that drop plus the imposed cover partial: the
-        cover is already inside ``P_cover``, so the partial added on top of
-        it stays ``p_sink + q_O2/C``. The increasing residual is
-        ``p_drop - (p_sink + q_O2/C_O2)``. For every exponent ``e<1`` it becomes
-        nonnegative at a finite ``p``, including a vacuum sink where
-        ``e<0`` puts the power law on ``(0, p_ref)`` above the batch
-        pressure returned at ``p=0``. The high end starts at the ruled
-        finite trial ``p_sink + q(p_sink)/C`` (not at the crossover: the
-        width tolerance is ``1e-12`` of the bracket, so the start stays
-        next to the root). It then doubles until the residual changes
-        sign. The cap is ``max(trial, p*)`` times
-        ``SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR`` (``2**20``), with
-        ``p* = (B p_ref^{-e})^{1/(1-e)}``. A trial already above a low
-        ``p*`` still receives that factor; the studio brackets are that
-        case. Doublings stop at ``ceil(log2(cap/trial))``. A miss raises
-        ``surface_backpressure_non_convergence`` with both endpoints and
-        both residuals. ``e>=1`` is unbounded positive feedback and
-        raises ``surface_backpressure_no_finite_root`` instead of
-        bisecting. The same doubling applies on the middle level when the
-        constructed total-pressure budget has not changed the residual's
-        sign. As ``e→0``, ``p*→B``, which is the ruled end. The bisection
-        accepts a bracket whose width is inside the tolerance even when
-        the residual is steeper than 42 residual samples can resolve.
+        Outer, absolute interface oxygen x. Bisect x minus the bulk
+        oxygen and signed film rise. Negative mass-action exponents
+        suppress emission as x increases. At vacuum the batch value
+        need not bound positive trials. Expand until the sign changes
+        using the power-law crossover estimate, refusing a missed bracket.
 
-        Carrier sweep (``B>0``): total pressure is the fixed cover, so
-        there is no middle level. ``p_j=P_cover q_j/S``. The denominator
-        includes carrier flow, commanded inlet O2, fixed transition flows,
-        vapour flows, and stoichiometric coproduct O2. Its residual is
-        ``R(S)=S-B-n_O2,in-sum q_fixed-sum q_j-n_O2,transition-
-        max(0, sum nu_j q_j)``. The O2 inlet is ``B*pO2,in/pN2,in``;
-        the oxygen partial is the mole-fraction share of inlet plus
-        co-evolved O2. ``B=0`` is the duct law and must not take this path.
+        Carrier sweep: at each P bisect S including inlet, fixed flows,
+        vapours and signed reaction oxygen. Use p_i=P q_i/S for the
+        mixed bulk and the film increment for interfacial mass action.
+        Raise P above the command only when the outlet cannot pass S.
 
         Tolerance is ``1e-12`` of the bracket width. The cap is
         ``ceil(log2(width/tol))+2``. A miss raises; the returned point is
@@ -3407,16 +3416,9 @@ class OverheadGasModel:
         flows: dict[str, float] = {}
         partials: dict[str, float] = {}
         terms: dict[str, dict[str, float]] = {}
-        # Premise: the melt boundary is the imposed cover oxygen plus the
-        # coproduct drop. Algebra: p_law = p_cover,O2 + p_drop, with
-        # p_drop the bisected unknown (p_sink + q_O2/C at the root).
-        # Units: Pa. The total-pressure sum already contains p_cover
-        # inside P_cover, so p_drop is the only oxygen partial stacked
-        # on it; adding p_cover again would double-count. Limit:
-        # p_cover,O2 = 0 is the drop-only law.
-        law_oxygen_Pa = max(0.0, float(cover_oxygen_Pa)) + max(
-            0.0, float(oxygen_partial_Pa)
-        )
+        # The outer unknown is absolute interfacial oxygen. Bulk partials
+        # below exclude the film gradient, which is not stored gas.
+        law_oxygen_Pa = oxygen_partial_Pa
         crown_hour = str(state.get('regime') or '') == 'crown_capture'
         no_capture = {
             str(row.get('species'))
@@ -3467,6 +3469,7 @@ class OverheadGasModel:
             float(record['nu_o2']) * flows[str(record['species'])]
             for record in records
         )
+        signed_oxygen = oxygen_flow
         oxygen_flow = max(0.0, oxygen_flow)
         oxygen_partial = 0.0
         if oxygen_flow > 0.0:
@@ -3482,15 +3485,18 @@ class OverheadGasModel:
                 raise OverheadConfigurationError(
                     'surface_backpressure_closed_line'
                 )
-            # Crown hours publish C_O2 at CROWN_O2_VENT_CONDUCTANCE and
-            # p_sink,O2 = 0. The same drop then leaves q_O2/C_O2 negligible
-            # beside the commanded cover, so a -0.5 exponent does not see
-            # coproduct oxygen trapped behind the duct. The cover partial
-            # itself is unchanged: it is already in law_oxygen_Pa.
             oxygen_partial = oxygen_sink_Pa + oxygen_flow / oxygen_conductance
             partials[oxygen_species] = oxygen_partial
             flows[oxygen_species] = oxygen_flow
         published_state = dict(state)
+        film = 0. if crown_hour else self._oxygen_film(
+            records, total_pressure_Pa, area_m2, reference_film_pressure_Pa
+        )
+        fraction = self._cover_fraction(
+            state.get('command_Pa', 0.), sum(partials.values()), crown_hour
+        )
+        interface = max(0., fraction * cover_oxygen_Pa + oxygen_partial + signed_oxygen * film)
+        published_state['interface_oxygen_Pa'] = interface
         if clipped_hour:
             # Hour flag only. Not a degraded-path key: adding one would
             # change the empty ledger of hours that never clip.
@@ -3519,6 +3525,7 @@ class OverheadGasModel:
             'partial_pressures_Pa': partials,
             'oxygen_flow_mol_s': oxygen_flow,
             'oxygen_partial_Pa': oxygen_partial,
+            'interface_Pa': interface,
             'state': published_state,
             'closed_form_terms': terms,
         }
@@ -3540,9 +3547,7 @@ class OverheadGasModel:
         low_state = self._surface_escape_state(
             cover_Pa, conductance_at_total_pressure
         )
-        law_oxygen_Pa = max(0.0, float(cover_oxygen_Pa)) + max(
-            0.0, float(oxygen_partial_Pa)
-        )
+        law_oxygen_Pa = oxygen_partial_Pa
         low_solution = self._duct_source_at_pressure(
             records,
             total_pressure_Pa=cover_Pa,
@@ -3656,7 +3661,11 @@ class OverheadGasModel:
         if oxygen_flow_budget > 0.0:
             # The published oxygen partial is the sink plus that drop.
             budget += oxygen_sink_Pa + oxygen_flow_budget
+        if not crown_hour and sum(low_solution['partial_pressures_Pa'].values()) <= cover_Pa:
+            return low_solution
         high_Pa = cover_Pa + budget
+        if self._downstream_Pa() and not crown_hour:
+            high_Pa = max(2 * self._downstream_Pa(), 2 * cover_Pa)
         holder: dict[str, Any] = {'solution': low_solution}
 
         def _residual(total_pressure_Pa: float) -> float:
@@ -3676,7 +3685,8 @@ class OverheadGasModel:
             )
             holder['solution'] = solution
             source_sum = sum(solution['partial_pressures_Pa'].values())
-            return float(total_pressure_Pa) - cover_Pa - source_sum
+            required = cover_Pa + source_sum if crown_hour else max(cover_Pa, source_sum)
+            return float(total_pressure_Pa) - required
 
         if high_Pa <= cover_Pa:
             return low_solution
@@ -3911,17 +3921,20 @@ class OverheadGasModel:
         iteration_count: list[int],
         cover_oxygen_Pa: float = 0.0,
     ) -> dict[str, Any]:
-        # A zero stoichiometric coefficient leaves no coproduct drop to
-        # bisect. The law oxygen is the imposed cover partial. A
-        # non-positive cover keeps the batch P_eq (the inner law's
-        # exponent is inactive at a non-positive trial).
         oxygen_coupled = any(float(record['nu_o2']) != 0.0 for record in records)
         cover_oxygen = max(0.0, float(cover_oxygen_Pa))
-        if not oxygen_coupled:
+
+        def total(solution):
+            source = sum(solution['partial_pressures_Pa'].values())
+            if solution['state'].get('regime') == 'crown_capture':
+                return cover_Pa + source
+            return max(cover_Pa, source)
+
+        if not oxygen_coupled and not any(r['p_o2_exponent'] for r in records):
             solution = self._solve_duct_total_pressure(
                 records,
                 cover_Pa=cover_Pa,
-                oxygen_partial_Pa=0.0,
+                oxygen_partial_Pa=cover_oxygen,
                 oxygen_species=oxygen_species,
                 oxygen_sink_Pa=oxygen_sink_Pa,
                 area_m2=area_m2,
@@ -3936,15 +3949,13 @@ class OverheadGasModel:
                 carrier_flow=0.0,
                 carrier_gas=None,
                 carrier_partial_Pa=None,
-                total_pressure_Pa=cover_Pa + sum(
-                    solution['partial_pressures_Pa'].values()
-                ),
+                total_pressure_Pa=total(solution),
             )
         self._refuse_unbounded_oxygen_exponent(records)
         low_solution = self._solve_duct_total_pressure(
             records,
             cover_Pa=cover_Pa,
-            oxygen_partial_Pa=oxygen_sink_Pa,
+            oxygen_partial_Pa=max(cover_oxygen, oxygen_sink_Pa),
             oxygen_species=oxygen_species,
             oxygen_sink_Pa=oxygen_sink_Pa,
             area_m2=area_m2,
@@ -3958,20 +3969,15 @@ class OverheadGasModel:
         # trial is not an upper bound when a vacuum sink and e<0 make
         # P_eq larger on (0, p_ref) than the batch value at p=0. Double
         # from the trial until the residual changes sign.
-        high_Pa = float(low_solution['oxygen_partial_Pa'])
-        if (
-            float(low_solution['oxygen_flow_mol_s']) <= 0.0
-            or high_Pa <= oxygen_sink_Pa
-        ):
+        high_Pa = max(cover_oxygen, float(low_solution['interface_Pa']))
+        if high_Pa <= oxygen_sink_Pa and not cover_oxygen:
             return self._nested_balance_result(
                 low_solution,
                 iteration_count=iteration_count[0],
                 carrier_flow=0.0,
                 carrier_gas=None,
                 carrier_partial_Pa=None,
-                total_pressure_Pa=cover_Pa + sum(
-                    low_solution['partial_pressures_Pa'].values()
-                ),
+                total_pressure_Pa=total(low_solution),
             )
         low_conductances = dict(
             low_solution.get('state', {}).get('conductance_mol_s_Pa') or {}
@@ -4002,7 +4008,7 @@ class OverheadGasModel:
                 cover_oxygen_Pa=cover_oxygen,
             )
             holder['solution'] = solution
-            return float(oxygen_partial_Pa) - float(solution['oxygen_partial_Pa'])
+            return float(oxygen_partial_Pa) - float(solution['interface_Pa'])
 
         high_Pa = self._expand_increasing_residual_high_Pa(
             low_Pa=oxygen_sink_Pa,
@@ -4025,9 +4031,7 @@ class OverheadGasModel:
             carrier_flow=0.0,
             carrier_gas=None,
             carrier_partial_Pa=None,
-            total_pressure_Pa=cover_Pa + sum(
-                solution['partial_pressures_Pa'].values()
-            ),
+            total_pressure_Pa=total(solution),
             root=root,
         )
 
@@ -4149,12 +4153,9 @@ class OverheadGasModel:
                     term['inventory_transform_withhold_rate_kg_hr'] = (
                         solved_flow * molar_mass_kg_mol * 3600.0
                     )
-        oxygen_flow = max(
-            0.0,
-            sum(
-                float(record['nu_o2']) * flows.get(str(record['species']), 0.0)
-                for record in records
-            ),
+        oxygen_flow = math.fsum(
+            float(record['nu_o2']) * flows.get(str(record['species']), 0.0)
+            for record in records
         )
         return flows, oxygen_flow, terms
 
@@ -4237,6 +4238,7 @@ class OverheadGasModel:
 
         def _residual(denominator_mol_s: float) -> float:
             flows, oxygen_flow, terms = _flows(float(denominator_mol_s))
+            oxygen_flow = max(-inlet_o2_flow - fixed_oxygen_flow, oxygen_flow)
             holder['flows'] = flows
             holder['oxygen_flow'] = oxygen_flow
             holder['closed_form_terms'] = terms
@@ -4279,11 +4281,102 @@ class OverheadGasModel:
             'closed_form_terms': terms,
         }
 
+    @staticmethod
+    def _oxygen_film(records, pressure, area, reference):
+        # Same film geometry as the vapours. R_i M_i = RT L/(Sh D_i)
+        # so multiplying by D_i/D_O2 and P/Pref gives Δp/q [Pa s/mol]
+        # after division by A. Zero in free molecular flow. At h200
+        # (.4101 m², 2473 K, Sh=3.66, D=.0722) 3.479 mol/h adds 22 Pa.
+        if not area or not reference:
+            return 0.
+        for record in records:
+            if record.get('oxygen_film_reference'):
+                return record['oxygen_film_reference'] * pressure / (reference * area)
+        return 0.
+
+    def _downstream_Pa(self):
+        return self._finite_nonnegative_downstream_pressure_bar(
+            self._downstream_pressure_override or 0., 'downstream_pressure_bar'
+        ) * PA_PER_BAR
+
     def _solve_carrier_nested_surface_balance(
+        self, *, records, cover_Pa, area_m2, reference_film_pressure_Pa,
+        oxygen_species, carrier_flow, carrier_gas, iteration_count,
+        carrier_inlet_o2_flow_mol_s=0.0, fixed_vapour_flow_mol_s=None,
+        fixed_o2_flow_mol_s=0.0, flow_transform=None, temperature_K=None,
+    ):
+        from scipy.optimize import brentq
+        from simulator.condensation import _knudsen_number
+
+        temperature = temperature_K or self.pipe_temperature_C + CELSIUS_TO_KELVIN_OFFSET
+        gas = carrier_gas or 'N2'
+        downstream = self._downstream_Pa()
+        limit = self._outlet_mass_limit()
+        if not limit or self.pipe_diameter_m <= 0 or self.pipe_length_m <= 0:
+            raise OverheadConfigurationError('surface_backpressure_closed_line')
+        masses = {r['species']: r['molar_mass_kg_mol'] for r in records}
+        for sp in (gas, oxygen_species, *(fixed_vapour_flow_mol_s or {})):
+            if sp not in masses:
+                masses[sp] = (_species_molar_mass_g_mol(sp, self.species_formula_registry)
+                              or DEFAULT_PIPE_M_AVG_KG_MOL * 1000) / 1000
+        area = math.pi * (self.pipe_diameter_m / 2)**2
+        fixed_mass = (carrier_flow * masses[gas]
+                      + (carrier_inlet_o2_flow_mol_s + fixed_o2_flow_mol_s) * masses[oxygen_species]
+                      + sum(q * masses[sp] for sp, q in (fixed_vapour_flow_mol_s or {}).items()))
+        if fixed_mass > limit:
+            raise OverheadConfigurationError('surface_backpressure_no_finite_root: sweep exceeds rating')
+
+        def residual(pressure):
+            nonlocal solved, law
+            solved = self._carrier_at_pressure(
+                records=records, pressure_Pa=pressure, area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                oxygen_species=oxygen_species, carrier_flow=carrier_flow,
+                carrier_gas=gas, iteration_count=iteration_count,
+                carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
+                fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
+                fixed_o2_flow_mol_s=fixed_o2_flow_mol_s, flow_transform=flow_transform,
+            )
+            # Mixed exhaust M=sum(q_i M_i)/S [kg/mol], tending to inlet M
+            # as evaporation stops. Equal flows of N2 and O2 give .030.
+            flow = solved['denominator_mol_s']
+            mass = (carrier_flow * masses[gas] + math.fsum(
+                q * masses[sp] for sp, q in solved['flows_mol_s'].items()
+            )) / flow
+            kn = _knudsen_number(pressure, temperature, self.pipe_diameter_m, carrier_gas=gas)
+            conductance, law = self._outlet_conductance(pressure, downstream, temperature, mass, kn)
+            # N=C ΔP [mol/s], bounded by rating [kg/s]/M. A .04 kg/s
+            # rating passes 1 mol/s of .04 kg/mol gas. No outflow at Pdown.
+            capacity = conductance * max(0.0, pressure - downstream)
+            if limit < capacity * mass:
+                capacity, law = limit / mass, 'equipment'
+            return capacity - flow
+
+        solved, law = None, None
+        low = max(cover_Pa, downstream)
+        if residual(low) < 0:
+            high = self._expand_increasing_residual_high_Pa(
+                low_Pa=low, high_Pa=max(1., 2 * low), residual_at_value=residual,
+                crossover_Pa=low, level='outlet',
+            )
+            if residual(high) < 0:
+                raise OverheadConfigurationError('surface_backpressure_no_finite_root: outlet')
+            pressure = brentq(residual, low, high, xtol=1e-14, rtol=1e-13)
+            residual(pressure)
+            state = solved['conductance_state']
+            state['cover_pressure_not_held'] = _CoverPressureNotice(
+                context='cover_pressure_not_held', commanded_Pa=cover_Pa, solved_Pa=pressure,
+                molar_flow_mol_s=solved['denominator_mol_s'], outlet_area_m2=area,
+                limiting_law=law,
+            )
+            state['flags'].append('cover_pressure_not_held')
+        return solved
+
+    def _carrier_at_pressure(
         self,
         *,
         records: Sequence[Mapping[str, Any]],
-        cover_Pa: float,
+        pressure_Pa: float,
         area_m2: float,
         reference_film_pressure_Pa: float,
         oxygen_species: str,
@@ -4301,6 +4394,8 @@ class OverheadGasModel:
             float(record['p_o2_exponent']) != 0.0 for record in records
         )
 
+        film = self._oxygen_film(records, pressure_Pa, area_m2, reference_film_pressure_Pa)
+
         def _assemble(solved: Mapping[str, Any]) -> dict[str, Any]:
             denominator = float(solved['denominator_mol_s'])
             flows = dict(solved['flows_mol_s'])
@@ -4311,25 +4406,25 @@ class OverheadGasModel:
                 + float(solved['oxygen_flow_mol_s'])
             )
             partials: dict[str, float] = {}
-            if denominator > 0.0 and cover_Pa > 0.0:
+            if denominator > 0.0 and pressure_Pa > 0.0:
                 for species, flow in flows.items():
                     if flow > 0.0:
-                        partials[species] = cover_Pa * flow / denominator
+                        partials[species] = pressure_Pa * flow / denominator
                 for species, flow in fixed_flows.items():
                     if flow > 0.0:
                         partials[species] = (
                             partials.get(species, 0.0)
-                            + cover_Pa * flow / denominator
+                            + pressure_Pa * flow / denominator
                         )
                 if oxygen_flow > 0.0:
-                    partials[oxygen_species] = cover_Pa * oxygen_flow / denominator
+                    partials[oxygen_species] = pressure_Pa * oxygen_flow / denominator
                 for species, flow in fixed_flows.items():
                     flows[species] = flows.get(species, 0.0) + flow
                 if oxygen_flow > 0.0:
                     flows[oxygen_species] = oxygen_flow
-                carrier_partial = cover_Pa * carrier_flow / denominator
+                carrier_partial = pressure_Pa * carrier_flow / denominator
             else:
-                carrier_partial = cover_Pa
+                carrier_partial = pressure_Pa
             solution = {
                 'flows_mol_s': flows,
                 'partial_pressures_Pa': partials,
@@ -4340,6 +4435,8 @@ class OverheadGasModel:
                 'oxygen_flow_mol_s': oxygen_flow,
                 'oxygen_partial_Pa': partials.get(oxygen_species, 0.0),
                 'state': {
+                    'interface_oxygen_Pa': max(0., partials.get(oxygen_species, 0.) +
+                        film * (oxygen_flow - carrier_inlet_o2_flow_mol_s)),
                     'regime': 'carrier_balance',
                     'status': 'ok',
                     'knudsen_number': None,
@@ -4362,18 +4459,18 @@ class OverheadGasModel:
                 carrier_flow=carrier_flow,
                 carrier_gas=carrier_gas,
                 carrier_partial_Pa=carrier_partial,
-                total_pressure_Pa=cover_Pa,
+                total_pressure_Pa=pressure_Pa,
                 root=solved.get('root'),
             )
 
-        if not oxygen_depends_on_partial or cover_Pa <= 0.0:
+        if not oxygen_depends_on_partial or pressure_Pa <= 0.0:
             solved = self._solve_carrier_denominator(
                 records,
                 carrier_flow=carrier_flow,
                 carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
                 fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
                 fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
-                total_pressure_Pa=cover_Pa,
+                total_pressure_Pa=pressure_Pa,
                 oxygen_partial_Pa=0.0,
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
@@ -4390,7 +4487,7 @@ class OverheadGasModel:
                 carrier_inlet_o2_flow_mol_s=carrier_inlet_o2_flow_mol_s,
                 fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
                 fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
-                total_pressure_Pa=cover_Pa,
+                total_pressure_Pa=pressure_Pa,
                 oxygen_partial_Pa=float(oxygen_partial_Pa),
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
@@ -4405,17 +4502,19 @@ class OverheadGasModel:
                 + float(solved['oxygen_flow_mol_s'])
             )
             share = (
-                cover_Pa * oxygen_flow / denominator
+                pressure_Pa * oxygen_flow / denominator
                 if denominator > 0.0
                 else 0.0
             )
-            return float(oxygen_partial_Pa) - share
+            return float(oxygen_partial_Pa) - max(
+                0., share + film * (oxygen_flow - carrier_inlet_o2_flow_mol_s)
+            )
 
         oxygen_high_Pa = self._expand_increasing_residual_high_Pa(
             low_Pa=0.0,
-            high_Pa=cover_Pa,
+            high_Pa=pressure_Pa,
             residual_at_value=_oxygen_residual,
-            crossover_Pa=cover_Pa,
+            crossover_Pa=pressure_Pa,
             level='carrier_oxygen',
         )
         root = self._bisect_monotone_surface(
@@ -4481,9 +4580,9 @@ class OverheadGasModel:
     ) -> dict[str, Any]:
         """Bisect the duct total for a flux whose molar flows are already fixed.
 
-        A carrier-balance probe is already the fixed-total solution and is
-        returned as-is. Otherwise ``p_i=p_sink,i+q_i/C_i(P)`` and
-        ``F(P)=P_cover+sum p_i-P``. The low end is the cover. The trial
+        A carrier probe has already solved outlet pressure. For a duct
+        p_i=p_sink,i+q_i/C_i(P), F=max(P_cover,sum p_i)-P, with the
+        cover as the lower bound. On the crown only, the trial
         high end is the cover plus the source sum evaluated there. Inside
         one regime ``C`` does not fall with ``P``, so that trial has
         ``F<=0``. A Knudsen regime change can drop ``C``, the source sum
@@ -4505,7 +4604,10 @@ class OverheadGasModel:
             max(0.0, float(pressure))
             for pressure in dict(probe.get('partial_pressures_Pa') or {}).values()
         )
-        high_Pa = cover_Pa + source_at_low
+        crown_hour = probe.get('regime') == 'crown_capture'
+        high_Pa = cover_Pa + source_at_low if crown_hour else max(cover_Pa, source_at_low)
+        if self._downstream_Pa() and not crown_hour and high_Pa > cover_Pa:
+            high_Pa = max(2 * self._downstream_Pa(), 2 * cover_Pa)
         holder: dict[str, Any] = {'state': probe}
         iteration_count = [0]
 
@@ -4520,7 +4622,8 @@ class OverheadGasModel:
                 max(0.0, float(pressure))
                 for pressure in dict(state.get('partial_pressures_Pa') or {}).values()
             )
-            return float(total_pressure_Pa) - cover_Pa - source_sum
+            required = cover_Pa + source_sum if crown_hour else max(cover_Pa, source_sum)
+            return float(total_pressure_Pa) - required
 
         if high_Pa <= cover_Pa:
             return {
@@ -4578,7 +4681,7 @@ class OverheadGasModel:
         S_vol = alpha_crown * A_crown * vbar/4. The balance uses
         C = S_vol / (R T) = alpha_crown * A_crown / sqrt(2 * pi * M * R * T)
         with T = T_crown. p_sink,i = Psat_i(T_crown). O2 uses the finite
-        vent conductance and p_sink = 0, so q_O2/C_O2 does not accumulate.
+        vent conductance and p_sink = 0, so the returning impingement is q_O2/C_O2.
 
         Units. sqrt(M * R * T) is kg/mol * J/(mol·K) * K under the square
         root, i.e. (kg·m/s)/mol. Dividing an area (m²) by that is
@@ -4622,14 +4725,11 @@ class OverheadGasModel:
         zero_limits: list[dict[str, Any]] = []
         unavailable: list[dict[str, str]] = []
         wall_unavailable: list[dict[str, str]] = []
-        # Base is the stored hour partial. The vent drop q_O2 / C_vent
-        # is added only when that base is a number. C_vent is
-        # 1e15 mol/(s·Pa), so 1 mol/s drops 1e-15 Pa. None is not 0.
-        # An oxide species then gets sink 0 and
-        # sink_wall_pO2_unavailable, the same row as the duct. It does
-        # not take the exact-zero full-capture limit. An elemental
-        # species has no oxygen wall route and still uses the handbook
-        # Psat.
+        oxygen_escape = _crown_oxygen_escape(area_m2, melt_temperature_K, CROWN_VIEW_FACTOR)
+        if "O2" in declared:
+            oxygen_escape += _required_finite_nonnegative_float(declared["O2"], "O2 escape")
+        if not oxygen_escape and molar_flow_mol_s.get("O2", 0):
+            raise OverheadConfigurationError("surface_backpressure_closed_line")
         if wall_oxygen_pa is None:
             face_pO2_Pa = None
         elif getattr(melt, '_hour_wall_oxygen_cache', (None,))[0] == ('surface',):
@@ -4642,7 +4742,7 @@ class OverheadGasModel:
             )
             face_pO2_Pa = (
                 float(wall_oxygen_pa)
-                + oxygen_flow_mol_s / CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
+                + (oxygen_flow_mol_s / oxygen_escape if oxygen_escape else 0.0)
             )
 
         def _species_sink(species_name: str) -> float | None:
@@ -4690,7 +4790,7 @@ class OverheadGasModel:
                 )
             molar_mass_kg_mol = molar_mass_g_mol / 1000.0
             if species == "O2":
-                conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
+                conductance = oxygen_escape
                 sink_Pa: float | None = 0.0
             elif species in declared:
                 conductance = float(declared[species])
@@ -4707,6 +4807,9 @@ class OverheadGasModel:
                     temperature_K=temperature_K,
                 )
                 sink_Pa = _species_sink(species)
+            if species == "O2" and conductance == 0:
+                conductances[species] = sinks[species] = partials[species] = 0.0
+                continue
             if conductance <= 0.0 or not math.isfinite(conductance):
                 raise OverheadConfigurationError(
                     "surface_backpressure_closed_line"
@@ -4758,11 +4861,116 @@ class OverheadGasModel:
                 "T_crown_source": temperature_source,
                 "view_factor": CROWN_VIEW_FACTOR,
                 "defaulted_parameters": ["A_crown", "alpha_crown", "T_crown", "view_factor"],
-                "O2_vent_conductance_mol_s_Pa": (
-                    CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
-                ),
+                "O2_vent_conductance_mol_s_Pa": oxygen_escape,
             },
         }
+
+    def _outlet_conductance(self, pressure, downstream, temperature_K,
+                            molar_mass_kg_mol, knudsen_number):
+        """Round pipe molar conductance and binding law at the trial pressure."""
+        from simulator.transport_regime import (
+            LONG_TUBE_L_OVER_D_MIN,
+            KnudsenRegime,
+            beskok_karniadakis_civan_conductance_m3_s,
+            classify_knudsen_regime,
+            dynamic_viscosity_sutherland_pa_s,
+            long_tube_molecular_conductance_m3_s,
+            molecular_tube_conductance_m3_s,
+            poiseuille_conductance_m3_s,
+        )
+        diameter_m, length_m = self.pipe_diameter_m, self.pipe_length_m
+        regime = classify_knudsen_regime(knudsen_number)
+        mean_pressure_Pa = max(1e-12, (pressure + downstream) / 2)
+        dynamic_viscosity_Pa_s = dynamic_viscosity_sutherland_pa_s(temperature_K)
+        if regime is KnudsenRegime.FREE_MOLECULAR:
+            if length_m / diameter_m >= LONG_TUBE_L_OVER_D_MIN:
+                speed_m3_s = long_tube_molecular_conductance_m3_s(
+                    diameter_m,
+                    length_m,
+                    temperature_K,
+                    molar_mass_kg_mol,
+                    knudsen_number=knudsen_number,
+                )
+            else:
+                # Premise: Clausing's long-tube asymptote is tau=4d/(3L),
+                # certified for L/D>=10. The shipped L/D=8.33 geometry
+                # gives tau=4/(3*8.33)≈0.160, still below the orifice.
+                # A throat wider than about 4L/3 (the 10 m² test throat
+                # at L=1 m) makes the bare asymptote larger than 1.
+                # Algebra: a tube cannot transmit more than the aperture,
+                # so the flagged extrapolation is tau=min(1, 4d/(3L)).
+                # At L/D=4/3 both expressions equal 1, so the cap is
+                # continuous there. The in-domain owner still refuses
+                # L/D<10; this cap is only the extrapolation. Units:
+                # d/L and tau are dimensionless. The tube owner returns
+                # area[m²] * thermal speed[m/s] * tau, hence m³/s.
+                # As L/d grows, tau→0 and the certified branch takes
+                # over at L/D=10. The shipped 8.33 value is unchanged
+                # because min(1, 0.160)=0.160.
+                transmission_probability = min(
+                    1.0,
+                    4.0 * diameter_m / (3.0 * length_m),
+                )
+                speed_m3_s = molecular_tube_conductance_m3_s(
+                    diameter_m,
+                    length_m,
+                    temperature_K,
+                    molar_mass_kg_mol,
+                    transmission_probability=transmission_probability,
+                    knudsen_number=knudsen_number,
+                )
+        elif regime is KnudsenRegime.TRANSITIONAL:
+            speed_m3_s = beskok_karniadakis_civan_conductance_m3_s(
+                diameter_m,
+                length_m,
+                mean_pressure_Pa,
+                dynamic_viscosity_Pa_s,
+                knudsen_number=knudsen_number,
+            )
+        else:
+            speed_m3_s = poiseuille_conductance_m3_s(
+                diameter_m,
+                length_m,
+                mean_pressure_Pa,
+                dynamic_viscosity_Pa_s,
+            )
+        # Integrated tube speed S [m³/s] gives N=S ΔP/RT. At ΔP=0
+        # the flow stops. At 2473 K, 1 m³/s gives 4.86e-5 mol/(s Pa).
+        geometry = speed_m3_s / (GAS_CONSTANT * temperature_K)
+        sonic = _sonic_conductance(math.pi * (diameter_m / 2)**2, temperature_K, molar_mass_kg_mol)
+        if sonic * pressure < geometry * (pressure - downstream):
+            return sonic * pressure / (pressure - downstream), 'sonic'
+        return geometry, regime.value
+
+    def _drawdown(self, stock_mol, mol_per_Pa, temperature, mass, *, crown_area=None):
+        from simulator.condensation import _knudsen_number
+
+        # Freeze the outlet conductance at the opening stock. Excess n
+        # above the downstream floor obeys dn/dt=-C n/(V/RT), with C
+        # in mol/(s Pa). Zero C retains all. One time constant removes
+        # .63212 mmol from 1 mmol. expm1 keeps a slow bleed resolvable.
+        downstream = 0. if crown_area else self._downstream_Pa()
+        pressure = stock_mol / mol_per_Pa
+        if pressure <= downstream:
+            return 0.
+        if crown_area:
+            conductance = _crown_oxygen_escape(crown_area, temperature, CROWN_VIEW_FACTOR)
+        elif self.pipe_diameter_m > 0 and self.pipe_length_m > 0:
+            conductance, _ = self._outlet_conductance(
+                pressure, downstream, temperature, mass,
+                _knudsen_number(pressure, temperature, self.pipe_diameter_m),
+            )
+            conductance = min(conductance, self._outlet_mass_limit() / (mass * (pressure - downstream)))
+        else:
+            return 0.
+        return (1 - downstream / pressure) * -math.expm1(-3600 * conductance / mol_per_Pa)
+
+    def _outlet_mass_limit(self):
+        if self._conductance_override is None:
+            return self._equipment_kg_s
+        return min(self._equipment_kg_s, _required_finite_nonnegative_float(
+            self._conductance_override, 'overhead_headspace.conductance_kg_s',
+        ))
 
     def surface_backpressure_partials(
         self,
@@ -4799,14 +5007,7 @@ class OverheadGasModel:
         )
         from simulator.condensation_routing import DESIGNATED_STAGE
         from simulator.transport_regime import (
-            LONG_TUBE_L_OVER_D_MIN,
-            KnudsenRegime,
-            beskok_karniadakis_civan_conductance_m3_s,
-            classify_knudsen_regime,
-            dynamic_viscosity_sutherland_pa_s,
-            long_tube_molecular_conductance_m3_s,
-            molecular_tube_conductance_m3_s,
-            poiseuille_conductance_m3_s,
+            LONG_TUBE_L_OVER_D_MIN, KnudsenRegime, classify_knudsen_regime,
         )
         from simulator.condensation import _knudsen_number
 
@@ -4950,49 +5151,27 @@ class OverheadGasModel:
                 carrier_flow,
                 resolved_carrier_gas,
             )
-            if inlet_oxygen_flow > 0.0:
-                molar_flow_mol_s['O2'] = (
-                    molar_flow_mol_s.get('O2', 0.0) + inlet_oxygen_flow
-                )
-            total_species_flow = sum(molar_flow_mol_s.values())
-            denominator = carrier_flow + total_species_flow
-            partials = (
-                {
-                    species: cover_pressure_Pa * rate / denominator
-                    for species, rate in molar_flow_mol_s.items()
-                }
-                if denominator > 0.0
-                else {}
+            solved = self._solve_carrier_nested_surface_balance(
+                records=[], cover_Pa=cover_pressure_Pa, area_m2=0.,
+                reference_film_pressure_Pa=0., oxygen_species='O2',
+                carrier_flow=carrier_flow, carrier_gas=resolved_carrier_gas,
+                iteration_count=[0], carrier_inlet_o2_flow_mol_s=inlet_oxygen_flow,
+                fixed_o2_flow_mol_s=molar_flow_mol_s.pop('O2', 0.),
+                fixed_vapour_flow_mol_s=molar_flow_mol_s,
+                temperature_K=float(melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET,
             )
-            carrier_pressure_Pa = (
-                cover_pressure_Pa * carrier_flow / denominator
-                if denominator > 0.0
-                else cover_pressure_Pa
-            )
-            # Premise: a well-mixed, steady exhaust has no accumulation and
-            # a Na-free carrier inlet. Every gas share is n_i/S, where S is
-            # carrier plus inlet O2 plus all fixed and evaporated flows;
-            # multiplying by P_cover gives p_i. Units cancel in n_i/S. For
-            # a vapour source, p_i=P_cover*q_i/S. Including O2 inlet and
-            # coproduct in S makes the shares sum to P_cover. The sweep does
-            # not add q_O2/C_vent; the crown does.
+            state = solved['conductance_state']
+            if sweep_throughput_defaulted:
+                state['flags'].append('sweep_throughput_defaulted')
             return _with_hour_wall({
-                'partial_pressures_Pa': partials,
-                'carrier_partial_pressure_Pa': carrier_pressure_Pa,
+                **state,
+                'partial_pressures_Pa': solved['partial_pressures_Pa'],
+                'carrier_partial_pressure_Pa': solved['carrier_partial_pressure_Pa'],
                 'carrier_gas': resolved_carrier_gas,
-                'sink_pressures_Pa': {},
                 'sink_extrapolations_by_species': {},
                 'sink_extrapolation_warnings': [],
                 'sink_wall_pO2_unavailable': [],
-                'conductance_mol_s_Pa': {},
-                'regime': 'carrier_balance',
-                'knudsen_number': None,
-                'geometry_defaulted': False,
-                'flags': (
-                    ['sweep_throughput_defaulted']
-                    if sweep_throughput_defaulted
-                    else []
-                ),
+                'geometry_defaulted': self.pipe_geometry_defaulted,
                 'status': 'ok',
                 'iterations': 0,
                 'residual_Pa': 0.0,
@@ -5265,18 +5444,15 @@ class OverheadGasModel:
             flags.append('sink_wall_pO2_unavailable')
         # Isothermal laminar flow in a round tube has local speed
         # S = pi*d^4*p/(128*mu*L) [m^3/s]. Integrating p dp gives
-        # (Pup^2-Pdown^2)/2 = Pmean*(Pup-Pdown). The cover is common
-        # to both ends, and the exhaust retains the condenser sinks.
-        # Thus Pmean tends to Pup/2 for a vacuum exhaust. The same
-        # speed feeds the molar balance below and the ledger withdrawals.
-        downstream_total_Pa = cover_pressure_Pa + sum(sinks.values())
-        mean_pressure_Pa = max(
-            1.0e-12,
-            0.5 * (upstream_total_guess_Pa + downstream_total_Pa),
-        )
-        dynamic_viscosity_Pa_s = dynamic_viscosity_sutherland_pa_s(
-            temperature_K
-        )
+        # (Pup^2-Pdown^2)/2 = Pmean*(Pup-Pdown). The cover is
+        # makeup, not a second pressure at the exit. A condenser sink
+        # already contributes its partial to both sides of the drop.
+        sink_total = sum(sinks.values())
+        downstream_total_Pa = max(self._downstream_Pa(), sink_total)
+        mass_limit = self._outlet_mass_limit()
+        law = regime.value
+        if mass_limit == 0:
+            raise OverheadConfigurationError('surface_backpressure_closed_line')
         conductances: dict[str, float] = {}
         partials: dict[str, float] = {}
         for species in sorted(species_to_resolve):
@@ -5295,68 +5471,26 @@ class OverheadGasModel:
                     raise OverheadConfigurationError(
                         'declared escape conductance must be finite and nonnegative'
                     )
-            elif regime is KnudsenRegime.FREE_MOLECULAR:
-                if length_m / diameter_m >= LONG_TUBE_L_OVER_D_MIN:
-                    speed_m3_s = long_tube_molecular_conductance_m3_s(
-                        diameter_m,
-                        length_m,
-                        temperature_K,
-                        molar_mass_kg_mol,
-                        knudsen_number=knudsen_number,
-                    )
-                else:
-                    # Premise: Clausing's long-tube asymptote is tau=4d/(3L),
-                    # certified for L/D>=10. The shipped L/D=8.33 geometry
-                    # gives tau=4/(3*8.33)≈0.160, still below the orifice.
-                    # A throat wider than about 4L/3 (the 10 m² test throat
-                    # at L=1 m) makes the bare asymptote larger than 1.
-                    # Algebra: a tube cannot transmit more than the aperture,
-                    # so the flagged extrapolation is tau=min(1, 4d/(3L)).
-                    # At L/D=4/3 both expressions equal 1, so the cap is
-                    # continuous there. The in-domain owner still refuses
-                    # L/D<10; this cap is only the extrapolation. Units:
-                    # d/L and tau are dimensionless. The tube owner returns
-                    # area[m²] * thermal speed[m/s] * tau, hence m³/s.
-                    # As L/d grows, tau→0 and the certified branch takes
-                    # over at L/D=10. The shipped 8.33 value is unchanged
-                    # because min(1, 0.160)=0.160.
-                    transmission_probability = min(
-                        1.0,
-                        4.0 * diameter_m / (3.0 * length_m),
-                    )
-                    speed_m3_s = molecular_tube_conductance_m3_s(
-                        diameter_m,
-                        length_m,
-                        temperature_K,
-                        molar_mass_kg_mol,
-                        transmission_probability=transmission_probability,
-                        knudsen_number=knudsen_number,
-                    )
-            elif regime is KnudsenRegime.TRANSITIONAL:
-                speed_m3_s = beskok_karniadakis_civan_conductance_m3_s(
-                    diameter_m,
-                    length_m,
-                    mean_pressure_Pa,
-                    dynamic_viscosity_Pa_s,
-                    knudsen_number=knudsen_number,
-                )
             else:
-                speed_m3_s = poiseuille_conductance_m3_s(
-                    diameter_m,
-                    length_m,
-                    mean_pressure_Pa,
-                    dynamic_viscosity_Pa_s,
+                conductance, law = self._outlet_conductance(
+                    upstream_total_guess_Pa, downstream_total_Pa, temperature_K,
+                    molar_mass_kg_mol, knudsen_number,
                 )
-            # Premise: q_i is mol/s and duct speed S_i converts pressure
-            # difference to volumetric throughput. Algebra: q_i = S_i Δp/(RT),
-            # so C_i=S_i/(RT) in mol/(s Pa). The same q_i in kg/hr becomes
-            # mol/s by dividing by M_i [kg/mol] and 3600 s/hr. In the
-            # molecular limit S_i is pressure-independent; in continuum and
-            # transitional flow the existing conductance owner uses mean P.
-            # Thus p_i=p_sink+q_i/C_i tends to p_sink as q_i→0; for positive
-            # net evaporation q_i=K_i(P_eq-p_i)>0 implies p_i<P_eq.
-            if species not in declared_conductances:
-                conductance = speed_m3_s / (GAS_CONSTANT * temperature_K)
+                # Mixed exhaust: each partial drives the fraction ΔP/P
+                # of its vacuum throughput. A 1000 Pa downstream at 2000
+                # Pa halves that throughput. At equal pressures the limiting
+                # trial approaches zero conductance from the open side.
+                if downstream_total_Pa > sink_total:
+                    pressure = max(upstream_total_guess_Pa, math.nextafter(downstream_total_Pa, math.inf))
+                    conductance *= (pressure - downstream_total_Pa) / (pressure - sink_total)
+                # q_i M_i <= rating * p_i/P [kg/s], hence summing cannot
+                # exceed the common rating. Half the pressure consumes at
+                # most half the rating. Infinite rating leaves C unchanged.
+                if upstream_total_guess_Pa > 0:
+                    rated = mass_limit / (molar_mass_kg_mol * upstream_total_guess_Pa)
+                    if rated < conductance:
+                        law = 'equipment'
+                        conductance = rated
             conductances[species] = conductance
             if conductance <= 0.0 or not math.isfinite(conductance):
                 return _with_hour_wall({
@@ -5392,6 +5526,8 @@ class OverheadGasModel:
             'duct_wall_pO2_Pa': wall_pO2_Pa,
             'conductance_mol_s_Pa': conductances,
             'regime': regime.value,
+            'command_Pa': cover_pressure_Pa,
+            'limiting_law': law,
             'knudsen_number': knudsen_number,
             'geometry_defaulted': geometry_defaulted,
             'flags': flags,

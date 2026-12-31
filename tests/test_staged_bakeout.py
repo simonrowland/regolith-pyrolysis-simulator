@@ -428,7 +428,7 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
     assert divergence["status"] in {"ok", "warning"}
     assert divergence["implied_ferric_fraction"] >= 0.0
     assert divergence["ledger_ferric_fraction"] >= 0.0
-    assert divergence["delta_abs"] >= 0.0
+    assert 0.0 <= divergence["delta_abs"] <= 0.05
     assert divergence["warning"] is (
         divergence["delta_abs"] > FERRIC_DIVERGENCE_WARNING_THRESHOLD
     )
@@ -461,7 +461,8 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
         )
         actual_ferric = 2.0 * fe2o3_mol / (feo_mol + 2.0 * fe2o3_mol)
         liquid_hours.append(snapshot.hour)
-        assert attempt["respeciation_status"] == "partial", (
+        expected = "partial" if attempt["available_o2_mol"] > 0 else "refused"
+        assert attempt["respeciation_status"] == expected, (
             f"hour={snapshot.hour}, expected oxygen-limited Kress settlement; "
             f"respeciation={attempt!r}"
         )
@@ -476,7 +477,7 @@ def test_c2a_staged_ferric_divergence_remains_diagnostic():
         committed_o2_mol = attempt[
             "committed_overhead_o2_before_respeciation_mol"
         ]
-        assert offered_o2_mol > 0.0
+        assert offered_o2_mol >= 0.0
         assert offered_o2_mol == pytest.approx(committed_o2_mol)
         assert attempt["applied_o2_mol"] == pytest.approx(
             offered_o2_mol,

@@ -3880,7 +3880,11 @@ def test_c4_na_backpressure_closes_in_same_step():
     )
     assert vent["regime"] == "crown_capture"
     assert vent["sink_pressures_Pa"]["O2"] == 0.0
-    assert vent["conductance_mol_s_Pa"]["O2"] == pytest.approx(1.0e15)
+    f = crown["view_factor"]
+    assert vent["conductance_mol_s_Pa"]["O2"] == pytest.approx(
+        crown["A_crown_m2"] * (1 - f**2) / f**2
+        / math.sqrt(2 * math.pi * MOLAR_MASS["O2"] / 1000 * GAS_CONSTANT_J_MOL_K * crown["T_melt_K"])
+    )
     assert vent["sink_pressures_Pa"]["Ca"] > 0.0
     assert math.isfinite(vent["sink_pressures_Pa"]["Ca"])
     assert "sink_pressure_extrapolation" in vent["flags"]

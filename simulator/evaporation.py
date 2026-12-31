@@ -1578,7 +1578,8 @@ class EvaporationMixin:
             dict(row) for row in prior_mapping.get("crown_uncaptured_vented", [])
         ]
         vented_species = tuple(row["species"] for row in vented_rows)
-        if not species_ids and not vented_rows:
+        carrier, _ = self.overhead_model._resolve_surface_carrier_flow(self.melt, None)
+        if not species_ids and not vented_rows and not carrier:
             from simulator.overhead import read_hour_wall_oxygen_partial_Pa
 
             prior_wall_rows = [
@@ -1668,8 +1669,7 @@ class EvaporationMixin:
 
         def _state_at_total(total_pressure_Pa: float):
             excess_Pa = max(0.0, float(total_pressure_Pa) - cover_sum_Pa)
-            anchor = (species_ids or vented_species)[0]
-            guess = {anchor: excess_Pa} if excess_Pa > 0.0 else {}
+            guess = {(species_ids or vented_species)[0]: excess_Pa} if excess_Pa > 0.0 else {}
             kwargs: dict[str, Any] = {}
             if duct_sinks:
                 # The probe already chose the duct law. Keep later samples
@@ -1819,6 +1819,40 @@ class EvaporationMixin:
             'committed_flux_balance': True,
             'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
         }
+        records = getattr(self, '_surface_equilibrium_species_records', ()) or ()
+        if records and state.get('regime') != 'crown_capture':
+            from simulator.overhead import _DiluteFilmNotice
+
+            pressure = math.fsum(surface_partials.values())
+            area = self.melt.melt_surface_area_m2
+            reference = records[0]['reference_film_pressure_Pa']
+            # Re-price the signed gradient on the funded rate. Inlet O2
+            # contributes to bulk only. A 1 mol/h SiO source adds .5 mol/h O2.
+            flows = {
+                r['species']: flux.species_kg_hr.get(r['species'], 0.) /
+                (3600 * r['molar_mass_kg_mol']) for r in records
+            }
+            oxygen = self._native_fe_fixed_surface_flows_mol_s()[1] + math.fsum(
+                flows[r['species']] * r['nu_o2'] for r in records
+            )
+            film = self.overhead_model._oxygen_film(records, pressure, area, reference)
+            diagnostic['interface_oxygen_Pa'] = max(
+                0., surface_partials.get('O2', 0.) + oxygen * film
+            )
+            if pressure and reference and area:
+                # p_s = p_b + q M Rgas/A [Pa], Rgas ∝ P. Sum only
+                # condensable vapours. 100 Pa in 1000 Pa is the 10% edge,
+                # and a vanishing film leaves only bulk vapour.
+                ratio = math.fsum(
+                    surface_partials.get(r['species'], 0.) / pressure
+                    + flows[r['species']] * r['molar_mass_kg_mol'] * r['r_gas']
+                    / (reference * area) for r in records
+                )
+                if ratio > .1:
+                    diagnostic['dilute_film_limit_exceeded'] = _DiluteFilmNotice(
+                        context='dilute_film_limit_exceeded', ratio=ratio,
+                    )
+                    diagnostic.setdefault('flags', []).append('dilute_film_limit_exceeded')
         diagnostic.setdefault('sink_wall_pO2_unavailable', [])
         if retained_terms:
             diagnostic['closed_form_terms'] = retained_terms
@@ -2083,7 +2117,9 @@ class EvaporationMixin:
         if not isinstance(series_map, dict):
             return
         try:
-            oxygen_Pa = float(partials_Pa.get('O2', 0.0) or 0.0)
+            oxygen_Pa = float(self._surface_backpressure_diagnostic.get(
+                'interface_oxygen_Pa', partials_Pa.get('O2', 0.0)
+            ) or 0.0)
         except (TypeError, ValueError):
             return
         for record in species_records:
@@ -2573,6 +2609,7 @@ class EvaporationMixin:
                 'molar_mass_kg_mol': molar_mass_kg_mol,
                 'nu_o2': nu_o2,
                 'batch_kinetic_ceiling': batch_kinetic_ceiling,
+                'reference_film_pressure_Pa': reference_film_pressure_Pa,
             })
         # The step republishes the oxygen partial after the pipe cap
         # and the ledger commit. The series row has to follow that
@@ -2599,6 +2636,25 @@ class EvaporationMixin:
             max(0.0, float(pressure)) for pressure in cover.values()
         )
         carrier_gas = self._resolve_condensation_carrier_gas()
+        temperature_K = float(self.melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET
+        gas_temperature = getattr(self.overhead, 'headspace_temperature_K', 0.) or temperature_K
+        if initial_state.get('regime') != 'crown_capture':
+            from simulator.condensation import _chapman_enskog_d_ab_m2_s
+
+            for record in species_records:
+                if record['r_gas'] > 0:
+                    # Cancel the provider's binary D_i to reuse its exact
+                    # L/Sh, including stirring and sample geometry. At equal
+                    # diffusivities the two molar film resistances coincide.
+                    series = series_by_species[record['species']]
+                    d_oxygen = _chapman_enskog_d_ab_m2_s(
+                        'O2', gas_temperature, reference_film_pressure_Pa, carrier=carrier_gas
+                    )
+                    record['oxygen_film_reference'] = (
+                        record['r_gas'] * record['molar_mass_kg_mol']
+                        * series['d_ab_m2_s'] / d_oxygen
+                    )
+                    break
         carrier_flow = 0.0
         if initial_state.get('regime') == 'carrier_balance':
             carrier_flow = float(
@@ -2664,7 +2720,7 @@ class EvaporationMixin:
                     ),
                     fixed_vapour_flow_mol_s=fixed_vapour_flow_mol_s,
                     fixed_o2_flow_mol_s=fixed_o2_flow_mol_s,
-                    flow_transform=flow_transform,
+                    flow_transform=flow_transform, temperature_K=temperature_K,
                 )
             else:
                 seen_sinks = set()
@@ -2914,7 +2970,9 @@ class EvaporationMixin:
                 **dict(initial_state),
                 **conductance_state,
                 'regime': 'carrier_balance',
-                'flags': list(initial_state.get('flags') or []),
+                'flags': list(dict.fromkeys([
+                    *initial_state.get('flags', []), *conductance_state.get('flags', [])
+                ])),
                 'status': 'ok',
             }
         elif initial_state.get('regime') == 'crown_capture':
@@ -3092,6 +3150,7 @@ class EvaporationMixin:
         if booked_vent_rows:
             conductance_state['crown_uncaptured_vented'] = booked_vent_rows
         self._surface_backpressure_partials_Pa = full_partials
+        self._surface_backpressure_diagnostic = conductance_state
         self._stamp_surface_equilibrium_on_flux_diagnostic(
             full_partials,
             species_records,
