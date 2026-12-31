@@ -2363,3 +2363,30 @@ def test_scorer_compares_the_admitted_endmember_not_a_different_species(monkeypa
     assert coefficient.value != Decimal("0.2")
     assert coefficient.refusal_detail["reason"] == "reference_state_mismatch"
     assert opened == []
+
+
+def test_bulk_chromium_activity_discloses_speciation_and_calibration():
+    from simulator.battery.enums import Engine, NoticeKind, SourceRelation
+    from simulator.battery.score import compile_residual, predict_with_engine
+    from tests.battery.test_score import _context
+
+    experiment, _, row = _case(
+        composition=_composition(("Cr2O3", "0.01"), ("SiO2", "0.99")),
+        formula="Cr2O3",
+        oxygen=Decimal("1e-8"),
+    )
+    engine = Engine.INTERNAL_ANALYTICAL
+    prediction = predict_with_engine(engine, row, experiment=experiment)
+    assert prediction.value is not None
+    assert any(
+        n.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        and "all Cr counted as Cr2O3" in n.reason
+        and "Cr(II)" in n.reason and "Cr(III)" in n.reason
+        and "starting charge" in n.reason
+        for n in prediction.notices
+    )
+    for work_id in ("10.1111/j.1151-2916.1992.tb04196.x", "other-work"):
+        context = _context(f.work(work_id), replace(experiment, work_id=work_id), row)
+        residual, _ = compile_residual(row, engine, context=context, prediction=prediction)
+        assert residual.numeric is not None, residual.refusal
+        assert (residual.source_relation is SourceRelation.TRAINING) == (work_id != "other-work")

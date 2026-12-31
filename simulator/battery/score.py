@@ -18178,6 +18178,24 @@ def _predict_with_engine(
             activity_sources = tuple(
                 dict.fromkeys((*sources, activity.citation))
             )
+            if activity.parent_oxide == "Cr2O3":
+                # The fixed gamma is the midpoint of the range compiled
+                # from Pretorius & Muan (1992). Retain the primary work DOI
+                # alongside the compilation citation for the overlap check.
+                activity_sources += ("10.1111/j.1151-2916.1992.tb04196.x",)
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                        affected_quantities=(Quantity.ACTIVITY,),
+                        reason=(
+                            "Bulk chromium: all Cr counted as Cr2O3, not divided "
+                            "between Cr(II) and Cr(III) at the imposed oxygen "
+                            "pressure. Composition is the starting charge, "
+                            "not the equilibrated liquid."
+                        ),
+                        origin="simulator.chemistry.melt_activity.melt_oxide_activity",
+                    )
+                )
             activity_lineage_complete = lineage_complete_for(activity_sources)
             prediction = EnginePrediction(
                 engine=engine,
@@ -23853,6 +23871,15 @@ def _compile_residual_with_lineage(
         and reference.read_from in prediction.coefficient_sources
         and source_relation is SourceRelation.SAME_INPUT
     ):
+        source_relation = SourceRelation.TRAINING
+    if (
+        quantity is Quantity.ACTIVITY
+        and engine is Engine.INTERNAL_ANALYTICAL
+        and experiment is not None
+        and experiment.work_id in prediction_sources
+    ):
+        # A directly cited calibration work proves overlap even when other
+        # ancestors are unresolved. Leave lineage_complete unchanged.
         source_relation = SourceRelation.TRAINING
     compilation = is_compilation_evidence(reference) or is_compilation_source(
         reference.source_id, origin
