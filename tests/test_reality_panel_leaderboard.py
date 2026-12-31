@@ -271,7 +271,7 @@ def _reality_panel_section(text: str) -> str:
 def _write_archive(path: Path, rows: list[dict[str, object]]) -> None:
     residuals = path.with_suffix(".jsonl")
     residuals.write_text(
-        json.dumps({"kind": "battery_store_stamp", "revision": "fixture"})
+        json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "fixture"})
         + "\n"
         + "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
         encoding="utf-8",
@@ -763,6 +763,7 @@ def _matrix_output(
     public_rows, _held_out_rows = partition_panel_rows((row,), resolver=resolver)
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "identity-matrix",
         "rows_in": 1,
         "observations": 1,
@@ -1964,6 +1965,7 @@ def test_nasa9_outcome_invariant_survives_sidecar_and_report_only(
     )
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "synthetic-r36",
         "rows_in": 0,
         "observations": 1,
@@ -2441,6 +2443,7 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     )
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 0,
         "observations": 0,
@@ -2849,6 +2852,7 @@ def test_fresh_comparison_link_resolves_ambiguous_id_for_writers(
     )
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 0,
         "observations": 0,
@@ -2981,6 +2985,7 @@ def test_no_catalog_writer_excludes_sidecar_alias_for_independent_observation(
         "derive_store_stamp",
         lambda _root=None: {
             "kind": "battery_store_stamp",
+            "residual_format": 2,
             "revision": "fixture",
             "rows_in": 0,
             "observations": 0,
@@ -3171,6 +3176,7 @@ def test_typed_candidate_is_withheld_by_headline_markdown_and_jsonl(
         "derive_store_stamp",
         lambda _root=None: {
             "kind": "battery_store_stamp",
+            "residual_format": 2,
             "revision": "fixture",
             "rows_in": 0,
             "observations": 0,
@@ -3334,7 +3340,7 @@ def test_full_catalog_keeps_public_rows_and_resolves_ambiguous_points_in_cli(
 
         plain_ledger = tmp_path / "synthetic-residuals.jsonl"
         plain_ledger.write_text(
-            json.dumps({"kind": "battery_store_stamp", "revision": "fixture"})
+            json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "fixture"})
             + "\n"
             + "".join(json.dumps(row) + "\n" for row in rows),
             encoding="utf-8",
@@ -3424,6 +3430,7 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
     )
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 0,
         "observations": 0,
@@ -3587,6 +3594,7 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
     )
     store_stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "catalog-entrypoint-fixture",
         "rows_in": 1,
         "observations": 2,
@@ -3688,6 +3696,7 @@ def test_direct_writer_requires_catalog_for_unresolved_rows_but_always_hides_hel
     )
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "direct-writer-catalog-fixture",
         "rows_in": 1,
         "observations": 1,
@@ -4030,7 +4039,7 @@ def test_committed_public_pin_keys_have_explicit_unresolved_reasons(
     )
 
     residuals = tmp_path / "residuals.jsonl"
-    residuals.write_text("", encoding="utf-8")
+    residuals.write_text('{"kind":"battery_store_stamp","residual_format":2}\n', encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"
     sidecar.write_text("", encoding="utf-8")
     pins_path = tmp_path / "pins.yaml"
@@ -4168,7 +4177,7 @@ def test_checker_counts_unbanded_public_pin_comparison_by_reason(
     )
     catalog = {reference: observation}
     residuals = tmp_path / "residuals.jsonl"
-    residuals.write_text(json.dumps(residual) + "\n", encoding="utf-8")
+    residuals.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + json.dumps(residual) + "\n", encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"
     sidecar.write_text("", encoding="utf-8")
     pins_path = tmp_path / "pins.yaml"
@@ -5133,7 +5142,7 @@ def test_pin_failure_details_require_public_pin_and_live_row(
     residuals_path = tmp_path / "residuals.jsonl"
     sidecar_path = tmp_path / "compilation-comparisons.jsonl"
     pins_path = tmp_path / "pins.yaml"
-    residuals_path.write_text("", encoding="utf-8")
+    residuals_path.write_text('{"kind":"battery_store_stamp","residual_format":2}\n', encoding="utf-8")
     sidecar_path.write_text("", encoding="utf-8")
     pins_path.write_text("{}\n", encoding="utf-8")
     monkeypatch.setattr(
@@ -5353,7 +5362,8 @@ def test_row_json_mismatch_without_heldout_rows_emits_no_panel(
     }
     ledger = tmp_path / "residuals.jsonl"
     ledger.write_text(
-        "".join(json.dumps(row, sort_keys=True) + "\n" for row in (public, held_out)),
+        '{"kind":"battery_store_stamp","residual_format":2}\n'
+        + "".join(json.dumps(row, sort_keys=True) + "\n" for row in (public, held_out)),
         encoding="utf-8",
     )
     sidecar = tmp_path / "reality-panels.json"
@@ -5397,7 +5407,8 @@ def test_payload_markdown_and_summary_use_the_verified_panel_sidecar(
     battery.mkdir(parents=True)
     ledger = battery / "residuals.jsonl"
     ledger.write_text(
-        "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
+        '{"kind":"battery_store_stamp","residual_format":2}\n'
+        + "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
         encoding="utf-8",
     )
     panel = reality_panel_report_payloads(
@@ -5594,6 +5605,7 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
 
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 4,
         "observations": 4,
@@ -5728,6 +5740,7 @@ def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
     ]
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 3,
         "observations": 3,
@@ -5903,6 +5916,7 @@ def test_typed_score_store_slices_cannot_reuse_full_ledger_panel(
         "derive_store_stamp",
         lambda _root=None: {
             "kind": "battery_store_stamp",
+            "residual_format": 2,
             "revision": "typed-slice-fixture",
             "rows_in": 5,
             "observations": 5,
@@ -5982,6 +5996,7 @@ def test_legacy_leaderboard_and_report_only_slices_omit_panel_without_sidecar(
 
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "legacy-slice-fixture",
         "rows_in": 4,
         "observations": 4,
@@ -6057,6 +6072,7 @@ def test_recovery_before_heldout_result_omits_three_contributor_panel(
     context = ScoreContext({}, {}, {}, root=tmp_path)
     store_stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 3,
         "observations": 3,
@@ -6177,6 +6193,7 @@ def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
     monkeypatch.setattr(leaderboard_module, "_default_panel_identity_resolver", lambda **_kwargs: resolver)
     stamp_a = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "engine-a",
         "rows_in": 0,
         "observations": 0,
@@ -6392,7 +6409,7 @@ def test_archive_without_sidecar_has_no_panel_csv(
     row = _row(source, f"{source}::synthetic-independent-proxy", value="-0.54321")
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text(
-        json.dumps({"kind": "battery_store_stamp", "revision": "synthetic"})
+        json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "synthetic"})
         + "\n"
         + json.dumps(row)
         + "\n",
@@ -6462,7 +6479,7 @@ def test_archive_ignores_sibling_panel_sidecar_without_embedded_member(
     row = _row(source, f"{source}::synthetic-independent-proxy", value="-0.54321")
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text(
-        json.dumps({"kind": "battery_store_stamp", "revision": "synthetic"})
+        json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "synthetic"})
         + "\n"
         + json.dumps(row)
         + "\n",
@@ -6524,7 +6541,7 @@ def test_leaderboard_validates_panel_against_the_ranked_ledger_read_once(
     battery.mkdir(parents=True)
     ledger = battery / "residuals.jsonl"
     row = _row(source_id, "synthetic-observation")
-    ledger.write_text(json.dumps(row, sort_keys=True) + "\n", encoding="utf-8")
+    ledger.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + json.dumps(row, sort_keys=True) + "\n", encoding="utf-8")
     panel = {
         "panel_id": "reality-panel-v1",
         "classes": {},
@@ -6685,7 +6702,8 @@ def test_leaderboard_reads_scorer_panel_from_verified_sidecar(
     battery.mkdir(parents=True)
     ledger = battery / "residuals.jsonl"
     ledger.write_text(
-        "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
+        '{"kind":"battery_store_stamp","residual_format":2}\n'
+        + "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
         encoding="utf-8",
     )
     sidecar = battery / "reality-panels.json"
@@ -6835,6 +6853,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     context = ScoreContext({}, {}, {}, root=root)
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 3,
         "observations": 3,
@@ -7233,6 +7252,7 @@ def _assert_pin_catalog_excludes_independent_pin_from_both_scorer_paths(
     hidden_short_band = "0.10"
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 0,
         "observations": 0,
@@ -7457,6 +7477,7 @@ def test_real_store_loader_withholds_held_out_pin_from_both_scorer_paths(
     )
     stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "synthetic-real-loader-fixture",
         "rows_in": 1,
         "observations": 1,
@@ -7614,7 +7635,7 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
         assert sentinel not in direct_output
 
     residuals = tmp_path / "residuals.jsonl"
-    residuals.write_text("", encoding="utf-8")
+    residuals.write_text('{"kind":"battery_store_stamp","residual_format":2}\n', encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"
     sidecar.write_text(json.dumps(comparison) + "\n", encoding="utf-8")
     pins_path = tmp_path / "pins.json"
@@ -7678,7 +7699,7 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
     )
 
     residuals = tmp_path / "residuals.jsonl"
-    residuals.write_text("", encoding="utf-8")
+    residuals.write_text('{"kind":"battery_store_stamp","residual_format":2}\n', encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"
     sidecar.write_text("", encoding="utf-8")
     pins_path = tmp_path / "pins.yaml"
@@ -7772,6 +7793,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     invalid_sentinels = ("INVALID_HELDOUT_A", "INVALID_HELDOUT_B")
     store_stamp = {
         "kind": "battery_store_stamp",
+        "residual_format": 2,
         "revision": "fixture",
         "rows_in": 2,
         "observations": 2,
@@ -8337,7 +8359,7 @@ def test_archive_resolver_reloads_catalog_and_registry_after_store_replacement(
     }
     ledger = tmp_path / "archive-residuals.jsonl"
     ledger.write_text(
-        json.dumps({"kind": "battery_store_stamp", "revision": "fixture"})
+        json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "fixture"})
         + "\n"
         + json.dumps(row)
         + "\n",
@@ -8672,7 +8694,7 @@ def test_vapour_evidence_root_invariant(tmp_path: Path, monkeypatch, path: str) 
     empty = _StoreObservations(root=root)
     battery = root / "data" / "battery"
     battery.mkdir(exist_ok=True)
-    (battery / "residuals.jsonl").write_text("")
+    (battery / "residuals.jsonl").write_text('{"kind":"battery_store_stamp","residual_format":2}\n')
     pins = [
         PinBandRecord(
             key=f"{ref}::p_sat::vapour::mass_spec", old_key=ref,
@@ -8928,7 +8950,7 @@ def test_archive_registry_uses_production_store_without_loader_stubs(
     }
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text(
-        json.dumps({"kind": "battery_store_stamp", "revision": "synthetic"})
+        json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "synthetic"})
         + "\n"
         + json.dumps(row)
         + "\n",
@@ -9031,7 +9053,7 @@ def test_archive_registry_ignores_workspace_comparison_member(
     archive = tmp_path / "archive-without-comparison-member.tgz"
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text(
-        json.dumps({"kind": "battery_store_stamp", "revision": "synthetic"})
+        json.dumps({"kind": "battery_store_stamp", "residual_format": 2, "revision": "synthetic"})
         + "\n"
         + json.dumps(row)
         + "\n",

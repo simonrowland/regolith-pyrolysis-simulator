@@ -144,7 +144,7 @@ def test_rowdiff_filter_ignores_rows_outside_the_band_and_engine() -> None:
 
 def test_band_counts_bounds_but_only_summarizes_point_errors(tmp_path: Path) -> None:
     path = tmp_path / "bounds.jsonl"
-    rows = [{"kind": "battery_store_stamp", "revision": "bounds"}]
+    rows = [{"kind": "battery_store_stamp", "residual_format": 2, "revision": "bounds"}]
     for index, (status, value) in enumerate(
         (("mismatch", "-1"), ("consistent_with_bound", "3"))
     ):
@@ -195,7 +195,7 @@ def test_band_stats_use_only_rows_inside_the_temperature_window() -> None:
 
 def test_malformed_residual_line_names_the_line(tmp_path: Path) -> None:
     path = tmp_path / "bad.jsonl"
-    path.write_text('{"kind":"battery_store_stamp","revision":"x"}\n{not json}\n', encoding="utf-8")
+    path.write_text('{"kind":"battery_store_stamp","residual_format":2,"revision":"x"}\n{not json}\n', encoding="utf-8")
 
     with pytest.raises(ValueError, match=r"bad\.jsonl:2:"):
         funnel_report(path)
@@ -234,7 +234,7 @@ def test_cli_rejects_unknown_engine(capsys: pytest.CaptureFixture[str]) -> None:
 
 def _write_values(path: Path, rows: tuple[tuple[str, str], ...]) -> None:
     with path.open("w", encoding="utf-8") as handle:
-        handle.write('{"kind":"battery_store_stamp","revision":"show"}\n')
+        handle.write('{"kind":"battery_store_stamp","residual_format":2,"revision":"show"}\n')
         for key, value in rows:
             handle.write(
                 '{"key":"' + key + '","status":"match","rail":"melt_activity",'
@@ -390,7 +390,7 @@ def test_rowdiff_duplicate_key_outside_the_filter_is_an_input_error(
     bad = tmp_path / "bad.jsonl"
     empty = tmp_path / "empty.jsonl"
     _write_values(bad, ((key, "1"), (key, "2")))
-    empty.write_text('{"kind":"battery_store_stamp","revision":"show"}\n', encoding="utf-8")
+    empty.write_text('{"kind":"battery_store_stamp","residual_format":2,"revision":"show"}\n', encoding="utf-8")
 
     base_sink = io.StringIO()
     with pytest.raises(DuplicateResidualKey, match=r":3: duplicate residual key ") as raised:
@@ -432,7 +432,7 @@ def test_rowdiff_duplicate_key_outside_the_filter_is_an_input_error(
 
 def _write_ledger(path: Path, n: int, value: str) -> None:
     with path.open("w", encoding="utf-8") as handle:
-        handle.write('{"kind":"battery_store_stamp","revision":"mem"}\n')
+        handle.write('{"kind":"battery_store_stamp","residual_format":2,"revision":"mem"}\n')
         for index in range(n):
             handle.write(
                 '{"key":"k'
@@ -513,7 +513,7 @@ def test_rowdiff_empty_base_and_unique_tip_stay_compact(tmp_path: Path) -> None:
     bytes_per_tip_key = 160
     base = tmp_path / "base.jsonl"
     tip = tmp_path / "tip.jsonl"
-    base.write_text('{"kind":"battery_store_stamp","revision":"mem"}\n', encoding="utf-8")
+    base.write_text('{"kind":"battery_store_stamp","residual_format":2,"revision":"mem"}\n', encoding="utf-8")
     _write_ledger(tip, n, "0.4")
     sink = _AddedCount()
 

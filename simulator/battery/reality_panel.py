@@ -278,7 +278,7 @@ def decide_reality_panel(
 
     if sidecar_payload is None and sidecar_path is not None and sidecar_path.is_file():
         sidecar_payload = json.loads(sidecar_path.read_text(encoding="utf-8"))
-    if ledger_bytes is None and sidecar_path is not None:
+    if sidecar_payload is not None and ledger_bytes is None and sidecar_path is not None:
         ledger_path = sidecar_path.with_name("residuals.jsonl")
         if ledger_path.is_file():
             ledger_bytes = ledger_path.read_bytes()
@@ -303,6 +303,11 @@ def _parse_reality_panel_report_payload(
     payload: object, source: str, *, ledger: BinaryIO
 ) -> dict[str, object] | None:
     """Validate a decoded panel report against the exact ledger bytes."""
+
+    from simulator.battery.score import _read_residual_header
+
+    _read_residual_header(Path(source).with_name("residuals.jsonl"), ledger)
+    ledger.seek(0)  # The sidecar digest includes the stamp.
 
     if not isinstance(payload, dict) or payload.get("panel_id") != REALITY_PANEL_ID:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {source}")
@@ -359,7 +364,11 @@ def _write_reality_panel_report_for_ledger(
         return
     if report.get("panel_id") != REALITY_PANEL_ID:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {path}")
+    from simulator.battery.score import _read_residual_header
+
     with ledger_path.open("rb") as ledger:
+        _read_residual_header(ledger_path, ledger)
+        ledger.seek(0)
         bound_report = {**report, "ledger_sha256": _sha256_stream(ledger)}
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")

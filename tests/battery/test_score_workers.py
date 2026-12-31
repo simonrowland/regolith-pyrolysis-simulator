@@ -265,7 +265,7 @@ def test_parallel_score_shards_reuse_parent_store_stamp(
     assert written > 0
     assert derive_calls == 1
     header = path.with_name(path.name + ".partial").read_bytes().splitlines()[0]
-    assert json.loads(header) == parent_stamp
+    assert json.loads(header) == {**parent_stamp, "residual_format": 2}
 
 
 def test_parallel_workers_inherit_prepared_run_and_reference_ids(

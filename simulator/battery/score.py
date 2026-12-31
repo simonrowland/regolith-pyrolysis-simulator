@@ -506,6 +506,8 @@ COMPILATION_SOURCE_MARKERS: frozenset[str] = frozenset(
 CIRCULARITY_WARNING = "Do not validate an engine against a compilation it consumes."
 
 STORE_STAMP_KIND = "battery_store_stamp"
+# Earlier ledgers can omit same_constraint even on dependent refusals.
+_RESIDUAL_FORMAT = 2
 STORE_REVISION_PATHS: tuple[str, ...] = (
     "data/literature/observations-v2",
     "data/literature/extracts-v2",
@@ -25681,6 +25683,9 @@ def load_score_context(
         context_rows=load_migrated_context(root),
     )
     origins: dict[str, str] = {}
+    extract_review: dict[str, str | None] = {}
+    source_provenance = {}
+    unit_pressures = {}
     literature = root / "data" / "literature"
     for directory in (literature / "extracts-v2", literature / "observations-v2"):
         if not directory.is_dir():
@@ -25706,33 +25711,6 @@ def load_score_context(
                     ):
                         continue
                     origins[observation_id] = origin_key
-    extract_review = _apply_extract_declarations(literature, tokens, observations)
-    preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
-        root, works=works, experiments=experiments, tokens=tokens
-    )
-    experiments = {**experiments, **preset_experiments}
-    observations = _StoreObservations(observations, root=root)
-    observations.update(preset_observations)
-    return ScoreContext(
-        works=works,
-        experiments=experiments,
-        observations=observations,
-        origins=origins,
-        extract_review=extract_review,
-        hostname=socket.gethostname(),
-        benches=benches,
-        root=root,
-        hard_issues_by_observation=validation.hard_issues_by_observation,
-    )
-
-
-def _apply_extract_declarations(
-    literature: Path, tokens: tuple[str, ...] | None, observations: dict[str, Observation],
-) -> dict[str, str | None]:
-    """Apply the same extract declarations to scoring and replay catalogs."""
-    extract_review: dict[str, str | None] = {}
-    source_provenance = {}
-    unit_pressures = {}
     extracts = literature / "extracts"
     if extracts.is_dir():
         for path in sorted(extracts.glob("*.yaml")):
@@ -25791,7 +25769,23 @@ def _apply_extract_declarations(
                         origin="oxygen_partial_pressure",
                     ),)),
                 )
-    return extract_review
+    preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
+        root, works=works, experiments=experiments, tokens=tokens
+    )
+    experiments = {**experiments, **preset_experiments}
+    observations = _StoreObservations(observations, root=root)
+    observations.update(preset_observations)
+    return ScoreContext(
+        works=works,
+        experiments=experiments,
+        observations=observations,
+        origins=origins,
+        extract_review=extract_review,
+        hostname=socket.gethostname(),
+        benches=benches,
+        root=root,
+        hard_issues_by_observation=validation.hard_issues_by_observation,
+    )
 
 
 def _has_duplicate_observation_link(
@@ -26235,6 +26229,7 @@ def derive_store_stamp(root: Path | None = None) -> dict[str, object]:
 def dumps_store_stamp(stamp: Mapping[str, object]) -> str:
     payload = {
         "kind": STORE_STAMP_KIND,
+        "residual_format": _RESIDUAL_FORMAT,
         "revision": str(stamp["revision"]),
         "rows_in": int(stamp["rows_in"]),
         "observations": int(stamp["observations"]),
@@ -26291,16 +26286,38 @@ def is_store_stamp_payload(payload: object) -> bool:
     return isinstance(payload, Mapping) and payload.get("kind") == STORE_STAMP_KIND
 
 
+class ResidualLedgerFormatError(ValueError):
+    """A ledger cannot be replayed with the current constraint rules."""
+
+
+def _read_residual_header(
+    path: Path, stream: Iterable[str | bytes],
+) -> tuple[int, dict[str, object]]:
+    """Consume the stamp before exposing any rows, including in archived ledgers."""
+    found = "missing"
+    for number, line in enumerate(stream, start=1):
+        if not line.strip():
+            continue
+        try:
+            stamp = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{number}: invalid JSON") from exc
+        if is_store_stamp_payload(stamp):
+            found = stamp.get("residual_format", "missing")
+            if type(found) is int and found == _RESIDUAL_FORMAT:
+                return number, stamp
+        break
+    raise ResidualLedgerFormatError(
+        f"{path}: old or incompatible residual format (found {found}, "
+        f"need {_RESIDUAL_FORMAT}). Supply a refreshed ledger."
+    )
+
+
 def load_residuals_stamp(path: Path) -> dict[str, object] | None:
     if not path.is_file():
         return None
     with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if not line.strip():
-                continue
-            payload = json.loads(line)
-            return dict(payload) if is_store_stamp_payload(payload) else None
-    return None
+        return _read_residual_header(path, stream)[1]
 
 
 def store_stamp_mismatch_warning(
@@ -26405,7 +26422,8 @@ def iter_residual_payloads(
     if not path.is_file():
         return
     with path.open(encoding="utf-8") as stream:
-        for number, line in enumerate(stream, start=1):
+        header, _ = _read_residual_header(path, stream)
+        for number, line in enumerate(stream, start=header + 1):
             if not line.strip():
                 continue
             try:

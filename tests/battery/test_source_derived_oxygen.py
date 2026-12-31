@@ -131,7 +131,7 @@ def test_dependent_activities_are_diagnostics_only(context, activity_pairs, tmp_
         residuals = [r for r, _ in selected]
         rows = [score.residual_to_plain(*pair) for pair in selected]
         path.write_text(
-            '{"kind":"battery_store_stamp"}\n'
+            '{"kind":"battery_store_stamp","residual_format":2}\n'
             + "".join(json.dumps(row) + "\n" for row in rows)
         )
         observations = {r.reference: context.observations[r.reference] for r in residuals}
@@ -178,52 +178,84 @@ def test_dependent_activities_are_diagnostics_only(context, activity_pairs, tmp_
         assert actual[name] == result, name
 
 
-@pytest.fixture
-def old_refusal(context, tmp_path):
-    row, = _rows(context, "p004_t01_r03_c10")
-    residual, _ = score.compile_residual(row, Engine.INTERNAL_ANALYTICAL, context=context)
-    assert residual.refusal and residual.numeric is None
-    # Before d63237adba only numeric projections carried the exclusion.
-    payload = score.residual_to_plain(residual)
-    payload["exclusions"].remove("same_constraint")
+@pytest.mark.parametrize("version", [None, 1])
+def test_old_ledger_stops_before_replay(tmp_path, version):
+    from scripts import battery_hero_plot as hero, battery_residuals_report as reports
+    from scripts import battery_score as cli
+    from simulator.battery import leaderboard, reality_panel
+
     path = tmp_path / "data" / "battery" / "residuals.jsonl"
     path.parent.mkdir(parents=True)
-    path.write_text('{"kind":"battery_store_stamp"}\n' + json.dumps(payload) + "\n")
-    return path
+    stamp = {"kind": "battery_store_stamp"}
+    if version is not None:
+        stamp["residual_format"] = version
+    path.write_text(json.dumps(stamp) + '\n{"status":"refused"}\n')
+    sidecar = path.with_name("reality-panels.json")
+    sidecar.write_text('{"panel_id":"reality-panel-v1","classes":{},"headline_rows":[]}')
+    with sqlite3.connect(":memory:") as db, path.open("rb") as stream:
+        for read in (
+            lambda: score.load_residuals_stamp(path),
+            lambda: score.load_residuals_jsonl(path),
+            lambda: cli.main(["--report-only", "--root", str(tmp_path)]),
+            lambda: hero.read_scores(path, scratch_dir=tmp_path),
+            lambda: hero._collection_row_database(path, db, bin_width_K=100),
+            lambda: reports.funnel_report(path),
+            lambda: reports.band_report(path, t_min=Decimal(1800), t_max=Decimal(1900)),
+            lambda: reports.rowdiff_report(path, path),
+            lambda: tuple(leaderboard._iter_residual_jsonl_rows(stream, path)),
+            lambda: reality_panel.load_reality_panel_report(sidecar),
+            lambda: reality_panel.write_reality_panel_report(sidecar, json.loads(sidecar.read_text())),
+        ):
+            with pytest.raises(score.ResidualLedgerFormatError) as error:
+                read()
+            assert str(path) in str(error.value)
+            assert f"found {version or 'missing'}, need 2" in str(error.value)
+            assert "refreshed ledger" in str(error.value)
+    assert not path.with_name("score-summary.json").exists()
 
 
-def test_report_only_rechecks_old_refusal(old_refusal, context, tmp_path, monkeypatch, capsys):
-    from scripts import battery_score as cli
-
-    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: context)
-    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: {"revision": "test"})
-    assert cli.main(["--report-only", "--root", str(tmp_path)]) == 0
-    assert "report-only residuals=0" in capsys.readouterr().out
-
-
-def test_report_only_requires_exact_activity(old_refusal, context, tmp_path, monkeypatch):
-    from scripts import battery_score as cli
-
-    missing = replace(context, observations={})
-    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: missing)
-    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: {"revision": "test"})
-    with pytest.raises(ValueError, match="refreshed ledger"):
-        cli.main(["--report-only", "--root", str(tmp_path)])
-
-
-def test_hero_rechecks_old_refusal(old_refusal, tmp_path):
+def test_current_ledger_needs_no_catalog(tmp_path, monkeypatch, activity_pairs):
     from scripts import battery_hero_plot as hero
 
-    plot = hero.read_scores(old_refusal, scratch_dir=tmp_path)
-    assert not plot.hero_refusal_totals and not plot.summaries
-
-
-def test_replay_requires_catalog_for_old_activity(old_refusal, tmp_path, monkeypatch):
-    from scripts import battery_hero_plot as hero
-
+    path = tmp_path / "residuals.jsonl"
+    line = score.dumps_residual_line(*activity_pairs[1])
+    path.write_text(line + "\n")
+    with pytest.raises(score.ResidualLedgerFormatError, match="found missing"):
+        score.load_residuals_jsonl(path)
+    path.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + line + "\n")
     monkeypatch.setattr(hero, "ROOT", tmp_path)
-    with pytest.raises(ValueError, match="refreshed ledger"):
-        hero.read_scores(old_refusal, scratch_dir=tmp_path)
+    monkeypatch.setattr(score, "REPO_ROOT", tmp_path)
+    row, = score.load_residuals_jsonl(path)
+    assert "same_constraint" in row["exclusions"]
+    assert not hero.read_scores(path, scratch_dir=tmp_path).summaries
+    with path.open("a") as stream:
+        stream.write(score.dumps_residual_line(*activity_pairs[0]) + "\n")
+    assert hero.read_scores(path, scratch_dir=tmp_path).summaries
+
+
+def test_report_only_binds_panel_to_all_rows(context, activity_pairs, tmp_path, monkeypatch):
+    from scripts import battery_score as cli
+    from simulator.battery.reality_panel import write_reality_panel_report
+
+    stamp = score.derive_store_stamp(score.REPO_ROOT)
+    monkeypatch.setattr(cli, "load_score_context", lambda root=None, *, sources=None: context)
+    monkeypatch.setattr(cli, "derive_store_stamp", lambda root=None: stamp)
+    path = tmp_path / "data" / "battery" / "residuals.jsonl"
+    path.parent.mkdir(parents=True)
+    panel = {"panel_id": "reality-panel-v1", "classes": {}, "headline_rows": []}
+
+    def summary(pairs):
+        path.write_text(
+            score.dumps_store_stamp(stamp) + "\n"
+            + "".join(score.dumps_residual_line(*pair) + "\n" for pair in pairs)
+        )
+        write_reality_panel_report(path.with_name("reality-panels.json"), panel)
+        assert cli.main(["--report-only", "--root", str(tmp_path), "--engines", "openimcc"]) == 0
+        payload = json.loads(path.with_name("score-summary.json").read_text())
+        assert payload["reality_panels"] == panel
+        return payload["records"]
+
+    assert summary(activity_pairs[:1]) == summary(activity_pairs)
 
 
 @pytest.mark.parametrize("available", [False, True])
@@ -250,7 +282,7 @@ def test_rowdiff_validates_dependent_keys(activity_pairs, tmp_path, duplicate):
     line = score.dumps_residual_line(*activity_pairs[1]) + "\n"
     base, tip = tmp_path / "base", tmp_path / "tip"
     for path in (base, tip):
-        path.write_text('{"kind":"battery_store_stamp"}\n' + line * (2 if path.name == duplicate else 1))
+        path.write_text('{"kind":"battery_store_stamp","residual_format":2}\n' + line * (2 if path.name == duplicate else 1))
     with pytest.raises(reports.DuplicateResidualKey) as error:
         reports.rowdiff_report(base, tip)
     assert error.value.key == activity_pairs[1][0].key

@@ -68,7 +68,6 @@ from simulator.battery.score import (  # noqa: E402
     counts_as_constraint,
     measured_engine_rail_records,
 )
-from simulator.battery.score_report_data import _counts_on_replay  # noqa: E402
 from simulator.battery.reality_panel import (  # noqa: E402
     _build_reality_panel_identity_inputs,
     _build_identity_resolver,
@@ -781,19 +780,9 @@ def main(argv: list[str] | None = None) -> int:
         output_directory = args.root / "data" / "battery"
         residuals_path = output_directory / "residuals.jsonl"
         report_path = output_directory / "score-report.md"
-        try:
-            context = load_score_context(args.root)
-        except FileNotFoundError as exc:
-            raise ValueError("Restore the observation catalog and supply a refreshed ledger.") from exc
-        # Check before panel partitioning, which withholds unresolved references.
-        payloads = tuple(
-            row for row in _ResidualJsonlRows(residuals_path)
-            if _counts_on_replay(row, context.observations)
-        )
-        old_rows = tuple(
-            row for row in load_legacy_score_rows(args.root)
-            if _counts_on_replay(row, context.observations)
-        )
+        payloads = tuple(_ResidualJsonlRows(residuals_path))
+        context = load_score_context(args.root)
+        old_rows = tuple(load_legacy_score_rows(args.root))
         comparison_rows = _load_battery_compilation_comparisons(output_directory)
         resolver = _build_identity_resolver(
             context.observations,
@@ -805,7 +794,7 @@ def main(argv: list[str] | None = None) -> int:
             resolver=resolver,
             catalog=context.observations,
         )
-        public_ids = {id(row) for row in public_inputs}
+        public_ids = {id(row) for row in public_inputs if counts_as_constraint(row)}
         public_payloads = tuple(row for row in payloads if id(row) in public_ids)
         public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
         report_observations = public_observations(

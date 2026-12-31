@@ -94,10 +94,8 @@ from simulator.battery.leaderboard import (  # noqa: E402
     _species_formula,
     _state_value,
 )
-from simulator.battery.migrate import _load_migrated_observations, source_filter_tokens  # noqa: E402
-from simulator.battery.score_report_data import _counts_on_replay  # noqa: E402
 from simulator.battery.score import (  # noqa: E402
-    _apply_extract_declarations,
+    _read_residual_header,
     counts_as_constraint,
     _BATTERY_HERO_DECK_CHART_IDS,
     _BATTERY_HERO_DECK_SOURCE_RAILS,
@@ -914,23 +912,6 @@ def abundance_class_table(
     return rows
 
 
-def _hero_replay_counts(row: Mapping[str, object], catalogs: dict) -> bool:
-    # Only melt activities can carry the dependent activity projection.
-    # Load each relevant source once per pass, without the full scoring store.
-    if not counts_as_constraint(row):
-        return False
-    reference = str(row.get("reference") or "")
-    if row.get("rail") != Rail.MELT_ACTIVITY.value or "::" not in reference:
-        return True
-    source = reference.split("::", 1)[0]
-    if source not in catalogs:
-        tokens = source_filter_tokens((source,))
-        observations = _load_migrated_observations(ROOT, tokens)
-        _apply_extract_declarations(ROOT / "data" / "literature", tokens, observations)
-        catalogs[source] = observations
-    return _counts_on_replay(row, catalogs[source])
-
-
 def read_scores(
     path: Path,
     *,
@@ -954,7 +935,6 @@ def read_scores(
     hero_refusal_totals: Counter[tuple[str, str, str]] = Counter()
     hero_diagnostics: dict[tuple[str, str], dict[str, object]] = {}
     bound_counts: Counter[tuple[str, str]] = Counter()
-    stamp: Mapping[str, Any] | None = None
 
     if scratch_dir is None:
         configured_tmp = os.environ.get("TMPDIR")
@@ -1002,9 +982,9 @@ def read_scores(
         fingerprint_pending: list[tuple[object, ...]] = []
         unknown_fingerprint_pending: list[tuple[object, ...]] = []
         composition_pending: dict[str, float] = {}
-        catalogs = {}
         with _open_residual_jsonl(path) as source:
-            for line_number, line in enumerate(source, start=1):
+            header, stamp = _read_residual_header(path, source)
+            for line_number, line in enumerate(source, start=header + 1):
                 if not line.strip():
                     continue
                 try:
@@ -1013,12 +993,7 @@ def read_scores(
                     raise ValueError(f"{path}:{line_number}: invalid JSON") from exc
                 if not isinstance(row, Mapping):
                     continue
-                if stamp is None:
-                    if row.get("kind") != "battery_store_stamp":
-                        raise ValueError(f"{path}: line 1 is not a battery_store_stamp")
-                    stamp = row
-                    continue
-                if not _hero_replay_counts(row, catalogs):
+                if not counts_as_constraint(row):
                     continue
                 if not point_error_eligible(row.get("status")):
                     engine = _engine_name(row)
@@ -1335,8 +1310,6 @@ def read_scores(
             "CREATE INDEX hero_pair_lookup ON hero_rows(rail, reference, species, engine, id)"
         )
         database.commit()
-        if stamp is None:
-            raise ValueError(f"{path}: empty score file")
         binned_records = _battery_hero_binned_score_records(
             database,
             selected_rails=selected_rails,
@@ -1473,8 +1446,6 @@ def read_scores(
 
         database.close()
 
-    if stamp is None:
-        raise ValueError(f"{path}: missing battery store stamp")
     all_temperatures = [
         summary.min_temperature_K
         for summary in summaries.values()
@@ -3403,9 +3374,9 @@ def _collection_row_database(
         )"""
     )
     pending: list[tuple[object, ...]] = []
-    catalogs = {}
     with _open_residual_jsonl(source_path) as source:
-        for line_number, line in enumerate(source, start=1):
+        header, _ = _read_residual_header(source_path, source)
+        for line_number, line in enumerate(source, start=header + 1):
             if not line.strip():
                 continue
             try:
@@ -3415,7 +3386,7 @@ def _collection_row_database(
             if not isinstance(row, Mapping) or row.get("kind") == "battery_store_stamp":
                 continue
             rail = str(row.get("rail") or "")
-            if not _hero_replay_counts(row, catalogs):
+            if not counts_as_constraint(row):
                 continue
             if rail not in COLLECTION_SCORE_RAILS:
                 continue
