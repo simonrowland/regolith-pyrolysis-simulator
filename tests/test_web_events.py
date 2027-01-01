@@ -4161,8 +4161,13 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes(tmp_path)
     # refusal and authority, the Na extrapolation and the Fe transport notice;
     # 4 empty containers filled; 5 counts and flags of that evidence changed
     # (n_species 0 -> 1 three times, has_refusals False -> True twice).
+    # b-1338, leaf diff against green 9d0427a71a: 124 added (69 of them the
+    # recorded pO2_exponent), 26 removed (the passive respeciation attempt) and
+    # 4 changed, all of them labels or counts: the mean-molar-mass pipe
+    # fallback is no longer engaged (5 -> 0), so the Knudsen anchors are
+    # computed, and the first hour's exchange direction reads "initialized".
     expected_sha256 = (
-        "023babbbd5bda08ca598f842aa01b12419aba2d8539c5e1c77def57182aa3b65"
+        "8bc36d03f5b3d9dea2657a3f1b0bd06b3948c3ee8e64f6809086a0b528779167"
     )
     if actual_sha256 != expected_sha256:
         pytest.fail(_payload_mismatch_report(

@@ -109,12 +109,9 @@ def test_filter_declared_but_empty_account_appears_as_empty_dict():
 def test_filter_projects_signed_closure_dust_before_provider_dispatch():
     ledger = AtomLedger()
     ledger.load_external("process.cleaned_melt", {"FeO": 1.0}, material_origin="feedstock")
-    ledger.move(
-        "provider_view_dust_probe",
-        "process.cleaned_melt",
-        "process.wall_deposit_segment_provider_view_probe",
-        {"FeO": 1.0 + 4.0e-13},
-    )
+    # The ledger no longer creates negative dust (b-1338 drains the stock
+    # exactly), but a loaded state may still carry it.
+    ledger._balances["process.cleaned_melt"]["FeO"] = -5.6e-12
 
     assert ledger.mol_by_account("process.cleaned_melt")["FeO"] < 0.0
     view = build_provider_account_view(
