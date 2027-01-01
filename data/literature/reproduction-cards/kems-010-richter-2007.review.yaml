@@ -160,16 +160,16 @@ runs:
     - ref: *id008
       role: setup
       resolved: &id042
-        state: &id040
+        state:
           tag: value
-          value: {MgO: '11.37', SiO2: '44.53', Al2O3: '19.26', CaO: '24.84'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 1, sample, printed_composition]
@@ -544,7 +544,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id040
+            state:
+              tag: value
+              value: {MgO: '11.37', SiO2: '44.53', Al2O3: '19.26', CaO: '24.84'}
             locator: *id039
           composition:
             state:
@@ -603,8 +605,8 @@ runs:
       unit: wt percent as published
       locator: &id061 {page: 6, published_page: 5549, table: '1', note: row=R3-12, pdf_page_index: 5}
       quote: R3-12 | 2.5 | 0 | 11.37 | 44.53 | 19.26 | 24.84 | 22.4 | 21.3 | 25.4 | 7.9 | 0.29 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id062
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 0]
@@ -647,8 +649,8 @@ runs:
       unit: wt percent as published
       locator: *id061
       quote: R3-12 | 2.5 | 0 | 11.37 | 44.53 | 19.26 | 24.84 | 22.4 | 21.3 | 25.4 | 7.9 | 0.29 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id062
     - ref: *id063
       role: outcome
@@ -688,8 +690,8 @@ runs:
       unit: wt percent as published
       locator: *id061
       quote: R3-12 | 2.5 | 0 | 11.37 | 44.53 | 19.26 | 24.84 | 22.4 | 21.3 | 25.4 | 7.9 | 0.29 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id062
     - ref: *id064
       role: outcome
@@ -729,8 +731,8 @@ runs:
       unit: wt percent as published
       locator: *id061
       quote: R3-12 | 2.5 | 0 | 11.37 | 44.53 | 19.26 | 24.84 | 22.4 | 21.3 | 25.4 | 7.9 | 0.29 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id062
     - ref: *id065
       role: outcome
@@ -826,11 +828,6 @@ runs:
                   locator: *id067
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: &id088
-              tag: value
-              value: {Al2O3: '19.39', CaO: '23.12', MgO: '11.48', SiO2: '46'}
-            locator: *id067
           temperature_K:
             state: *id034
             locator: *id067
@@ -1113,7 +1110,9 @@ runs:
     - ref: *id087
       role: setup
       resolved: &id116
-        state: *id088
+        state:
+          tag: value
+          value: {Al2O3: '19.39', CaO: '23.12', MgO: '11.48', SiO2: '46'}
         locator: *id009
       status: reviewed
       unit: printed wt% / ppm
@@ -5844,16 +5843,16 @@ runs:
     - ref: *id317
       role: setup
       resolved: &id335
-        state: &id334
+        state:
           tag: value
-          value: {MgO: '11.77', SiO2: '44.44', Al2O3: '20.01', CaO: '23.78'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 8, sample, printed_composition]
@@ -6124,7 +6123,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id334
+            state:
+              tag: value
+              value: {MgO: '11.77', SiO2: '44.44', Al2O3: '20.01', CaO: '23.78'}
             locator: *id333
           composition:
             state:
@@ -6178,8 +6179,8 @@ runs:
       unit: wt percent as published
       locator: &id340 {page: 6, published_page: 5549, table: '1', note: row=R-16, pdf_page_index: 5}
       quote: R-16 | 1.0 | 0 | 11.77 | 44.44 | 20.01 | 23.78 | 5.9 | 5.8 | 4.2 | 2.4 | 0.68 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id341
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 6]
@@ -6218,8 +6219,8 @@ runs:
       unit: wt percent as published
       locator: *id340
       quote: R-16 | 1.0 | 0 | 11.77 | 44.44 | 20.01 | 23.78 | 5.9 | 5.8 | 4.2 | 2.4 | 0.68 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id341
     - ref: *id342
       role: outcome
@@ -6255,8 +6256,8 @@ runs:
       unit: wt percent as published
       locator: *id340
       quote: R-16 | 1.0 | 0 | 11.77 | 44.44 | 20.01 | 23.78 | 5.9 | 5.8 | 4.2 | 2.4 | 0.68 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id341
     - ref: *id343
       role: outcome
@@ -6292,8 +6293,8 @@ runs:
       unit: wt percent as published
       locator: *id340
       quote: R-16 | 1.0 | 0 | 11.77 | 44.44 | 20.01 | 23.78 | 5.9 | 5.8 | 4.2 | 2.4 | 0.68 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id341
     - ref: *id344
       role: outcome
@@ -6353,9 +6354,6 @@ runs:
                   locator: *id345
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id345
           temperature_K:
             state: *id192
             locator: *id345
@@ -8623,16 +8621,16 @@ runs:
     - ref: *id447
       role: setup
       resolved: &id467
-        state: &id466
+        state:
           tag: value
-          value: {MgO: '7.03', SiO2: '29.63', Al2O3: '29.03', CaO: '34.31'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 12, sample, printed_composition]
@@ -8890,7 +8888,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id466
+            state:
+              tag: value
+              value: {MgO: '7.03', SiO2: '29.63', Al2O3: '29.03', CaO: '34.31'}
             locator: *id465
           composition:
             state:
@@ -8944,8 +8944,8 @@ runs:
       unit: wt percent as published
       locator: &id472 {page: 6, published_page: 5549, table: '1', note: row=R-14, pdf_page_index: 5}
       quote: R-14 | 1.0 | 30 | 7.03 | 29.63 | 29.03 | 34.31 | 5.8 | 5.0 | 4.1 | 31.7 | 59.11 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id473
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 7]
@@ -8984,8 +8984,8 @@ runs:
       unit: wt percent as published
       locator: *id472
       quote: R-14 | 1.0 | 30 | 7.03 | 29.63 | 29.03 | 34.31 | 5.8 | 5.0 | 4.1 | 31.7 | 59.11 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id473
     - ref: *id474
       role: outcome
@@ -9021,8 +9021,8 @@ runs:
       unit: wt percent as published
       locator: *id472
       quote: R-14 | 1.0 | 30 | 7.03 | 29.63 | 29.03 | 34.31 | 5.8 | 5.0 | 4.1 | 31.7 | 59.11 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id473
     - ref: *id475
       role: outcome
@@ -9058,8 +9058,8 @@ runs:
       unit: wt percent as published
       locator: *id472
       quote: R-14 | 1.0 | 30 | 7.03 | 29.63 | 29.03 | 34.31 | 5.8 | 5.0 | 4.1 | 31.7 | 59.11 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id473
     - ref: *id476
       role: outcome
@@ -9119,9 +9119,6 @@ runs:
                   locator: *id477
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id477
           temperature_K:
             state: *id192
             locator: *id477
@@ -9284,16 +9281,16 @@ runs:
     - ref: *id481
       role: setup
       resolved: &id498
-        state: &id497
+        state:
           tag: value
-          value: {MgO: '2.91', SiO2: '25.4', Al2O3: '32.87', CaO: '38.82'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 13, sample, printed_composition]
@@ -9562,7 +9559,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id497
+            state:
+              tag: value
+              value: {MgO: '2.91', SiO2: '25.4', Al2O3: '32.87', CaO: '38.82'}
             locator: *id496
           composition:
             state:
@@ -9616,8 +9615,8 @@ runs:
       unit: wt percent as published
       locator: &id503 {page: 6, published_page: 5549, table: '1', note: row=R-15, pdf_page_index: 5}
       quote: R-15 | 1.0 | 45 | 2.91 | 25.40 | 32.87 | 38.82 | 6.0 | 4.7 | 4.5 | 42.2 | 85.06 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id504
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 8]
@@ -9656,8 +9655,8 @@ runs:
       unit: wt percent as published
       locator: *id503
       quote: R-15 | 1.0 | 45 | 2.91 | 25.40 | 32.87 | 38.82 | 6.0 | 4.7 | 4.5 | 42.2 | 85.06 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id504
     - ref: *id505
       role: outcome
@@ -9693,8 +9692,8 @@ runs:
       unit: wt percent as published
       locator: *id503
       quote: R-15 | 1.0 | 45 | 2.91 | 25.40 | 32.87 | 38.82 | 6.0 | 4.7 | 4.5 | 42.2 | 85.06 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id504
     - ref: *id506
       role: outcome
@@ -9730,8 +9729,8 @@ runs:
       unit: wt percent as published
       locator: *id503
       quote: R-15 | 1.0 | 45 | 2.91 | 25.40 | 32.87 | 38.82 | 6.0 | 4.7 | 4.5 | 42.2 | 85.06 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id504
     - ref: *id507
       role: outcome
@@ -9791,9 +9790,6 @@ runs:
                   locator: *id508
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id508
           temperature_K:
             state: *id192
             locator: *id508
@@ -9956,16 +9952,16 @@ runs:
     - ref: *id513
       role: setup
       resolved: &id537
-        state: &id535
+        state:
           tag: value
-          value: {MgO: '0.09', SiO2: '18.49', Al2O3: '37.39', CaO: '44.03'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 14, sample, printed_composition]
@@ -10221,7 +10217,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id535
+            state:
+              tag: value
+              value: {MgO: '0.09', SiO2: '18.49', Al2O3: '37.39', CaO: '44.03'}
             locator: *id534
           composition:
             state:
@@ -10275,8 +10273,8 @@ runs:
       unit: wt percent as published
       locator: &id543 {page: 6, published_page: 5549, table: '1', note: row=R-17, pdf_page_index: 5}
       quote: R-17 | 1.0 | 60 | 0.09 | 18.49 | 37.39 | 44.03 | 6.0 | 4.2 | 4.4 | 50.0 | 99.62 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id544
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 9]
@@ -10315,8 +10313,8 @@ runs:
       unit: wt percent as published
       locator: *id543
       quote: R-17 | 1.0 | 60 | 0.09 | 18.49 | 37.39 | 44.03 | 6.0 | 4.2 | 4.4 | 50.0 | 99.62 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id544
     - ref: *id545
       role: outcome
@@ -10352,8 +10350,8 @@ runs:
       unit: wt percent as published
       locator: *id543
       quote: R-17 | 1.0 | 60 | 0.09 | 18.49 | 37.39 | 44.03 | 6.0 | 4.2 | 4.4 | 50.0 | 99.62 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id544
     - ref: *id546
       role: outcome
@@ -10389,8 +10387,8 @@ runs:
       unit: wt percent as published
       locator: *id543
       quote: R-17 | 1.0 | 60 | 0.09 | 18.49 | 37.39 | 44.03 | 6.0 | 4.2 | 4.4 | 50.0 | 99.62 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id544
     - ref: *id547
       role: outcome
@@ -10450,9 +10448,6 @@ runs:
                   locator: *id548
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id548
           temperature_K:
             state: *id192
             locator: *id548
@@ -10616,16 +10611,16 @@ runs:
     - ref: *id553
       role: setup
       resolved: &id575
-        state: &id574
+        state:
           tag: value
-          value: {MgO: '11.66', SiO2: '45.34', Al2O3: '19.64', CaO: '23.36'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 15, sample, printed_composition]
@@ -10882,7 +10877,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id574
+            state:
+              tag: value
+              value: {MgO: '11.66', SiO2: '45.34', Al2O3: '19.64', CaO: '23.36'}
             locator: *id573
           composition:
             state:
@@ -10936,8 +10933,8 @@ runs:
       unit: wt percent as published
       locator: &id579 {page: 6, published_page: 5549, table: '1', note: row=R-6, pdf_page_index: 5}
       quote: R-6 | 2.5 | 0 | 11.66 | 45.34 | 19.64 | 23.36 | 20.0 | 19.7 | 20.9 | 2.4 | –0.27 | [blank] | [blank] | 0.130 ± 0.025
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id580
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 10]
@@ -10976,8 +10973,8 @@ runs:
       unit: wt percent as published
       locator: *id579
       quote: R-6 | 2.5 | 0 | 11.66 | 45.34 | 19.64 | 23.36 | 20.0 | 19.7 | 20.9 | 2.4 | –0.27 | [blank] | [blank] | 0.130 ± 0.025
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id580
     - ref: *id581
       role: outcome
@@ -11013,8 +11010,8 @@ runs:
       unit: wt percent as published
       locator: *id579
       quote: R-6 | 2.5 | 0 | 11.66 | 45.34 | 19.64 | 23.36 | 20.0 | 19.7 | 20.9 | 2.4 | –0.27 | [blank] | [blank] | 0.130 ± 0.025
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id580
     - ref: *id582
       role: outcome
@@ -11050,8 +11047,8 @@ runs:
       unit: wt percent as published
       locator: *id579
       quote: R-6 | 2.5 | 0 | 11.66 | 45.34 | 19.64 | 23.36 | 20.0 | 19.7 | 20.9 | 2.4 | –0.27 | [blank] | [blank] | 0.130 ± 0.025
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id580
     - ref: *id583
       role: outcome
@@ -11111,9 +11108,6 @@ runs:
                   locator: *id585
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id585
           temperature_K:
             state: *id192
             locator: *id585
@@ -15929,16 +15923,16 @@ runs:
     - ref: *id809
       role: setup
       resolved: &id831
-        state: &id829
+        state:
           tag: value
-          value: {MgO: '11.64', SiO2: '45.48', Al2O3: '19.58', CaO: '23.31'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 23, sample, printed_composition]
@@ -16200,7 +16194,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id829
+            state:
+              tag: value
+              value: {MgO: '11.64', SiO2: '45.48', Al2O3: '19.58', CaO: '23.31'}
             locator: *id828
           composition:
             state:
@@ -16254,8 +16250,8 @@ runs:
       unit: wt percent as published
       locator: &id836 {page: 6, published_page: 5549, table: '1', note: row=R-13, pdf_page_index: 5}
       quote: R-13 | 6.0 | 0 | 11.64 | 45.48 | 19.58 | 23.31 | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | ≡0.000
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id837
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 18]
@@ -16294,8 +16290,8 @@ runs:
       unit: wt percent as published
       locator: *id836
       quote: R-13 | 6.0 | 0 | 11.64 | 45.48 | 19.58 | 23.31 | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | ≡0.000
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id837
     - ref: *id838
       role: outcome
@@ -16331,8 +16327,8 @@ runs:
       unit: wt percent as published
       locator: *id836
       quote: R-13 | 6.0 | 0 | 11.64 | 45.48 | 19.58 | 23.31 | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | ≡0.000
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id837
     - ref: *id839
       role: outcome
@@ -16368,8 +16364,8 @@ runs:
       unit: wt percent as published
       locator: *id836
       quote: R-13 | 6.0 | 0 | 11.64 | 45.48 | 19.58 | 23.31 | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | [blank] | ≡0.000
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id837
   cai-r2-5:
     frozen_run:
@@ -17164,16 +17160,16 @@ runs:
     - ref: *id873
       role: setup
       resolved: &id892
-        state: &id891
+        state:
           tag: value
-          value: {MgO: '11.42', SiO2: '45.8', Al2O3: '19.56', CaO: '23.23'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 25, sample, printed_composition]
@@ -17449,7 +17445,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id891
+            state:
+              tag: value
+              value: {MgO: '11.42', SiO2: '45.8', Al2O3: '19.56', CaO: '23.23'}
             locator: *id890
           composition:
             state:
@@ -17503,8 +17501,8 @@ runs:
       unit: wt percent as published
       locator: &id897 {page: 6, published_page: 5549, table: '1', note: row=R2-21, pdf_page_index: 5}
       quote: R2-21 | 1.0 | 0 | 11.42 | 45.80 | 19.56 | 23.23 | 3.9 | 3.7 | 1.8 | 11.1 | 1.39 | [blank] | [blank] | 0.209 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id898
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 24]
@@ -17543,8 +17541,8 @@ runs:
       unit: wt percent as published
       locator: *id897
       quote: R2-21 | 1.0 | 0 | 11.42 | 45.80 | 19.56 | 23.23 | 3.9 | 3.7 | 1.8 | 11.1 | 1.39 | [blank] | [blank] | 0.209 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id898
     - ref: *id899
       role: outcome
@@ -17580,8 +17578,8 @@ runs:
       unit: wt percent as published
       locator: *id897
       quote: R2-21 | 1.0 | 0 | 11.42 | 45.80 | 19.56 | 23.23 | 3.9 | 3.7 | 1.8 | 11.1 | 1.39 | [blank] | [blank] | 0.209 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id898
     - ref: *id900
       role: outcome
@@ -17617,8 +17615,8 @@ runs:
       unit: wt percent as published
       locator: *id897
       quote: R2-21 | 1.0 | 0 | 11.42 | 45.80 | 19.56 | 23.23 | 3.9 | 3.7 | 1.8 | 11.1 | 1.39 | [blank] | [blank] | 0.209 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id898
     - ref: *id901
       role: outcome
@@ -17695,9 +17693,6 @@ runs:
                   locator: *id903
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id903
           temperature_K:
             state: *id888
             locator: *id903
@@ -17861,16 +17856,16 @@ runs:
     - ref: *id908
       role: setup
       resolved: &id930
-        state: &id929
+        state:
           tag: value
-          value: {MgO: '3.61', SiO2: '26.55', Al2O3: '30.2', CaO: '39.64'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 26, sample, printed_composition]
@@ -18132,7 +18127,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id929
+            state:
+              tag: value
+              value: {MgO: '3.61', SiO2: '26.55', Al2O3: '30.2', CaO: '39.64'}
             locator: *id928
           composition:
             state:
@@ -18186,8 +18183,8 @@ runs:
       unit: wt percent as published
       locator: &id935 {page: 6, published_page: 5549, table: '1', note: row=R2-20, pdf_page_index: 5}
       quote: R2-20 | 1.0 | 90 | 3.61 | 26.55 | 30.20 | 39.64 | 4.2 | 3.4 | 2.0 | 35.0 | 79.81 | [blank] | [blank] | 20.574 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id936
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 25]
@@ -18226,8 +18223,8 @@ runs:
       unit: wt percent as published
       locator: *id935
       quote: R2-20 | 1.0 | 90 | 3.61 | 26.55 | 30.20 | 39.64 | 4.2 | 3.4 | 2.0 | 35.0 | 79.81 | [blank] | [blank] | 20.574 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id936
     - ref: *id937
       role: outcome
@@ -18263,8 +18260,8 @@ runs:
       unit: wt percent as published
       locator: *id935
       quote: R2-20 | 1.0 | 90 | 3.61 | 26.55 | 30.20 | 39.64 | 4.2 | 3.4 | 2.0 | 35.0 | 79.81 | [blank] | [blank] | 20.574 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id936
     - ref: *id938
       role: outcome
@@ -18300,8 +18297,8 @@ runs:
       unit: wt percent as published
       locator: *id935
       quote: R2-20 | 1.0 | 90 | 3.61 | 26.55 | 30.20 | 39.64 | 4.2 | 3.4 | 2.0 | 35.0 | 79.81 | [blank] | [blank] | 20.574 ± 0.044
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id936
     - ref: *id939
       role: outcome
@@ -18361,9 +18358,6 @@ runs:
                   locator: *id941
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id941
           temperature_K:
             state: *id888
             locator: *id941
@@ -18527,16 +18521,16 @@ runs:
     - ref: *id946
       role: setup
       resolved: &id966
-        state: &id965
+        state:
           tag: value
-          value: {MgO: '5.29', SiO2: '29.15', Al2O3: '29.75', CaO: '35.81'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 27, sample, printed_composition]
@@ -18800,7 +18794,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id965
+            state:
+              tag: value
+              value: {MgO: '5.29', SiO2: '29.15', Al2O3: '29.75', CaO: '35.81'}
             locator: *id964
           composition:
             state:
@@ -18854,8 +18850,8 @@ runs:
       unit: wt percent as published
       locator: &id972 {page: 6, published_page: 5549, table: '1', note: row=R2-18, pdf_page_index: 5}
       quote: R2-18 | 1.0 | 120 | 5.29 | 29.15 | 29.75 | 35.81 | 4.7 | 3.6 | 2.5 | 36.0 | 69.97 | [blank] | [blank] | 15.661 ± 0.097
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id973
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 26]
@@ -18894,8 +18890,8 @@ runs:
       unit: wt percent as published
       locator: *id972
       quote: R2-18 | 1.0 | 120 | 5.29 | 29.15 | 29.75 | 35.81 | 4.7 | 3.6 | 2.5 | 36.0 | 69.97 | [blank] | [blank] | 15.661 ± 0.097
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id973
     - ref: *id974
       role: outcome
@@ -18931,8 +18927,8 @@ runs:
       unit: wt percent as published
       locator: *id972
       quote: R2-18 | 1.0 | 120 | 5.29 | 29.15 | 29.75 | 35.81 | 4.7 | 3.6 | 2.5 | 36.0 | 69.97 | [blank] | [blank] | 15.661 ± 0.097
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id973
     - ref: *id975
       role: outcome
@@ -18968,8 +18964,8 @@ runs:
       unit: wt percent as published
       locator: *id972
       quote: R2-18 | 1.0 | 120 | 5.29 | 29.15 | 29.75 | 35.81 | 4.7 | 3.6 | 2.5 | 36.0 | 69.97 | [blank] | [blank] | 15.661 ± 0.097
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id973
     - ref: *id976
       role: outcome
@@ -19029,9 +19025,6 @@ runs:
                   locator: *id977
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id977
           temperature_K:
             state: *id888
             locator: *id977
@@ -19194,16 +19187,16 @@ runs:
     - ref: *id982
       role: setup
       resolved: &id999
-        state: &id998
+        state:
           tag: value
-          value: {MgO: '4.62', SiO2: '28.17', Al2O3: '30.95', CaO: '36.27'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 28, sample, printed_composition]
@@ -19472,7 +19465,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id998
+            state:
+              tag: value
+              value: {MgO: '4.62', SiO2: '28.17', Al2O3: '30.95', CaO: '36.27'}
             locator: *id997
           composition:
             state:
@@ -19526,8 +19521,8 @@ runs:
       unit: wt percent as published
       locator: &id1004 {page: 6, published_page: 5549, table: '1', note: row=R2-19, pdf_page_index: 5}
       quote: R2-19 | 1.0 | 150 | 4.62 | 28.17 | 30.95 | 36.27 | 5.4 | 4.3 | 3.4 | 35.3 | 74.79 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1005
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 27]
@@ -19566,8 +19561,8 @@ runs:
       unit: wt percent as published
       locator: *id1004
       quote: R2-19 | 1.0 | 150 | 4.62 | 28.17 | 30.95 | 36.27 | 5.4 | 4.3 | 3.4 | 35.3 | 74.79 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1005
     - ref: *id1006
       role: outcome
@@ -19603,8 +19598,8 @@ runs:
       unit: wt percent as published
       locator: *id1004
       quote: R2-19 | 1.0 | 150 | 4.62 | 28.17 | 30.95 | 36.27 | 5.4 | 4.3 | 3.4 | 35.3 | 74.79 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1005
     - ref: *id1007
       role: outcome
@@ -19640,8 +19635,8 @@ runs:
       unit: wt percent as published
       locator: *id1004
       quote: R2-19 | 1.0 | 150 | 4.62 | 28.17 | 30.95 | 36.27 | 5.4 | 4.3 | 3.4 | 35.3 | 74.79 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1005
     - ref: *id1008
       role: outcome
@@ -19701,9 +19696,6 @@ runs:
                   locator: *id1009
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1009
           temperature_K:
             state: *id888
             locator: *id1009
@@ -19866,16 +19858,16 @@ runs:
     - ref: *id1014
       role: setup
       resolved: &id1033
-        state: &id1032
+        state:
           tag: value
-          value: {MgO: '0.26', SiO2: '22.75', Al2O3: '36.88', CaO: '40.12'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 29, sample, printed_composition]
@@ -20140,7 +20132,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1032
+            state:
+              tag: value
+              value: {MgO: '0.26', SiO2: '22.75', Al2O3: '36.88', CaO: '40.12'}
             locator: *id1031
           composition:
             state:
@@ -20194,8 +20188,8 @@ runs:
       unit: wt percent as published
       locator: &id1039 {page: 6, published_page: 5549, table: '1', note: row=R2-17, pdf_page_index: 5}
       quote: R2-17 | 1.0 | 180 | 0.26 | 22.75 | 36.88 | 40.12 | 5.1 | 3.5 | 2.8 | 46.4 | 98.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1040
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 28]
@@ -20234,8 +20228,8 @@ runs:
       unit: wt percent as published
       locator: *id1039
       quote: R2-17 | 1.0 | 180 | 0.26 | 22.75 | 36.88 | 40.12 | 5.1 | 3.5 | 2.8 | 46.4 | 98.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1040
     - ref: *id1041
       role: outcome
@@ -20271,8 +20265,8 @@ runs:
       unit: wt percent as published
       locator: *id1039
       quote: R2-17 | 1.0 | 180 | 0.26 | 22.75 | 36.88 | 40.12 | 5.1 | 3.5 | 2.8 | 46.4 | 98.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1040
     - ref: *id1042
       role: outcome
@@ -20308,8 +20302,8 @@ runs:
       unit: wt percent as published
       locator: *id1039
       quote: R2-17 | 1.0 | 180 | 0.26 | 22.75 | 36.88 | 40.12 | 5.1 | 3.5 | 2.8 | 46.4 | 98.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1040
     - ref: *id1043
       role: outcome
@@ -20369,9 +20363,6 @@ runs:
                   locator: *id1044
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1044
           temperature_K:
             state: *id888
             locator: *id1044
@@ -20534,16 +20525,16 @@ runs:
     - ref: *id1049
       role: setup
       resolved: &id1068
-        state: &id1066
+        state:
           tag: value
-          value: {MgO: '0.02', SiO2: '19.26', Al2O3: '36.86', CaO: '43.86'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 30, sample, printed_composition]
@@ -20812,7 +20803,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1066
+            state:
+              tag: value
+              value: {MgO: '0.02', SiO2: '19.26', Al2O3: '36.86', CaO: '43.86'}
             locator: *id1065
           composition:
             state:
@@ -20866,8 +20859,8 @@ runs:
       unit: wt percent as published
       locator: &id1073 {page: 6, published_page: 5549, table: '1', note: row=R2-7, pdf_page_index: 5}
       quote: R2-7 | 1.0 | 270 | 0.02 | 19.26 | 36.86 | 43.86 | 5.6 | 4.0 | 3.7 | 45.9 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1074
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 29]
@@ -20906,8 +20899,8 @@ runs:
       unit: wt percent as published
       locator: *id1073
       quote: R2-7 | 1.0 | 270 | 0.02 | 19.26 | 36.86 | 43.86 | 5.6 | 4.0 | 3.7 | 45.9 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1074
     - ref: *id1075
       role: outcome
@@ -20943,8 +20936,8 @@ runs:
       unit: wt percent as published
       locator: *id1073
       quote: R2-7 | 1.0 | 270 | 0.02 | 19.26 | 36.86 | 43.86 | 5.6 | 4.0 | 3.7 | 45.9 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1074
     - ref: *id1076
       role: outcome
@@ -20980,8 +20973,8 @@ runs:
       unit: wt percent as published
       locator: *id1073
       quote: R2-7 | 1.0 | 270 | 0.02 | 19.26 | 36.86 | 43.86 | 5.6 | 4.0 | 3.7 | 45.9 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1074
     - ref: *id1077
       role: outcome
@@ -21041,9 +21034,6 @@ runs:
                   locator: *id1078
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1078
           temperature_K:
             state: *id888
             locator: *id1078
@@ -25209,16 +25199,16 @@ runs:
     - ref: *id1279
       role: setup
       resolved: &id1302
-        state: &id1301
+        state:
           tag: value
-          value: {MgO: '4.55', SiO2: '29.4', Al2O3: '30.21', CaO: '35.84'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 37, sample, printed_composition]
@@ -25509,7 +25499,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1301
+            state:
+              tag: value
+              value: {MgO: '4.55', SiO2: '29.4', Al2O3: '30.21', CaO: '35.84'}
             locator: *id1300
           composition:
             state:
@@ -25563,8 +25555,8 @@ runs:
       unit: wt percent as published
       locator: &id1308 {page: 7, published_page: 5550, table: '1', note: row=R2-13, pdf_page_index: 6}
       quote: R2-13 | 1.0 | 900 | 4.55 | 29.40 | 30.21 | 35.84 | 5.2 | 3.9 | 3.0 | 36.7 | 74.56 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1309
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 36]
@@ -25603,8 +25595,8 @@ runs:
       unit: wt percent as published
       locator: *id1308
       quote: R2-13 | 1.0 | 900 | 4.55 | 29.40 | 30.21 | 35.84 | 5.2 | 3.9 | 3.0 | 36.7 | 74.56 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1309
     - ref: *id1310
       role: outcome
@@ -25640,8 +25632,8 @@ runs:
       unit: wt percent as published
       locator: *id1308
       quote: R2-13 | 1.0 | 900 | 4.55 | 29.40 | 30.21 | 35.84 | 5.2 | 3.9 | 3.0 | 36.7 | 74.56 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1309
     - ref: *id1311
       role: outcome
@@ -25677,8 +25669,8 @@ runs:
       unit: wt percent as published
       locator: *id1308
       quote: R2-13 | 1.0 | 900 | 4.55 | 29.40 | 30.21 | 35.84 | 5.2 | 3.9 | 3.0 | 36.7 | 74.56 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1309
     - ref: *id1312
       role: outcome
@@ -25755,9 +25747,6 @@ runs:
                   locator: *id1313
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1313
           temperature_K:
             state: *id1297
             locator: *id1313
@@ -25920,16 +25909,16 @@ runs:
     - ref: *id1319
       role: setup
       resolved: &id1343
-        state: &id1342
+        state:
           tag: value
-          value: {MgO: '5.24', SiO2: '30.16', Al2O3: '29.53', CaO: '35.11'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 38, sample, printed_composition]
@@ -26196,7 +26185,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1342
+            state:
+              tag: value
+              value: {MgO: '5.24', SiO2: '30.16', Al2O3: '29.53', CaO: '35.11'}
             locator: *id1341
           composition:
             state:
@@ -26250,8 +26241,8 @@ runs:
       unit: wt percent as published
       locator: &id1349 {page: 7, published_page: 5550, table: '1', note: row=R2-15, pdf_page_index: 6}
       quote: R2-15 | 1.0 | 1200 | 5.24 | 30.16 | 29.53 | 35.11 | 5.9 | 4.9 | 4.3 | 34.9 | 70.03 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1350
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 37]
@@ -26290,8 +26281,8 @@ runs:
       unit: wt percent as published
       locator: *id1349
       quote: R2-15 | 1.0 | 1200 | 5.24 | 30.16 | 29.53 | 35.11 | 5.9 | 4.9 | 4.3 | 34.9 | 70.03 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1350
     - ref: *id1351
       role: outcome
@@ -26327,8 +26318,8 @@ runs:
       unit: wt percent as published
       locator: *id1349
       quote: R2-15 | 1.0 | 1200 | 5.24 | 30.16 | 29.53 | 35.11 | 5.9 | 4.9 | 4.3 | 34.9 | 70.03 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1350
     - ref: *id1352
       role: outcome
@@ -26364,8 +26355,8 @@ runs:
       unit: wt percent as published
       locator: *id1349
       quote: R2-15 | 1.0 | 1200 | 5.24 | 30.16 | 29.53 | 35.11 | 5.9 | 4.9 | 4.3 | 34.9 | 70.03 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1350
     - ref: *id1353
       role: outcome
@@ -26425,9 +26416,6 @@ runs:
                   locator: *id1355
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1355
           temperature_K:
             state: *id1297
             locator: *id1355
@@ -26590,16 +26578,16 @@ runs:
     - ref: *id1360
       role: setup
       resolved: &id1381
-        state: &id1380
+        state:
           tag: value
-          value: {MgO: '0.04', SiO2: '20.86', Al2O3: '36.1', CaO: '43'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 39, sample, printed_composition]
@@ -26864,7 +26852,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1380
+            state:
+              tag: value
+              value: {MgO: '0.04', SiO2: '20.86', Al2O3: '36.1', CaO: '43'}
             locator: *id1379
           composition:
             state:
@@ -26918,8 +26908,8 @@ runs:
       unit: wt percent as published
       locator: &id1385 {page: 7, published_page: 5550, table: '1', note: row=R2-14, pdf_page_index: 6}
       quote: R2-14 | 1.0 | 1500 | 0.04 | 20.86 | 36.10 | 43.00 | 5.4 | 3.8 | 3.4 | 45.6 | 99.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1386
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 38]
@@ -26958,8 +26948,8 @@ runs:
       unit: wt percent as published
       locator: *id1385
       quote: R2-14 | 1.0 | 1500 | 0.04 | 20.86 | 36.10 | 43.00 | 5.4 | 3.8 | 3.4 | 45.6 | 99.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1386
     - ref: *id1387
       role: outcome
@@ -26995,8 +26985,8 @@ runs:
       unit: wt percent as published
       locator: *id1385
       quote: R2-14 | 1.0 | 1500 | 0.04 | 20.86 | 36.10 | 43.00 | 5.4 | 3.8 | 3.4 | 45.6 | 99.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1386
     - ref: *id1388
       role: outcome
@@ -27032,8 +27022,8 @@ runs:
       unit: wt percent as published
       locator: *id1385
       quote: R2-14 | 1.0 | 1500 | 0.04 | 20.86 | 36.10 | 43.00 | 5.4 | 3.8 | 3.4 | 45.6 | 99.81 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1386
     - ref: *id1389
       role: outcome
@@ -27093,9 +27083,6 @@ runs:
                   locator: *id1390
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1390
           temperature_K:
             state: *id1297
             locator: *id1390
@@ -27258,16 +27245,16 @@ runs:
     - ref: *id1395
       role: setup
       resolved: &id1414
-        state: &id1413
+        state:
           tag: value
-          value: {MgO: '0.02', SiO2: '16.29', Al2O3: '39.28', CaO: '44.41'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 40, sample, printed_composition]
@@ -27532,7 +27519,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1413
+            state:
+              tag: value
+              value: {MgO: '0.02', SiO2: '16.29', Al2O3: '39.28', CaO: '44.41'}
             locator: *id1412
           composition:
             state:
@@ -27586,8 +27575,8 @@ runs:
       unit: wt percent as published
       locator: &id1418 {page: 7, published_page: 5550, table: '1', note: row=R2-9, pdf_page_index: 6}
       quote: R2-9 | 1.0 | 1800 | 0.02 | 16.29 | 39.28 | 44.41 | 6.0 | 4.1 | 4.4 | 50.0 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1419
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 39]
@@ -27626,8 +27615,8 @@ runs:
       unit: wt percent as published
       locator: *id1418
       quote: R2-9 | 1.0 | 1800 | 0.02 | 16.29 | 39.28 | 44.41 | 6.0 | 4.1 | 4.4 | 50.0 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1419
     - ref: *id1420
       role: outcome
@@ -27663,8 +27652,8 @@ runs:
       unit: wt percent as published
       locator: *id1418
       quote: R2-9 | 1.0 | 1800 | 0.02 | 16.29 | 39.28 | 44.41 | 6.0 | 4.1 | 4.4 | 50.0 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1419
     - ref: *id1421
       role: outcome
@@ -27700,8 +27689,8 @@ runs:
       unit: wt percent as published
       locator: *id1418
       quote: R2-9 | 1.0 | 1800 | 0.02 | 16.29 | 39.28 | 44.41 | 6.0 | 4.1 | 4.4 | 50.0 | 99.91 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1419
     - ref: *id1422
       role: outcome
@@ -27761,9 +27750,6 @@ runs:
                   locator: *id1424
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1424
           temperature_K:
             state: *id1297
             locator: *id1424
@@ -27926,16 +27912,16 @@ runs:
     - ref: *id1428
       role: setup
       resolved: &id1446
-        state: &id1445
+        state:
           tag: value
-          value: {MgO: '0.03', SiO2: '8.54', Al2O3: '45.21', CaO: '46.22'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 41, sample, printed_composition]
@@ -28202,7 +28188,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1445
+            state:
+              tag: value
+              value: {MgO: '0.03', SiO2: '8.54', Al2O3: '45.21', CaO: '46.22'}
             locator: *id1444
           composition:
             state:
@@ -28256,8 +28244,8 @@ runs:
       unit: wt percent as published
       locator: &id1451 {page: 7, published_page: 5550, table: '1', note: row=R2-8, pdf_page_index: 6}
       quote: R2-8 | 1.0 | 2250 | 0.03 | 8.54 | 45.21 | 46.22 | 4.9 | 3.1 | 2.7 | 59.3 | 99.89 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1452
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 40]
@@ -28296,8 +28284,8 @@ runs:
       unit: wt percent as published
       locator: *id1451
       quote: R2-8 | 1.0 | 2250 | 0.03 | 8.54 | 45.21 | 46.22 | 4.9 | 3.1 | 2.7 | 59.3 | 99.89 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1452
     - ref: *id1453
       role: outcome
@@ -28333,8 +28321,8 @@ runs:
       unit: wt percent as published
       locator: *id1451
       quote: R2-8 | 1.0 | 2250 | 0.03 | 8.54 | 45.21 | 46.22 | 4.9 | 3.1 | 2.7 | 59.3 | 99.89 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1452
     - ref: *id1454
       role: outcome
@@ -28370,8 +28358,8 @@ runs:
       unit: wt percent as published
       locator: *id1451
       quote: R2-8 | 1.0 | 2250 | 0.03 | 8.54 | 45.21 | 46.22 | 4.9 | 3.1 | 2.7 | 59.3 | 99.89 | [blank] | [blank] | [blank]
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1452
     - ref: *id1455
       role: outcome
@@ -28431,9 +28419,6 @@ runs:
                   locator: *id1456
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1456
           temperature_K:
             state: *id1297
             locator: *id1456
@@ -28597,16 +28582,16 @@ runs:
     - ref: *id1461
       role: setup
       resolved: &id1479
-        state: &id1478
+        state:
           tag: value
-          value: {MgO: '12.22', SiO2: '46.36', Al2O3: '19.31', CaO: '22.11'}
+          value: {MgO: '11.48', SiO2: '46', Al2O3: '19.39', CaO: '23.12'}
         locator: *id009
       status: reviewed
-      unit: printed wt% / ppm
-      locator: *id005
-      quote: Experimental conditions of vacuum evaporation experiments
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      unit: wt%
+      locator: {table: '1', page: 6, published_page: 5549, pdf_page_index: 5, note: Starting material row}
+      quote: Starting material 11.48 46.00 19.39 23.12
+      reviewer: Codex w0101card 2027-01-01 (shared starting oxides checked against Table 1 text and page image)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin:
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, experiments, 42, sample, printed_composition]
@@ -28874,7 +28859,9 @@ runs:
               output_unit: K
               references: *id002
           printed_composition:
-            state: *id1478
+            state:
+              tag: value
+              value: {MgO: '12.22', SiO2: '46.36', Al2O3: '19.31', CaO: '22.11'}
             locator: *id1477
           composition:
             state:
@@ -28928,8 +28915,8 @@ runs:
       unit: wt percent as published
       locator: &id1484 {page: 7, published_page: 5550, table: '1', note: row=R3-2, pdf_page_index: 6}
       quote: R3-2 | 2.5 | 0 | 12.22 | 46.36 | 19.31 | 22.11 | 22.1 | 21.9 | 25.0 | 0.0 | 0.00 | [blank] | [blank] | –0.105 ± 0.014
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: &id1485
         extract: kems-010-richter-2007
         path: [extracts, kems-010-richter-2007, species, SiO2, observations, 41]
@@ -28968,8 +28955,8 @@ runs:
       unit: wt percent as published
       locator: *id1484
       quote: R3-2 | 2.5 | 0 | 12.22 | 46.36 | 19.31 | 22.11 | 22.1 | 21.9 | 25.0 | 0.0 | 0.00 | [blank] | [blank] | –0.105 ± 0.014
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1485
     - ref: *id1486
       role: outcome
@@ -29005,8 +28992,8 @@ runs:
       unit: wt percent as published
       locator: *id1484
       quote: R3-2 | 2.5 | 0 | 12.22 | 46.36 | 19.31 | 22.11 | 22.1 | 21.9 | 25.0 | 0.0 | 0.00 | [blank] | [blank] | –0.105 ± 0.014
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1485
     - ref: *id1487
       role: outcome
@@ -29042,8 +29029,8 @@ runs:
       unit: wt percent as published
       locator: *id1484
       quote: R3-2 | 2.5 | 0 | 12.22 | 46.36 | 19.31 | 22.11 | 22.1 | 21.9 | 25.0 | 0.0 | 0.00 | [blank] | [blank] | –0.105 ± 0.014
-      reviewer: Codex w1113phaseA
-      reviewed_revision: be76d28ad8b73d0563ee34fddf452ec77b3d6de5
+      reviewer: Codex w1113phaseA (residue value and evidence at be76d28ad8b73d0563ee34fddf452ec77b3d6de5), Codex w0101card 2027-01-01 (Table 1 starting composition only at reviewed_revision)
+      reviewed_revision: 2c40115708fa56b11ebaeb0f6b0b0d81b2db016f
       origin: *id1485
     - ref: *id1488
       role: outcome
@@ -29103,9 +29090,6 @@ runs:
                   locator: *id1490
               output_unit: mole_fraction
               references: *id002
-          printed_composition:
-            state: *id088
-            locator: *id1490
           temperature_K:
             state: *id1297
             locator: *id1490
