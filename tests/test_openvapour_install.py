@@ -225,6 +225,7 @@ from openvapour import catalog, channels, gas_row, notices, vapor_pressure_commo
 """ + fixture.read_text() + """
 assert pressures(catalog) == EXPECTED
 assert compiled_pressures(catalog) == COMPILED_EXPECTED
+check_pressure_resource()
 from openvapour.install.find import engine_install_root, registry_path, find_registered
 from openvapour.install.pins import load_engine_lock
 assert engine_install_root() == Path.cwd() / "repos" / "engine-bin"
@@ -235,6 +236,30 @@ assert "simulator" not in sys.modules
             cwd=self.root, env={"HOME": str(self.root), "USERPROFILE": str(self.root)}, check=True,
         )
         self.assertEqual(list(self.root.iterdir()), [self.root / "openvapour"])
+
+    def test_wheel_contains_pressure_resource(self):
+        from importlib.metadata import PackageNotFoundError, version
+        from zipfile import ZipFile
+
+        try:
+            backend = tuple(map(int, version("setuptools").split(".")[:2]))
+            if backend < (61, 0):
+                self.skipTest("Building pyproject metadata needs setuptools 61 or newer")
+            if backend < (70, 1):
+                version("wheel")
+        except PackageNotFoundError as exc:
+            self.skipTest(f"Offline wheel build unavailable: {exc}")
+
+        root = Path(__file__).parents[1]
+        shutil.copy(root / "pyproject.toml", self.root)
+        shutil.copytree(root / "openvapour", self.root / "openvapour")
+        subprocess.run(
+            [sys.executable, "-I", "-c", "from setuptools.build_meta import build_wheel; build_wheel('dist')"],
+            cwd=self.root, check=True,
+        )
+        wheel, = (self.root / "dist").glob("*.whl")
+        with ZipFile(wheel) as archive:
+            self.assertIn("openvapour/pressure_models.json", archive.namelist())
 
     def test_lock_rejects_invalid_entries(self):
         text = engine_lock_path().read_text(encoding="utf-8")

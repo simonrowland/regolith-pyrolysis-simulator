@@ -1163,6 +1163,14 @@ def _formula_atoms(formula: str) -> dict[str, float]:
     return atoms
 
 
+def _require_single_observation(source_id: str, observation_id: str, field: str, count: int) -> None:
+    if count != 1:
+        raise CatalogCompileError(
+            f"{field}: observation {observation_id!r} must resolve exactly once "
+            f"in extract {source_id!r}; found {count}"
+        )
+
+
 def _resolve_thermo_record(
     record: Mapping[str, Any], *, field: str, extract_lookup: Callable[..., Mapping[str, Any]] | None
 ) -> Mapping[str, Any]:

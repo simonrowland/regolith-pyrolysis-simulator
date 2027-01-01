@@ -204,11 +204,7 @@ def _thermo_extract_observation(
             if isinstance(observation, Mapping)
             and observation.get("observation_id") == observation_id
         )
-    if len(matches) != 1:
-        raise CatalogCompileError(
-            f"{field}: observation {observation_id!r} must resolve exactly once "
-            f"in extract {source_id!r}; found {len(matches)}"
-        )
+    _physical._require_single_observation(source_id, observation_id, field, len(matches))
     observation = matches[0]
     if observation.get("type") != "gibbs_table":
         raise CatalogCompileError(

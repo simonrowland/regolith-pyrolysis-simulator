@@ -1191,7 +1191,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/vapour_rail/catalog.py:_COMPILE_CACHE': {
         "path": 'simulator/vapour_rail/catalog.py',
-        "line": 354,
+        "line": 350,
         "kind": 'store',
         "name": '_COMPILE_CACHE',
         "carries_disclosure": False,

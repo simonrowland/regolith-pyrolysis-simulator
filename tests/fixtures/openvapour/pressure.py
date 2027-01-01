@@ -70,3 +70,18 @@ COMPILED_EXPECTED = {
     "nasa_cea_7": "0x1.2095c68305216p+20",
     "shomate": "0x1.1b1b9aa9142b9p+28",
 }
+
+
+def check_pressure_resource():
+    from openvapour import _pressure_data
+    models = _pressure_data.compile_models(_pressure_data.load())
+    assert len(models) == 231 and list(models.values()).count(None) == 14
+    samples = {}
+    for ev in models.values():
+        if ev is None or samples.get(ev.evaluator_family, 0) == 2:
+            continue
+        temperature = sum(ev.valid_temperature_K) / 2
+        result = ev.evaluate(temperature, source_activity=1., pO2_bar=1.)
+        assert result.pressure_pa > 0
+        samples[ev.evaluator_family] = samples.get(ev.evaluator_family, 0) + 1
+    assert samples == dict(antoine=2, nasa_cea_9=2, shomate=2, tabulated_equilibrium=2, standard_reaction_term=2)
