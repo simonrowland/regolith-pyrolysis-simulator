@@ -104,7 +104,12 @@ SIO_ANCHOR_HOUR = 6
 # mass-balance artifact (AtomLedger closes). Pin = executed probe value;
 # never hand-pasted. See docs-private/research/2026-08-09-b151-disposition/.
 # b-850: alkali composite vapour rows now use the parent-oxide activity.
-EXPECTED_SIO_DECADE_DRIFT = 0.2090602025512069
+# b-1338: the melt takes up 2.07 instead of 4.66 mol Fe2O3 in six hours. The
+# finite outlet slows SiO and FeO loss, and with it the O2 they release.
+# The comparison fO2 carries 0.25 log10(Fe2O3/FeO): 0.25 log10(0.4426) =
+# -0.0885, so -8.5818 -> -8.6702. p_SiO at the 1e-9 bar reference is unchanged
+# (1.074 Pa), and the separation is half of (-8.6702 + 9) = 0.1649.
+EXPECTED_SIO_DECADE_DRIFT = 0.16487176869557765
 
 
 def test_vaporock_sio_iw_vs_vacuum_floor_hot_c2a_anchor():
