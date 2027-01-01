@@ -1129,3 +1129,19 @@ def test_vapor_contract_without_wall_account_is_not_complete() -> None:
                 "process.cleaned_melt": {"MgO": 0.02},
             }),
         )
+
+
+def test_species_catalog_resolves_every_vapor_catalog_name() -> None:
+    from simulator.accounting.completeness import _account_species_formula
+    from simulator.accounting.formulas import resolve_catalog_species_formula
+    from simulator.config import load_config_bundle
+
+    catalog = load_config_bundle().vapor_pressures
+    registry = load_species_formulas(DATA_DIR / "species_catalog.yaml")
+    names = [*catalog["metals"], *catalog["oxide_vapors"]]
+    assert {"Na", "SiO", "CaO_gas", "CrO2"} <= set(names)
+    for name in names:
+        declared = resolve_catalog_species_formula(name, catalog, registry)
+        resolved = _account_species_formula(name)
+        assert dict(resolved.elements) == dict(declared.elements), name
+        assert resolved.molar_mass_g_mol == declared.molar_mass_g_mol, name

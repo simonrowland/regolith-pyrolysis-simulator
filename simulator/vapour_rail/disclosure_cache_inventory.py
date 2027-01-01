@@ -221,17 +221,9 @@ def scan_cache_sites(root: Path | None = None) -> dict[str, dict[str, Any]]:
     return found
 
 CACHE_SITES: dict[str, dict[str, Any]] = {
-    'lru:simulator/accounting/completeness.py:_completeness_vapor_pressure_catalog': {
-        "path": 'simulator/accounting/completeness.py',
-        "line": 1414,
-        "kind": 'lru',
-        "name": '_completeness_vapor_pressure_catalog',
-        "carries_disclosure": False,
-        "how": 'Caches catalog inputs for inventory formula resolution without evaluating a vapour law.',
-    },
     'lru:simulator/accounting/completeness.py:_completeness_species_formula_registry': {
         "path": 'simulator/accounting/completeness.py',
-        "line": 1407,
+        "line": 1405,
         "kind": 'lru',
         "name": '_completeness_species_formula_registry',
         "carries_disclosure": False,

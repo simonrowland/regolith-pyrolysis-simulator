@@ -15,7 +15,6 @@ from simulator.accounting.formulas import (
     ATOMIC_WEIGHTS_G_PER_MOL,
     load_species_formulas,
     parse_formula,
-    resolve_catalog_species_formula,
     resolve_species_formula,
 )
 from simulator.account_ids import (
@@ -33,7 +32,6 @@ from simulator.accounting.queries import (
     TERMINAL_RUMP_SILICATE_RESIDUAL,
     TERMINAL_RUMP_UNEXTRACTED_METALS,
 )
-from simulator.config import load_config_bundle
 from simulator.accounting.yield_disposition import (
     YIELD_DISPOSITION_MELT_BOUNDARY_PARTITION,
 )
@@ -1410,17 +1408,12 @@ def _completeness_species_formula_registry():
     return load_species_formulas(catalog)
 
 
-@lru_cache(maxsize=1)
-def _completeness_vapor_pressure_catalog():
-    """Use the validated vapor catalog for declared gas-species aliases."""
-    return load_config_bundle().vapor_pressures
-
-
 def _account_species_formula(species: str):
     """Resolve inventory formula keys without guessing gas aliases."""
-    registry = _completeness_species_formula_registry()
-    return resolve_catalog_species_formula(
-        str(species), _completeness_vapor_pressure_catalog(), registry
+    # The species catalog already declares every gas alias of the vapor
+    # catalog, so no second configuration load is needed for a formula.
+    return resolve_species_formula(
+        str(species), _completeness_species_formula_registry()
     )
 
 
@@ -1794,7 +1787,7 @@ def _share_book_element_mol(
         set(str(name) for name in species)
         if species is not None else None
     )
-    total = 0.0
+    parts: list[float] = []
     marginal = getattr(ledger, "_species_origin_share_marginal", None)
     for account in selected:
         elements = account_mol.get(account, {})
@@ -1836,8 +1829,10 @@ def _share_book_element_mol(
             # Algebra: physical species mol × element coefficient × selected
             # origin share. Units are mol element atoms; limits are the supplied
             # account/species selection, with no share inferred from a remainder.
-            total += species_mol * coefficient * selected_share
-    return total
+            parts.append(species_mol * coefficient * selected_share)
+    # ``selected`` is a set, so its order differs between processes. fsum is
+    # exactly rounded and gives the same bits in any order.
+    return math.fsum(parts)
 
 
 def _credit_line_reagent_kg(element: str, queries: Any) -> float:
