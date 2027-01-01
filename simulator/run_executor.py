@@ -6,6 +6,7 @@ import copy
 import dataclasses
 import functools
 import math
+import time
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -602,6 +603,9 @@ class RunExecutor:
                     ):
                         crown_notice = notice
                 steps_run += 1
+                progress = getattr(self, "_hour_progress", None)
+                if progress is not None and progress[0] != sim.melt.hour:
+                    self._hour_progress = (sim.melt.hour, time.monotonic())
                 marker = getattr(self, "_hour_marker", None)
                 if marker is not None:
                     try:

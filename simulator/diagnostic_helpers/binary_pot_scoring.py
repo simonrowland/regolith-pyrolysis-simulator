@@ -32,7 +32,10 @@ from simulator.diagnostic_helpers.binary_pot_battery import (
     EngineHandle,
     Po2Request,
     close_battery_engine_handles,
+    _timeout_label,
+    _refusal_counts,
     _refusal_matrix,
+    REFUSAL_TIMEOUT,
     cell_score_authority,
     cell_score_notice_kinds,
     reclassify_projected_composition_cells,
@@ -938,7 +941,6 @@ def run_scoring_arm(
         _emit_progress,
         _engine_identities_from_toml,
         _hostname,
-        _refusal_matrix,
         _utc_stamp,
         battery_engine_handle_is_live,
         equilibrate_cell,
@@ -1063,7 +1065,7 @@ def run_scoring_arm(
             "refusal_matrix": _refusal_matrix(binary_pots, names, cells),
             "n_cells": len(cells),
             "n_ok": sum(1 for cell in cells if cell.status == "ok"),
-            "n_refused": sum(1 for cell in cells if cell.status == "refusal"),
+            **_refusal_counts(cells),
             "n_envelope_rows": len(envelopes),
             "n_score_eligible": len(scored),
             "scored_rows_per_engine": _count_scored_per_engine(envelopes),
@@ -1145,7 +1147,8 @@ def recompute_scoring_from_report(report: Mapping[str, Any]) -> dict[str, Any]:
     updated["envelopes"] = envelopes
     updated["refusal_matrix"] = _refusal_matrix(binary_pots, engine_names, cells)
     updated["n_ok"] = sum(1 for cell in cells if cell.status == "ok")
-    updated["n_refused"] = sum(1 for cell in cells if cell.status == "refusal")
+    updated.pop("n_timed_out", None)
+    updated.update(_refusal_counts(cells))
     updated["n_envelope_rows"] = len(envelopes)
     updated["n_score_eligible"] = len(scored)
     updated["scored_rows_per_engine"] = _count_scored_per_engine(envelopes)
@@ -1342,7 +1345,7 @@ def _comparator_envelope(*, pot, cell, comparator, envelope, rail_for) -> dict[s
         source_doi=comparator.doi,
         notices=tuple(notices),
         authority=cell_score_authority(cell, refused=refused),
-        selected=scored_method,
+        selected=scored_method and cell.refusal_reason != REFUSAL_TIMEOUT,
         score_allowed=scored_method,
         run_id=f"{pot.pot_id}:{cell.engine}",
         execution={"hostname": cell.hostname, "wall_s": cell.wall_s, "cpu_s": cell.cpu_s},
@@ -1472,7 +1475,7 @@ def render_scoring_report_markdown(report: Mapping[str, Any]) -> str:
                     label = (
                         f"{reason} ({n_refused}/{cell.get('n_cells', 0)}; {note})"
                     )
-            cells.append(label)
+            cells.append(label + _timeout_label(cell))
         lines.append(f"| `{pot_id}` | " + " | ".join(cells) + " |")
 
     lines.extend(

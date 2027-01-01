@@ -220,8 +220,9 @@ def test_a1_unknown_species_refuses_not_zero_pressure() -> None:
 def test_a1_zero_antoine_A_computes_pressure() -> None:
     # The oxide-vapor reference uses log10(P/Pa) = A - B/(T + C).
     coefficients = {"A": 0.0, "B": 1.0, "C": 1.0}
-    pressure = ellingham_graph._antoine_reference_pressure_Pa(
-        coefficients, 1800.0
+    pressure = ellingham_graph.effective_equilibrium_pressure_Pa(
+        "CaO", 1800.0, 1.0,
+        vapor_pressure_data={"oxide_vapors": {"CaO": {"antoine": coefficients}}},
     )
     assert pressure == pytest.approx(10.0 ** (-1.0 / 1801.0))
 

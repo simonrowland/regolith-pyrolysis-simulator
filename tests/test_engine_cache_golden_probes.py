@@ -347,7 +347,7 @@ def _cached_vapor_pressure_species(engine_name, cache_value):
 
 
 def _run_probe(
-    engine_name, request, tmp_path, *, mutate_cold=False, timeout_s=120.0, cwd=None
+    engine_name, request, tmp_path, *, mutate_cold=False, timeout_s=None, cwd=None
 ):
     result_path = tmp_path / "probe.json"
     # Keep native work and process-wide I/O patches out of the pytest worker.

@@ -8878,3 +8878,41 @@ def test_activity_one_supply_uses_each_direct_congruent_wall_reaction() -> None:
                     rel=1e-12,
                     abs=0.0,
                 ), species
+
+
+def test_stalled_hour_reports_once_and_keeps_running(monkeypatch, caplog):
+    from unittest.mock import Mock
+    from simulator import engine_cache
+    from tests._plugins.time_isolation import patch_module_time
+
+    executor = evaluate_module.RunExecutor()
+    now = 0
+    patch_module_time(monkeypatch, evaluate_module, monotonic=lambda: now)
+    threads = Mock()
+    monkeypatch.setattr(evaluate_module, "threading", threads)
+    monkeypatch.setattr(engine_cache, "_solve_starts", 12)
+
+    def tick(timeout=None):
+        nonlocal now
+        now += timeout
+        if now == 1800:
+            assert not caplog.messages
+        return now > 4000
+
+    threads.Event.return_value.wait.side_effect = tick
+    with evaluate_module._watch_hours(executor, "recipe-1"):
+        now = 30
+        executor._hour_progress = (7, now)
+        with evaluate_module._watch_hours(executor, "other"):
+            assert executor._hour_progress == (7, now)
+        assert executor._hour_progress == (7, now)
+        with engine_cache._without_engine_cache():
+            for index in range(3):
+                engine_cache.cached_engine_call("magemin", index, lambda: {})
+        threads.Thread.call_args.kwargs["target"]()
+        executor._hour_progress = (8, now)
+    assert caplog.messages == [
+        "optimizer candidate=recipe-1 hour=7 unchanged for 30 minutes, engine solves=3"
+    ]
+    threads.Event.return_value.set.assert_called_once()
+    threads.Thread.return_value.join.assert_called_once()

@@ -26,7 +26,8 @@ from simulator.backend_names import (
     ANALYTICAL_BACKEND_SERIALIZATION_TOKEN,
     canonical_backend_name,
 )
-from simulator.optimize.evaluate import EvaluationAbort, ScoredResult
+from simulator.engine_pool import _EngineSlotUnavailable
+from simulator.optimize.evaluate import EvaluationAbort, ScoredResult, _exception_chain
 from simulator.optimize.objective import (
     ObjectiveValue,
     _merged_run_for_fidelity,
@@ -118,7 +119,7 @@ def run_fidelity_correlation(
     evaluate_fn_high: EvaluateFn,
     *,
     top_k: Sequence[int] = (5, 10, 20),
-    per_eval_timeout_s: float,
+    per_eval_timeout_s: float | None,
     feedstock_id: str,
     profile: Mapping[str, Any] | None = None,
     objective_names: Sequence[str] | None = None,
@@ -261,10 +262,13 @@ def run_fidelity_correlation(
         top_k_values=top_k_values,
         metrics=FIDELITY_CORRELATION_METRICS,
     )
-    spearman = {name: _spearman(pairs, name) for name in objectives}
-    agreement = _agreement(pairs)
+    missing = sorted(set(range(n_total)) - {index for index, _, _ in pairs})
+    missing_objective_notes = _missing_declared_objective_notes(pairs, objectives)
+    complete = not missing and not missing_objective_notes
+    spearman = {name: _spearman(pairs, name) if complete else None for name in objectives}
+    agreement = _agreement(pairs) if complete else None
     primary = _primary(pairs, objectives)
-    recalls = {k: _recall(pairs, primary, k) for k in top_k_values}
+    recalls = {k: _recall(pairs, primary, k) if complete else None for k in top_k_values}
     backend_arms = {
         "fast": _arm_backend_authority(
             "fast",
@@ -279,20 +283,23 @@ def run_fidelity_correlation(
             [high for _, _, high in pairs],
         ),
     }
-    missing_objective_notes = _missing_declared_objective_notes(pairs, objectives)
     verdict, confidence, notes = _verdict(
         spearman, agreement, recalls, len(pairs), n_total, len(drops), threshold_profile, primary
     )
     if missing_objective_notes:
-        verdict = False
         confidence = "inconclusive"
-        notes = (*notes, *missing_objective_notes)
+        notes = (
+            f"Incomplete DOE, {len(missing_objective_notes)} missing objective values. {missing_objective_notes[0]}",
+            *missing_objective_notes[1:],
+        )
+    if missing:
+        notes = (f"Incomplete DOE, {len(missing)} pairs unavailable for comparison at sample indices {missing}", *notes)
     authority_reason = _high_arm_authority_reason(backend_arms)
     if verdict and authority_reason:
         verdict = False
         confidence = "inconclusive"
         notes = (*notes, authority_reason)
-    reason = _payload_reason(verdict, notes, authority_reason)
+    reason = _payload_reason(verdict, notes, authority_reason) if complete else notes[0]
     artifacts = _artifacts(
         artifact_dir,
         protocol,
@@ -330,7 +337,7 @@ def run_fidelity_correlation(
 
 def _run_eval_batch(
     tasks: Sequence[_FidelityTask],
-    timeout_s: float,
+    timeout_s: float | None,
     *,
     max_workers: int,
 ) -> Mapping[tuple[str, int], EvalOutcome]:
@@ -353,6 +360,9 @@ def _run_eval_batch(
     started: dict[tuple[str, int], float] = {}
 
     def record_message(message: Mapping[str, Any]) -> bool:
+        payload = message.get("payload", message)
+        if payload["kind"] == "slot_abort":
+            raise _EngineSlotUnavailable(payload["worker_name"])
         key = (message["tier"], int(message["index"]))
         task = pending.get(key)
         if task is None:
@@ -363,7 +373,7 @@ def _run_eval_batch(
             pending.pop(key, None)
             started.pop(key, None)
             elapsed_s = float(message["elapsed_s"])
-            if elapsed_s >= timeout_s:
+            if timeout_s is not None and elapsed_s >= timeout_s:
                 outcomes[key] = (
                     None,
                     _drop(
@@ -435,7 +445,8 @@ def _run_eval_batch(
             timed_out = drain_result_queue() or timed_out
             now = time.monotonic()
             expired = [
-                key for key, start in started.items() if key in pending and now - start >= timeout_s
+                key for key, start in started.items()
+                if timeout_s is not None and key in pending and now - start >= timeout_s
             ]
             if timed_out or expired:
                 # Drain while workers finish flushing their queue messages. If a
@@ -484,6 +495,8 @@ def _run_eval_batch(
                 pending.clear()
     finally:
         _join_or_stop_workers(workers)
+        # Unread tasks of an aborted batch must not hold up interpreter exit.
+        task_queue.cancel_join_thread()
         task_queue.close()
         result_queue.close()
     return outcomes
@@ -494,7 +507,11 @@ def _fidelity_worker_loop(
     result_queue: Any,
     warm_runtime_spec: _FidelityWarmRuntimeSpec | str | None,
 ) -> None:
-    _initialize_fidelity_worker(warm_runtime_spec)
+    try:
+        _initialize_fidelity_worker(warm_runtime_spec)
+    except _EngineSlotUnavailable as exc:
+        result_queue.put({"kind": "slot_abort", "worker_name": exc.worker_name})
+        return
     while True:
         task = task_queue.get()
         if task is None:
@@ -516,7 +533,10 @@ def _fidelity_worker_loop(
 def _evaluate_fidelity_task(task: _FidelityTask) -> Mapping[str, Any]:
     try:
         result = _call_evaluate_fn(task)
-    except EvaluationAbort as exc:
+    except (_EngineSlotUnavailable, EvaluationAbort) as exc:
+        for cause in _exception_chain(exc):
+            if isinstance(cause, _EngineSlotUnavailable):
+                return {"kind": "slot_abort", "worker_name": cause.worker_name}
         return {
             "kind": "drop",
             "drop": _drop(
@@ -969,13 +989,9 @@ def _missing_declared_objective_notes(
         for tier, result in (("fast", fast), ("high", high)):
             if not result.feasible:
                 continue
-            present = (
-                {canonical_objective_metric(value.metric) for value in result.objectives.values}
-                if result.objectives is not None
-                else set()
-            )
             for name in names:
-                if name in present:
+                value = _value(result, name)
+                if value is not None and value.value is not None:
                     continue
                 candidate = result.candidate_id or "<unknown>"
                 key = (tier, candidate, name)
@@ -1009,7 +1025,7 @@ def _verdict(
     ]
     checks += [rho is not None and rho >= thresholds["spearman_min"]["value"] for rho in spearman.values()]
     checks += [recall is not None and recall >= thresholds["top_k_recall_min"]["value"] for recall in recalls.values()]
-    if agreement is None:
+    if agreement is None and n_compared == n_total:
         notes.append("feasibility agreement unavailable; compared samples do not span both feasibility classes")
     if n_compared < n_total:
         notes.append(

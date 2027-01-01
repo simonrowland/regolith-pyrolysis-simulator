@@ -620,6 +620,28 @@ def test_refusing_engine_yields_typed_refusal_row_not_exception() -> None:
     )
     assert timeout_cell.status == "refusal"
     assert timeout_cell.refusal_reason == REFUSAL_TIMEOUT
+    assert timeout_cell.backend_failure_disposition == "environment"
+
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    cells = [boom_cell, timeout_cell]
+    matrix = battery._refusal_matrix([pot], ["thermoengine"], cells)
+    summary = battery._qualification_engine_summary(cells, ["thermoengine"])
+    for row in (summary["thermoengine"], matrix[pot.pot_id]["thermoengine"]):
+        assert row["n_refused"] == row["n_timed_out"] == 1
+    assert matrix[pot.pot_id]["thermoengine"]["dominant_reason"] == REFUSAL_UNAVAILABLE
+
+
+def test_battery_open_aborts_on_slot_failure(monkeypatch):
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.engine_pool import _EngineSlotUnavailable
+
+    def stalled(name, engine_settings=None, *, normalized_settings=None):
+        raise _EngineSlotUnavailable("stalled")
+
+    monkeypatch.setattr(battery, "_open_resolved_backend", stalled)
+    with pytest.raises(_EngineSlotUnavailable):
+        open_battery_engine("magemin")
 
 
 def test_internal_analytical_outer_cap_refuses_a_hung_call_deterministically(
@@ -928,10 +950,79 @@ def test_equilibrate_cell_refuses_invalid_fraction_without_assemblage():
     assert cell.refusal_reason == "liquid_fraction_invalid"
 
 
-def test_magemin_native_activity_uses_backend_fo2_default_when_uncommanded() -> None:
+@pytest.mark.parametrize("isolated", [False, True])
+def test_magemin_cell_keeps_base_cache_key(monkeypatch, tmp_path, isolated):
+    from simulator import engine_cache
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.engine_pool import _EngineSlotUnavailable
+
+    class Backend:
+        _bridge = "subprocess"
+
+        def equilibrate(self, *, temperature_C, composition_kg, composition_mol,
+                        pressure_bar, call_timeout_s=None):
+            pytest.fail("unexpected cache miss")
+
+    settings = battery.normalize_engine_settings("magemin", {})
+    handle = EngineHandle("magemin", Backend(), True, None, False, False, engine_settings=settings)
+    pot = BinaryPot("cache", None, "cache routing", {"MgO": 50.0, "SiO2": 50.0})
+    po2 = Po2Request(mode="not_an_input", po2_bar=None)
+    version = engine_cache.ENGINE_CHEMISTRY_VERSION["magemin"]
+    if isolated:
+        expected = {
+            "composition_wt_pct": dict(pot.composition_wt_pct),
+            "temperature_K": 1700.0, "physical_pressure_bar": 1.0, "po2": po2.as_payload(),
+        }
+    else:
+        kg, mol = battery.composition_kg_and_mol(pot.composition_wt_pct)
+        expected = {"kwargs": {
+            "temperature_C": 1700.0 - battery.CELSIUS_TO_KELVIN_OFFSET,
+            "composition_kg": kg, "composition_mol": mol, "pressure_bar": 1.0,
+        }}
+    expected["engine_settings"] = engine_cache.engine_cache_settings("magemin", settings)
+    keys = []
+
+    def capture(engine_id, request, solve, *, disclosure_runtime=None):
+        keys.append(engine_cache.engine_cache_key(engine_id, version, request))
+        raise _EngineSlotUnavailable("stop before solve")
+
+    monkeypatch.setattr(engine_cache, "cached_engine_call", capture)
+    with engine_cache._engine_cache_path_scope(tmp_path / "cache"), pytest.raises(_EngineSlotUnavailable):
+        equilibrate_cell(
+            handle, pot, temperature_K=1700.0, po2=po2, physical_pressure_bar=1.0,
+            isolated=isolated, qualification=isolated,
+        )
+    assert keys == [engine_cache.engine_cache_key("magemin", version, expected)]
+
+
+@pytest.mark.parametrize("bridge", ["subprocess", "julia", "pymagemin"])
+def test_magemin_native_activity_uses_backend_fo2_default_when_uncommanded(
+    monkeypatch, magemin_subprocess_lock_dir, caplog, bridge,
+) -> None:
+    from simulator.melt_backend import magemin
+    from tests._plugins.time_isolation import patch_module_time
+
+    monkeypatch.delenv("REGOLITH_ENGINE_CACHE", raising=False)
+    monkeypatch.setattr(magemin, "_magemin_subprocess_slot_count", lambda: 1)
+    now = 0
     captured = {}
+    caller = threading.get_ident()
+    magemin_subprocess_lock_dir.mkdir(exist_ok=True)
+    lock = magemin._MAGEMIN_SUBPROCESS_LOCK
+    record = f"{os.getpid()} 0 900"
+    lock.write_text(record + "\n")
+
+    def sleep(seconds):
+        nonlocal now
+        now += 300
+        if now >= 1200:
+            holder.close()
+
+    patch_module_time(monkeypatch, magemin, monotonic=lambda: now, sleep=sleep)
 
     class _Backend:
+        _bridge = bridge
+
         def equilibrate(
             self,
             *,
@@ -943,6 +1034,9 @@ def test_magemin_native_activity_uses_backend_fo2_default_when_uncommanded() -> 
             call_timeout_s=None,
             native_activity_formula=None,
         ):
+            assert (threading.get_ident() == caller) == (bridge == "subprocess")
+            with magemin._magemin_subprocess_slot(call_timeout_s):
+                assert now > call_timeout_s
             captured.update(
                 {
                     "fO2_log": fO2_log,
@@ -976,14 +1070,16 @@ def test_magemin_native_activity_uses_backend_fo2_default_when_uncommanded() -> 
         composition_wt_pct={"MgO": 50.0, "SiO2": 50.0},
     )
 
-    cell = equilibrate_cell(
-        handle,
-        pot,
-        temperature_K=1800.0,
-        po2=Po2Request(mode="not_an_input", po2_bar=None),
-        native_activity_formula="MgO",
-    )
-
+    with lock.open("a+b") as holder:
+        magemin.fcntl.flock(holder.fileno(), magemin.fcntl.LOCK_EX)
+        cell = equilibrate_cell(
+            handle,
+            pot,
+            temperature_K=1800.0,
+            po2=Po2Request(mode="not_an_input", po2_bar=None),
+            native_activity_formula="MgO",
+        )
+    assert sum(record in message for message in caplog.messages) == 1
     assert cell.status == "ok"
     assert cell.melt_activities == {"MgO": 0.2}
     assert captured == {
@@ -2669,8 +2765,8 @@ def test_simulated_crash_yields_engine_crash() -> None:
 
 
 def _fake_isolated_cell_bootstrap(
-    _engine: str,
-    _engine_settings: Mapping[str, Any] | None = None,
+    engine: str,
+    engine_settings: Mapping[str, Any] | None = None,
     *,
     initialization_delay_s: float = 0.0,
 ):
@@ -2754,9 +2850,8 @@ class _InternalAnalyticalBudgetBackend:
 
 
 def _internal_analytical_budget_bootstrap(
-    _engine: str,
+    engine: str,
     engine_settings: Mapping[str, Any] | None = None,
-    _effective_settings: Mapping[str, Any] | None = None,
     *,
     mode: str,
     cpu_budget_s: float | None,
@@ -3183,7 +3278,7 @@ class _NestedWarmHangBackend:
 
 def _nested_warm_hang_bootstrap(
     engine: str,
-    _engine_settings: Mapping[str, Any] | None = None,
+    engine_settings: Mapping[str, Any] | None = None,
     *,
     budget_path: str,
     pid_path: str,

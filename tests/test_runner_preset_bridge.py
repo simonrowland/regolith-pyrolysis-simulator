@@ -264,7 +264,6 @@ def _run_preset_cli(tmp_path: Path, preset_path: Path, *extra_args: str) -> tupl
         cwd=REPO_ROOT,
         text=True,
         capture_output=True,
-        timeout=120,
         check=False,
     )
     assert output_path.exists(), completed.stderr

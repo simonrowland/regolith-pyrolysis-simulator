@@ -910,11 +910,25 @@ def test_channel_linear_mass_action_factor_bit_identical(pO2_bar, p_ref, exponen
         pO2_reference_bar=p_ref,
     )
     factor = channel_linear_mass_action_factor(term, pot)
-    # Pre-migration inline expression from _standard_reaction_pressure_Pa.
+    # Pre-migration standard-reaction expression.
     p_ref_legacy = max(1e-30, float(p_ref) or 1.0)
     oxygen = float(pO2_bar)
     legacy = (oxygen / p_ref_legacy) ** float(exponent)
     assert factor == legacy  # bit-identical, not approx
+
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    result = evaluate_gas_row_Pa(
+        {"pO2_exponent": exponent, "pO2_reference_bar": p_ref},
+        1800.0,
+        activity_callback=lambda: 1.0,
+        oxygen_channels_bar={"intrinsic_melt": pO2_bar},
+        oxygen_channel="intrinsic_melt",
+        reference_pressure_kind="standard_pressure",
+        reference_pressure_Pa=1.0,
+    )
+    assert result.pressure_Pa == legacy
+    assert result.oxygen_factor == factor
 
 
 def test_channel_linear_mass_action_factor_typed_errors():

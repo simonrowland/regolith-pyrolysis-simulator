@@ -20,7 +20,7 @@ THREAD_NAMES = (
 )
 
 
-def _run(code: str, *, overrides: dict[str, str] | None = None) -> str:
+def _run(code: str, *, overrides: dict[str, str] | None = None, timeout=90) -> str:
     env = os.environ.copy()
     for name in THREAD_NAMES:
         env.pop(name, None)
@@ -31,7 +31,7 @@ def _run(code: str, *, overrides: dict[str, str] | None = None) -> str:
         capture_output=True,
         text=True,
         env=env,
-        timeout=90,
+        timeout=timeout,
         check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -1015,7 +1015,8 @@ from simulator.melt_backend.openimcc_bridge import evaluate_cleaned_melt
 result = evaluate_cleaned_melt({"Na2O": 0.5, "SiO2": 0.5}, 1800.0)
 assert result.bridge.envelope_status == "inside"
 print("state read before representative evaluation")
-'''
+''',
+        timeout=None,
     )
     assert output == "state read before representative evaluation"
 

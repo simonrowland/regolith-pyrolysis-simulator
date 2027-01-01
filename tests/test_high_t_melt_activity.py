@@ -20,6 +20,11 @@ import engines.engine_commissioning as engine_commissioning_module
 from engines.builtin import vapor_pressure as vapor_pressure_module
 from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
 from simulator.accounting.formulas import resolve_species_formula
+from simulator.chemistry.activity_swap import (
+    ActivityReceipt,
+    ActivitySwapFlag,
+    ActivitySwapMap,
+)
 from simulator.chemistry.kernel import ChemistryIntent
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 from simulator.chemistry.melt_activity import (
@@ -41,7 +46,7 @@ from simulator.runner import (
     PyrolysisRun,
     _high_t_melt_activity_fallback_sentence,
 )
-from simulator.state import CampaignPhase, MOLAR_MASS
+from simulator.state import CampaignPhase, GAS_CONSTANT, MOLAR_MASS
 
 
 _openimcc = pytest.importorskip("openimcc")
@@ -1462,9 +1467,38 @@ def test_openimcc_preserves_constant_gamma_carrier_set() -> None:
 
 
 def test_above_cap_k2o_keeps_constant_gamma_with_exclusion_provenance() -> None:
-    result = _provider().dispatch(
+    baseline = _provider().dispatch(
         _request(BASE_MELT_MOL, CAP_PLUS_T_K, high_t_melt_activity="openimcc")
     )
+    activity_swap_map = ActivitySwapMap(
+        activities={"K2O": 0.9, "KO0.5": 0.9},
+        receipts={
+            "K2O": ActivityReceipt(
+                provider_pack="measured-activity:k2o-exclusion-fixture",
+                component_id="K2O",
+                phase="liquid",
+                standard_state={
+                    "convention": "raoultian_pure_endmember",
+                    "phase": "liquid",
+                    "reference_pressure_bar": 1.0,
+                    "component_basis": "raoultian_pure_endmember",
+                    "component_id": "K2O",
+                },
+                basis="parent",
+            )
+        },
+    )
+    request = _request(
+        BASE_MELT_MOL, CAP_PLUS_T_K, high_t_melt_activity="openimcc"
+    )
+    request = replace(
+        request,
+        control_inputs={
+            **request.control_inputs,
+            "_activity_swap_map": activity_swap_map,
+        },
+    )
+    result = _provider().dispatch(request)
     high_t = result.diagnostic["high_t_melt_activity"]
     constant_gamma = melt_oxide_activity(
         "K2O",
@@ -1482,6 +1516,19 @@ def test_above_cap_k2o_keeps_constant_gamma_with_exclusion_provenance() -> None:
     reason = high_t["authority_exclusions"]["K2O"]["reason"]
     assert "owner ruling of 2026-09-26" in reason
     assert "t-1194" in reason
+    assert result.diagnostic["vapor_pressures_Pa"] == baseline.diagnostic[
+        "vapor_pressures_Pa"
+    ]
+    k2o_pairs = [
+        row
+        for row in result.diagnostic["activity_swap"]["records"]
+        if row["component_id"] in {"K2O", "KO0.5"}
+    ]
+    assert k2o_pairs
+    assert all(
+        row["disposition"] == ActivitySwapFlag.SKIPPED_BUILTIN_EXCLUSION.value
+        for row in k2o_pairs
+    )
     evaluations = vapor_pressure_module._K2O_PACK_EVALUATIONS_BY_DIGEST
     digest = high_t["openimcc_pack_digest"]
     row = evaluations[digest]
@@ -3003,3 +3050,102 @@ def test_missing_conversion_breaks_fe_pressure_parity(monkeypatch):
     )
     with pytest.raises(AssertionError, match="Fe liquid reference mismatch"):
         _check_fe_pressure(2000.0)
+
+
+def test_mg_ellingham_swap_recomputes_from_oxide_activity_and_real_oxygen() -> None:
+    temperature_K = 1950.0
+    alternate_activity = 0.37
+    swap_map = ActivitySwapMap(
+        activities={"MgO": alternate_activity},
+        receipts={
+            "MgO": ActivityReceipt(
+                provider_pack="measured-activity:mg-1950k",
+                component_id="MgO",
+                phase="crystalline",
+                standard_state={
+                    "convention": "raoultian_pure_endmember",
+                    "phase": "crystalline",
+                    "reference_pressure_bar": 1.0,
+                    "component_basis": "raoultian_pure_endmember",
+                    "component_id": "MgO",
+                },
+                basis="single_cation",
+                temperature_K=temperature_K,
+            )
+        },
+        oxygen_origins={
+            "intrinsic_melt": "imposed",
+            "transport_headspace": "measured",
+        },
+    )
+    default_request = _request(
+        BASE_MELT_MOL,
+        temperature_K,
+        high_t_melt_activity="constant_gamma",
+    )
+    baseline = _provider().dispatch(default_request)
+    swap_request = replace(
+        default_request,
+        control_inputs={
+            **default_request.control_inputs,
+            "_activity_swap_map": swap_map,
+        },
+    )
+
+    result = _provider().dispatch(swap_request)
+
+    pair = next(
+        row
+        for row in result.diagnostic["activity_swap"]["records"]
+        if row["species"] == "Mg"
+    )
+    pO2_bar = pair["oxygen_channels"]["intrinsic_melt"]["value_bar"]
+    dG_f_kJ = vapor_pressure_module.ellingham_delta_g_kj_per_mol_o2(
+        "Mg", temperature_K
+    )
+    # Premise: MgO(cr) -> Mg(g) + 1/2 O2 uses K_decomp*a(MgO)^2/pO2.
+    # Algebra: P = P0 * (K_decomp*a^2/pO2)^(1/2). Units: K, a, and pO2/bar
+    # are dimensionless. Sanity: with a=1 this is the unit-activity gas rail.
+    # Match the six-significant-figure gas constant used by the executed rail.
+    K_decomp = math.exp(dG_f_kJ * 1000.0 / (GAS_CONSTANT * temperature_K))
+    hand_checked_pressure = 1.0e5 * math.sqrt(
+        K_decomp * alternate_activity**2 / pO2_bar
+    )
+    assert pair["disposition"] == ActivitySwapFlag.ADMITTED.value
+    assert pair["activities"]["consumed"] == alternate_activity
+    assert pair["pressure_provider_Pa"] == pytest.approx(
+        hand_checked_pressure, rel=1e-12
+    )
+    assert pair["oxygen_channels"]["intrinsic_melt"]["origin"] == "imposed"
+    assert result.diagnostic["vapor_pressures_Pa"]["Mg"] == baseline.diagnostic[
+        "vapor_pressures_Pa"
+    ]["Mg"]
+
+    circular_map = ActivitySwapMap(
+        activities=swap_map.activities,
+        receipts=swap_map.receipts,
+        oxygen_origins={
+            "intrinsic_melt": "pressure_inferred",
+            "transport_headspace": "measured",
+        },
+    )
+    circular_request = replace(
+        default_request,
+        control_inputs={
+            **default_request.control_inputs,
+            "_activity_swap_map": circular_map,
+        },
+    )
+    circular_result = _provider().dispatch(circular_request)
+    circular_pair = next(
+        row
+        for row in circular_result.diagnostic["activity_swap"]["records"]
+        if row["species"] == "Mg"
+    )
+    assert circular_pair["disposition"] == (
+        ActivitySwapFlag.SKIPPED_CIRCULAR_OXYGEN.value
+    )
+    assert circular_pair["pressure_provider_Pa"] is None
+    assert circular_result.diagnostic["vapor_pressures_Pa"]["Mg"] == baseline.diagnostic[
+        "vapor_pressures_Pa"
+    ]["Mg"]

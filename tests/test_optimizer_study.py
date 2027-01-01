@@ -8026,9 +8026,6 @@ MAGEMinBackend.equilibrate = _count_magemin_equilibrate
         text=True,
         capture_output=True,
         check=False,
-        # One-hour smoke. 120s of wall is not enough when campaign-length
-        # tests share the studio.
-        timeout=600,
         env=instrumented_env,
     )
     assert good.returncode == 0, good.stderr

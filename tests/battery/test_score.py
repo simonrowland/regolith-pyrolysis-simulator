@@ -23615,6 +23615,14 @@ def test_magemin_native_activity_failure_keeps_typed_cause(
     assert prediction.refusal_reason is refusal_reason
     assert prediction.refusal_detail["reason"] == reason
     assert prediction.refusal_detail["cell_refusal_reason"] == cell_refusal
+    if cell_refusal == "engine_timeout":
+        residual, _ = score_mod._refused_residual(
+            reference, Engine.MAGEMIN, Quantity.ACTIVITY, Rail.MELT_ACTIVITY, "timeout",
+            prediction.refusal_reason, prediction.refusal_detail, prediction.execution,
+            prediction.notices, check_refs=(),
+        )
+        assert residual.refusal.detail["reason"] == "engine_timeout"
+        assert residual.refusal.detail["backend_failure_disposition"] == "environment"
 
 
 @pytest.mark.parametrize(

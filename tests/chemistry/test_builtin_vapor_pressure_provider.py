@@ -259,6 +259,900 @@ def test_provider_declares_only_cleaned_melt_account(vapor_pressure_data):
     assert profile.declared_accounts == frozenset({"process.cleaned_melt"})
 
 
+def test_builtin_and_fallback_use_shared_gas_evaluator(
+    monkeypatch,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.chemistry import openvapour
+
+    original_evaluator = openvapour.evaluate_gas_row_Pa
+
+    def species_by_row_identity(data):
+        species_by_id = {}
+        for section in ("metals", "oxide_vapors"):
+            for species, row in (data.get(section, {}) or {}).items():
+                species_by_id[id(row)] = species
+                for key in (
+                    "liquid_oxide_standard_reaction",
+                    "gas_rail_standard_reaction",
+                ):
+                    nested = row.get(key)
+                    if isinstance(nested, dict):
+                        species_by_id[id(nested)] = species
+        return species_by_id
+
+    evaluations_by_species = {}
+
+    def record_evaluation(row, *args, **kwargs):
+        evaluation = original_evaluator(row, *args, **kwargs)
+        evaluation = evaluation._replace(
+            pressure_Pa=evaluation.pressure_Pa * 1.000001
+        )
+        species = getattr(row, "species_id", None)
+        if species is None:
+            species = provider_species_by_id.get(id(row))
+        assert species is not None, f"unmatched gas row {row!r}"
+        evaluations_by_species.setdefault(species, []).append(
+            evaluation.pressure_Pa
+        )
+        return evaluation
+
+    def assert_pressures_are_shared(published):
+        for species, pressure in published.items():
+            candidates = evaluations_by_species.get(species, ())
+            assert candidates, f"{species} was published without a row evaluation"
+            assert float(pressure) in candidates, (
+                f"{species}: published {pressure!r}, evaluator returned "
+                f"{candidates!r}"
+            )
+
+    provider = BuiltinVaporPressureProvider(vapor_pressure_data)
+    provider_species_by_id = species_by_row_identity(
+        provider._vapor_pressure_data
+    )
+    monkeypatch.setattr(openvapour, "evaluate_gas_row_Pa", record_evaluation)
+    requests = (
+        (_request_for_oxide_at_T_K("Na2O", 1800.0), {"Na"}),
+        (_mg_vapor_request_at_T_K(1800.0), {"Mg"}),
+        (_ca_range_extrapolation_request(), {"Ca"}),
+        (_si_only_vapor_request_at_T_K(1900.0), {"SiO"}),
+        (_request_for_oxide_at_T_K("Cr2O3", 1800.0), {"CrO2"}),
+    )
+    evaluated_rails = set()
+    for request, expected_species in requests:
+        evaluations_by_species.clear()
+        result = provider.dispatch(request)
+        assert_pressures_are_shared(
+            result.diagnostic["vapor_pressures_Pa"]
+        )
+        evaluated_rails.update(evaluations_by_species)
+        assert expected_species & evaluations_by_species.keys()
+    assert {"Na", "Mg", "Ca", "SiO", "CrO2"} <= evaluated_rails
+
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    sim.melt.temperature_C = 1500.0
+    provider_species_by_id = species_by_row_identity(sim.vapor_pressures)
+    evaluations_by_species.clear()
+    fallback = sim._internal_analytical_equilibrium()
+    assert_pressures_are_shared(fallback.vapor_pressures_Pa)
+
+    from simulator.melt_backend.alphamelts import AlphaMELTSBackend
+
+    alphamelts = AlphaMELTSBackend()
+    alphamelts._vapor_pressure_table = {
+        "K": {
+            "fit_target": "pseudo_psat_backsolved_from_vaporock",
+            "residual_dex": 1.4,
+            "confidence_tier": "low",
+            "antoine": {"A": 5.0, "B": 0.0, "C": 0.0},
+        },
+    }
+    provider_species_by_id = species_by_row_identity(
+        {"metals": alphamelts._vapor_pressure_table}
+    )
+    evaluations_by_species.clear()
+    alphamelts_pressures = alphamelts._activities_times_antoine(
+        1600.0,
+        {"K2O": 0.5},
+        {"K2O": 1.0},
+    )
+    assert_pressures_are_shared(alphamelts_pressures)
+
+
+def test_alphamelts_legacy_reference_keeps_log10_308_ceiling():
+    from simulator.melt_backend.alphamelts import AlphaMELTSBackend
+
+    backend = AlphaMELTSBackend()
+    backend._vapor_pressure_table = {
+        "K": {
+            "fit_target": "pseudo_psat_backsolved_from_vaporock",
+            "residual_dex": 1.4,
+            "confidence_tier": "low",
+            "antoine": {"A": 308.1, "B": 0.0, "C": 0.0},
+        },
+    }
+
+    assert backend._activities_times_antoine(
+        1600.0,
+        {"K2O": 0.5},
+        {"K2O": 1.0},
+    ) == {}
+
+
+@pytest.mark.parametrize("caller", ("provider", "equilibrium"))
+def test_gas_evaluator_rejects_overflowing_oxygen_factor_for_legacy_callers(
+    caller,
+    vapor_pressure_data,
+    feedstocks_data,
+    setpoints_data,
+):
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+    row = legacy_data["oxide_vapors"]["SiO"]
+    row["pO2_exponent"] = -1000.0
+    row["pO2_reference_bar"] = 1.0
+
+    if caller == "provider":
+        provider = BuiltinVaporPressureProvider(legacy_data)
+        request = _request_for_oxide_at_T_K("SiO2", 1800.0)
+        with pytest.raises(
+            vapor_pressure_module.VaporPressureComputationError,
+            match=(
+                r"vapor_pressure_nonfinite: species=SiO "
+                r"field=P_eq_pO2 value=inf"
+            ),
+        ) as provider_error:
+            provider.dispatch(request)
+        assert isinstance(
+            provider_error.value,
+            vapor_pressure_module.VaporPressureComputationError,
+        )
+        assert isinstance(provider_error.value, OverflowError)
+        assert str(provider_error.value) == (
+            "vapor_pressure_nonfinite: species=SiO "
+            "field=P_eq_pO2 value=inf"
+        )
+        return
+
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        legacy_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    sim.vapor_pressures = legacy_data
+    sim.melt.temperature_C = 1800.0 - 273.15
+    with pytest.raises(OverflowError) as equilibrium_error:
+        sim._internal_analytical_equilibrium()
+    assert type(equilibrium_error.value) is OverflowError
+    assert equilibrium_error.value.args == (34, "Result too large")
+    assert str(equilibrium_error.value) == "(34, 'Result too large')"
+
+
+def test_standard_reaction_product_overflow_keeps_exact_base_error_type(
+    vapor_pressure_data,
+    monkeypatch,
+):
+    from engines.builtin.vapor_pressure import VaporPressureComputationError
+    from simulator import equilibrium as equilibrium_module
+    from simulator.chemistry.melt_activity import MeltOxideActivity
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+    row = legacy_data["metals"]["K"]
+    row["fit_target"] = "standard_reaction_term"
+    row["antoine"] = {"A": 100.0, "B": 0.0, "C": 0.0}
+    row["pO2_exponent"] = -30.0
+    row["pO2_reference_bar"] = 1.0
+    legacy_data["metals"] = {"K": row}
+    legacy_data["oxide_vapors"] = {}
+
+    def unit_activity(oxide, *args, **kwargs):
+        return MeltOxideActivity(
+            parent_oxide=oxide,
+            single_cation_component=oxide,
+            gamma=1.0,
+            x_single_cation=1.0,
+            activity=1.0,
+            citation="typed multiplication overflow regression",
+        )
+
+    monkeypatch.setattr(
+        equilibrium_module, "melt_oxide_activity", unit_activity
+    )
+    model = _LegacyInternalAnalyticalModel(
+        legacy_data,
+        melt=_SingleOxideMelt("K2O", temperature_K=1800.0),
+    )
+
+    with pytest.raises(VaporPressureComputationError) as error:
+        model._internal_analytical_equilibrium()
+
+    assert type(error.value) is VaporPressureComputationError
+    assert str(error.value) == (
+        "vapor_pressure_nonfinite: species=K "
+        "field=P_effective_pO2 value=inf"
+    )
+
+
+def _half_activity(parent_oxide, *args, **kwargs):
+    from simulator.chemistry.melt_activity import MeltOxideActivity
+
+    return MeltOxideActivity(
+        parent_oxide=parent_oxide,
+        single_cation_component=parent_oxide,
+        gamma=1.0,
+        x_single_cation=0.5,
+        activity=0.5,
+        citation="final product overflow regression",
+    )
+
+
+@pytest.mark.parametrize(
+    ("caller", "oxygen_power", "expected"),
+    [
+        ("provider", -1000.0, "P_eq_standard_reaction value=nan"),
+        ("provider", 0.0, "P_eq_standard_reaction value=inf"),
+        ("equilibrium", -1000.0, "P_effective_activity value=inf"),
+        ("equilibrium", 0.0, "P_effective_activity value=inf"),
+        ("equilibrium", "bad", "P_effective_activity value=inf"),
+    ],
+)
+def test_standard_reaction_product_check_order(
+    caller,
+    oxygen_power,
+    expected,
+    vapor_pressure_data,
+    monkeypatch,
+):
+    from simulator import equilibrium
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+    row = legacy_data["metals"]["K"]
+    row["fit_target"] = "standard_reaction_term"
+    row["antoine"] = {"A": 308.0, "B": 0.0, "C": 0.0}
+    row["oxide_activity_exponent"] = -2.0
+    row["pO2_exponent"] = oxygen_power
+    row["pO2_reference_bar"] = 1.0e-30
+    legacy_data["metals"] = {"K": row}
+    legacy_data["oxide_vapors"] = {}
+
+    monkeypatch.setattr(
+        vapor_pressure_module, "_high_t_activity_for_parent", _half_activity
+    )
+    monkeypatch.setattr(equilibrium, "melt_oxide_activity", _half_activity)
+
+    with pytest.raises(
+        vapor_pressure_module.VaporPressureComputationError
+    ) as error:
+        if caller == "provider":
+            BuiltinVaporPressureProvider(legacy_data).dispatch(
+                _request_for_oxide_at_T_K("K2O", 1800.0)
+            )
+        else:
+            _LegacyInternalAnalyticalModel(
+                legacy_data, melt=_SingleOxideMelt("K2O", temperature_K=1800.0)
+            )._internal_analytical_equilibrium()
+
+    assert type(error.value) is vapor_pressure_module.VaporPressureComputationError
+    assert str(error.value) == (
+        "vapor_pressure_nonfinite: species=K "
+        f"field={expected}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("valid_range", "include_valid_temperature", "expected_range_text"),
+    (
+        ([1000, 1700], False, "[1000, 1700]"),
+        ([1000, 1700], True, "[1000, 1700]"),
+        ((1000, 1700), False, "(1000, 1700)"),
+    ),
+    ids=("valid-range-only", "both-range-fields", "tuple-range"),
+)
+def test_equilibrium_oxide_vapor_keeps_base_range_metadata(
+    vapor_pressure_data,
+    monkeypatch,
+    valid_range,
+    include_valid_temperature,
+    expected_range_text,
+):
+    from simulator import equilibrium as equilibrium_module
+    from simulator.chemistry.melt_activity import MeltOxideActivity
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+    row = legacy_data["oxide_vapors"]["SiO"]
+    row["valid_range_K"] = valid_range
+    if include_valid_temperature:
+        row["valid_temperature_K"] = [1000, 2000]
+    legacy_data["metals"] = {}
+    legacy_data["oxide_vapors"] = {"SiO": row}
+
+    def unit_activity(oxide, *args, **kwargs):
+        return MeltOxideActivity(
+            parent_oxide=oxide,
+            single_cation_component=oxide,
+            gamma=1.0,
+            x_single_cation=1.0,
+            activity=1.0,
+            citation="base range metadata regression",
+        )
+
+    monkeypatch.setattr(
+        equilibrium_module, "melt_oxide_activity", unit_activity
+    )
+    result = _LegacyInternalAnalyticalModel(
+        legacy_data,
+        melt=_SingleOxideMelt("SiO2", temperature_K=1800.0),
+    )._internal_analytical_equilibrium()
+
+    expected_warning = (
+        "SiO oxide-vapor Antoine fit extrapolated beyond "
+        f"valid_range_K {expected_range_text} at 1800.00 K"
+    )
+    assert expected_warning in result.warnings
+    assert result.vapor_pressures_source["SiO"].startswith(
+        "builtin_extrapolation_limited"
+    )
+    notice = result.diagnostics["extrapolated_beyond_valid_range_K"]["SiO"]
+    assert notice["reason"] == "out_of_domain_marked"
+    assert notice["valid_range_K"] == (1000.0, 1700.0)
+
+
+@pytest.mark.parametrize("range_key", ["valid_range_K", "valid_temperature_K"])
+@pytest.mark.parametrize("rail", ("oxide-vapor", "liquid-oxide", "gas-rail"))
+def test_provider_legacy_rails_keep_base_valid_range_selection(
+    vapor_pressure_data,
+    monkeypatch,
+    rail,
+    range_key,
+):
+    from simulator.chemistry.melt_activity import MeltOxideActivity
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+
+    def unit_activity(parent_oxide, *args, **kwargs):
+        return MeltOxideActivity(
+            parent_oxide=parent_oxide,
+            single_cation_component=parent_oxide,
+            gamma=1.0,
+            x_single_cation=1.0,
+            activity=1.0,
+            citation="legacy range metadata regression",
+        )
+
+    monkeypatch.setattr(
+        vapor_pressure_module, "_high_t_activity_for_parent", unit_activity
+    )
+    if rail == "oxide-vapor":
+        species = "SiO"
+        parent_oxide = "SiO2"
+        row = legacy_data["oxide_vapors"][species]
+        reaction = row
+        legacy_data["metals"] = {}
+        legacy_data["oxide_vapors"] = {species: row}
+        request = _request_for_oxide_at_T_K(parent_oxide, 1800.0)
+    elif rail == "liquid-oxide":
+        species = "Al"
+        parent_oxide = "Al2O3"
+        row = legacy_data["metals"][species]
+        reaction = row["liquid_oxide_standard_reaction"]
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+        request = _request_for_oxide_at_T_K(parent_oxide, 1800.0)
+    else:
+        species = "Mg"
+        parent_oxide = "MgO"
+        row = legacy_data["metals"][species]
+        reaction = row["gas_rail_standard_reaction"]
+        reaction["status"] = "active"
+        reaction["authoritative"] = True
+        row.pop(vapor_pressure_module.RECONSTRUCTED_VAPOR_PRESSURE_SEGMENT_KEY, None)
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+        request = _mg_vapor_request_at_T_K(1800.0)
+
+    reaction.pop("valid_range_K", None)
+    reaction["valid_temperature_K"] = [1000, 2000]
+    reaction[range_key] = [1000, 1700]
+    extrapolated = range_key == "valid_range_K"
+    result = BuiltinVaporPressureProvider(legacy_data).dispatch(request)
+
+    assert result.status == "ok"
+    assert any(
+        warning.startswith(f"{species} ")
+        and "valid_range_K [1000, 1700]" in warning
+        for warning in result.warnings
+    ) is extrapolated
+    source = result.diagnostic["vapor_pressures_source"][species]
+    assert ("extrapolated_beyond_valid_range_K" in source) is extrapolated
+
+
+@pytest.mark.parametrize("caller", ["provider", "equilibrium"])
+def test_scalar_sidecar_range_fails_before_reference_overflow(
+    vapor_pressure_data, caller
+):
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    row = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data)["metals"]["Al"])
+    reaction = row["liquid_oxide_standard_reaction"]
+    reaction["valid_range_K"] = 1700
+    reaction["antoine"] = {"A": 400.0, "B": 0.0, "C": 0.0}
+    data = {"metals": {"Al": row}, "oxide_vapors": {}}
+    with pytest.raises(TypeError, match="object of type 'int' has no len"):
+        if caller == "provider":
+            BuiltinVaporPressureProvider(data).dispatch(
+                _request_for_oxide_at_T_K("Al2O3", 1800.0)
+            )
+        else:
+            _LegacyInternalAnalyticalModel(
+                data, melt=_SingleOxideMelt("Al2O3", temperature_K=1800.0)
+            )._internal_analytical_equilibrium()
+
+
+def test_provider_ignores_malformed_sidecar_range_before_reference_overflow(
+    vapor_pressure_data,
+):
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+    row = legacy_data["metals"]["Al"]
+    reaction = row["liquid_oxide_standard_reaction"]
+    reaction["valid_range_K"] = ["bad", 1700]
+    reaction["antoine"] = {"A": 400.0, "B": 0.0, "C": 0.0}
+    legacy_data["metals"] = {"Al": row}
+    legacy_data["oxide_vapors"] = {}
+    provider = BuiltinVaporPressureProvider(legacy_data)
+
+    with pytest.raises(
+        vapor_pressure_module.VaporPressureNumericalOverflowError,
+        match=(
+            r"species=Al field=P_reference_liquid_oxide_"
+            r"standard_reaction_Pa log_pressure=400\.0"
+        ),
+    ) as error:
+        provider.dispatch(_request_for_oxide_at_T_K("Al2O3", 1800.0))
+
+    assert type(error.value) is vapor_pressure_module.VaporPressureNumericalOverflowError
+
+
+def test_gas_evaluator_preserves_missing_compiled_status_values():
+    from types import SimpleNamespace
+
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    class CompiledRow:
+        activity_exponent = 0.0
+        pO2_exponent = 0.0
+        oxygen_fugacity_channel = None
+
+        def evaluate(self, _temperature_K, **_kwargs):
+            return SimpleNamespace(
+                pressure_pa=1.0,
+                out_of_range=False,
+                status=None,
+                acquisition_flag=None,
+                extrapolation_notice=None,
+            )
+
+    result = evaluate_gas_row_Pa(
+        CompiledRow(),
+        1500.0,
+        activity_callback=lambda: 1.0,
+        oxygen_channels_bar={},
+        reference_pressure_kind="compiled_catalog",
+    )
+    assert result.status is None
+    assert result.acquisition_flag is None
+
+
+def test_gas_evaluator_reports_reference_pressure_kind():
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    row = {"species": "Mg", "antoine": {"A": 1.0, "B": 0.0, "C": 0.0}}
+    standard = evaluate_gas_row_Pa(
+        row,
+        1000.0,
+        activity_callback=lambda: 1.0,
+        oxygen_channels_bar={},
+        reference_pressure_Pa=100000.0,
+        reference_pressure_kind="standard_pressure",
+        species="Mg",
+    )
+    antoine = evaluate_gas_row_Pa(
+        row,
+        1000.0,
+        activity_callback=lambda: 1.0,
+        oxygen_channels_bar={},
+        reference_pressure_kind="antoine",
+        species="Mg",
+    )
+
+    assert standard.reference_pressure_kind == "standard_pressure"
+    assert antoine.reference_pressure_kind == "antoine"
+
+    with pytest.raises(TypeError, match="reference_pressure_kind"):
+        evaluate_gas_row_Pa(
+            row,
+            1000.0,
+            activity_callback=lambda: 1.0,
+            oxygen_channels_bar={},
+        )
+
+
+@pytest.mark.parametrize("temperature_K", [0.0, -1.0, math.nan, math.inf])
+def test_gas_evaluator_refuses_nonpositive_or_nonfinite_temperature(temperature_K):
+    from simulator.chemistry.openvapour import (
+        GasRowReferencePressureRefusal,
+        evaluate_gas_row_Pa,
+    )
+
+    with pytest.raises(
+        GasRowReferencePressureRefusal,
+        match="temperature_K must be finite and positive",
+    ):
+        evaluate_gas_row_Pa(
+            {"species": "Mg", "antoine": {"A": 1.0, "B": 0.0, "C": 0.0}},
+            temperature_K,
+            activity_callback=lambda: 1.0,
+            oxygen_channels_bar={},
+            reference_pressure_kind="antoine",
+            species="Mg",
+        )
+
+
+@pytest.mark.parametrize(
+    ("reference_bar", "expected_pressure_Pa"),
+    [(None, 10.0), ("", 10.0), ("0", 1.0e31), (0.0, 10.0)],
+    ids=("null", "empty", "numeric-string-zero", "numeric-zero"),
+)
+def test_legacy_gas_evaluator_preserves_oxygen_reference_coercion_and_floor(
+    reference_bar, expected_pressure_Pa
+):
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    result = evaluate_gas_row_Pa(
+        {
+            "species": "Mg",
+            "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+            "pO2_exponent": 1.0,
+            "pO2_reference_bar": reference_bar,
+        },
+        1000.0,
+        activity_callback=lambda: 1.0,
+        oxygen_channels_bar={"pO2": 0.1},
+        reference_pressure_kind="antoine",
+        species="Mg",
+    )
+
+    assert result.pressure_Pa == pytest.approx(expected_pressure_Pa)
+
+
+@pytest.mark.parametrize("temperature_K", [0.0, -1.0, math.nan, math.inf])
+def test_compiled_gas_evaluator_preserves_catalog_temperature_error_type(
+    vapor_pressure_data, temperature_K
+):
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+    from simulator.vapour_rail.catalog import CatalogCompileError
+
+    provider = BuiltinVaporPressureProvider(vapor_pressure_data)
+    compiled_row = provider._vapour_rail_catalog.evaluator_for_hot_train("SiO")
+
+    with pytest.raises(
+        CatalogCompileError, match="temperature_K must be finite and positive"
+    ):
+        evaluate_gas_row_Pa(
+            compiled_row,
+            temperature_K,
+            activity_callback=lambda: 1.0,
+            oxygen_channels_bar={"transport_headspace": 1.0e-9},
+            reference_pressure_kind="compiled_catalog",
+            species="SiO",
+        )
+
+
+def test_provider_legacy_k_standard_reaction_keeps_reference_overflow_field(
+    vapor_pressure_data, monkeypatch,
+):
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+    from simulator.chemistry.melt_activity import MeltOxideActivity
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+    legacy_data["metals"]["K"]["antoine"] = {
+        "A": 400.0,
+        "B": 0.0,
+        "C": 0.0,
+    }
+
+    def low_activity(parent_oxide, *args, **kwargs):
+        return MeltOxideActivity(
+            parent_oxide=parent_oxide,
+            single_cation_component=parent_oxide,
+            gamma=1.0,
+            x_single_cation=1e-10,
+            activity=1e-10,
+            citation="low-activity overflow regression",
+        )
+
+    monkeypatch.setattr(
+        vapor_pressure_module, "_high_t_activity_for_parent", low_activity
+    )
+    provider = BuiltinVaporPressureProvider(legacy_data)
+
+    with pytest.raises(
+        vapor_pressure_module.VaporPressureNumericalOverflowError,
+        match=r"species=K field=P_reference_Pa log_pressure=400\.0",
+    ) as reference_error:
+        provider.dispatch(_request_for_oxide_at_T_K("K2O", 1500.0))
+    assert type(reference_error.value) is (
+        vapor_pressure_module.VaporPressureNumericalOverflowError
+    )
+    assert str(reference_error.value) == (
+        "vapor_pressure_numerical_overflow: species=K "
+        "field=P_reference_Pa log_pressure=400.0"
+    )
+
+
+@pytest.mark.parametrize(
+    (
+        "rail",
+        "species",
+        "parent_oxide",
+        "field",
+        "base_behavior",
+        "candidate_behavior",
+    ),
+    (
+        (
+            "equilibrium-standard",
+            "K",
+            "K2O",
+            "P_reference_Pa",
+            "VaporPressureNumericalOverflowError: field=P_reference_Pa log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: field=P_reference_Pa log_pressure=400.0",
+        ),
+        (
+            "equilibrium-liquid-oxide",
+            "Al",
+            "Al2O3",
+            "P_reference_liquid_oxide_standard_reaction_Pa",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_liquid_oxide_standard_reaction_Pa log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_liquid_oxide_standard_reaction_Pa log_pressure=400.0",
+        ),
+        (
+            "equilibrium-oxide-vapor",
+            "SiO",
+            "SiO2",
+            "P_sat",
+            "VaporPressureNumericalOverflowError: field=P_sat log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: field=P_sat log_pressure=400.0",
+        ),
+        (
+            "provider-liquid-oxide",
+            "Al",
+            "Al2O3",
+            "P_reference_liquid_oxide_standard_reaction_Pa",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_liquid_oxide_standard_reaction_Pa log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_liquid_oxide_standard_reaction_Pa log_pressure=400.0",
+        ),
+        (
+            "provider-gas-rail",
+            "Mg",
+            "MgO",
+            "P_reference_gas_rail_standard_reaction_Pa",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_gas_rail_standard_reaction_Pa log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_gas_rail_standard_reaction_Pa log_pressure=400.0",
+        ),
+        (
+            "equilibrium-condensed-metal",
+            "Al",
+            "Al2O3",
+            "P_reference_Pa",
+            "VaporPressureNumericalOverflowError: field=P_reference_Pa log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: field=P_reference_Pa log_pressure=400.0",
+        ),
+        (
+            "provider-condensed-metal",
+            "Al",
+            "Al2O3",
+            "P_reference_Pa",
+            "VaporPressureNumericalOverflowError: field=P_reference_Pa log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: field=P_reference_Pa log_pressure=400.0",
+        ),
+        (
+            "equilibrium-oxide-vapor-bad-exponent",
+            "SiO",
+            "SiO2",
+            "P_sat",
+            "VaporPressureNumericalOverflowError: field=P_sat log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: field=P_sat log_pressure=400.0",
+        ),
+        (
+            "equilibrium-gas-rail-bad-exponent",
+            "Mg",
+            "MgO",
+            "P_reference_gas_rail_standard_reaction_Pa",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_gas_rail_standard_reaction_Pa log_pressure=400.0",
+            "VaporPressureNumericalOverflowError: "
+            "field=P_reference_gas_rail_standard_reaction_Pa log_pressure=400.0",
+        ),
+    ),
+)
+def test_low_activity_reference_overflow_matches_base_order_on_each_rail(
+    vapor_pressure_data,
+    monkeypatch,
+    rail,
+    species,
+    parent_oxide,
+    field,
+    base_behavior,
+    candidate_behavior,
+):
+    """Base reference errors precede activity/exponent handling on each rail."""
+    from engines.builtin.vapor_pressure import VaporPressureNumericalOverflowError
+    from simulator import equilibrium as equilibrium_module
+    from simulator.chemistry.melt_activity import MeltOxideActivity
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    legacy_data = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data))
+    coefficients = {"A": 400.0, "B": 0.0, "C": 0.0}
+    expected = (
+        f"vapor_pressure_numerical_overflow: species={species} "
+        f"field={field} log_pressure=400.0"
+    )
+
+    activity_value = (
+        1.0 if rail == "equilibrium-gas-rail-bad-exponent" else 1e-10
+    )
+
+    def low_activity(oxide, *args, **kwargs):
+        return MeltOxideActivity(
+            parent_oxide=oxide,
+            single_cation_component=oxide,
+            gamma=1.0,
+            x_single_cation=activity_value,
+            activity=activity_value,
+            citation="reference-before-activity regression",
+        )
+
+    if rail == "equilibrium-standard":
+        row = legacy_data["metals"][species]
+        row["fit_target"] = "standard_reaction_term"
+        row["antoine"] = coefficients
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+    elif rail == "equilibrium-liquid-oxide":
+        row = legacy_data["metals"][species]
+        row["fit_target"] = "pure_component_psat"
+        row["liquid_oxide_standard_reaction"] = {
+            **(row.get("liquid_oxide_standard_reaction") or {}),
+            "antoine": coefficients,
+        }
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+    elif rail in (
+        "equilibrium-oxide-vapor",
+        "equilibrium-oxide-vapor-bad-exponent",
+    ):
+        row = legacy_data["oxide_vapors"][species]
+        row["antoine"] = coefficients
+        if rail.endswith("bad-exponent"):
+            row["oxide_activity_exponent"] = "bad"
+        legacy_data["metals"] = {}
+        legacy_data["oxide_vapors"] = {species: row}
+    elif rail == "provider-liquid-oxide":
+        row = legacy_data["metals"][species]
+        row["fit_target"] = "pure_component_psat"
+        row["liquid_oxide_standard_reaction"] = {
+            **(row.get("liquid_oxide_standard_reaction") or {}),
+            "antoine": coefficients,
+        }
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+    elif rail in (
+        "equilibrium-condensed-metal",
+        "provider-condensed-metal",
+    ):
+        row = legacy_data["metals"][species]
+        row["fit_target"] = "pure_component_psat"
+        row["antoine"] = coefficients
+        row["pure_component_antoine"] = coefficients
+        row.pop("liquid_oxide_standard_reaction", None)
+        row.pop("gas_rail_standard_reaction", None)
+        row.pop(
+            vapor_pressure_module.RECONSTRUCTED_VAPOR_PRESSURE_SEGMENT_KEY,
+            None,
+        )
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+    elif rail == "equilibrium-gas-rail-bad-exponent":
+        row = legacy_data["metals"][species]
+        row["fit_target"] = "pure_component_psat"
+        row.pop(
+            vapor_pressure_module.RECONSTRUCTED_VAPOR_PRESSURE_SEGMENT_KEY,
+            None,
+        )
+        row["gas_rail_standard_reaction"] = {
+            **(row.get("gas_rail_standard_reaction") or {}),
+            "status": "active",
+            "authoritative": True,
+            "antoine": coefficients,
+            "oxide_activity_exponent": "bad",
+        }
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+    else:
+        row = legacy_data["metals"][species]
+        row["fit_target"] = "pure_component_psat"
+        row.pop(
+            vapor_pressure_module.RECONSTRUCTED_VAPOR_PRESSURE_SEGMENT_KEY,
+            None,
+        )
+        row["gas_rail_standard_reaction"] = {
+            **(row.get("gas_rail_standard_reaction") or {}),
+            "status": "active",
+            "authoritative": True,
+            "antoine": coefficients,
+        }
+        legacy_data["metals"] = {species: row}
+        legacy_data["oxide_vapors"] = {}
+
+    if rail.startswith("equilibrium-"):
+        monkeypatch.setattr(
+            equilibrium_module, "melt_oxide_activity", low_activity
+        )
+        model = _LegacyInternalAnalyticalModel(
+            legacy_data,
+            melt=_SingleOxideMelt(parent_oxide, temperature_K=1800.0),
+        )
+        evaluate = model._internal_analytical_equilibrium
+    else:
+        monkeypatch.setattr(
+            vapor_pressure_module, "_high_t_activity_for_parent", low_activity
+        )
+        provider = BuiltinVaporPressureProvider(legacy_data)
+        if rail == "provider-gas-rail":
+            evaluate = lambda: provider.dispatch(
+                _mg_vapor_request_at_T_K(1800.0)
+            )
+        else:
+            evaluate = lambda: provider.dispatch(
+                _request_for_oxide_at_T_K(parent_oxide, 1800.0)
+            )
+
+    with pytest.raises(VaporPressureNumericalOverflowError) as error:
+        evaluate()
+    # The base raised this exact typed overflow before the activity skip;
+    # preserve its exception type, payload and OverflowError catchability.
+    assert type(error.value) is VaporPressureNumericalOverflowError
+    assert isinstance(error.value, OverflowError)
+    assert str(error.value) == expected
+    observed = (
+        f"{type(error.value).__name__}: "
+        f"field={str(error.value).split('field=', 1)[1]}"
+    )
+    assert observed == base_behavior
+    assert observed == candidate_behavior
+
+
 def test_t622_request_and_builtin_provider_share_one_domain_policy_callable() -> None:
     from simulator.vapour_rail import request as request_module
     from simulator.vapour_rail.domain_policy import declared_domain_transition
@@ -2056,6 +2950,19 @@ class _LegacyInternalAnalyticalModel(EquilibriumMixin):
 
     def _compute_intrinsic_melt_fO2(self):
         return -9.0
+
+
+class _SingleOxideMelt:
+    def __init__(self, oxide: str, *, temperature_K: float):
+        self._oxide = oxide
+        self.temperature_C = temperature_K - 273.15
+        self.p_total_mbar = 1e-3
+        self.melt_fO2_log = -9.0
+        self.fO2_log = -9.0
+        self.oxygen_reservoir = None
+
+    def composition_wt_pct(self):
+        return {self._oxide: 100.0}
 
 
 @pytest.mark.parametrize(
@@ -4258,3 +5165,135 @@ def test_uncompiled_oxide_continuation_keeps_invalid_coefficient_refusal():
     provider._vapour_rail_catalog = None
     with pytest.raises(VaporPressureComputationError):
         provider.dispatch(_request_for_oxide_at_T_K("SiO2", 1000.))
+
+
+@pytest.mark.parametrize("species", ["K", "SiO"])
+def test_provider_oxygen_reference_admission_order(
+    vapor_pressure_data, monkeypatch, species
+):
+    from simulator.vapour_rail.catalog import vapor_pressure_legacy_view
+
+    monkeypatch.setattr(vapor_pressure_module, "_high_t_activity_for_parent", _half_activity)
+    section = "metals" if species == "K" else "oxide_vapors"
+    row = copy.deepcopy(vapor_pressure_legacy_view(vapor_pressure_data)[section][species])
+    row["pO2_reference_bar"] = math.inf
+    if species == "K":
+        # The standard reaction admits the oxygen channel before 0.5 ** -2000.
+        row["fit_target"] = "standard_reaction_term"
+        row["antoine"] = {"A": 2.0, "B": 0.0, "C": 0.0}
+        row["oxide_activity_exponent"] = -2000.0
+        row["pO2_exponent"] = -1.0
+    else:
+        # The legacy square root still consumes a validated channel.
+        row.pop("pO2_exponent", None)
+    data = {"metals": {}, "oxide_vapors": {}}
+    data[section][species] = row
+    with pytest.raises(ValueError) as error:
+        BuiltinVaporPressureProvider(data).dispatch(
+            _request_for_oxide_at_T_K(row["parent_oxide"], 1800.0)
+        )
+    assert type(error.value) is ValueError
+    assert str(error.value) == "pO2_reference_bar must be finite and positive; got inf"
+
+
+@pytest.mark.parametrize("oxygen", [0.0, -1.0, math.inf, math.nan])
+def test_equilibrium_sio_retains_ellingham_oxygen_refusal(oxygen, monkeypatch):
+    from simulator import equilibrium
+
+    monkeypatch.setattr(equilibrium, "melt_oxide_activity", _half_activity)
+    row = {"parent_oxide": "SiO2", "antoine": {"A": 2.0, "B": 0.0, "C": 0.0}}
+    model = _LegacyInternalAnalyticalModel(
+        {"metals": {}, "oxide_vapors": {"SiO": row}},
+        melt=_SingleOxideMelt("SiO2", temperature_K=1800.0),
+    )
+    monkeypatch.setattr(model, "_commanded_pO2_bar", lambda: oxygen)
+    with pytest.raises(ellingham_graph.EllinghamPressureRefusal) as error:
+        model._internal_analytical_equilibrium()
+    assert type(error.value) is ellingham_graph.EllinghamPressureRefusal
+    assert str(error.value) == f"pO2_bar must be finite and positive; got {oxygen!r}"
+
+
+def test_equilibrium_complex_oxygen_product_retains_field_and_value(monkeypatch):
+    from simulator import equilibrium
+
+    def unit_activity(*args, **kwargs):
+        return replace(_half_activity(*args, **kwargs), activity=1.0)
+
+    monkeypatch.setattr(equilibrium, "melt_oxide_activity", unit_activity)
+    row = {
+        "parent_oxide": "CaO",
+        "antoine": {"A": 300.0, "B": 0.0, "C": 0.0},
+        "pO2_exponent": "0.5",
+        "pO2_reference_bar": 1e-300,
+    }
+    model = _LegacyInternalAnalyticalModel(
+        {"metals": {}, "oxide_vapors": {"CaO": row}},
+        melt=_SingleOxideMelt("CaO", temperature_K=1800.0),
+    )
+    monkeypatch.setattr(model, "_commanded_pO2_bar", lambda: -1.0)
+    with pytest.raises(vapor_pressure_module.VaporPressureComputationError) as error:
+        model._internal_analytical_equilibrium()
+    assert type(error.value) is vapor_pressure_module.VaporPressureComputationError
+    assert str(error.value) == (
+        "vapor_pressure_nonfinite: species=CaO field=P_sat_pO2 "
+        "value=(6.123233995736767e+298+infj)"
+    )
+
+
+def test_compiled_zero_power_preserves_transport_notice(vapor_pressure_data):
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+
+    provider = BuiltinVaporPressureProvider(vapor_pressure_data)
+    row = provider._vapour_rail_catalog.evaluator_for("CaO_gas")
+    assert row.oxygen_fugacity_channel is None
+    temperature = sum(row.valid_temperature_K) / 2
+    oxygen = 1e-300
+    with pytest.warns(UserWarning, match="Physical pO2 evaluation notice") as expected:
+        row.evaluate(temperature, source_activity=1.0, pO2_bar=oxygen)
+    with pytest.warns(UserWarning, match="Physical pO2 evaluation notice") as actual:
+        evaluate_gas_row_Pa(
+            row,
+            temperature,
+            activity_callback=lambda: 1.0,
+            oxygen_channels_bar={"transport_headspace": oxygen, "intrinsic_melt": 1.0},
+            reference_pressure_kind="compiled_catalog",
+            activity_factor_activity=1.0,
+        )
+    assert [str(item.message) for item in actual] == [str(item.message) for item in expected]
+
+
+def test_feo_association_publishes_diagnostic_admission(vapor_pressure_data):
+    provider = BuiltinVaporPressureProvider(vapor_pressure_data)
+    result = provider.dispatch(_request_for_oxide_at_T_K("FeO", 1873.15))
+    provenance = result.diagnostic["vapor_pressure_numerator_provenance"]
+    assert provenance["FeO_association_gas"]["diagnostic_admission_notice"]
+
+
+def test_all_compiled_notices_reach_provenance(vapor_pressure_data, monkeypatch):
+    from simulator.vapour_rail.catalog import CompiledPressureEvaluator
+    from simulator.vapour_rail.instrumentation import public_carrier_notices
+
+    evaluate = CompiledPressureEvaluator.evaluate
+    expected = {}
+
+    def with_notices(self, *args, **kwargs):
+        evaluation = evaluate(self, *args, **kwargs)
+        if self.species_id == "FeO_association_gas":
+            # Notice names are open-ended. Exercise both shapes alongside
+            # every notice the real evaluator supplies at the live point.
+            object.__setattr__(evaluation, "future_notice", {"reason": "new"})
+            object.__setattr__(evaluation, "future_notices", [{"reason": "another"}])
+            object.__setattr__(evaluation, "extrapolation_notice", {"reason": "first"})
+            object.__setattr__(evaluation, "extrapolation_notices", [{"reason": "second"}])
+            expected.update(public_carrier_notices(evaluation))
+        return evaluation
+
+    monkeypatch.setattr(CompiledPressureEvaluator, "evaluate", with_notices)
+    provider = BuiltinVaporPressureProvider(vapor_pressure_data)
+    result = provider.dispatch(_request_for_oxide_at_T_K("FeO", 1873.15))
+    provenance = result.diagnostic["vapor_pressure_numerator_provenance"]["FeO_association_gas"]
+    published = public_carrier_notices(provenance)
+    assert expected
+    for key, items in expected.items():
+        for item in items:
+            assert item in published[key]

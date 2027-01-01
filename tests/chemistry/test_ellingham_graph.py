@@ -172,6 +172,190 @@ def test_k_standard_reaction_graph_uses_activity_and_po2_scaling(
     ) == pytest.approx(expected)
 
 
+def test_legacy_antoine_reference_keeps_log10_308_ceiling():
+    vapor_pressure_data = {
+        "metals": {},
+        "oxide_vapors": {
+            "SiO": {
+                "formula": "SiO",
+                "parent_oxide": "SiO2",
+                "antoine": {"A": 308.1, "B": 0.0, "C": 0.0},
+                "valid_range_K": [1000.0, 2500.0],
+            },
+        },
+    }
+
+    with pytest.raises(
+        ellingham_graph.EllinghamPressureRefusal,
+        match="Antoine reference pressure unavailable for oxide vapor",
+    ):
+        ellingham_graph.effective_equilibrium_pressure_Pa(
+            "SiO",
+            1800.0,
+            1e-6,
+            vapor_pressure_data=vapor_pressure_data,
+        )
+
+
+@pytest.mark.parametrize(
+    "temperature_K", [0.0, -1.0, float("nan"), float("inf")]
+)
+def test_legacy_bridge_refuses_nonpositive_or_nonfinite_temperature(
+    temperature_K,
+):
+    vapor_pressure_data = {
+        "metals": {},
+        "oxide_vapors": {
+            "SiO": {
+                "formula": "SiO",
+                "parent_oxide": "SiO2",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "valid_range_K": [1000.0, 2500.0],
+            },
+        },
+    }
+
+    with pytest.raises(ellingham_graph.EllinghamPressureRefusal) as refusal:
+        ellingham_graph.effective_equilibrium_pressure_Pa(
+            "SiO",
+            temperature_K,
+            1e-6,
+            vapor_pressure_data=vapor_pressure_data,
+        )
+    assert str(refusal.value) == (
+        "Antoine reference pressure unavailable for oxide vapor "
+        f"'SiO' at T_K={temperature_K!r}; refusing P_eff=0.0"
+    )
+
+
+@pytest.mark.parametrize(
+    (
+        "case",
+        "temperature_K",
+        "base_behavior",
+        "candidate_behavior",
+        "base_exception",
+    ),
+    (
+        (
+            "Na saturation at 0 K",
+            0.0,
+            "base raised ZeroDivisionError",
+            "EllinghamPressureRefusal + ZeroDivisionError",
+            ZeroDivisionError,
+        ),
+        (
+            "Na saturation at -1 K",
+            -1.0,
+            "base returned invalid 100 Pa",
+            "EllinghamPressureRefusal",
+            None,
+        ),
+        (
+            "CaO finite-product overflow",
+            None,
+            "base returned inf from 100 Pa * (2.0 ** 1020)",
+            "VaporPressureComputationError + OverflowError",
+            OverflowError,
+        ),
+        (
+            "SiO oxide-vapor reference before bad exponent",
+            1800.0,
+            "base raised EllinghamPressureRefusal before exponent ValueError",
+            "EllinghamPressureRefusal",
+            ellingham_graph.EllinghamPressureRefusal,
+        ),
+    ),
+    ids=(
+        "zero-kelvin-zero-division",
+        "negative-kelvin-garbage",
+        "finite-product-overflow",
+        "oxide-vapor-reference-before-exponent",
+    ),
+)
+def test_invalid_input_base_parity_table(
+    case,
+    temperature_K,
+    base_behavior,
+    candidate_behavior,
+    base_exception,
+):
+    """Pin typed refusals while listing each original invalid-input behavior."""
+    if case.startswith("Na saturation"):
+        vapor_pressure_data = {
+            "metals": {
+                "Na": {"antoine": {"A": 2.0, "B": 0.0, "C": 0.0}},
+            },
+            "oxide_vapors": {},
+        }
+        with pytest.raises(ellingham_graph.EllinghamPressureRefusal) as refusal:
+            ellingham_graph.metal_saturation_pressure_Pa(
+                "Na",
+                temperature_K,
+                vapor_pressure_data=vapor_pressure_data,
+            )
+        assert "Antoine saturation pressure unavailable" in str(refusal.value)
+        observed_behavior = "EllinghamPressureRefusal"
+        if base_exception is not None:
+            assert isinstance(refusal.value, base_exception), base_behavior
+            observed_behavior += f" + {base_exception.__name__}"
+        else:
+            assert type(refusal.value) is ellingham_graph.EllinghamPressureRefusal
+    elif case.startswith("CaO"):
+        from engines.builtin.vapor_pressure import VaporPressureComputationError
+
+        vapor_pressure_data = {
+            "metals": {},
+            "oxide_vapors": {
+                "CaO": {
+                    "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                    "oxide_activity_exponent": 1020.0,
+                },
+            },
+        }
+        with pytest.raises(VaporPressureComputationError) as refusal:
+            ellingham_graph.effective_equilibrium_pressure_Pa(
+                "CaO",
+                1800.0,
+                1e-6,
+                vapor_pressure_data=vapor_pressure_data,
+                a_oxide=2.0,
+            )
+        assert isinstance(refusal.value, base_exception), base_behavior
+        assert str(refusal.value) == (
+            "vapor_pressure_nonfinite: species=CaO "
+            "field=P_eff_Pa value=inf"
+        )
+        observed_behavior = (
+            "VaporPressureComputationError + OverflowError"
+        )
+    else:
+        vapor_pressure_data = {
+            "metals": {},
+            "oxide_vapors": {
+                "SiO": {
+                    "antoine": {"A": 400.0, "B": 0.0, "C": 0.0},
+                    "oxide_activity_exponent": "bad",
+                },
+            },
+        }
+        with pytest.raises(
+            ellingham_graph.EllinghamPressureRefusal
+        ) as refusal:
+            ellingham_graph.effective_equilibrium_pressure_Pa(
+                "SiO",
+                temperature_K,
+                1e-6,
+                vapor_pressure_data=vapor_pressure_data,
+            )
+        assert type(refusal.value) is ellingham_graph.EllinghamPressureRefusal
+        assert "Antoine reference pressure unavailable for oxide vapor" in str(
+            refusal.value
+        )
+        observed_behavior = "EllinghamPressureRefusal"
+    assert observed_behavior == candidate_behavior, case
+
+
 def test_evolution_order_qualitative_pyrolysis_sequence(vapor_pressure_data) -> None:
     # Representative mbar-sweep operating point in the Fe/SiO band.
     T_K = 1650.0
@@ -263,4 +447,38 @@ def test_to_chart_data_returns_plain_series() -> None:
     assert len(chart["Na"]) == 3
     assert chart["Na"][0]["delta_g_kJ_per_mol_O2"] == pytest.approx(
         ellingham_graph.dissociation_delta_g("Na", 1100.0),
+    )
+
+
+def test_compiled_pressure_does_not_require_linear_activity_factor(vapor_pressure_data):
+    from simulator.vapour_rail.catalog import compiled_catalog_for
+
+    row = compiled_catalog_for(vapor_pressure_data).evaluator_for_hot_train("Al2O")
+    expected = row.evaluate(1800.0, source_activity=1e155, pO2_bar=1e300)
+    assert math.isfinite(expected.pressure_pa)
+    actual = ellingham_graph.effective_equilibrium_pressure_Pa(
+        "Al2O", 1800.0, 1e300, a_oxide=1e155, vapor_pressure_data=vapor_pressure_data
+    )
+    assert actual.hex() == expected.pressure_pa.hex()
+
+
+@pytest.mark.parametrize("species", ["K", "Mg"])
+def test_metal_reference_refusal_precedes_bad_exponent(species):
+    reaction = {
+        "antoine": {"A": 400.0, "B": 0.0, "C": 0.0},
+        "oxide_activity_exponent": "bad",
+    }
+    if species == "K":
+        row = dict(reaction, fit_target="standard_reaction_term")
+        label = "'K'"
+    else:
+        row = {"gas_rail_standard_reaction": reaction}
+        label = "'Mg' gas-rail"
+    with pytest.raises(ellingham_graph.EllinghamPressureRefusal) as error:
+        ellingham_graph.effective_equilibrium_pressure_Pa(
+            species, 1800.0, 1e-9, vapor_pressure_data={"metals": {species: row}}
+        )
+    assert type(error.value) is ellingham_graph.EllinghamPressureRefusal
+    assert str(error.value).startswith(
+        f"Antoine reference pressure unavailable for {label} at T_K=1800.0"
     )

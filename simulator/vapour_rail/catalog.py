@@ -1272,6 +1272,10 @@ class CompiledPressureEvaluator:
         )
         from simulator.vapour_rail.run_disclosure import register_executed_law
 
+        # Keep the endpoint decision even when temperature status takes
+        # precedence. Non-field attributes preserve t-622 canonicalization.
+        if numerical_status is not None:
+            object.__setattr__(evaluation, "numerical_status", numerical_status)
         receipt = (
             o2_potential.observation_or_setpoint_receipt
             if o2_potential is not None

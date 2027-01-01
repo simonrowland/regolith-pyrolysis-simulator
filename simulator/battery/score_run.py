@@ -15,6 +15,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Mapping, Sequence
 
+from simulator.engine_pool import _EngineSlotUnavailable
 from simulator.battery.source_declarations import (
     HASHIMOTO_RESIDUE_PREDICTOR,
     LANGMUIR_RESIDUE_PREDICTOR,
@@ -1148,6 +1149,8 @@ def _score_shard_worker_error_result(
     _task: tuple[int, Engine, tuple[str, ...], str, str | None],
     error: BaseException,
 ) -> _ScoreShardResult:
+    if isinstance(error, _EngineSlotUnavailable):
+        raise error
     return _ScoreShardResult(
         failure=f"{type(error).__name__}: {error}",
     )

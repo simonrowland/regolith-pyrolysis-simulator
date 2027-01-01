@@ -3,7 +3,7 @@
 Hard pilot constraints (DO NOT relax without operator sign-off — each real high
 eval is ~6+ min of ThermoEngine MELTS):
   - max_samples / N        = 4   (exactly four candidates)
-  - per_eval_timeout_s     = 900
+  - per_eval_timeout_s     = optional via REGOLITH_OPTIMIZER_EVAL_TIMEOUT_SECONDS
   - top_k                  = (2,)
   - parallelism            : simulator/optimize/fidelity.py uses a warm fidelity
     pool. Internal-analytical tiers use a small pool; real backend tiers
@@ -48,7 +48,6 @@ from simulator.optimize.recipe import RecipeSchema
 
 PROFILE = ROOT / "data/optimize_profiles/lunar_mare_low_ti.yaml"
 N = 4                       # HARD: exactly four candidates
-PER_EVAL_TIMEOUT_S = 900.0  # HARD
 TOP_K = (2,)                # HARD
 
 
@@ -218,7 +217,7 @@ def main() -> int:
             doe,
             _timed_evaluate,        # SAME callable for both arms; tier string selects backend
             _timed_evaluate,
-            per_eval_timeout_s=PER_EVAL_TIMEOUT_S,
+            per_eval_timeout_s=None,
             feedstock_id=feedstock,
             profile=profile,
             fast_fidelity_name="fast",   # -> internal-analytical

@@ -13,7 +13,7 @@ from engines.builtin.melt_effect_adjustment import (
 from engines.builtin.vapor_pressure import _reconstructed_anchor_pressure_Pa
 from simulator import volatile_properties
 from simulator.campaigns import CampaignManager
-from simulator.chemistry.ellingham_graph import _antoine_reference_pressure_Pa
+from simulator.chemistry.ellingham_graph import metal_saturation_pressure_Pa
 from simulator.chemistry.langmuir_knudsen import pseudo_antoine_p_eq_pa
 from simulator.condensation import _antoine_psat_pa
 from simulator.config import load_config_bundle
@@ -34,10 +34,18 @@ from simulator.vapour_rail.catalog import (
 from simulator.state import CampaignPhase
 
 
+def _saturation_from_block(coefficients, temperature_K, species="Na"):
+    return metal_saturation_pressure_Pa(
+        species,
+        temperature_K,
+        vapor_pressure_data={"metals": {species: {"antoine": coefficients}}},
+    )
+
+
 def test_survey_antoine_sample_is_pinned_as_float_hex():
     sample = {"A": 5.0, "B": 1000.0, "C": -200.0}
 
-    pressure_pa = _antoine_reference_pressure_Pa(sample, 1000.0)
+    pressure_pa = _saturation_from_block(sample, 1000.0)
     volatile_pressure = volatile_properties._evaluate_correlation(
         SimpleNamespace(correlation_family="antoine", coefficients=sample),
         1000.0,
@@ -62,8 +70,8 @@ def test_normalized_runtime_callers_keep_bit_identical_antoine_pins(
         "pure_component_antoine"
     ]
 
-    ellingham_pressure = _antoine_reference_pressure_Pa(
-        coefficients, temperature_K
+    ellingham_pressure = _saturation_from_block(
+        coefficients, temperature_K, species
     )
     volatile_pressure = volatile_properties._evaluate_correlation(
         SimpleNamespace(
@@ -224,7 +232,7 @@ def test_ellingham_consumer_computes_declared_two_parameter_source():
         "physical_properties"
     ]["species"]["In2O"]["t431_correlations"][0]
 
-    pressure_pa = _antoine_reference_pressure_Pa(record, 1000.0)
+    pressure_pa = _saturation_from_block(record, 1000.0, "In2O")
 
     # Valderrama and Jacob report log10(p/atm) = -13150/T_K + 7.58;
     # at 1000 K this is about 0.273 Pa after converting atm to Pa.
@@ -232,7 +240,7 @@ def test_ellingham_consumer_computes_declared_two_parameter_source():
 
 
 def test_ellingham_negative_denominator_regression_guard():
-    pressure_pa = _antoine_reference_pressure_Pa(
+    pressure_pa = _saturation_from_block(
         {"A": 5.0, "B": 1000.0, "C": -200.0},
         100.0,
     )

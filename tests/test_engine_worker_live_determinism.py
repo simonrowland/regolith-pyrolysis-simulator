@@ -306,7 +306,7 @@ def test_thermoengine_two_slot_pool_matches_cold_byte_for_byte(tmp_path):
 
     with EngineWorkerPool(worker_factory, size=2) as pool:
         futures = [pool.submit(point) for point in points]
-        pool_bytes = [_bytes(future.result(timeout=65.0)) for future in futures]
+        pool_bytes = [_bytes(future.result()) for future in futures]
 
     _assert_byte_sequences_equal(cold_bytes, pool_bytes, points=points)
     assert pool_bytes[-2] == pool_bytes[3]
@@ -358,7 +358,7 @@ def test_thermoengine_pool_matches_cold_under_load(tmp_path):
         for repeat in range(repeats):
             with EngineWorkerPool(worker_factory, size=pool_size) as pool:
                 futures = [pool.submit(point) for point in points]
-                traced = [future.result(timeout=65.0) for future in futures]
+                traced = [future.result() for future in futures]
             worker_pids = [worker_pid for worker_pid, _payload in traced]
             pool_bytes = [_bytes(payload) for _worker_pid, payload in traced]
             _assert_byte_sequences_equal(

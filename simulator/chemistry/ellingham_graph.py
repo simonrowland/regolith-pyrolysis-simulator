@@ -15,9 +15,17 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from engines.antoine import _antoine_log10_pressure, _read_antoine_coefficients
+from engines.antoine import _AntoineCoefficientRefusal
+from simulator.chemistry.vapor_pressure_common import (
+    EllinghamPressureRefusal,
+    _physical_pO2_bar,
+)
+from simulator.chemistry.openvapour import (
+    GasRowReferencePressureRefusal,
+    evaluate_gas_row_Pa,
+)
 from simulator.chemistry.ellingham_thermo import (
     ELLINGHAM_METAL_PHASE_GAS,
     ELLINGHAM_THERMO,
@@ -50,41 +58,35 @@ _DEFAULT_VAPOR_PRESSURES_PATH = (
 )
 
 
-class EllinghamPressureRefusal(ValueError):
-    """Typed refusal: cannot prove P_eff without inventing a silent zero.
-
-    Callers must not convert this into P_eff=0.0 / evolves=False without an
-    independent physical proof of nonvolatility.
-    """
+class _EllinghamZeroDivisionRefusal(EllinghamPressureRefusal, ZeroDivisionError):
+    """Typed 0 K refusal remains catchable where the legacy formula divided by zero."""
 
 
-def _physical_pO2_bar(pO2_bar: float) -> float:
-    """Delegate supplied oxygen admission and notices to the O2 owner."""
-    from simulator.vapour_rail.channels import validate_physical_pO2_bar
-
+def _evaluate_ellingham_legacy_gas_row_Pa(
+    row: Mapping[str, Any],
+    temperature_K: float,
+    *,
+    refusal_message: str,
+    reference_pressure_policy: Literal["finite_float", "log10_pa_le_308"],
+    **kwargs: Any,
+):
     try:
-        return validate_physical_pO2_bar(pO2_bar)
-    except ValueError as exc:
-        raise EllinghamPressureRefusal(str(exc)) from exc
-
-
-
-def _sio_oxygen_pressure_factor(pO2_bar: float, reference_bar: float) -> float:
-    """SiO2(l) -> SiO(g) + 1/2 O2: continue the declared reaction reference."""
-    from simulator.vapour_rail.channels import _log_oxygen_ratio
-
-    oxygen = _physical_pO2_bar(pO2_bar)
-    # K = (P_SiO/P0)*(pO2/P0)**(1/2)/a_SiO2. At fixed T/activity,
-    # P/P_ref = sqrt(p_ref/pO2); bar/bar is dimensionless. This applies on
-    # both sides of p_ref and tends continuously to 1 there. Keep the direct
-    # sqrt expression for exact in-band compatibility; use log differences
-    # only when the unpowered quotient under/overflows.
-    ratio = reference_bar / oxygen
-    return (
-        math.sqrt(ratio) if 0.0 < ratio < math.inf
-        else math.exp(0.5 * _log_oxygen_ratio(reference_bar, oxygen))
-    )
-
+        return evaluate_gas_row_Pa(
+            row,
+            temperature_K,
+            reference_pressure_policy=reference_pressure_policy,
+            **kwargs,
+        )
+    except GasRowReferencePressureRefusal as exc:
+        if float(temperature_K) == 0.0:
+            # The base Antoine path at 0 K with C=0 raised ZeroDivisionError;
+            # keep the new typed temperature refusal catchable as that type.
+            raise _EllinghamZeroDivisionRefusal(refusal_message) from exc
+        # A negative T could previously return a finite garbage reference
+        # (for example 100 Pa for A=2, B=C=0 at -1 K); refuse invalid T now.
+        raise EllinghamPressureRefusal(refusal_message) from exc
+    except _AntoineCoefficientRefusal as exc:
+        raise EllinghamPressureRefusal(refusal_message) from exc
 
 
 @dataclass(frozen=True)
@@ -214,46 +216,6 @@ def _resolve_vapor_pressure_data(
     return vapor_pressure_legacy_view(vapor_pressure_data)
 
 
-def _antoine_reference_pressure_Pa(
-    antoine: Mapping[str, Any],
-    temperature_K: float,
-) -> float | None:
-    """Evaluate catalog Antoine reference pressure (Pa), or None if no number.
-
-    Three-category rule (project doctrine):
-    (1) missing/corrupt input (missing/non-coercible coeffs, non-finite log):
-        return None → callers raise EllinghamPressureRefusal.
-    (2) out-of-domain T (historical comfort band T_K <= 300 K) with evaluable
-        coeffs: COMPUTE the value. This is non-authoritative extrapolation on
-        a diagnostic API, not missing physics and not a hard refuse.
-    (3) proven zero is handled at the species-catalog layer (inactive row),
-        not here.
-
-    Derivation (Antoine, log10 form used by the vapor_pressures catalog)::
-
-        log10(P_Pa) = A - B / (T_K + C)
-        P_Pa        = 10 ** log10(P_Pa)
-
-    Units: A,B,C are catalog coefficients for P in Pa; T_K in kelvin.
-    Sanity: Na metal Antoine at 250 K yields finite P ~ 1.9e-4 Pa (formula);
-    at furnace T ≫ 300 K the same path is the in-domain authoritative rail.
-    The old ``T_K > 300`` gate collapsed (1) and (2) into None and over-refused
-    computable cold-T diagnostics.
-    """
-    try:
-        A, B, C = _read_antoine_coefficients(antoine)
-        T_K = float(temperature_K)
-    except (TypeError, ValueError):
-        return None
-    if not math.isfinite(T_K):
-        return None
-    # Category (2): T may be outside the historical comfort band; still evaluate.
-    log_P = _antoine_log10_pressure(A, B, C, T_K)
-    if not math.isfinite(log_P) or log_P > 308.0:
-        return None
-    return 10.0 ** log_P
-
-
 def metal_saturation_pressure_Pa(
     species: str,
     temperature_K: float,
@@ -265,8 +227,7 @@ def metal_saturation_pressure_Pa(
     This is *not* oxide-dissociation ``P_eff``. C7's Ca product is metal
     vapor; the metallothermic vapor term needs condensed-metal ``P_sat``.
 
-    Fail-closed categories (same three-way rule as
-    :func:`_antoine_reference_pressure_Pa`):
+    Fail-closed categories:
     (1) unknown metal, missing/corrupt Antoine: raise
         :class:`EllinghamPressureRefusal` (missing input — not a zero).
     (2) out-of-domain T with evaluable coefficients: compute.
@@ -288,14 +249,22 @@ def metal_saturation_pressure_Pa(
     antoine, _src = vapor_pressure_antoine_coefficients(
         sp_data, temperature_K=float(temperature_K)
     )
-    P_sat = _antoine_reference_pressure_Pa(antoine, temperature_K)
-    if P_sat is None:
-        raise EllinghamPressureRefusal(
+    evaluation = _evaluate_ellingham_legacy_gas_row_Pa(
+        {"species": species, "antoine": antoine},
+        temperature_K,
+        refusal_message=(
             f"Antoine saturation pressure unavailable for {species!r} at "
             f"T_K={temperature_K!r}; refusing P_sat=0.0 (missing/corrupt "
-            f"Antoine is not proof of nonvolatility)"
-        )
-    return P_sat
+            "Antoine is not proof of nonvolatility)"
+        ),
+        reference_pressure_policy="log10_pa_le_308",
+        activity_callback=lambda: 1.0,
+        oxygen_channels_bar={},
+        reference_pressure_kind="antoine",
+        species=species,
+        nonfinite_field="P_sat_Pa",
+    )
+    return evaluation.pressure_Pa
 
 
 def effective_equilibrium_pressure_Pa(
@@ -324,6 +293,11 @@ def effective_equilibrium_pressure_Pa(
     T_K = float(temperature_K)
     pO2 = _physical_pO2_bar(pO2_bar)
     a_ox = max(float(a_oxide), 0.0)
+    oxygen_channels_bar = {
+        "intrinsic_melt": pO2,
+        "transport_headspace": pO2,
+        "pO2": pO2,
+    }
 
     from simulator.vapour_rail.catalog import compiled_catalog_for
 
@@ -342,8 +316,12 @@ def effective_equilibrium_pressure_Pa(
     if reaction_evaluator is not None:
         if a_ox == 0.0:
             return 0.0
-        evaluation = reaction_evaluator.evaluate(
-            T_K, source_activity=a_ox, pO2_bar=pO2,
+        evaluation = evaluate_gas_row_Pa(
+            reaction_evaluator,
+            T_K,
+            activity_callback=lambda: a_ox,
+            oxygen_channels_bar=oxygen_channels_bar,
+            reference_pressure_kind="compiled_catalog",
         )
         if continuation is not None:
             # The float return used to drop this. Callers that flag
@@ -363,7 +341,7 @@ def effective_equilibrium_pressure_Pa(
                 "outside the certified range",
                 stacklevel=2,
             )
-        return evaluation.pressure_pa
+        return evaluation.pressure_Pa
     if row.get("reference_pressure_model") or row.get("liquid_oxide_standard_reaction"):
         raise EllinghamPressureRefusal(
             f"{species!r} requires its catalog melt-source reaction; "
@@ -415,24 +393,28 @@ def effective_equilibrium_pressure_Pa(
             # Ca/Mg two-rail gas path: liquid-oxide standard reaction, not
             # solid-oxide Ellingham gas fugacity (pairing fix 2026-07-20).
             antoine_gas = gas_rail_rxn.get("antoine") or {}
-            P_reference_Pa = _antoine_reference_pressure_Pa(antoine_gas, T_K)
-            if P_reference_Pa is None:
+            if not isinstance(antoine_gas, Mapping) or not antoine_gas:
                 raise EllinghamPressureRefusal(
                     f"Antoine reference pressure unavailable for {species!r} "
                     f"gas-rail at T_K={T_K!r}; refusing P_eff=0.0"
                 )
-            activity_exponent = float(
-                gas_rail_rxn.get("oxide_activity_exponent", 1.0) or 1.0
+            evaluation = _evaluate_ellingham_legacy_gas_row_Pa(
+                gas_rail_rxn,
+                T_K,
+                refusal_message=(
+                    f"Antoine reference pressure unavailable for {species!r} "
+                    f"gas-rail at T_K={T_K!r}; refusing P_eff=0.0"
+                ),
+                reference_pressure_policy="log10_pa_le_308",
+                activity_callback=lambda: a_ox,
+                oxygen_channels_bar=oxygen_channels_bar,
+                reference_pressure_kind="antoine",
+                reference_antoine=antoine_gas,
+                oxygen_channel="pO2",
+                species=species,
+                nonfinite_field="P_eff_Pa",
             )
-            P_eq_Pa = P_reference_Pa * (a_ox ** activity_exponent)
-            pO2_exponent = float(gas_rail_rxn.get("pO2_exponent", 0.0) or 0.0)
-            if pO2_exponent:
-                pO2_reference_bar = max(
-                    1e-30,
-                    float(gas_rail_rxn.get("pO2_reference_bar", 1.0) or 1.0),
-                )
-                P_eq_Pa *= (pO2 / pO2_reference_bar) ** pO2_exponent
-            return max(P_eq_Pa, 0.0)
+            return max(evaluation.pressure_Pa, 0.0)
         if (
             fit_target != "standard_reaction_term"
             and metal_phase_kind == ELLINGHAM_METAL_PHASE_GAS
@@ -447,65 +429,96 @@ def effective_equilibrium_pressure_Pa(
                 a_oxide=a_ox,
                 clamp=False,
             )
-            return a_M * ELLINGHAM_STANDARD_PRESSURE_PA
+            evaluation = evaluate_gas_row_Pa(
+                sp_data,
+                T_K,
+                activity_callback=lambda: a_M,
+                oxygen_channels_bar=oxygen_channels_bar,
+                reference_pressure_kind="standard_pressure",
+                reference_pressure_Pa=ELLINGHAM_STANDARD_PRESSURE_PA,
+                activity_exponent=1.0,
+                pO2_exponent=0.0,
+                species=species,
+                nonfinite_field="P_eff_Pa",
+            )
+            return evaluation.pressure_Pa
         antoine, _ = vapor_pressure_antoine_coefficients(sp_data, temperature_K=T_K)
-        P_reference_Pa = _antoine_reference_pressure_Pa(antoine, T_K)
-        if P_reference_Pa is None:
+        if not isinstance(antoine, Mapping) or not antoine:
             raise EllinghamPressureRefusal(
                 f"Antoine reference pressure unavailable for {species!r} at "
                 f"T_K={T_K!r}; refusing P_eff=0.0 (missing/corrupt "
                 f"Antoine is not proof of nonvolatility)"
             )
         if fit_target == "standard_reaction_term":
-            activity_exponent = float(
-                sp_data.get("oxide_activity_exponent", 1.0) or 1.0
+            evaluation = _evaluate_ellingham_legacy_gas_row_Pa(
+                sp_data,
+                T_K,
+                refusal_message=(
+                    f"Antoine reference pressure unavailable for {species!r} "
+                    f"at T_K={T_K!r}; refusing P_eff=0.0 "
+                    "(missing/corrupt Antoine is not proof of nonvolatility)"
+                ),
+                reference_pressure_policy="log10_pa_le_308",
+                activity_callback=lambda: a_ox,
+                oxygen_channels_bar=oxygen_channels_bar,
+                reference_pressure_kind="antoine",
+                reference_antoine=antoine,
+                oxygen_channel="pO2",
+                species=species,
+                nonfinite_field="P_eff_Pa",
             )
-            P_eq_Pa = P_reference_Pa * (a_ox ** activity_exponent)
-            pO2_exponent = float(sp_data.get("pO2_exponent", 0.0) or 0.0)
-            if pO2_exponent:
-                pO2_reference_bar = max(
-                    1e-30,
-                    float(sp_data.get("pO2_reference_bar", 1.0) or 1.0),
-                )
-                P_eq_Pa *= (pO2 / pO2_reference_bar) ** pO2_exponent
-            return max(P_eq_Pa, 0.0)
+            return max(evaluation.pressure_Pa, 0.0)
         assert metal_segment is not None
-        a_M = _metal_activity_factor_from_segment(
-            metal_segment,
+        evaluation = _evaluate_ellingham_legacy_gas_row_Pa(
+            sp_data,
             T_K,
-            pO2,
-            a_oxide=a_ox,
-            clamp=True,
+            refusal_message=(
+                f"Antoine reference pressure unavailable for {species!r} "
+                f"at T_K={T_K!r}; refusing P_eff=0.0 "
+                "(missing/corrupt Antoine is not proof of nonvolatility)"
+            ),
+            reference_pressure_policy="log10_pa_le_308",
+            activity_callback=lambda: _metal_activity_factor_from_segment(
+                metal_segment, T_K, pO2, a_oxide=a_ox, clamp=True
+            ),
+            oxygen_channels_bar=oxygen_channels_bar,
+            reference_pressure_kind="antoine",
+            reference_antoine=antoine,
+            activity_exponent=1.0,
+            pO2_exponent=0.0,
+            species=species,
+            nonfinite_field="P_eff_Pa",
         )
-        return a_M * P_reference_Pa
+        return evaluation.pressure_Pa
 
     oxide_vapors = data.get("oxide_vapors", {}) or {}
     if species in oxide_vapors:
         row = oxide_vapors[species] or {}
         antoine = (row.get("antoine", {}) or {})
-        P_reference_Pa = _antoine_reference_pressure_Pa(antoine, T_K)
-        if P_reference_Pa is None:
+        if not isinstance(antoine, Mapping) or not antoine:
             raise EllinghamPressureRefusal(
                 f"Antoine reference pressure unavailable for oxide vapor "
                 f"{species!r} at T_K={T_K!r}; refusing P_eff=0.0"
             )
-        activity_exponent = float(row.get("oxide_activity_exponent", 1.0) or 1.0)
-        activity_factor = max(a_ox, 0.0) ** activity_exponent
-        P_eq_Pa = P_reference_Pa * activity_factor
-
-        pO2_exponent = float(row.get("pO2_exponent", 0.0) or 0.0)
-        if pO2_exponent:
-            pO2_reference_bar = max(
-                1e-30,
-                float(row.get("pO2_reference_bar", 1.0) or 1.0),
-            )
-            P_eq_Pa *= (pO2 / pO2_reference_bar) ** pO2_exponent
-        elif species == "SiO":
-            # Historical argument is a legacy reference fallback, never an
-            # admission floor; a declared source reference takes precedence.
-            reference_bar = float(row.get("pO2_reference_bar", vacuum_floor_bar) or vacuum_floor_bar)
-            P_eq_Pa *= _sio_oxygen_pressure_factor(pO2, reference_bar)
-        return max(P_eq_Pa, 0.0)
+        refusal_message = (
+            "Antoine reference pressure unavailable for oxide vapor "
+            f"{species!r} at T_K={T_K!r}; refusing P_eff=0.0"
+        )
+        evaluation = _evaluate_ellingham_legacy_gas_row_Pa(
+            row,
+            T_K,
+            refusal_message=refusal_message,
+            reference_pressure_policy="log10_pa_le_308",
+            activity_callback=lambda: a_ox,
+            oxygen_channels_bar=oxygen_channels_bar,
+            reference_pressure_kind="antoine",
+            reference_antoine=antoine,
+            oxygen_channel="pO2",
+            sio_reference_fallback_bar=vacuum_floor_bar,
+            species=species,
+            nonfinite_field="P_eff_Pa",
+        )
+        return max(evaluation.pressure_Pa, 0.0)
 
     raise EllinghamPressureRefusal(
         f"species {species!r} not in metals/oxide_vapors catalog; refusing "

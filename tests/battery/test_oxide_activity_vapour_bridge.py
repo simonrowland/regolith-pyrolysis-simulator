@@ -214,6 +214,251 @@ def test_nio_vapour_over_an_untabulated_parent_is_ideal_flagged():
     assert "NiO" in result.notice.split("ideal (gamma=1) for ", 1)[1]
 
 
+@pytest.mark.parametrize(
+    ("temperature_K", "reason"),
+    [
+        (0.0, "no_temperature"),
+        (-1.0, "no_temperature"),
+        (float("inf"), "non_numeric"),
+    ],
+)
+def test_battery_bridge_refuses_invalid_temperature(temperature_K, reason):
+    prediction = predict_oxide_activity_vapour(
+        "SiO",
+        {"SiO2": 100.0},
+        temperature_K,
+        1.0e-6,
+        original_reason="silicate_window",
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+    )
+
+    assert prediction.pressure_Pa is None
+    assert prediction.refusal_reason == reason
+    assert prediction.detail == "temperature_K"
+
+
+def test_effective_pressure_keeps_temperature_error_type_by_row_kind():
+    from simulator.chemistry.ellingham_graph import EllinghamPressureRefusal
+    from simulator.vapour_rail.catalog import CatalogCompileError
+
+    compiled_payload = _load_default_vapor_pressure_data()
+    with pytest.raises(
+        CatalogCompileError, match="temperature_K must be finite and positive"
+    ):
+        effective_equilibrium_pressure_Pa(
+            "CaO_gas",
+            math.inf,
+            1.0e-6,
+            vapor_pressure_data=compiled_payload,
+            a_oxide=1.0,
+        )
+
+    legacy_rows = {
+        "metals": {},
+        "oxide_vapors": {
+            "SiO": {
+                "parent_oxide": "SiO2",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "valid_range_K": [1000.0, 2500.0],
+            },
+        },
+    }
+    with pytest.raises(EllinghamPressureRefusal, match="Antoine reference pressure"):
+        effective_equilibrium_pressure_Pa(
+            "SiO",
+            math.inf,
+            1.0e-6,
+            vapor_pressure_data=legacy_rows,
+            a_oxide=1.0,
+        )
+
+
+def test_battery_activity_bridge_uses_shared_gas_row_evaluator(monkeypatch):
+    from simulator.chemistry import ellingham_graph
+
+    original_evaluator = ellingham_graph.evaluate_gas_row_Pa
+    evaluated = []
+
+    def record_evaluation(row, *args, **kwargs):
+        result = original_evaluator(row, *args, **kwargs)
+        result = result._replace(pressure_Pa=result.pressure_Pa * 1.000001)
+        species = kwargs.get("species") or getattr(row, "species_id", None)
+        assert species is not None, f"unmatched bridge gas row {row!r}"
+        evaluated.append(
+            (
+                species,
+                float(args[0]),
+                kwargs.get("reference_pressure_kind"),
+                result.pressure_Pa,
+            )
+        )
+        return result
+
+    monkeypatch.setattr(
+        ellingham_graph, "evaluate_gas_row_Pa", record_evaluation
+    )
+
+    prediction = predict_oxide_activity_vapour(
+        "CaO",
+        {"CaO": 100.0},
+        1800.0,
+        1.0e-6,
+        original_reason="silicate_window",
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+    )
+    assert prediction.pressure_Pa is not None
+    assert evaluated
+
+    def assert_rail_marked(species, temperature_K, reference_kind, prediction):
+        rows = [
+            row
+            for row in evaluated
+            if row[0] == species and row[1] == temperature_K
+        ]
+        assert rows
+        assert {row[2] for row in rows} == {reference_kind}
+        assert any(prediction.pressure_Pa == row[3] for row in rows)
+
+    assert_rail_marked("CaO_gas", 1800.0, "compiled_catalog", prediction)
+
+    legacy_rows = {
+        "metals": {
+            "Ca": {
+                "formula": "Ca",
+                "parent_oxide": "CaO",
+                "fit_target": "pure_component_psat",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "gas_rail_standard_reaction": {
+                    "authoritative": True,
+                    "status": "active",
+                    "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                    "oxide_activity_exponent": 1.0,
+                    "pO2_exponent": 0.0,
+                    "pO2_reference_bar": 1.0,
+                },
+            },
+            "Mg": {
+                "formula": "Mg",
+                "parent_oxide": "MgO",
+                "fit_target": "pure_component_psat",
+                "gas_rail_standard_reaction": {
+                    "authoritative": False,
+                    "status": "dormant_non_authoritative",
+                    "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                },
+            },
+            "Al": {
+                "formula": "Al",
+                "parent_oxide": "Al2O3",
+                "fit_target": "standard_reaction_term",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "oxide_activity_exponent": 1.0,
+                "pO2_exponent": 0.0,
+            },
+        },
+        "oxide_vapors": {
+            "SiO": {
+                "formula": "SiO",
+                "parent_oxide": "SiO2",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "valid_range_K": [1000.0, 2500.0],
+                "pO2_reference_bar": 1e-9,
+            },
+            "CrO2": {
+                "formula": "CrO2",
+                "parent_oxide": "Cr2O3",
+                "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                "valid_range_K": [1000.0, 2500.0],
+                "pO2_exponent": -0.25,
+                "pO2_reference_bar": 1.0,
+            },
+        },
+    }
+    monkeypatch.setattr(
+        ellingham_graph,
+        "_load_default_vapor_pressure_data",
+        lambda: legacy_rows,
+    )
+    for species, composition, temperature_K in (
+        ("SiO", {"SiO2": 100.0}, 1800.0),
+        ("CrO2", {"Cr2O3": 100.0}, 1800.0),
+    ):
+        prediction = predict_oxide_activity_vapour(
+            species,
+            composition,
+            temperature_K,
+            1.0e-6,
+            original_reason="silicate_window",
+            certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+        )
+        assert prediction.pressure_Pa is not None
+        assert_rail_marked(species, temperature_K, "antoine", prediction)
+
+    # Ca below boil uses the condensed metal fit; above boil its explicit
+    # gas-rail reaction wins. Dormant Mg gas rail falls through to fugacity.
+    for species, composition, temperature_K, reference_kind in (
+        ("Ca", {"CaO": 100.0}, 1600.0, "antoine"),
+        ("Ca", {"CaO": 100.0}, 1800.0, "antoine"),
+        ("Mg", {"MgO": 100.0}, 1800.0, "standard_pressure"),
+    ):
+        prediction = predict_oxide_activity_vapour(
+            species,
+            composition,
+            temperature_K,
+            1.0e-6,
+            original_reason="silicate_window",
+            certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+        )
+        assert prediction.pressure_Pa is not None
+        assert_rail_marked(species, temperature_K, reference_kind, prediction)
+
+    prediction = predict_oxide_activity_vapour(
+        "Al",
+        {"Al2O3": 100.0},
+        1800.0,
+        1.0e-6,
+        original_reason="silicate_window",
+        certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+    )
+    assert prediction.pressure_Pa is not None
+    assert_rail_marked("Al", 1800.0, "antoine", prediction)
+
+
+def test_battery_bridge_rejects_overflowing_oxygen_factor(monkeypatch):
+    from simulator.chemistry import ellingham_graph
+
+    monkeypatch.setattr(
+        ellingham_graph,
+        "_load_default_vapor_pressure_data",
+        lambda: {
+            "metals": {},
+            "oxide_vapors": {
+                "SiO": {
+                    "formula": "SiO",
+                    "parent_oxide": "SiO2",
+                    "antoine": {"A": 2.0, "B": 0.0, "C": 0.0},
+                    "valid_range_K": [1000.0, 2500.0],
+                    "pO2_exponent": -1000.0,
+                    "pO2_reference_bar": 1.0,
+                }
+            },
+        },
+    )
+
+    with pytest.raises(OverflowError) as oxygen_error:
+        predict_oxide_activity_vapour(
+            "SiO",
+            {"SiO2": 100.0},
+            1800.0,
+            1.0e-6,
+            original_reason="silicate_window",
+            certified_band_wt_pct=DEFAULT_SILICATE_NETWORK_BAND_WT_PCT,
+        )
+    assert type(oxygen_error.value) is OverflowError
+    assert oxygen_error.value.args == (34, "Result too large")
+    assert str(oxygen_error.value) == "(34, 'Result too large')"
+
+
 def test_pure_cao_recovers_the_table_vapour_pressure():
     temperature_K = 2000.0
     pO2_bar = 1.0e-6

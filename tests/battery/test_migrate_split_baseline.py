@@ -36,7 +36,7 @@ _EXTRACT_ROWS = (
     (
         "kems-026-markova-1984.yaml",
         "markova_1984_table2_residual_melt_VI_lherzolite",
-        "::mass_loss_fraction::T=2156.15:h=e9110f31a14b",
+        "::mass_loss_fraction::T=2156.15:h=75d6691efcfd",
     ),
 )
 _COMPILATION = (
@@ -1278,7 +1278,7 @@ def test_representative_migration_rows_match_literal_baseline(tmp_path: Path) ->
       ]
     }
   },
-  "kems-026-markova-1984::markova_1984_table2_residual_melt_VI_lherzolite::mass_loss_fraction::T=2156.15:h=e9110f31a14b": {
+  "kems-026-markova-1984::markova_1984_table2_residual_melt_VI_lherzolite::mass_loss_fraction::T=2156.15:h=75d6691efcfd": {
     "admission_status": "admitted",
     "evidence_class": {
       "tag": "value",
@@ -1396,6 +1396,167 @@ def test_representative_migration_rows_match_literal_baseline(tmp_path: Path) ->
     },
     "point_conditions": {
       "composition": {
+        "inference": {
+          "inputs": [
+            "x_i = (w_i / M_i) / Σ_j (w_j / M_j)",
+            "original_unit=wt_pct"
+          ],
+          "output_unit": "mole_fraction",
+          "parameters": [
+            [
+              "original_SiO2_wt_pct",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "18.6"
+                }
+              }
+            ],
+            [
+              "M_SiO2_g_mol",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "60.083"
+                }
+              }
+            ],
+            [
+              "original_Al2O3_wt_pct",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "13.09"
+                }
+              }
+            ],
+            [
+              "M_Al2O3_g_mol",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "101.960077"
+                }
+              }
+            ],
+            [
+              "original_FeO_wt_pct",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "1.79"
+                }
+              }
+            ],
+            [
+              "M_FeO_g_mol",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "71.844"
+                }
+              }
+            ],
+            [
+              "original_MgO_wt_pct",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "46.61"
+                }
+              }
+            ],
+            [
+              "M_MgO_g_mol",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "40.304"
+                }
+              }
+            ],
+            [
+              "original_CaO_wt_pct",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "16.34"
+                }
+              }
+            ],
+            [
+              "M_CaO_g_mol",
+              {
+                "locator": {
+                  "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
+                  "pdf_page_index": 1,
+                  "published_page": 510,
+                  "table": "2"
+                },
+                "state": {
+                  "tag": "value",
+                  "value": "56.077000000000005"
+                }
+              }
+            ]
+          ],
+          "references": [],
+          "relation": "wt_pct_to_mole_fraction"
+        },
         "locator": {
           "note": "Table 2 left panel (composition VI), T=1883 C; oxide wt% and mass-loss row",
           "pdf_page_index": 1,
@@ -1403,8 +1564,37 @@ def test_representative_migration_rows_match_literal_baseline(tmp_path: Path) ->
           "table": "2"
         },
         "state": {
-          "reason": "mass-percent composition is a partial analysis: kept sum=91.43 wt% is below 95 wt%",
-          "tag": "unknown"
+          "tag": "value",
+          "value": {
+            "amount_basis": "mole_fraction",
+            "analysis_selection_rule": null,
+            "basis": "printed_oxides",
+            "components": [
+              [
+                "SiO2",
+                "0.1620186858873936257178914351"
+              ],
+              [
+                "Al2O3",
+                "0.06719133378585465842093033542"
+              ],
+              [
+                "FeO",
+                "0.0130396608874697189438185717"
+              ],
+              [
+                "MgO",
+                "0.6052498955538306201963413993"
+              ],
+              [
+                "CaO",
+                "0.1525004238854513767210182584"
+              ]
+            ],
+            "input_provenance": null,
+            "proxy_flag": null,
+            "proxy_source": null
+          }
         }
       },
       "duration_h": {
@@ -1455,7 +1645,7 @@ def test_representative_migration_rows_match_literal_baseline(tmp_path: Path) ->
             "CaO": "16.34",
             "FeO": "1.79",
             "MgO": "46.61",
-            "SiO2": "13.6"
+            "SiO2": "18.6"
           }
         }
       },

@@ -61,6 +61,7 @@ from simulator.melt_regime import (
 )
 from simulator.battery.enums import NoticeKind
 from simulator.engine_pool import (
+    _EngineSlotUnavailable,
     EngineWorkerDied,
     EngineWorkerRemoteError,
     EngineWorkerTimeout,
@@ -3125,6 +3126,10 @@ class _OpenImccBatteryBackend:
     """
 
     supports_intrinsic_fO2 = False
+    # equilibrate() discards scored pressure_bar; the root uses composition,
+    # temperature, and the selected gas pack to condition oxygen.
+    scored_pressure_is_oxygen_input = False
+
     def __init__(self, engine_name: str, *, pack_name: str | None = None) -> None:
         if engine_name not in OPENIMCC_ENGINE_NAMES:
             raise BinaryPotBatteryError(f"unknown openimcc engine {engine_name!r}")
@@ -3773,6 +3778,29 @@ def _internal_analytical_vapor_pressure_adapter(
     # Score maps the battery's fugacity in Pa to pO2 in bar using the stated
     # ideal-gas assumption. The effusion branch uses the already-derived pO2.
     fO2_log_used = math.log10(po2_bar)
+    activity_swap_map = getattr(core, "_activity_swap_map", None)
+    if activity_swap_map is not None:
+        if po2_request.mode == PO2_OXYGEN_BALANCE_EFFUSION:
+            pressure_is_input = getattr(
+                oxygen_balance_backend,
+                "scored_pressure_is_oxygen_input",
+                None,
+            )
+            oxygen_origin = (
+                "pressure_inferred"
+                if pressure_is_input is True
+                else "model_conditioned"
+                if pressure_is_input is False
+                else "unknown"
+            )
+        else:
+            oxygen_origin = "imposed"
+        activity_swap_map.oxygen_origins.update(
+            {
+                "intrinsic_melt": oxygen_origin,
+                "transport_headspace": oxygen_origin,
+            }
+        )
 
     core.atom_ledger = core._new_atom_ledger()
     try:
@@ -4019,6 +4047,9 @@ def internal_analytical_residue_vapor_pressure(
                 vars(result), engine_id="internal-analytical", live_value=result
             )
         return result
+
+    if getattr(core, "_activity_swap_map", None) is not None:
+        return solve_live()
 
     if _configured_engine_cache_path() is None:
         return solve_live()
@@ -4742,6 +4773,8 @@ class _IsolatedCellWorker:
                         ),
                     ) from exc
                 except EngineWorkerRemoteError as exc:
+                    if exc.exc_name in {_EngineSlotUnavailable.__name__, "MAGEMinSubprocessSlotWaitExceeded"}:
+                        raise _EngineSlotUnavailable(exc.detail) from exc
                     raise _IsolatedCellWorkerFailure(detail=str(exc)) from exc
                 if not isinstance(result, dict):
                     raise _IsolatedCellWorkerFailure(
@@ -5276,6 +5309,8 @@ def _open_battery_engine_with_settings(
         record_engine_open(name, backend)
         if name in IMCC_ENGINE_NAMES and hasattr(backend, "_identity"):
             identity_block = {**identity_block, **dict(backend._identity)}
+    except _EngineSlotUnavailable:
+        raise
     except BackendUnavailableError as exc:
         return EngineHandle(
             name=name,
@@ -5401,13 +5436,12 @@ def _equilibrate_cell_uncached(
             simulate_crash
             or (qualification and handle.name in MELTS_FAMILY_ENGINES)
         )
-    # MAGEMin's native-activity fields are carried by its existing bounded
-    # binary call. Keep that request on this process so it does not need a
-    # second private-worker payload shape.
     if handle.name == "magemin" and native_activity_formula is not None:
         use_isolated = False
 
     def _finish(cell: EquilibrateCell) -> EquilibrateCell:
+        if cell.refusal_reason == REFUSAL_TIMEOUT:
+            cell.backend_failure_disposition = "environment"
         if (
             qualification
             and handle.name in MELTS_FAMILY_ENGINES
@@ -5550,8 +5584,11 @@ def _equilibrate_cell_uncached(
 
     try:
         def solve_backend() -> Any:
-            if handle.name == "openimcc" and "call_timeout_s" in parameters:
-                # The bridge owns the cache seam; it times only its uncached solve.
+            if "call_timeout_s" in parameters and (
+                handle.name == "openimcc" or (
+                    handle.name == "magemin" and getattr(handle.backend, "_bridge", None) == "subprocess"
+                )
+            ):
                 return handle.backend.equilibrate(**kwargs)
             return _call_with_hard_timeout(
                 lambda: handle.backend.equilibrate(**kwargs), timeout
@@ -5628,6 +5665,8 @@ def _equilibrate_cell_uncached(
             ),
         )
         return cell
+    except _EngineSlotUnavailable:
+        raise
     except Exception as exc:  # noqa: BLE001 - typed refusal, never a hang/crash
         status, refusal, engine_reason = classify_equilibrate_outcome(error=exc)
         # A domain refusal is a row. Closing the handle would stamp every
@@ -5921,6 +5960,19 @@ def run_engine_arm(
 # ---------------------------------------------------------------------------
 
 
+def _timeout_label(cell: Mapping[str, Any]) -> str:
+    count = cell.get("n_timed_out")
+    return f" (environment timeouts: {count})" if count else ""
+
+
+def _refusal_counts(cells: Sequence[EquilibrateCell]) -> dict[str, int]:
+    timed_out = sum(cell.refusal_reason == REFUSAL_TIMEOUT for cell in cells)
+    counts = {"n_refused": sum(cell.status == "refusal" for cell in cells) - timed_out}
+    if timed_out:
+        counts["n_timed_out"] = timed_out
+    return counts
+
+
 def _refusal_matrix(
     pots: Sequence[BinaryPot],
     engine_names: Sequence[str],
@@ -5935,14 +5987,15 @@ def _refusal_matrix(
         for engine in engine_names:
             group = by_pair.get((pot.pot_id, engine), [])
             reasons = Counter(
-                cell.refusal_reason for cell in group if cell.status == "refusal"
+                cell.refusal_reason for cell in group
+                if cell.status == "refusal" and cell.refusal_reason != REFUSAL_TIMEOUT
             )
             n_ok = sum(1 for cell in group if cell.status == "ok")
-            n_refused = sum(1 for cell in group if cell.status == "refusal")
+            counts = _refusal_counts(group)
             dominant = None
             if reasons:
                 dominant = sorted(reasons.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
-            elif n_ok == 0 and n_refused == 0:
+            elif not n_ok and not counts.get("n_timed_out"):
                 dominant = REFUSAL_UNAVAILABLE
             notes = []
             if dominant == REFUSAL_COMPOSITION_PROJECTED:
@@ -5957,7 +6010,7 @@ def _refusal_matrix(
             matrix[pot.pot_id][engine] = {
                 "n_cells": len(group),
                 "n_ok": n_ok,
-                "n_refused": n_refused,
+                **counts,
                 "dominant_reason": dominant,
                 "reasons": dict(sorted(reasons.items())),
                 "note": "; ".join(notes) if notes else None,
@@ -6022,16 +6075,13 @@ def _qualification_engine_summary(
         n_crash = sum(
             1 for cell in group if cell.refusal_reason == REFUSAL_ENGINE_CRASH
         )
-        n_timeout = sum(
-            1 for cell in group if cell.refusal_reason == REFUSAL_TIMEOUT
-        )
         summary[name] = {
             "n_cells": len(group),
             "n_returned": n_returned,
             "n_ok": sum(1 for cell in group if cell.status == "ok"),
             "n_crashed": n_crash,
-            "n_timed_out": n_timeout,
-            "n_refused": sum(1 for cell in group if cell.status == "refusal"),
+            "n_timed_out": 0,
+            **_refusal_counts(group),
         }
     return summary
 
@@ -6262,7 +6312,7 @@ def build_report(
         "largest_in_envelope_residuals": residuals[:20],
         "n_cells": len(headline_cells),
         "n_ok": sum(1 for cell in headline_cells if cell.status == "ok"),
-        "n_refused": sum(1 for cell in headline_cells if cell.status == "refusal"),
+        **_refusal_counts(headline_cells),
         "n_matched_residuals": len(residuals),
         "n_floor_refusals": len(floor_refusals),
         "n_fallback_vs_speciation": sum(
@@ -6324,9 +6374,8 @@ def recompute_residuals_from_report(
     )
     updated["n_cells"] = len(headline_cells)
     updated["n_ok"] = sum(1 for cell in headline_cells if cell.status == "ok")
-    updated["n_refused"] = sum(
-        1 for cell in headline_cells if cell.status == "refusal"
-    )
+    updated.pop("n_timed_out", None)
+    updated.update(_refusal_counts(headline_cells))
     updated["largest_in_envelope_residuals"] = residuals[:20]
     updated["n_matched_residuals"] = len(residuals)
     updated["per_pot_residuals"] = _per_pot_residual_tables(headline_pots, residuals)
@@ -6480,7 +6529,7 @@ def render_report_markdown(report: Mapping[str, Any]) -> str:
                 note = cell.get("note")
                 if reason == REFUSAL_COMPOSITION_PROJECTED and note:
                     label = f"{reason} ({n_refused}/{cell.get('n_cells', 0)}; {note})"
-            cells.append(label)
+            cells.append(label + _timeout_label(cell))
         lines.append(f"| `{pot_id}` | " + " | ".join(cells) + " |")
 
     lines.extend(

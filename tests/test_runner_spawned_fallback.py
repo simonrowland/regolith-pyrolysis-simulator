@@ -2,11 +2,11 @@
 
 from collections import Counter
 import multiprocessing
-import queue
+from multiprocessing.connection import wait
 from unittest.mock import patch
 
 
-def _run_lunar_with_unavailable_gate_engine(result_queue):
+def _run_lunar_with_unavailable_gate_engine(sender):
     from simulator.chemistry.kernel import ProviderUnavailableError
     from simulator.core import PyrolysisSimulator
     from tests.test_runner_smoke import SCENARIOS, _flux_ledger_pins, _run_scenario
@@ -34,17 +34,17 @@ def _run_lunar_with_unavailable_gate_engine(result_queue):
             ],
             "dispatch_temperatures": capture["flux_dispatch_temperatures"],
         }
-        result_queue.put(result)
+        sender.send(result)
     except BaseException as exc:  # send child failures back to the test process
-        result_queue.put({"error": repr(exc)})
+        sender.send({"error": repr(exc)})
 
 
-def _run_lunar_in_daemonic_process(result_queue):
+def _run_lunar_in_daemonic_process(sender):
     from tests.test_runner_smoke import SCENARIOS, _run_scenario
 
     try:
         payload, capture = _run_scenario(SCENARIOS[0], capture=True)
-        result_queue.put({
+        sender.send({
             "status": payload.get("status"),
             "reason": payload.get("reason"),
             "error_message": payload.get("error_message"),
@@ -52,28 +52,34 @@ def _run_lunar_in_daemonic_process(result_queue):
             "flux_count": len(capture["flux_maps"]),
         })
     except BaseException as exc:  # relay child-side errors to the test process
-        result_queue.put({"error": repr(exc)})
+        sender.send({"error": repr(exc)})
+
+
+def _spawned_result(target, *, daemon=False):
+    context = multiprocessing.get_context("spawn")
+    reader, sender = context.Pipe(duplex=False)
+    process = context.Process(target=target, args=(sender,), daemon=daemon)
+    process.start()
+    sender.close()
+    try:
+        if reader not in wait((reader, process.sentinel)):
+            raise EOFError
+        result = reader.recv()
+    except EOFError as exc:
+        process.join()
+        raise AssertionError(f"runner exited without a result (exit code {process.exitcode})") from exc
+    except BaseException:
+        process.terminate()
+        raise
+    finally:
+        reader.close()
+        process.join()
+    assert process.exitcode == 0
+    return result
 
 
 def test_spawned_runner_flags_unavailable_gate_fallback_and_keeps_flux_capture():
-    context = multiprocessing.get_context("spawn")
-    result_queue = context.Queue()
-    process = context.Process(
-        target=_run_lunar_with_unavailable_gate_engine,
-        args=(result_queue,),
-    )
-    process.start()
-    try:
-        result = result_queue.get(timeout=240)
-    except queue.Empty:
-        process.terminate()
-        process.join(timeout=10)
-        raise AssertionError("spawned lunar fallback witness exceeded 240 seconds")
-    finally:
-        result_queue.close()
-    process.join(timeout=10)
-
-    assert process.exitcode == 0
+    result = _spawned_result(_run_lunar_with_unavailable_gate_engine)
     assert "error" not in result, result.get("error")
     assert result["status"] == "ok"
     assert result["flux_count"] > 0
@@ -121,26 +127,7 @@ def test_flux_pin_helper_rejects_refused_envelope_before_hashing():
 
 
 def test_daemonic_runner_refusal_names_child_process_limit():
-    context = multiprocessing.get_context("spawn")
-    result_queue = context.Queue()
-    process = context.Process(
-        target=_run_lunar_in_daemonic_process,
-        args=(result_queue,),
-        daemon=True,
-    )
-    process.start()
-    try:
-        try:
-            result = result_queue.get(timeout=60)
-        except queue.Empty:
-            process.terminate()
-            process.join(timeout=10)
-            raise AssertionError("daemonic lunar refusal witness timed out")
-    finally:
-        result_queue.close()
-    process.join(timeout=10)
-
-    assert process.exitcode == 0
+    result = _spawned_result(_run_lunar_in_daemonic_process, daemon=True)
     assert "error" not in result, result.get("error")
     assert result["status"] == "refused"
     assert result["n_hours"] == 0

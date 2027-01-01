@@ -550,7 +550,7 @@ def test_markova_scoring_preset_clears_duration_refusal_with_flag(
     _richter_result, markova_result = fresh_mass_loss_extracts
     point_id = (
         "kems-026-markova-1984::markova_1984_table2_residual_melt_"
-        "VI_lherzolite::mass_loss_fraction::T=2564.15:h=c7b563f6bfa5"
+        "VI_lherzolite::mass_loss_fraction::T=2564.15:h=68148c524dc1"
     )
     selected_rows = [
         row
