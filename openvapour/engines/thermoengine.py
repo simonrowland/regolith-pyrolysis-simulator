@@ -1194,3 +1194,362 @@ class ThermoEngineSession:
                 ThermoEngineRefusalCause.FO2_ECHO_NONFINITE,
             )
         return solved
+
+    def _equilibrate_isolated(
+        self,
+        *,
+        temperature_C: float,
+        pressure_bar: float,
+        comp_wt: Mapping[str, float],
+        fO2_log: Optional[float] = None,
+        warnings: tuple[str, ...] = (),
+    ) -> ThermoEnginePayload:
+        _thermoengine_native_call = self._native_call
+        if self._equilibrate is None or self._liq_phase is None:
+            raise ImportError('ThermoEngine transport not initialized')
+
+        melts = self._new_melts_model()
+        oxide_names = tuple(
+            str(name) for name in _thermoengine_native_call(
+                lambda: melts.get_oxide_names()
+            )
+        )
+        bulk_wt = {
+            oxide: float(comp_wt.get(oxide, 0.0) or 0.0)
+            for oxide in oxide_names
+            if float(comp_wt.get(oxide, 0.0) or 0.0) > 0.0
+        }
+        if not bulk_wt:
+            raise ValueError('ThermoEngine composition has no MELTS oxides')
+
+        pressure_mpa = max(float(pressure_bar) / 10.0, 1.0e-7)
+        pressure_bar = pressure_mpa * 10.0
+        solved_fO2_log: Optional[float] = None
+        solved_fO2_reason: Optional[str] = None
+        fO2_solve_count = 1
+        repair_notices: list[str] = []
+        if fO2_log is None:
+            _thermoengine_native_call(
+                lambda: melts.set_bulk_composition(bulk_wt)
+            )
+            runs = _thermoengine_native_call(
+                lambda: melts.equilibrate_tp(
+                    float(temperature_C),
+                    pressure_mpa,
+                    initialize=True,
+                )
+            )
+            self._track_operation_root(melts, runs)
+        else:
+            melts, runs, solved_fO2_log, fO2_solve_count = self._solve_imposed_fO2(
+                temperature_C=float(temperature_C),
+                pressure_bar=float(pressure_bar),
+                pressure_mpa=pressure_mpa,
+                bulk_wt=bulk_wt,
+                target_fO2_log=float(fO2_log),
+                repair_notices=repair_notices,
+            )
+        if not runs:
+            return ThermoEnginePayload(
+                warnings=tuple(warnings) + (
+                    'ThermoEngine returned no equilibration result',
+                ),
+            )
+
+        status, _T_C, _P_MPa, root = runs[0]
+        status_text = str(status)
+        if 'success' not in status_text.lower():
+            return ThermoEnginePayload(
+                warnings=tuple(warnings) + (
+                    f'ThermoEngine equilibrium status: {status_text}',
+                ),
+            )
+
+        phases = tuple(
+            str(phase) for phase in _thermoengine_native_call(
+                lambda: melts.get_list_of_phases_in_assemblage(root)
+            )
+        )
+        if fO2_log is None and self._select_liquid_phase(phases) is not None:
+            try:
+                solved_fO2_log = self._echo_log_fO2(
+                    melts,
+                    root,
+                    temperature_C=float(temperature_C),
+                    pressure_bar=float(pressure_bar),
+                    repair_notices=repair_notices,
+                )
+            except ThermoEngineFO2UndefinedError:
+                solved_fO2_reason = 'undefined_zero_ferric_liquid'
+        phase_masses_kg = {}
+        for phase in phases:
+            mass_g = float(_thermoengine_native_call(
+                lambda phase=phase: melts.get_mass_of_phase(root, phase)
+            ))
+            if mass_g > 0.0:
+                phase_masses_kg[phase] = mass_g / 1000.0
+        total_mass_kg = sum(phase_masses_kg.values())
+        liquid_phase = self._select_liquid_phase(phases)
+        liquid_mass_kg = phase_masses_kg.get(liquid_phase or '', 0.0)
+        liquid_fraction = (
+            max(0.0, min(1.0, liquid_mass_kg / total_mass_kg))
+            if total_mass_kg > 0.0 else 0.0
+        )
+        phase_compositions = {
+            phase: self._strict_finite_mapping(
+                _thermoengine_native_call(
+                    lambda phase=phase: melts.get_composition_of_phase(
+                        root, phase, 'oxide_wt'
+                    )
+                ),
+                context=f'ThermoEngine {phase} phase composition',
+            )
+            for phase in phases
+        }
+        property_names = {
+            'gibbs_free_energy_J': 'GibbsFreeEnergy',
+            'enthalpy_J': 'Enthalpy',
+            'entropy_J_K': 'Entropy',
+            'volume_m3': 'Volume',
+            'heat_capacity_J_K': 'HeatCapacity',
+            'density_kg_m3': 'Density',
+            'dVdP_m3_bar': 'DvDp',
+            'dVdT_m3_K': 'DvDt',
+        }
+        phase_thermo: dict[str, dict[str, Any]] = {}
+        for phase in phases:
+            values = {
+                name: self._strict_finite_float(
+                    _thermoengine_native_call(
+                        lambda phase=phase, property_name=property_name: (
+                            melts.get_property_of_phase(
+                                root, phase, property_name
+                            )
+                        )
+                    ),
+                    context=f'ThermoEngine {phase} {property_name}',
+                )
+                for name, property_name in property_names.items()
+            }
+            # ThermoEngine documents phase Volume in J/bar. Since
+            # 1 J / 1 bar = 1e-5 m3, convert here; alphaMELTS table volumes
+            # take their separate cm3 -> m3 path before both engines emit the
+            # same ``volume_m3`` key.
+            values['volume_m3'] *= 1.0e-5
+            # ThermoEngine exposes Volume in J/bar, DvDp in J/bar^2,
+            # and DvDt in J/(bar K). Since 1 J/bar = 1e-5 m3, the same
+            # conversion produces m3/bar and m3/K derivatives.
+            values['dVdP_m3_bar'] *= 1.0e-5
+            values['dVdT_m3_K'] *= 1.0e-5
+            values['density_kg_m3'] *= 1000.0
+            values['reference_mass_kg'] = phase_masses_kg[phase]
+            values['reference_basis'] = 'thermoengine_solver_phase_amount'
+            phase_thermo[phase] = values
+        chem_potentials: dict[str, dict[str, Any]] = {}
+        for phase in phases:
+            raw_mu = self._chemical_potentials_for_phase(melts, root, phase)
+            components = dict(raw_mu)
+            source_basis = 'chemical_potential_J_mol'
+            conversion: dict[str, Any] = {}
+            if len(raw_mu) == 1 and phase in raw_mu:
+                formula_payload = _thermoengine_native_call(
+                    lambda phase=phase: melts.get_composition_of_phase(
+                        root, phase, 'component'
+                    )
+                )
+                formula = str(dict(formula_payload or {}).get('formula') or '')
+                if not formula:
+                    raise ValueError(
+                        f'ThermoEngine pure phase {phase!r} lacks a formula '
+                        'needed to convert specific Gibbs energy to J/mol'
+                    )
+                molar_mass_g_mol = self._molar_mass_g_per_mol(formula)
+                # ThermoEngine mode='mu' returns solution endmember chemical
+                # potentials in J/mol, but a pure phase as G/mass in J/g.
+                # Multiplying J/g by formula molar mass g/mol gives J/mol, so
+                # every emitted component below has one chemical-potential
+                # reference basis instead of a phase-dependent bare float.
+                components = {
+                    phase: float(raw_mu[phase]) * molar_mass_g_mol,
+                }
+                source_basis = 'specific_gibbs_energy_J_g'
+                conversion = {
+                    'formula': formula,
+                    'molar_mass_g_mol': molar_mass_g_mol,
+                }
+            chem_potentials[phase] = {
+                'basis': 'chemical_potential',
+                'units': 'J/mol',
+                'source_basis': source_basis,
+                'components': components,
+                **conversion,
+            }
+        raw_affinities = _thermoengine_native_call(
+            lambda: melts.get_dictionary_of_affinities(root, sort=False)
+        )
+        if not isinstance(raw_affinities, Mapping):
+            raise ValueError(
+                'ThermoEngine phase affinities must be a mapping; '
+                f'got {type(raw_affinities).__name__}'
+            )
+        phase_affinities: dict[str, dict[str, Any]] = {}
+        for phase, raw_value in raw_affinities.items():
+            if not isinstance(raw_value, (list, tuple)) or len(raw_value) != 2:
+                raise ValueError(
+                    f'ThermoEngine phase affinity {phase!r} must be '
+                    f'(affinity, composition); got {raw_value!r}'
+                )
+            affinity, composition = raw_value
+            affinity_value = self._strict_finite_float(
+                affinity,
+                context=f'ThermoEngine {phase} phase affinity',
+            )
+            sentinel = affinity_value == 999999.0
+            phase_affinities[str(phase)] = {
+                # get_dictionary_of_affinities contains phases absent from the
+                # assemblage and rewrites a native zero affinity to 999999.
+                # Restore that zero and label its state; never expose the
+                # sentinel as a physical delta-G value. The companion string is
+                # a phase formula, not mole fractions.
+                'affinity_J': 0.0 if sentinel else affinity_value,
+                'state': 'zero_affinity_sentinel' if sentinel else 'undersaturated',
+                'phase_scope': 'not_in_equilibrium_assemblage',
+                'composition_formula': self._canonical_formula(composition),
+            }
+        system_enthalpy = sum(
+            float(values['enthalpy_J']) for values in phase_thermo.values()
+        )
+        system_entropy = sum(
+            float(values['entropy_J_K']) for values in phase_thermo.values()
+        )
+        system_volume = sum(
+            float(values['volume_m3']) for values in phase_thermo.values()
+        )
+        system_heat_capacity = sum(
+            float(values['heat_capacity_J_K'])
+            for values in phase_thermo.values()
+        )
+        system_dVdP = sum(
+            float(values['dVdP_m3_bar']) for values in phase_thermo.values()
+        )
+        system_dVdT = sum(
+            float(values['dVdT_m3_K']) for values in phase_thermo.values()
+        )
+        thermodynamic_basis = {
+            'reference_basis': 'thermoengine_solver_system_amount',
+            'reference_mass_kg': total_mass_kg,
+            'system_enthalpy': {'units': 'J'},
+            'system_entropy': {'units': 'J/K'},
+            'system_volume': {'units': 'm3', 'source_units': 'J/bar'},
+            'system_heat_capacity_Cp': {'units': 'J/K'},
+            'system_dVdP_m3_bar': {'units': 'm3/bar'},
+            'system_dVdT_m3_K': {'units': 'm3/K'},
+        }
+        # Autoreview r4 P2 (2026-05-27): only emit a liquid composition
+        # / activities / Fe-redox split when ThermoEngine actually
+        # reports a liquid phase.  The prior code fell back to the
+        # bulk-oxide composition whenever ``liquid_comp`` was empty,
+        # which (a) fabricated a liquid composition for subsolidus or
+        # fully crystallized assemblages, then (b) derived activities
+        # and Fe redox from that fabrication, breaking the
+        # liquid_fraction-driven freeze-gate diagnostic (callers could
+        # not distinguish a real liquid from a fabricated one).  Now
+        # the bulk-fallback only fires when a liquid phase IS reported
+        # but the composition API returned an incomplete payload, and
+        # the situation surfaces as a warning so it is auditable.
+        extra_warnings: list[str] = []
+        if liquid_phase:
+            liquid_comp = self._finite_mapping(
+                _thermoengine_native_call(
+                    lambda: melts.get_composition_of_phase(
+                        root, liquid_phase, 'oxide_wt'
+                    )
+                ),
+                source=f'{liquid_phase}.oxide_wt',
+                repair_notices=repair_notices,
+            )
+            if not liquid_comp:
+                liquid_comp = dict(bulk_wt)
+                extra_warnings.extend((
+                    'ThermoEngine reported liquid phase '
+                    f'{liquid_phase!r} but composition_of_phase returned '
+                    'an empty payload; falling back to bulk composition.',
+                    _thermoengine_repair_notice(
+                        'SR06',
+                        field='liquid_composition_wt_pct',
+                        item=liquid_phase,
+                        action='substituted',
+                        reason='empty_reported_liquid_composition',
+                        replacement='bulk_composition',
+                    ),
+                ))
+            # Preserve the component payload unchanged so the activity adapter
+            # retains its existing failure classification for invalid values.
+            liquid_components = dict(
+                _thermoengine_native_call(
+                    lambda: melts.get_composition_of_phase(
+                        root, liquid_phase, 'component'
+                    )
+                )
+                or {}
+            )
+        else:
+            # No liquid phase: leave composition + activities + Fe redox
+            # empty.  Subsolidus / fully crystallized states surface as
+            # ``liquid_fraction=0`` with an empty ``liquid_composition_wt_pct``,
+            # which is exactly what downstream consumers (freeze-gate,
+            # evaporation flux gate) need to refuse evaporation cleanly.
+            liquid_comp = {}
+            liquid_components = {}
+
+        if liquid_phase and liquid_comp:
+            activities = self._activities_from_chemical_potentials(
+                temperature_C=float(temperature_C),
+                pressure_bar=float(pressure_bar),
+                component_mole_fraction=liquid_components,
+                comp_wt=liquid_comp,
+                repair_notices=repair_notices,
+            )
+            fe_redox_split = self._fe_redox_split(liquid_comp)
+        else:
+            activities = {}
+            fe_redox_split = {}
+
+        return ThermoEnginePayload(
+            phases_present=phases,
+            phase_masses_kg=phase_masses_kg,
+            phase_compositions=phase_compositions,
+            phase_thermo=phase_thermo,
+            chem_potentials=chem_potentials,
+            phase_affinities=phase_affinities,
+            thermodynamic_basis=thermodynamic_basis,
+            liquid_density_kg_m3=(
+                None
+                if liquid_phase is None
+                else float(phase_thermo[liquid_phase]['density_kg_m3'])
+            ),
+            system_enthalpy=system_enthalpy,
+            system_entropy=system_entropy,
+            system_volume=system_volume,
+            system_heat_capacity_Cp=system_heat_capacity,
+            system_dVdP_m3_bar=system_dVdP,
+            system_dVdT_m3_K=system_dVdT,
+            liquid_fraction=liquid_fraction,
+            liquid_composition_wt_pct=liquid_comp,
+            activity_coefficients=activities,
+            fe_redox_split=fe_redox_split,
+            solved_fO2_log=solved_fO2_log,
+            solved_fO2_reason=solved_fO2_reason,
+            phase_universe_size=len(_thermoengine_native_call(
+                lambda: melts.get_phase_names()
+            )),
+            fO2_solve_count=fO2_solve_count,
+            solver_status=status_text,
+            solver_converged=True,
+            # MELTSmodel returns convergence status but exposes no iteration
+            # count in its public result or XML tree.
+            solver_iterations=None,
+            warnings=tuple(warnings) + tuple(dict.fromkeys(repair_notices)) + tuple(extra_warnings) + (
+                f'ThermoEngine status: {status_text}',
+            ),
+        )
