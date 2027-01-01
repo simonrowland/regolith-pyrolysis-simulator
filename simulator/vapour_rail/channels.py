@@ -51,8 +51,6 @@ from openvapour.channels import (
     _GRANT_MINT_TOKEN,
     _MINTED_OWNER_GRANTS,
     _OwnerGrant,
-    _mint_grant,
-    _grant_for_registered_owner,
     _grant_for_resolver_refusal,
     GasChannelPotential,
     ReactionThermoInputs,
