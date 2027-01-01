@@ -619,6 +619,7 @@ def test_phase_transition_breakpoints_remain_ellingham_single_home() -> None:
     """
     ellingham_src = ELLINGHAM.read_text()
     nasa_src = NASA_MOD.read_text()
+    nasa_src += (ROOT / "openvapour" / "nasa_cea.py").read_text()
     shomate_src = SHOMATE_MOD.read_text()
     catalog_src = CATALOG_MOD.read_text()
 

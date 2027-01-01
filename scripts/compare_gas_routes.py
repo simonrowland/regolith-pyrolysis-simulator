@@ -23,13 +23,13 @@ sys.path.insert(0, str(ROOT))
 
 from scripts import compare_trace as trace
 
+from scripts import prove_t609_cross_revision_additivity as grid
 
-NASA_CLASSES = ("NasaCeaError", "NasaCeaSegmentError", "NasaCeaConventionError", "NasaCeaDomainError",
-                "ThermoState", "Nasa7Segment", "Nasa9Segment", "NasaCeaPolynomial")
 SHOMATE_CLASSES = ("ShomateError", "ShomateSegmentError", "ShomateConventionError", "ShomateDomainError",
                    "ShomateSegment", "ShomatePolynomial")
 
 RELOCATIONS = (
+    *grid.THERMO_RELOCATIONS,
     ("engines.antoine", "openvapour.antoine", "_AntoineCoefficientRefusal"),
     ("simulator.chemistry.standard_state", "openvapour.standard_state", "CatalogStandardStateRoles"),
 )
@@ -54,7 +54,6 @@ def references(take):
     modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate)}
     for old, new, name in (
         *RELOCATIONS,
-        *((nasa_cea.__name__, nasa_cea.__name__, name) for name in NASA_CLASSES),
         *((shomate.__name__, shomate.__name__, name) for name in SHOMATE_CLASSES),
     ):
         cls = getattr(modules[old], name)
@@ -330,7 +329,6 @@ def variants(payload):
 
 
 def pressure_grid(take, evaluators):
-    from scripts import prove_t609_cross_revision_additivity as grid
     from simulator.vapour_rail import catalog as c, instrumentation
 
     for key, ev in evaluators.items():

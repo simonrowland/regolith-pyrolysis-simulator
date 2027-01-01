@@ -261,7 +261,7 @@ def check_outcomes(case, before, after):
 
 
 @pytest.mark.parametrize("probe,case,target,mutation", [
-    (gas.thermo, "mixed", "vapour_rail.nasa_cea._reaction_delta_g_over_RT",
+    (gas.thermo, "mixed", "openvapour.nasa_cea._reaction_delta_g_over_RT",
      lambda fn, terms: fn([(nu, state.g_over_RT) for nu, state in terms])),
     (gas.thermo, "shomate.700.0", "vapour_rail.shomate.ShomatePolynomial.segment_for",
      lambda fn, self, T_K: self.segments[0] if T_K == 700. else fn(self, T_K)),
@@ -294,10 +294,12 @@ def test_detects_route_mutation(probe, case, target, mutation):
     def record():
         return (probe() if probe is consumer_cases else gas.observe(probe, *args))[case]["result"]
 
-    original = resolve_name("simulator." + target)
+    if not target.startswith("openvapour."):
+        target = "simulator." + target
+    original = resolve_name(target)
     before = record()
     try:
-        with patch("simulator." + target, autospec=True,
+        with patch(target, autospec=True,
                    side_effect=lambda *a, **kw: mutation(original, *a, **kw)) as changed:
             after = record()
             assert changed.called

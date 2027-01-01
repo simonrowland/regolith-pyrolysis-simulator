@@ -25,8 +25,6 @@ import tarfile
 import tempfile
 from typing import Any
 
-import yaml
-
 
 BASE_REVISION = "cf4a499dff2beee6741f1b4da6fa43b61b6ecaa2"
 CANDIDATE_REVISION = "c4a2213422eb30b6f2f38b68281d9662fc35926d"
@@ -37,6 +35,21 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_EVIDENCE = (
     ROOT / "validation-data" / "pin-evidence" / "t609_additivity_2026-08-11.yaml"
 )
+
+
+NASA_CLASSES = ("NasaCeaError", "NasaCeaSegmentError", "NasaCeaConventionError", "NasaCeaDomainError",
+                "ThermoState", "Nasa7Segment", "Nasa9Segment", "NasaCeaPolynomial")
+THERMO_RELOCATIONS = (
+    *(("simulator.vapour_rail.nasa_cea", "openvapour.nasa_cea", name) for name in NASA_CLASSES),
+)
+
+
+def _evidence_type(cls: type) -> str:
+    # Historical snapshots run against isolated compilers, including pre-package ones.
+    for old, new, name in THERMO_RELOCATIONS:
+        if (cls.__module__, cls.__qualname__) == (new, name):
+            return f"{old}.{name}"
+    return f"{cls.__module__}.{cls.__qualname__}"
 
 
 class ProofFailure(RuntimeError):
@@ -67,7 +80,7 @@ def _canonical(value: Any) -> Any:
     if is_dataclass(value) and not isinstance(value, type):
         cls = type(value)
         return {
-            "__dataclass__": f"{cls.__module__}.{cls.__qualname__}",
+            "__dataclass__": _evidence_type(cls),
             "fields": {
                 field.name: _canonical(getattr(value, field.name))
                 for field in fields(value)
@@ -356,7 +369,7 @@ def _evaluation_or_exception(
         cls = type(exc)
         return {
             "kind": "exception",
-            "type": f"{cls.__module__}.{cls.__qualname__}",
+            "type": _evidence_type(cls),
             "args": _canonical(exc.args),
         }
     if notice_sink is not None:
@@ -495,6 +508,8 @@ def _build_snapshot(
     catalog_path: Path | None = None,
     fit_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
+    import yaml
+
     root_text = str(import_root.resolve())
     sys.path.insert(0, root_text)
 
@@ -1091,6 +1106,8 @@ def _generate_evidence(
 
 
 def _render_evidence(evidence: Mapping[str, Any]) -> str:
+    import yaml
+
     return yaml.safe_dump(
         dict(evidence),
         sort_keys=False,
