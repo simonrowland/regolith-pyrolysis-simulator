@@ -438,6 +438,9 @@ def test_successful_openimcc_physics_is_bit_identical() -> None:
         result,
         exclude_b813_temperature_notices=True,
     )
+    # The combined digests here and at 1800 K also carry each species' oxygen
+    # order, pO2_exponent, which the surface balance reads. It is the only
+    # added field (24 times); every number is unchanged.
     # Both digests move with the JANAF conversion of the FeO, SiO2 and Na2O activities
     # above 1950 K; the metadata also names each activity's liquid standard.
     assert hashlib.sha256(
@@ -445,7 +448,7 @@ def test_successful_openimcc_physics_is_bit_identical() -> None:
     ).hexdigest() == "566ebb564abdd68b3fc1c1136ca0765fffea0026fca33da17b4129da9476e42e"
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
-    ).hexdigest() == "98783cc064f870f868092cb5d63c7fa49232a75fa605eeb3c98ce8f60e16a296"
+    ).hexdigest() == "5a3ad5d72dc26ef3eb2b16cdff6b33a47e6c30e6c3c880c034f626f27b7b0d03"
 
 
 def test_1800_k_pre_switch_physics_pin() -> None:
@@ -463,7 +466,7 @@ def test_1800_k_pre_switch_physics_pin() -> None:
     ).hexdigest() == "f82b65f10ddba00cbfdeaee41ac19406e2d81fc91a2e55518a2b5388a2137d01"
     assert hashlib.sha256(
         json.dumps((*numeric_payload, *metadata_payload), sort_keys=True).encode()
-    ).hexdigest() == "a885ef111fa78d01938c3b5fa2abfcf92626c0214fb4858c56e6211074892e3e"
+    ).hexdigest() == "1b9b2136dc85b61d9eb0df979b734fae2621bb39431e483201b59dba79aba5c6"
 
 
 @pytest.mark.parametrize("temperature_K, expected", [(1650.0, False), (1800.0, True)])
