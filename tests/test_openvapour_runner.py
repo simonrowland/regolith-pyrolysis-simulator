@@ -452,6 +452,8 @@ for _ in range(4):
 
 
 def test_exit_signals_every_child_before_waiting(launch, monkeypatch):
+    # Another test in this process may keep a runner of its own.
+    monkeypatch.setattr(process, "_live", set())
     runners = [launch(READY + HANG) for _ in range(3)]
     signals = []
     kill = os.kill

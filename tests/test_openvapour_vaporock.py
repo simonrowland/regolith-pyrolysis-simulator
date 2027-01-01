@@ -20,6 +20,56 @@ import sys
 from openvapour.runner.process import serve
 from openvapour.engines import vaporock
 
+class _Row(dict):
+    ndim = 1
+
+class _ILoc:
+    def __init__(self, rows):
+        self.rows = rows
+    def __getitem__(self, index):
+        return self.rows[index]
+
+class _Frame:
+    ndim = 2
+    def __init__(self, rows):
+        self.rows = rows
+        self.columns = list(rows[0])
+        self.iloc = _ILoc(rows)
+    def __len__(self):
+        return len(self.rows)
+
+class _Loc:
+    def __init__(self, table):
+        self.table = table
+    def __getitem__(self, species):
+        rows = self.table[species]
+        return rows[0] if len(rows) == 1 else _Frame(rows)
+
+class _Coefs:
+    def __init__(self, table):
+        self.loc = _Loc(table)
+
+class _JanafVapor:
+    def __init__(self, database=None):
+        assert database == 'JANAF'
+        self.vapor_coefs = _Coefs({
+            'K(g)': [_Row(T_min=100.0, T_max=1800.0, A=20.5, B=0.0, C=0.0, D=0.0, E=0.0, F=1.5, G=float('nan'), H=2.0)],
+            'Fe(g)': [
+                _Row(T_min=100.0, T_max=1800.0, A=20.5, B=0.0, C=0.0, D=0.0, E=0.0, F=1.5, G=99.0, H=2.0),
+                _Row(T_min=1800.0, T_max=6000.0, A=21.5, B=0.0, C=0.0, D=0.0, E=0.0, F=5.0, G=98.0, H=2.0),
+            ],
+        })
+    def _janaf_S(self, temperature, row):
+        return row['A'] + 100.0
+    def _janaf_dH(self, temperature, row):
+        return row['F'] + row['H']
+
+class _DummySystem:
+    def set_melt_comp(self, composition):
+        pass
+    def eval_gas_abundances(self, temperature, oxygen, **kwargs):
+        return {'Na(g)': -0.5}
+
 def bootstrap():
     from pathlib import Path
     from types import SimpleNamespace
@@ -30,6 +80,11 @@ def bootstrap():
         assert key == 'vaporock' and not solve
         assert target == exe.parents[2]
         case = sys.argv[2]
+        if case == 'janaf':
+            sys.modules['vaporock'] = SimpleNamespace(System=_DummySystem)
+            sys.modules['vaporock.equil'] = SimpleNamespace(
+                Vapor=_JanafVapor, __file__='/test/vaporock/equil.py')
+            return 'test', 'fixture'
         System = replay_system(case, Path(sys.argv[3]))
         if case == 'golden':
             System.set_melt_comp = lambda self, composition: None
@@ -217,6 +272,120 @@ def test_bad_request_and_native_exception_leave_the_runner_usable(tmp_path):
         assert error.value.native_type == "ValueError"
         assert error.value.evidence[-1]["system_construct_count"] == 1
         assert runner.call(req)["system_construct_count"] == 2
+
+
+class _CountingLoc:
+    def __init__(self, table):
+        self.table = table
+
+    def __getitem__(self, species):
+        return self.table[species][0]
+
+
+class _CountingCoefs:
+    def __init__(self, table):
+        self.loc = _CountingLoc(table)
+
+
+class _CountingVapor:
+    built = 0
+    s_calls = 0
+    d_calls = 0
+
+    def __init__(self, database=None):
+        assert database == "JANAF"
+        type(self).built += 1
+        self.vapor_coefs = _CountingCoefs({
+            "K(g)": [
+                {"T_min": 100.0, "T_max": 1800.0, "A": 20.5, "B": 0.0, "C": 0.0,
+                 "D": 0.0, "E": 0.0, "F": 1.5, "G": float("nan"), "H": 2.0},
+            ]
+        })
+
+    def _janaf_S(self, temperature, row):
+        type(self).s_calls += 1
+        return row["A"] + 100.0
+
+    def _janaf_dH(self, temperature, row):
+        type(self).d_calls += 1
+        return row["F"] + row["H"]
+
+
+class _CountingSystem:
+    def set_melt_comp(self, composition):
+        pass
+
+    def eval_gas_abundances(self, temperature, oxygen, **kwargs):
+        return {"Na(g)": -0.5}
+
+
+def test_janaf_requests_through_runner(tmp_path):
+    columns = ["T_min", "T_max", "A", "B", "C", "D", "E", "F", "G", "H"]
+    with closing(child(tmp_path, "janaf")) as runner:
+        assert runner.call({"janaf": {"species": "K(g)"}}) == {
+            "status": "present",
+            "module": "/test/vaporock/equil.py",
+            "columns": columns,
+            "rows": [[100.0, 1800.0, 20.5, 0.0, 0.0, 0.0, 0.0, 1.5,
+                      {"nonfinite": "nan"}, 2.0]],
+        }
+        assert runner.call({"janaf": {"species": "Fe(g)"}}) == {
+            "status": "present",
+            "module": "/test/vaporock/equil.py",
+            "columns": columns,
+            "rows": [
+                [100.0, 1800.0, 20.5, 0.0, 0.0, 0.0, 0.0, 1.5, 99.0, 2.0],
+                [1800.0, 6000.0, 21.5, 0.0, 0.0, 0.0, 0.0, 5.0, 98.0, 2.0],
+            ],
+        }
+        assert runner.call({"janaf": {"species": "Xx(g)"}}) == {
+            "status": "absent", "module": "/test/vaporock/equil.py",
+        }
+        assert runner.call(
+            {"janaf": {"species": "Fe(g)", "row": 1, "temperature_K": 2000.0}}
+        ) == {"status": "present", "S": 121.5, "dH": 7.0}
+        assert runner.call(
+            {"janaf": {"species": "Fe(g)", "row": 1, "temperature_K": 2000.0,
+                       "fields": ["dH"]}}
+        ) == {"status": "present", "dH": 7.0}
+        with pytest.raises(NativeError) as bad:
+            runner.call({"janaf": {"species": "Fe(g)", "row": 9, "temperature_K": 2000.0}})
+        assert bad.value.native_type == "ProtocolError"
+        assert runner.call({"janaf": {"species": "K(g)"}})["status"] == "present"
+
+
+def test_janaf_vapor_built_once_and_not_by_solve():
+    _CountingVapor.built = _CountingVapor.s_calls = _CountingVapor.d_calls = 0
+    session = vaporock._Session(
+        _CountingSystem, False, vapor_cls=_CountingVapor,
+        module_path="/test/vaporock/equil.py")
+    session({
+        "composition_wt_pct": {"SiO2": 50.0},
+        "temperature_K": 1750.0,
+        "fO2_log": -8.0,
+    })
+    assert _CountingVapor.built == 0
+    rows_reply = session({"janaf": {"species": "K(g)"}})
+    assert rows_reply["status"] == "present"
+    assert rows_reply["module"] == "/test/vaporock/equil.py"
+    assert session({"janaf": {"species": "Xx(g)"}}) == {
+        "status": "absent", "module": "/test/vaporock/equil.py",
+    }
+    assert session(
+        {"janaf": {"species": "K(g)", "row": 0, "temperature_K": 1200.0}}
+    ) == {"status": "present", "S": 120.5, "dH": 3.5}
+    assert _CountingVapor.built == 1
+    assert (_CountingVapor.s_calls, _CountingVapor.d_calls) == (1, 1)
+    assert session(
+        {"janaf": {"species": "K(g)", "row": 0, "temperature_K": 1200.0,
+                   "fields": ["dH"]}}
+    ) == {"status": "present", "dH": 3.5}
+    assert (_CountingVapor.s_calls, _CountingVapor.d_calls) == (1, 2)
+    assert session(
+        {"janaf": {"species": "K(g)", "row": 0, "temperature_K": 1200.0,
+                   "fields": ["S"]}}
+    ) == {"status": "present", "S": 120.5}
+    assert (_CountingVapor.s_calls, _CountingVapor.d_calls) == (2, 2)
 
 
 def test_import_is_dormant():

@@ -26,11 +26,15 @@ def install_double(monkeypatch, module):
 
     monkeypatch.setattr(VapoRockBackend, "_vaporock", None)
 
+    modules = {"vaporock": module}
+    if getattr(module, "equil", None) is not None:
+        modules["vaporock.equil"] = module.equil
+
     def start(*, registry=None, reuse_system=False, startup_timeout_s=30., call_timeout_s=60.,
               deadline=None, on_launch=None, stderr_fd=None, diagnostic_log_path=None,
               watchdog_grace_s=0.):
         with patch.object(verify, "identity", return_value=("test", "fixture")), \
-                patch.dict(sys.modules, vaporock=module), \
+                patch.dict(sys.modules, modules), \
                 patch.object(sys, "argv", ["child", str(int(reuse_system))]):
             try:
                 _, session = vaporock._bootstrap()
@@ -39,7 +43,8 @@ def install_double(monkeypatch, module):
 
         def call(request, *, deadline=None):
             try:
-                return session(request)
+                with patch.dict(sys.modules, modules):
+                    return session(request)
             except Exception as exc:
                 raise NativeError(_native_failure(exc)) from exc
 

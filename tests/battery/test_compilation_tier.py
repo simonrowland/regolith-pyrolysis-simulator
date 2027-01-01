@@ -368,6 +368,13 @@ _VAPOROCK_GAS_TABLE = {
 }
 
 
+def _require_registered_vaporock() -> None:
+    from simulator.battery.compilation_tier import _registered_vaporock
+
+    if _registered_vaporock() is None:
+        pytest.skip("no registered VapoRock installation")
+
+
 def _gas_thermo(
     formula: str = "K",
     quantity: Quantity = Quantity.CP,
@@ -5145,7 +5152,7 @@ def test_vaporock_gas_shomate_values_are_janaf_fidelity_checks() -> None:
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     expected = {
         Quantity.CP: (Decimal("20.787"), Decimal("0.01")),
@@ -5293,7 +5300,7 @@ def test_vaporock_gas_in_band_outputs_are_pinned() -> None:
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     for formula, temperature, expected in _VAPOROCK_IN_BAND_PIN:
         for quantity, pinned in expected.items():
@@ -5432,7 +5439,7 @@ def test_janaf_tabulated_gas_thermo_matches_printed_nodes() -> None:
 def test_vaporock_gas_census_preserves_same_input_relation(monkeypatch) -> None:
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     from simulator.battery import score as score_module
     from simulator.battery.compilation_tier import compilation_tier_census
@@ -5488,7 +5495,7 @@ def test_vaporock_gas_census_score_bytes_match_compile_with_memo_modes(
 ) -> None:
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     from simulator.battery import score as score_module
 
@@ -5614,7 +5621,7 @@ def _assert_vaporock_census_fixture_parity(
 def test_vaporock_gas_refuses_missing_and_charged_species() -> None:
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     identity = _gas_thermo()
     charged = replace(
@@ -5662,7 +5669,7 @@ def test_vaporock_gas_outside_shomate_uses_janaf_table() -> None:
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     from simulator.battery.compilation_tier import _JANAF_TABLE_NOTICE
     from simulator.battery.records import Locator
@@ -5708,7 +5715,7 @@ def test_vaporock_gas_outside_janaf_table_stays_refused() -> None:
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     for quantity in (Quantity.CP, Quantity.S, Quantity.H_MINUS_H298):
         outside = predict_thermo_attempt(
@@ -5800,7 +5807,7 @@ def test_vaporock_gas_table_refuses_a_different_reference_basis() -> None:
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     from simulator.battery.generators.janaf import janaf_tabulated_gas_thermo
     from simulator.battery.generators.usgs_b1259 import (
@@ -5972,7 +5979,7 @@ def test_vaporock_b1259_oxygen_298_entropy_scores_against_o029() -> None:
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     from pathlib import Path
 
@@ -6091,7 +6098,7 @@ def test_b677_ideal_gas_enthalpy_scores_and_combined_phase_stays_refused(
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     from simulator.battery.compilation_tier import _tabulated_gas_basis_matches
     from simulator.battery.compilation_tier import _b677_printed_ideal_gas_h298
@@ -6250,7 +6257,7 @@ def test_vaporock_b1259_condensed_reference_state_entropy_refuses_phase_identity
 def test_vaporock_b1259_gas_reference_state_entropy_scores_above_transition() -> None:
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     from simulator.battery.generators.usgs_b1259 import (
         SOURCE_ID as b1259_source,
@@ -6287,7 +6294,7 @@ def test_vaporock_b1259_gas_reference_state_entropy_scores_above_transition() ->
 
 
 def test_vaporock_b1259_boiling_pairs_score_gas_and_refuse_condensed() -> None:
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     for record_id, formula, temperature in (
         ("b1259-ht-0025-potassium-reference-state", "K", Decimal("1043.7")),
@@ -6327,7 +6334,7 @@ def test_vaporock_b1259_boiling_pairs_score_gas_and_refuse_condensed() -> None:
 
 
 def test_vaporock_b1259_bad_transition_enthalpy_refuses_both_rows() -> None:
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     import json
 
@@ -6415,7 +6422,7 @@ def test_vaporock_b1259_unknown_phase_census_uses_phase_identity_reason() -> Non
 
 
 def test_vaporock_b1259_calcium_above_boiling_entropy_scores() -> None:
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     calcium = next(
         observation
@@ -6442,7 +6449,7 @@ def test_vaporock_b1259_sio_ideal_gas_span_enthalpy_scores_iron_still_refuses() 
     predicate stays false for SiO. The record stays scoring_eligible false.
     """
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
 
     import json
 
@@ -6564,7 +6571,7 @@ def test_vaporock_in_band_basis_and_enthalpy_form() -> None:
 
     import pytest
 
-    pytest.importorskip("vaporock.equil")
+    _require_registered_vaporock()
     from simulator.battery.generators.janaf import STANDARD_PRESSURE_PA
 
     oxygen_entropy = _b1259_point(
@@ -6815,21 +6822,12 @@ def test_vaporock_in_band_shomate_uses_the_shared_admissibility_guard(
     as_decimal(str(float(raw))), not a second formula.
     """
 
-    import sys
-    import types
-
     from simulator.battery import compilation_tier
 
-    equil = types.ModuleType("vaporock.equil")
-    equil.__file__ = "vaporock/equil.py"
-    package = types.ModuleType("vaporock")
-    package.equil = equil
-    monkeypatch.setitem(sys.modules, "vaporock", package)
-    monkeypatch.setitem(sys.modules, "vaporock.equil", equil)
     monkeypatch.setattr(
         compilation_tier,
         "_vaporock_gas_provenance",
-        lambda _module: "test-provenance",
+        lambda *_a: "test-provenance",
     )
     # The stub row is not K's coefficient row. The production classifier
     # would call it unverified. This test pins the shared numeric gate,
@@ -6838,42 +6836,45 @@ def test_vaporock_in_band_shomate_uses_the_shared_admissibility_guard(
     monkeypatch.setattr(
         compilation_tier,
         "_shomate_enthalpy_form",
-        lambda _vapor, _row, _table_id: "subtract_H",
+        lambda *_args: "subtract_H",
     )
 
-    class _Coefs:
-        def __init__(self, row: dict[str, float]) -> None:
-            self.loc = {"K(g)": row}
+    class _Runner:
+        columns = ("T_min", "T_max", "A", "B", "C", "D", "E", "F", "G", "H")
 
-    class _Vapor:
-        def __init__(self, row: dict[str, float], entropy: float, enthalpy: float) -> None:
-            self.vapor_coefs = _Coefs(row)
-            self.entropy = entropy
-            self.enthalpy = enthalpy
+        def __init__(self) -> None:
+            self.heat_capacity = 20.0
+            self.entropy = 180.0
+            self.enthalpy = 10.0
 
-        def _janaf_S(self, _temperature: float, _row: dict[str, float]) -> float:
-            return self.entropy
+        def call(self, request, deadline=None):
+            spec = request["janaf"]
+            if "temperature_K" in spec:
+                return {
+                    "status": "present",
+                    "S": self.entropy,
+                    "dH": self.enthalpy,
+                }
+            return {
+                "status": "present",
+                "columns": list(self.columns),
+                "rows": [[100.0, 2000.0, self.heat_capacity, 0.0, 0.0, 0.0,
+                          0.0, 0.0, 0.0, 0.0]],
+            }
 
-        def _janaf_dH(self, _temperature: float, _row: dict[str, float]) -> float:
-            return self.enthalpy + _row["H"]
+        def close(self, **_kwargs) -> bool:
+            return True
+
+        def is_alive(self) -> bool:
+            return True
+
+    runner = _Runner()
+    monkeypatch.setattr(compilation_tier, "_janaf_runner", lambda: runner)
 
     def install(heat_capacity: float, entropy: float, enthalpy: float) -> None:
-        row = {
-            "A": heat_capacity,
-            "B": 0.0,
-            "C": 0.0,
-            "D": 0.0,
-            "E": 0.0,
-            "H": 0.0,
-            "T_min": 100.0,
-            "T_max": 2000.0,
-        }
-        monkeypatch.setattr(
-            compilation_tier._vaporock_gas_attempt,
-            "_janaf_vapor",
-            _Vapor(row, entropy, enthalpy),
-            raising=False,
-        )
+        runner.heat_capacity = heat_capacity
+        runner.entropy = entropy
+        runner.enthalpy = enthalpy
 
     refused = (
         (-1.0, 180.0, 10.0),
@@ -6923,28 +6924,511 @@ def test_vaporock_in_band_shomate_uses_the_shared_admissibility_guard(
         assert attempt.notices == ()
 
 
-def test_vaporock_import_failure_is_a_typed_unavailable_refusal(monkeypatch) -> None:
-    import builtins
-
+def test_vaporock_missing_registration_is_typed_unavailable_refusal(monkeypatch) -> None:
     from simulator.battery import compilation_tier
 
-    monkeypatch.delattr(
-        compilation_tier._vaporock_gas_attempt, "_janaf_vapor", raising=False
-    )
-    original_import = builtins.__import__
+    def missing():
+        from openvapour.runner.failures import MissingProgram
 
-    def unavailable(name, *args, **kwargs):
-        if name == "vaporock.equil":
-            raise ImportError("test-only missing VapoRock")
-        return original_import(name, *args, **kwargs)
+        raise MissingProgram("VapoRock private Python is not registered")
 
-    monkeypatch.setattr(builtins, "__import__", unavailable)
+    monkeypatch.setattr(compilation_tier, "_janaf_runner", missing)
     attempt = predict_thermo_attempt(
         Engine.VAPOROCK,
         F.observation("kgas-unavailable", "exp-1", _gas_thermo(), Decimal("0")),
     )
     assert attempt.value is None
     assert attempt.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+    assert attempt.refusal_detail["reason"] == "vaporock-janaf-unavailable"
+    assert "python -m openvapour install vaporock" in attempt.refusal_detail["detail"]
+
+    import openvapour.install.find as find_module
+
+    monkeypatch.setattr(find_module, "find_registered", lambda *_a, **_k: None)
+    assert compilation_tier._registered_vaporock() is None
+    assert compilation_tier._installed_janaf_vapor_csv() is None
+
+
+class _FakeILoc:
+    def __init__(self, rows) -> None:
+        self.rows = rows
+
+    def __getitem__(self, index):
+        return self.rows[index]
+
+
+class _FakeFrame:
+    ndim = 2
+
+    def __init__(self, rows) -> None:
+        self.rows = rows
+        self.iloc = _FakeILoc(rows)
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+
+class _FakeLoc:
+    def __init__(self, table) -> None:
+        self.table = table
+
+    def __getitem__(self, species):
+        rows = self.table[species]
+        return rows[0] if len(rows) == 1 else _FakeFrame(rows)
+
+
+class _FakeCoefs:
+    def __init__(self, table) -> None:
+        self.loc = _FakeLoc(table)
+
+
+@pytest.fixture(autouse=True)
+def _no_janaf_double_left_behind(monkeypatch):
+    """A test that replaces the runner's start must not leave its runner."""
+
+    from simulator.battery import compilation_tier
+
+    start = compilation_tier.vaporock.start
+    yield
+    if compilation_tier.vaporock.start is not start:
+        _clear_janaf_runner_cache()
+
+
+def _clear_janaf_runner_cache() -> None:
+    from simulator.battery import compilation_tier
+
+    runner = getattr(compilation_tier._janaf_runner, "_runner", None)
+    if "_runner" in vars(compilation_tier._janaf_runner):
+        delattr(compilation_tier._janaf_runner, "_runner")
+    if runner is not None:
+        runner.close()
+
+
+def _fake_module_path(root, table_bytes: bytes):
+    module = root / "src" / "vaporock" / "equil.py"
+    module.parent.mkdir(parents=True)
+    module.write_text("", encoding="utf-8")
+    table = module.parent / "data" / "JANAF-vapor-data-full.csv"
+    table.parent.mkdir()
+    table.write_bytes(table_bytes)
+    return module
+
+
+def _fake_git_run(calls):
+    from types import SimpleNamespace
+
+    def run(args, **_kwargs):
+        calls.append(args)
+        if args[3] == "rev-parse":
+            return SimpleNamespace(stdout="f" * 40 + "\n")
+        return SimpleNamespace(stdout="")
+
+    return run
+
+
+def test_vaporock_gas_provenance_two_modules(monkeypatch, tmp_path) -> None:
+    import hashlib
+
+    from simulator.battery import compilation_tier
+
+    module_a = _fake_module_path(tmp_path / "a", b"table-a")
+    module_b = _fake_module_path(tmp_path / "b", b"table-b")
+    calls = []
+    monkeypatch.setattr(compilation_tier.subprocess, "run", _fake_git_run(calls))
+    monkeypatch.delattr(
+        compilation_tier._vaporock_gas_provenance, "_identity", raising=False
+    )
+
+    identity_a = compilation_tier._vaporock_gas_provenance(str(module_a))
+    table_a = (
+        module_a.parent / "data" / "JANAF-vapor-data-full.csv"
+    ).resolve()
+    assert f"janaf_csv_path={table_a}" in identity_a
+    assert hashlib.sha256(b"table-a").hexdigest() in identity_a
+    assert "f" * 40 in identity_a
+    assert compilation_tier._vaporock_gas_provenance(str(module_a)) == identity_a
+    assert len(calls) == 2
+
+    identity_b = compilation_tier._vaporock_gas_provenance(str(module_b))
+    assert identity_b != identity_a
+    assert hashlib.sha256(b"table-b").hexdigest() in identity_b
+    assert compilation_tier._vaporock_gas_provenance(str(module_a)) == identity_a
+
+
+def test_vaporock_janaf_replaced_runner_cites_new_module(
+    monkeypatch, tmp_path
+) -> None:
+    from simulator.battery import compilation_tier
+
+    module_a = _fake_module_path(tmp_path / "a", b"table-a")
+    module_b = _fake_module_path(tmp_path / "b", b"table-b")
+    monkeypatch.setattr(
+        compilation_tier.subprocess, "run", _fake_git_run([])
+    )
+    monkeypatch.delattr(
+        compilation_tier._vaporock_gas_provenance, "_identity", raising=False
+    )
+    monkeypatch.setattr(
+        compilation_tier, "_shomate_enthalpy_form", lambda *_a: "subtract_H"
+    )
+
+    class _Runner:
+        def __init__(self, module) -> None:
+            self.module = module
+
+        def call(self, request, deadline=None):
+            spec = request["janaf"]
+            if "temperature_K" in spec:
+                return {"status": "present", "S": 100.25, "dH": 1.5}
+            return {
+                "status": "present",
+                "module": str(self.module),
+                "columns": ["T_min", "T_max", "A", "B", "C", "D", "E", "F", "G", "H"],
+                "rows": [[100.0, 2000.0, 20.5, 0.0, 0.0, 0.0, 0.0, 1.5, 99.0, 0.0]],
+            }
+
+        def close(self, **_kwargs) -> bool:
+            return True
+
+        def is_alive(self) -> bool:
+            return True
+
+    def predict(observation_id):
+        return predict_thermo_attempt(
+            Engine.VAPOROCK,
+            _same_table_gas(
+                observation_id, "K", Quantity.CP,
+                Decimal("1000"), Decimal("20.5"),
+            ),
+        )
+
+    runner_a = _Runner(module_a)
+    monkeypatch.setattr(compilation_tier, "_janaf_runner", lambda: runner_a)
+    first = predict("k-module-a")
+    assert first.value == Decimal("20.5")
+    table_a = module_a.parent / "data" / "JANAF-vapor-data-full.csv"
+    assert f"janaf_csv_path={table_a.resolve()}" in first.call_evidence
+
+    runner_b = _Runner(module_b)
+    monkeypatch.setattr(compilation_tier, "_janaf_runner", lambda: runner_b)
+    second = predict("k-module-b")
+    assert second.value == Decimal("20.5")
+    table_b = module_b.parent / "data" / "JANAF-vapor-data-full.csv"
+    assert f"janaf_csv_path={table_b.resolve()}" in second.call_evidence
+    assert str(table_a.resolve()) not in second.call_evidence
+
+
+def _janaf_double_runner(monkeypatch, vapor_cls):
+    """Real child session over a fake Vapor, started through vaporock.start."""
+
+    from types import SimpleNamespace
+
+    from simulator.battery import compilation_tier
+    from tests.vaporock_double import install_double
+
+    class _System:
+        def set_melt_comp(self, composition):
+            pass
+
+        def eval_gas_abundances(self, temperature, oxygen, **kwargs):
+            return {"Na(g)": -0.5}
+
+    _clear_janaf_runner_cache()
+    install_double(
+        monkeypatch,
+        SimpleNamespace(
+            System=_System,
+            equil=SimpleNamespace(
+                Vapor=vapor_cls, __file__="/test/vaporock/equil.py"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        compilation_tier, "_vaporock_gas_provenance", lambda *_a: "test-provenance"
+    )
+    return compilation_tier
+
+
+def test_vaporock_janaf_runner_rows_evaluation_and_absent(monkeypatch) -> None:
+    from simulator.battery import compilation_tier
+
+    class _Vapor:
+        def __init__(self, database=None) -> None:
+            assert database == "JANAF"
+            self.vapor_coefs = _FakeCoefs({
+                "K(g)": [
+                    {"T_min": 100.0, "T_max": 1800.0, "A": 20.5, "B": 0.0,
+                     "C": 0.0, "D": 0.0, "E": 0.0, "F": 1.5,
+                     "G": float("nan"), "H": 2.0},
+                    {"T_min": 1800.0, "T_max": 6000.0, "A": 21.5, "B": 0.0,
+                     "C": 0.0, "D": 0.0, "E": 0.0, "F": 5.0, "G": 98.0,
+                     "H": 2.0},
+                ]
+            })
+
+        def _janaf_S(self, temperature, row):
+            return row["A"] + 100.0
+
+        def _janaf_dH(self, temperature, row):
+            return row["F"] + row["H"]
+
+    tier = _janaf_double_runner(monkeypatch, _Vapor)
+    monkeypatch.setattr(
+        tier, "_shomate_enthalpy_form", lambda *_a: "subtract_H"
+    )
+
+    runner = tier._janaf_runner()
+    rows, module_path = tier._janaf_species_rows(runner, "K(g)")
+    assert module_path == "/test/vaporock/equil.py"
+    assert rows is not None and len(rows) == 2
+    assert rows[0]["A"] == 20.5 and rows[0]["F"] == 1.5 and rows[0]["H"] == 2.0
+    assert rows[0]["T_min"] == 100.0 and rows[0]["T_max"] == 1800.0
+    import math
+
+    assert math.isnan(rows[0]["G"])
+    assert rows[1]["A"] == 21.5 and rows[1]["G"] == 98.0
+    assert tier._janaf_species_rows(runner, "Xx(g)") == (
+        None, "/test/vaporock/equil.py",
+    )
+    assert tier._janaf_evaluation(runner, "K(g)", 1, 2000.0) == {
+        "S": 121.5, "dH": 7.0,
+    }
+    assert tier._janaf_evaluation(runner, "K(g)", 0, 1000.0) == {
+        "S": 120.5, "dH": 3.5,
+    }
+    assert tier._janaf_evaluation(
+        runner, "K(g)", 1, 2000.0, fields=("dH",)
+    ) == {"dH": 7.0}
+
+    expected = {
+        Quantity.CP: Decimal("20.5"),
+        Quantity.S: Decimal("120.5"),
+        Quantity.H_MINUS_H298: Decimal("1.5"),
+    }
+    for quantity, pinned in expected.items():
+        attempt = predict_thermo_attempt(
+            Engine.VAPOROCK,
+            _same_table_gas(
+                f"k-double-{quantity.value}", "K", quantity,
+                Decimal("1000"), pinned,
+            ),
+        )
+        assert attempt.refusal_reason is None
+        assert attempt.value == pinned
+        assert attempt.authority is Authority.BRIDGE
+        assert attempt.notices == ()
+
+    absent = predict_thermo_attempt(
+        Engine.VAPOROCK,
+        _same_table_gas(
+            "fe-absent-double", "Fe", Quantity.CP, Decimal("1000"), Decimal("0")
+        ),
+    )
+    assert absent.value is None
+    assert absent.refusal_detail["reason"] == "vaporock-species-not-in-janaf-table"
+
+
+def test_vaporock_janaf_classify_through_runner(monkeypatch) -> None:
+    from simulator.battery import compilation_tier
+    from simulator.battery.generators import janaf as janaf_module
+
+    monkeypatch.setattr(
+        janaf_module,
+        "_cached_table_property_points",
+        lambda _tid, _col: ([(Decimal("1100"), Decimal("18.746"))],),
+    )
+
+    class _Vapor:
+        mode = "through"
+
+        def __init__(self, database=None) -> None:
+            assert database == "JANAF"
+            self.vapor_coefs = _FakeCoefs({
+                "K(g)": [
+                    {"T_min": 100.0, "T_max": 2000.0, "A": 20.5, "B": 0.0,
+                     "C": 0.0, "D": 0.0, "E": 0.0, "F": 18.746, "G": 99.0,
+                     "H": 2.0},
+                ]
+            })
+
+        def _janaf_S(self, temperature, row):
+            if type(self).mode == "s_raise_node" and temperature == 1100.0:
+                raise ValueError("test-only entropy failure at the node")
+            return 120.5
+
+        def _janaf_dH(self, temperature, row):
+            if type(self).mode == "raise" and temperature == 1100.0:
+                raise ValueError("test-only evaluator failure")
+            return row["F"]
+
+    tier = _janaf_double_runner(monkeypatch, _Vapor)
+    monkeypatch.delattr(tier._shomate_enthalpy_form, "_cache", raising=False)
+
+    attempt = predict_thermo_attempt(
+        Engine.VAPOROCK,
+        _same_table_gas(
+            "k-classify-through", "K", Quantity.H_MINUS_H298,
+            Decimal("1200"), Decimal("18.746"),
+        ),
+    )
+    assert attempt.refusal_reason is None
+    assert attempt.value == Decimal("18.746")
+    assert "enthalpy_form=through_F" in attempt.call_evidence
+
+    _Vapor.mode = "raise"
+    monkeypatch.delattr(tier._shomate_enthalpy_form, "_cache", raising=False)
+    refused = predict_thermo_attempt(
+        Engine.VAPOROCK,
+        _same_table_gas(
+            "k-classify-unverified", "K", Quantity.H_MINUS_H298,
+            Decimal("1200"), Decimal("0"),
+        ),
+    )
+    assert refused.value is None
+    assert refused.refusal_reason is RefusalReason.UNSUPPORTED
+    assert (
+        refused.refusal_detail["reason"]
+        == "shomate_enthalpy_normalisation_unverified"
+    )
+    heat = predict_thermo_attempt(
+        Engine.VAPOROCK,
+        _same_table_gas(
+            "k-classify-unverified-cp", "K", Quantity.CP,
+            Decimal("1200"), Decimal("20.5"),
+        ),
+    )
+    assert heat.refusal_reason is None
+    assert heat.value == Decimal("20.5")
+    assert "enthalpy_form=unverified" in heat.call_evidence
+
+    _Vapor.mode = "s_raise_node"
+    monkeypatch.delattr(tier._shomate_enthalpy_form, "_cache", raising=False)
+    scored = predict_thermo_attempt(
+        Engine.VAPOROCK,
+        _same_table_gas(
+            "k-classify-s-fails-at-node", "K", Quantity.H_MINUS_H298,
+            Decimal("1200"), Decimal("18.746"),
+        ),
+    )
+    assert scored.refusal_reason is None
+    assert scored.value == Decimal("18.746")
+    assert "enthalpy_form=through_F" in scored.call_evidence
+
+
+def test_vaporock_janaf_dead_runner_between_calls(monkeypatch, tmp_path) -> None:
+    from simulator.battery import compilation_tier
+    from tests.test_openvapour_vaporock import child as janaf_child
+
+    monkeypatch.setattr(
+        compilation_tier, "_vaporock_gas_provenance", lambda *_a: "test-provenance"
+    )
+    monkeypatch.setattr(
+        compilation_tier, "_shomate_enthalpy_form", lambda *_a: "subtract_H"
+    )
+
+    def predict(observation_id):
+        return predict_thermo_attempt(
+            Engine.VAPOROCK,
+            _same_table_gas(
+                observation_id, "K", Quantity.CP,
+                Decimal("1000"), Decimal("20.5"),
+            ),
+        )
+
+    def assert_unavailable(attempt) -> None:
+        assert attempt.value is None
+        assert attempt.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+        assert attempt.refusal_detail["reason"] == "vaporock-janaf-unavailable"
+
+    killed_before_rows = janaf_child(tmp_path, "janaf")
+    try:
+        killed_before_rows.process.kill()
+        monkeypatch.setattr(
+            compilation_tier, "_janaf_runner", lambda: killed_before_rows
+        )
+        assert_unavailable(predict("k-dead-before-rows"))
+    finally:
+        killed_before_rows.close()
+
+    real = janaf_child(tmp_path, "janaf")
+
+    class _Killer:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def call(self, request, deadline=None):
+            self.calls += 1
+            reply = real.call(request)
+            if self.calls == 1:
+                real.process.kill()
+            return reply
+
+        def close(self, **_kwargs) -> bool:
+            return real.close()
+
+        def is_alive(self) -> bool:
+            return real.is_alive()
+
+    killer = _Killer()
+    monkeypatch.setattr(compilation_tier, "_janaf_runner", lambda: killer)
+    try:
+        assert_unavailable(predict("k-dead-between-calls"))
+    finally:
+        killer.close()
+
+
+def test_vaporock_janaf_runner_replaced_when_dead(monkeypatch) -> None:
+    from simulator.battery import compilation_tier
+
+    made = []
+
+    class _Runner:
+        def __init__(self) -> None:
+            self.alive = True
+            self.closed = False
+
+        def call(self, request, deadline=None):
+            spec = request["janaf"]
+            if "temperature_K" in spec:
+                return {"status": "present", "S": 100.25, "dH": 1.5}
+            return {
+                "status": "present",
+                "columns": ["T_min", "T_max", "A", "B", "C", "D", "E", "F", "G", "H"],
+                "rows": [[100.0, 2000.0, 20.5, 0.0, 0.0, 0.0, 0.0, 1.5, 99.0, 0.0]],
+            }
+
+        def close(self, **_kwargs) -> bool:
+            self.closed = True
+            self.alive = False
+            return True
+
+        def is_alive(self) -> bool:
+            return self.alive
+
+    def start(**_kwargs):
+        runner = _Runner()
+        made.append(runner)
+        return runner
+
+    monkeypatch.setattr(compilation_tier.vaporock, "start", start)
+    _clear_janaf_runner_cache()
+    monkeypatch.setattr(
+        compilation_tier, "_vaporock_gas_provenance", lambda *_a: "test-provenance"
+    )
+    monkeypatch.setattr(
+        compilation_tier, "_shomate_enthalpy_form", lambda *_a: "subtract_H"
+    )
+    observation = _same_table_gas(
+        "k-restart", "K", Quantity.CP, Decimal("1000"), Decimal("20.5")
+    )
+    first = predict_thermo_attempt(Engine.VAPOROCK, observation)
+    assert first.value == Decimal("20.5")
+    assert len(made) == 1
+    made[0].alive = False
+    second = predict_thermo_attempt(Engine.VAPOROCK, observation)
+    assert second.value == Decimal("20.5")
+    assert len(made) == 2
+    assert made[0].closed
 
 
 def test_pure_phase_refuses_non_species_molar_basis_before_engine_call() -> None:

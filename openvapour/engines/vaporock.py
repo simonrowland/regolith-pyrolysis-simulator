@@ -69,7 +69,12 @@ def _bootstrap():
     if not callable(system) or not all(callable(getattr(system, name, None))
                                        for name in ("set_melt_comp", "eval_gas_abundances")):
         raise VapoRockIncompatibleAPI("VapoRock warm worker has no System entry point")
-    return ready(*loaded), _Session(system, sys.argv[1] == "1")
+    equil = sys.modules.get("vaporock.equil")
+    vapor_cls = getattr(equil, "Vapor", None) if equil is not None else None
+    return ready(*loaded), _Session(
+        system, sys.argv[1] == "1",
+        vapor_cls=vapor_cls if callable(vapor_cls) else None,
+        module_path=getattr(equil, "__file__", None) if equil is not None else None)
 
 
 class VapoRockIncompatibleAPI(Exception):
@@ -173,10 +178,28 @@ def _evaluate(system, wt, temperature, oxygen, full):
     return data, finite
 
 
+def _janaf_located_rows(vapor, species):
+    """Coefficient rows in table order, or None when the species is absent."""
+    try:
+        rows = vapor.vapor_coefs.loc[species]
+    except KeyError:
+        return None
+    if getattr(rows, "ndim", 1) == 1:
+        return [rows]
+    return [rows.iloc[index] for index in range(len(rows))]
+
+
+def _janaf_row_values(row):
+    return row if isinstance(row, dict) else dict(row.items())
+
+
 class _Session:
-    def __init__(self, system_cls, reuse):
+    def __init__(self, system_cls, reuse, vapor_cls=None, module_path=None):
         self.system_cls = system_cls
         self.reuse = reuse
+        self.vapor_cls = vapor_cls
+        self.module_path = module_path
+        self.janaf_vapor = None
         self.system = self.mismatch = None
         self.count = self.checks = 0
 
@@ -185,7 +208,74 @@ class _Session:
         self.count += 1
         return system
 
+    def _janaf_vapor(self):
+        # Built on the first JANAF request only; a solve never pays for it.
+        if self.janaf_vapor is None:
+            vapor_cls = self.vapor_cls
+            if vapor_cls is None:
+                from vaporock.equil import Vapor as vapor_cls
+
+                if self.module_path is None:
+                    import vaporock.equil as equil_module
+
+                    self.module_path = equil_module.__file__
+            self.janaf_vapor = vapor_cls(database="JANAF")
+        return self.janaf_vapor
+
+    def janaf(self, spec):
+        if (
+            not isinstance(spec, dict)
+            or set(spec) - {"species", "row", "temperature_K", "fields"}
+            or not isinstance(spec.get("species"), str)
+            or not spec["species"]
+        ):
+            raise ProtocolError("expected janaf species with optional row and temperature_K")
+        has_row = "row" in spec
+        if has_row != ("temperature_K" in spec):
+            raise ProtocolError("janaf row and temperature_K must come together")
+        fields = spec.get("fields", ["S", "dH"])
+        if (
+            not has_row and "fields" in spec
+            or not isinstance(fields, list)
+            or not fields
+            or any(field not in ("S", "dH") for field in fields)
+            or len(set(fields)) != len(fields)
+        ):
+            raise ProtocolError("expected janaf fields naming S, dH or both")
+        if has_row and (
+            type(spec["row"]) is not int
+            or type(spec["temperature_K"]) not in (int, float)
+            or not math.isfinite(float(spec["temperature_K"]))
+        ):
+            raise ProtocolError("expected janaf row number and finite temperature_K")
+        vapor = self._janaf_vapor()
+        rows = _janaf_located_rows(vapor, spec["species"])
+        if rows is None:
+            return {"status": "absent", "module": self.module_path}
+        if not has_row:
+            dicts = [_janaf_row_values(row) for row in rows]
+            columns = list(dicts[0]) if dicts else []
+            return {
+                "status": "present",
+                "module": self.module_path,
+                "columns": columns,
+                "rows": [[evidence_number(float(row[c])) for c in columns] for row in dicts],
+            }
+        index = spec["row"]
+        if not 0 <= index < len(rows):
+            raise ProtocolError("janaf row number out of range")
+        temperature = float(spec["temperature_K"])
+        row = rows[index]
+        reply = {"status": "present"}
+        if "S" in fields:
+            reply["S"] = evidence_number(float(vapor._janaf_S(temperature, row)))
+        if "dH" in fields:
+            reply["dH"] = evidence_number(float(vapor._janaf_dH(temperature, row)))
+        return reply
+
     def __call__(self, request):
+        if isinstance(request, dict) and "janaf" in request:
+            return self.janaf(request["janaf"])
         mode = "fresh_latched" if self.mismatch else "fresh_seed" if self.reuse else "fresh"
         if self.system is not None:
             mode = "reused"
