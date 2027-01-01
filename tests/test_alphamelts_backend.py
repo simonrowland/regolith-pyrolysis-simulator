@@ -5309,6 +5309,31 @@ def test_alphamelts_results_carry_backend_and_engine_provenance():
     assert result.engine_version == 'alphamelts fake-v1'
 
 
+# engine_cache_off: the smoke child is a real Python process, the engine is not.
+@pytest.mark.engine_cache_off
+def test_smoke_failure_names_the_published_exception_path(monkeypatch):
+    real_run = subprocess.run
+    code = (
+        'from engines.alphamelts.thermoengine import ThermoEngineNotConvergedError\n'
+        "raise ThermoEngineNotConvergedError('no solution')"
+    )
+    monkeypatch.setattr(
+        'engines.alphamelts.thermoengine.subprocess.run',
+        lambda args, **kwargs: real_run(
+            [args[0], '-c', code], **{**kwargs, 'timeout': 60.0}
+        ),
+    )
+    transport = ThermoEngineTransport(
+        model_name='MELTSv1.0.2',
+        activity_converter=activity_from_chem_potential,
+    )
+    assert transport.health_check(timeout_s=1.0) == (
+        False,
+        'ThermoEngine smoke equilibrium failed: '
+        'engines.alphamelts.thermoengine.ThermoEngineNotConvergedError: no solution',
+    )
+
+
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 def test_thermoengine_health_failure_is_scoped_to_transport_lifecycle(
@@ -11743,7 +11768,6 @@ def test_echo_and_activity_library_failures_are_typed():
 
 def test_cold_worker_missing_loader_is_typed_absence(monkeypatch):
     import simulator.melt_backend.alphamelts as alphamelts_module
-    from engines.alphamelts.petthermo import _PetThermoToolsUnavailable
 
     monkeypatch.setattr(
         alphamelts_module.importlib,

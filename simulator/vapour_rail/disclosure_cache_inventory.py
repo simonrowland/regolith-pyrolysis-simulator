@@ -871,7 +871,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:engines/alphamelts/thermoengine.py:_health_cache': {
         "path": 'engines/alphamelts/thermoengine.py',
-        "line": 1078,
+        "line": 763,
         "kind": 'store',
         "name": '_health_cache',
         "carries_disclosure": False,

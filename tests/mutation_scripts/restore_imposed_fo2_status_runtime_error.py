@@ -15,7 +15,7 @@ from scripts._pytest_env import pytest_child_environment
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / 'engines/alphamelts/thermoengine.py'
+SOURCE = ROOT / 'openvapour/engines/thermoengine.py'
 TARGET = """                raise ThermoEngineNotConvergedError(
                     f'ThermoEngine equilibrium status: {status}'
                 )
