@@ -196,6 +196,9 @@ def _fake_sim(
             # This wall-only fixture has no vented oxygen to partition by origin.
             return {}
 
+        def unresolved_origin_atom_moles_by_account(self) -> dict[str, dict[str, float]]:
+            return {}
+
     snapshot = HourSnapshot(
         hour=1,
         wall_deposit_by_segment_species_delta=dict(

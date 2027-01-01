@@ -218,7 +218,7 @@ def _c0_hour(monkeypatch, rates, pump=1., pipe=1.):
     sim.melt.campaign = CampaignPhase.C0
     sim.campaign_mgr.campaigns["C0"] = {"max_hold_hr": 24.}
     monkeypatch.setattr(sim, "_update_temperature", lambda: None)
-    monkeypatch.setattr(sim, "_get_equilibrium", lambda: None)
+    monkeypatch.setattr(sim, "_get_equilibrium", lambda *, run_post_equilibrium_sulfsat=True: None)
     monkeypatch.setattr(sim, "_apply_native_fe_saturation_split", lambda **kw: None)
     monkeypatch.setattr(sim, "_open_outflow_oxygen", lambda: exchange)
     flux = EvaporationFlux(species_kg_hr=dict(rates), total_kg_hr=sum(rates.values()))
