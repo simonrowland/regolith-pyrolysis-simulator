@@ -3505,7 +3505,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         from simulator.overhead import _MeltOxygenExchange
 
         reservoir = self.melt.oxygen_reservoir
-        T_K = self.melt.temperature_C + 273.15
+        T_K = self.melt.temperature_C + CELSIUS_TO_KELVIN_OFFSET
         gate = self._resolved_melt_redox_gate_authority()
         base, reference = self._melt_fO2_reference_state_at_temperature(
             T_K, gate_authority=gate,
@@ -3710,7 +3710,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             surface_log = min(
                 math.log10(surface_pO2_bar), self._melt_redox_fO2_upper_bound_log(),
             )
-            T_K = float(self.melt.temperature_C) + 273.15
+            T_K = float(self.melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET
             gate = self._resolved_melt_redox_gate_authority()
             bulk_log, reference_T_K = self._melt_fO2_reference_state_at_temperature(
                 T_K, gate_authority=gate,
@@ -7280,8 +7280,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 skip_reason = notice['context']
                 refusal_context = dict(notice)
-                if T_K < KRESS91_LIQUID_CALIBRATION_MIN_T_C + 273.15:
-                    band = kress91_temperature_band_case(T_K - 273.15)
+                if T_K < KRESS91_LIQUID_CALIBRATION_MIN_T_C + CELSIUS_TO_KELVIN_OFFSET:
+                    band = kress91_temperature_band_case(T_K - CELSIUS_TO_KELVIN_OFFSET)
                     refusal_context['notices'] = [{
                         'type': 'typed_notice',
                         'kind': band['status'],
