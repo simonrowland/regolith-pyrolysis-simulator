@@ -1366,3 +1366,84 @@ def test_printed_two_ramps_share_run(monkeypatch):
                    for n in prediction.notices)
     assert len(endpoints) == 1
     assert prediction.value == Decimal(str(endpoints[0][cell.identity.species.formula]))
+
+    from dataclasses import replace
+
+    engine = Engine.INTERNAL_ANALYTICAL
+    cell = next(
+        row for row in result.observations.values()
+        if row.locator.note == "row=FUN1-10"
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and row.identity.species.formula == "CaO"
+    )
+    run = next(row for row, _ in runs.values() if _residue_sample_token(row) == "FUN1-10")
+    prediction = score_module._forward_bead_prediction(context, cell, run, engine, cache)
+    assert prediction.execution.call_evidence == f"{engine.value}:langmuir:{cell.observation_id}"
+    assert cell.identity.composition.is_value and cell.identity.species.phase.is_unknown
+
+    def compare(scope, candidate=prediction):
+        provenance = dict(cell.provenance or {})
+        provenance.pop("assay_scope", None)
+        if scope:
+            provenance["assay_scope"] = {
+                "scope": scope, "locator": {"page": 4, "pdf_page_index": 3},
+                "basis": "Average over multiple EDX areas",
+            }
+        return score_module.compile_residual(
+            replace(cell, provenance=provenance), engine, context=context, prediction=candidate
+        )[0]
+
+    for scope in (None, "single_phase", "local_spot"):
+        assert compare(scope).refusal.detail["fields"] == ["species.phase"]
+    assert compare("bulk_sample").numeric is not None
+    # Corrupt the charge or clock before integration, then project the
+    # cached yield endpoint onto the unchanged printed residue.
+    integrate_run = residue_module._predict_mass_loss_fraction_after_duration
+    for field in ("composition", "exposure.duration_s"):
+        def corrupt(*args, **kwargs):
+            if field == "composition":
+                weights = dict(kwargs["wt_pct"])
+                weights["MgO"] -= 0.01
+                weights["SiO2"] += 0.01
+                kwargs["wt_pct"] = weights
+            else:
+                kwargs["duration_s"] += 1
+            return integrate_run(*args, **kwargs)
+
+        monkeypatch.setattr(residue_module, "_predict_mass_loss_fraction_after_duration", corrupt)
+        cache = {}
+        score_module._forward_bead_prediction(context, run, run, engine, cache)
+        candidate = score_module._forward_bead_prediction(context, cell, run, engine, cache)
+        assert candidate.value is not None, candidate.refusal_detail
+        assert compare("bulk_sample", candidate).refusal.detail["fields"] == [field]
+
+    # Supply the printed mass directly so the standalone route can integrate
+    # without borrowing a shared endpoint. Both cache paths must refuse.
+    experiment = context.experiments[run.experiment_id]
+    inputs = score_module._yield_run_inputs(
+        run, experiment, context._observations_by_experiment[run.experiment_id]
+    )
+    standalone = replace(cell, point_conditions={
+        **cell.point_conditions, "sample_mass_kg": inputs.point_conditions["sample_mass_kg"],
+    })
+    assert standalone.provenance["assay_scope"]["scope"] == "bulk_sample"
+    calls = []
+
+    def stub(*args, **kwargs):
+        calls.append(kwargs["temperature_K"])
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 5.0}, final_inventory_mol={"CaO": 1.0}, engine_flags=(),
+        )
+
+    monkeypatch.setattr(residue_module, "predict_mass_loss_fraction", stub)
+    cache = {}
+    for _ in range(2):
+        candidate = score_module._langmuir_residue_prediction(
+            context, standalone, engine, cache, congruent_vacuum_preset=True
+        )
+        assert candidate.value is not None, candidate.refusal_detail
+        scored, _ = score_module.compile_residual(
+            standalone, engine, context=context, prediction=candidate
+        )
+        assert scored.refusal.detail["fields"] == ["species.phase"]
+        assert calls == [2173.15]

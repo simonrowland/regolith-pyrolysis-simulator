@@ -5322,6 +5322,8 @@ def _predict_mass_loss_fraction_after_duration(
                 if amount > 0 and oxide in inventory and oxide not in unmodelled
             })
         if (getattr(observation, "provenance", None) or {}).get("forward_bead"):
+            metadata["start_wt_pct"] = json.dumps(wt_pct)
+            metadata["temperature_K"] = str(temperature_K)
             metadata["pressure_Pa"] = str(total_pressure_Pa)
             metadata["mass_kg"] = str(sample_mass_kg)
             if method_decision.buffered_fO2_log is not None:
