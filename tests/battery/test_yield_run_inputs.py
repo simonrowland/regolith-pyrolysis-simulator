@@ -251,6 +251,23 @@ def test_levitation_uses_calibrated_iw_identity(runs, label, pa):
     assert any("film_without_gas_reaction" in flag for flag in decision.flags)
 
 
+def test_flux_step_weighs_an_alias_channel_by_its_formula():
+    """MgO_gas and MgO are one molecule, so they must lose the same mass."""
+    def loss(name):
+        bounds = residue._mass_loss_corner_bounds(
+            {"MgO": 1.0},
+            [residue.ResidueChannel(name, "MgO", "MgO", 1.0, "fixture"),
+             residue.ResidueChannel("O2", "O2", None, 1.0, "fixture")],
+            lambda inventory, logp: {name: 1.0, "O2": 100000.0},
+            unsourced=(name,), temperature_K=2073.15, area_m2=1e-5,
+            duration_s=10, include_sourced=True, carrier_pressure_Pa=101325,
+            gas_film_length_m=0.002, buffered_fO2_log=0.0,
+        )
+        return bounds
+
+    assert repr(loss("MgO_gas")).replace("MgO_gas", "MgO") == repr(loss("MgO"))
+
+
 @pytest.mark.parametrize("all_missing", [False, True])
 def test_preheat_corner_cannot_drop_missing_transport(monkeypatch, all_missing):
     from engines.builtin import evaporation_flux as flux

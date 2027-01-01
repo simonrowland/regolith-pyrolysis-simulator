@@ -2134,8 +2134,13 @@ class _MELTSBackendSupport(MeltBackend):
                             # that fails to converge prints about 80000 pieces
                             # in 14 s, and waking for each one cost 1.5 s of
                             # CPU. Let 2 ms of output gather while the prompt
-                            # is still missing: 0.3 s, same wall time.
-                            if marker not in carry:
+                            # is still missing: 0.3 s, same wall time. Not in
+                            # the last second, so the pause never decides
+                            # whether a prompt is in time.
+                            if (
+                                marker not in carry
+                                and step_deadline - time.monotonic() > 1.0
+                            ):
                                 time.sleep(0.002)
                         return ''.join(parts)
 

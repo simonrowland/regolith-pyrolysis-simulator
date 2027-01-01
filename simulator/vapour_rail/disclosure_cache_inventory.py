@@ -951,7 +951,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 7050,
+        "line": 7051,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -959,7 +959,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_state_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 1938,
+        "line": 1939,
         "kind": 'store',
         "name": 'pressure_state_cache',
         "carries_disclosure": True,
@@ -1023,7 +1023,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 9045,
+        "line": 9048,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -1431,7 +1431,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:published_cache': {
         "path": 'simulator/core.py',
-        "line": 6128,
+        "line": 6131,
         "kind": 'store',
         "name": 'published_cache',
         "carries_disclosure": False,

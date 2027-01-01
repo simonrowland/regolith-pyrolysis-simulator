@@ -3594,10 +3594,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # U. Every credit of the hour rounds the stock S by at most 2^-53 S:
         # 12 credits of 2.3e-9 mol leave 1400 mol short by 1.3e-12 mol. One
         # hour books at most about 60 vapours, so 64 x 2^-53 S = 7.1e-15 S
-        # covers them. That is 1/7 of the 5e-14 mass-balance gate.
+        # covers them. That is 1/7 of the 5e-14 mass-balance gate. S is the
+        # largest stock of the hour: what it opened with plus the supply,
+        # not what the walls left over.
         rounding = 4 * math.ulp(exchange.high if uptake > 0 else exchange.low)
-        if funded != uptake:
-            rounding = max(rounding, 64.0 * 2.0**-53 * gas)
+        if uptake > 0:
+            supplied = exchange.stock + max(0., q) + same_hour_inlet_o2_mol
+            rounding = max(rounding, 64.0 * 2.0**-53 * max(gas, supplied))
         if abs(applied - uptake) > max(NOOP_MOL, rounding):
             raise AccountingError(f'Melt O2 solved {uptake} mol but settled {applied} mol')
         reservoir.melt_redox_capacity_mol_per_ln_fO2 = exchange.capacity

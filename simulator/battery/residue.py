@@ -1006,7 +1006,11 @@ def _finite_step_fluxes(
         intent=ChemistryIntent.EVAPORATION_FLUX,
         account_view=ProviderAccountView(
             accounts={"process.cleaned_melt": dict(inventory_mol)},
-            species_formula_registry={},
+            # The provider weighs each vapour by its declared formula. A
+            # channel named by an alias (MgO_gas) has no formula of its own.
+            species_formula_registry={
+                term.source.species: term.source.formula for term in parent_channels
+            },
         ),
         temperature_C=temperature_K - 273.15,
         pressure_bar=total_carrier_pressure_Pa / PA_PER_BAR,
@@ -1019,9 +1023,6 @@ def _finite_step_fluxes(
             },
             "overhead_partials_Pa": {
                 term.source.species: 0.0 for term in parent_channels
-            },
-            "molar_mass_kg_mol": {
-                term.source.species: term.molar_mass_kg_mol for term in parent_channels
             },
             "stoich_by_species": {
                 term.source.species: {

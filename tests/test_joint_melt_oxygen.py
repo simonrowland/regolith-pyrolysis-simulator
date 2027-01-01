@@ -237,6 +237,14 @@ def test_small_credits_to_a_gas_stock_do_not_abort(monkeypatch, stock, credit, c
     _settle(sim, .2, gas=credit)
 
 
+def test_allowance_follows_the_supply_not_what_the_walls_left(monkeypatch):
+    sim, x = _opening(monkeypatch)
+    # The hour opened with 1400 mol; 12 credits left it 1.364e-12 mol short
+    # (case above). Vapour oxidation then took 1399 mol, the gap stayed.
+    x.stock, x.wall_mol = 1400., .8
+    _settle(sim, .2, gas=1. - 1.364e-12)
+
+
 def test_missing_credit_at_the_mass_gate_raises(monkeypatch):
     sim, x = _opening(monkeypatch)
     # 5e-14 of 1e5 mol = 5e-9 mol is the smallest loss the mass gate sees.
