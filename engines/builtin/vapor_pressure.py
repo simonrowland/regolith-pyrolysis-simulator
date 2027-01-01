@@ -4408,13 +4408,14 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         f"{source_label}:reconstructed_vapor_pressure_segment"
                     )
                 vapor_pressure_sources[species] = source_label
-                from simulator.langmuir_surface_oxygen import _reaction_exponent
-
-                order = _reaction_exponent(
-                    species, {"pressure_rail": pressure_rail}, evaluator=None, row=None,
-                )
-                if order is None:
-                    raise VaporPressureComputationError(f"missing oxygen order for {species}")
+                # Per mole O2, K = (p_M)^n_M pO2 / a^n_ox, so p_M goes with
+                # pO2^(-1/n_M): -1/2 for FeO -> Fe, -1/4 for Na2O -> Na.
+                try:
+                    order = -1.0 / float(ellingham_stoichiometry(species)[0])
+                except (KeyError, TypeError, ValueError, ZeroDivisionError) as exc:
+                    raise VaporPressureComputationError(
+                        f"missing oxygen order for {species}"
+                    ) from exc
                 provenance: dict[str, Any] = {
                     "pO2_exponent": order,
                     "pressure_kind": _runtime_pressure_kind(

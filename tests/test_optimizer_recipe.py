@@ -773,7 +773,10 @@ def test_no_pin_schema_is_golden_neutral_for_search_and_evalspec_hash() -> None:
     # bfa65ea9105b78b35ca7e46ec47dbdfa50c9f5c5488c468696e0900ac2813d29.
     # corpus_version is the sole version lever in this key, so the tripwire
     # moves with that bump and with nothing else in the canonical payload.
-    assert cache_key(spec) == "eae58add80c88bc688042fcb273ea3741f0f2960f0f11698cf6f22565a9c038d"
+    # 2026-12-31 b-1338 bumped corpus_version to
+    # analytical-corpus-2026-12-31-b1338-surface-balance-v1. Replacing only
+    # that string with the 2026-12-07 version restores eae58add....
+    assert cache_key(spec) == "b00ec4b0838fa4b37c4d361658cf48f44e02ba81e4ba17f0f616b1ea1452ac1f"
 
 
 def test_bounds_and_type_checks_for_allowlisted_knob() -> None:

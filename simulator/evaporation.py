@@ -2404,6 +2404,8 @@ class EvaporationMixin:
         depletion_trial: dict[str, Any] = {}
         depletion_notices: list[dict[str, Any]] = []
 
+        trial_stoich: dict[str, dict[str, Any]] = {}
+
         def _inventory_coupled_flow(
             raw_flows_mol_s: Mapping[str, float],
         ) -> Mapping[str, float]:
@@ -2428,6 +2430,7 @@ class EvaporationMixin:
                 available_o2_kg=available_o2_kg,
                 supply_out=supply_out,
                 inventory_notices_out=notices,
+                stoich_memo=trial_stoich,
             )
             depletion_trial.clear()
             depletion_trial.update(supply_out=supply_out, notices=notices)
@@ -8125,6 +8128,7 @@ class EvaporationMixin:
         available_o2_kg: float,
         supply_out: dict[str, float] | None = None,
         inventory_notices_out: list[dict[str, Any]] | None = None,
+        stoich_memo: dict[str, dict[str, Any]] | None = None,
     ) -> dict[str, float]:
         """Apply the frozen-inventory transform from raw HK rates to actual rates.
 
@@ -8157,6 +8161,10 @@ class EvaporationMixin:
         draw over ``dt_hr`` reaches the available parent or oxygen stock.
         This marks finite-stock integration in the surface diagnostic; it is
         not a second clip or a changed mass-balance tolerance.
+
+        ``stoich_memo`` keeps each carrier's checked stoichiometry between
+        the pressure trials of one solve. It depends on the species and the
+        catalog row only, and a solve makes several hundred trials.
         """
 
         def _note(species: object, rate: float) -> None:
@@ -8200,7 +8208,11 @@ class EvaporationMixin:
             sp_data = metals_data.get(species, {})
             if not sp_data:
                 sp_data = oxide_vapors_data.get(species, {})
-            stoich = self._evaporation_stoich(species, sp_data)
+            stoich = None if stoich_memo is None else stoich_memo.get(species)
+            if stoich is None:
+                stoich = self._evaporation_stoich(species, sp_data)
+                if stoich_memo is not None:
+                    stoich_memo[species] = stoich
             parent_oxide = stoich['parent_oxide']
             oxide_per_product_kg = float(stoich['oxide_per_product_kg'])
             parent_draw_kg_hr = raw_rate_kg_hr * oxide_per_product_kg
