@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
+import weakref
 from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
@@ -2752,3 +2754,106 @@ def test_unclassifiable_exception_does_not_mint_engine_absence(monkeypatch):
     assert execution.status == "failed"
     # ...but the engine was never absent, and must not be reported as such
     assert execution.backend_status != "unavailable"
+
+
+def _count_freezes(monkeypatch) -> dict[str, int]:
+    calls = {"freeze": 0, "unfreeze": 0}
+    for name in calls:
+        original = getattr(gc, name)
+
+        def counted(name=name, original=original):
+            calls[name] += 1
+            original()
+
+        monkeypatch.setattr(gc, name, counted)
+    return calls
+
+
+def test_finished_hours_leave_the_collector_only_until_the_run_ends(monkeypatch):
+    calls = _count_freezes(monkeypatch)
+    session = SimSession().start(_run()._session_config())
+
+    execution = RunExecutor().execute_session(session, hours=2)
+
+    assert execution.status == "ok", execution.error_message
+    assert calls == {"freeze": 2, "unfreeze": 1}
+    assert gc.get_freeze_count() == 0
+
+    RunExecutor().execute_session(session, hours=0, project_only=True)
+    assert calls == {"freeze": 2, "unfreeze": 1}
+
+
+def test_dead_cycles_of_a_later_hour_do_not_wait_for_the_run_to_end(monkeypatch):
+    class Node:
+        pass
+
+    session = SimSession().start(_run()._session_config())
+    advance = session.advance
+    left_behind = []
+    alive_at_start_of_hour = []
+
+    def leave_a_cycle():
+        alive_at_start_of_hour.append([ref() is not None for ref in left_behind])
+        result = advance()
+        node = Node()
+        node.itself = node
+        left_behind.append(weakref.ref(node))
+        return result
+
+    monkeypatch.setattr(session, "advance", leave_a_cycle)
+    # Threshold 0 stops automatic collections, so only the executor's own
+    # collection can free the cycles here.
+    thresholds = gc.get_threshold()
+    gc.set_threshold(0)
+    try:
+        execution = RunExecutor().execute_session(session, hours=3)
+    finally:
+        gc.set_threshold(*thresholds)
+
+    assert execution.status == "ok", execution.error_message
+    # The first hour is frozen without a collection; the second is collected.
+    assert alive_at_start_of_hour == [[], [True], [True, False]]
+
+
+@pytest.mark.parametrize("interrupted_hour", [1, 2])
+def test_an_interrupted_run_gives_its_hours_back_to_the_collector(
+    monkeypatch, interrupted_hour
+):
+    calls = _count_freezes(monkeypatch)
+    session = SimSession().start(_run()._session_config())
+    advance = session.advance
+    steps = []
+
+    def interrupt():
+        steps.append(None)
+        if len(steps) == interrupted_hour:
+            raise KeyboardInterrupt
+        return advance()
+
+    monkeypatch.setattr(session, "advance", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        RunExecutor().execute_session(session, hours=2)
+    frozen_hours = interrupted_hour - 1
+    assert calls == {"freeze": frozen_hours, "unfreeze": frozen_hours}
+
+
+def test_a_failing_run_gives_its_hours_back_to_the_collector(monkeypatch):
+    calls = _count_freezes(monkeypatch)
+    session = SimSession().start(_run()._session_config())
+    advance = session.advance
+    steps = []
+
+    def fail_in_second_hour():
+        steps.append(None)
+        if len(steps) == 2:
+            raise RuntimeError("second hour fails")
+        return advance()
+
+    monkeypatch.setattr(session, "advance", fail_in_second_hour)
+
+    execution = RunExecutor().execute_session(session, hours=2)
+
+    assert execution.status == "failed"
+    assert "second hour fails" in execution.error_message
+    assert calls == {"freeze": 1, "unfreeze": 1}
+    assert gc.get_freeze_count() == 0
