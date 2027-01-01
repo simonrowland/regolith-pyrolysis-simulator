@@ -3590,16 +3590,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         applied = diagnostic.get('o2_debit_mol', 0.) - diagnostic.get('o2_credit_mol', 0.)
         # Opening iron limits are already expressed in mol O2. gas - W cancels
-        # two stocks, so it is uncertain by a few ulp of the stock, not of U:
-        # 1e5 mol gas with 99999.8 mol for the walls leaves U = 0.2 mol short
-        # by 2.9e-12 mol, 0.2 ulp(1e5); five small credits move it 2.2 ulp.
-        # 4 ulp is at most 8.9e-16 of the stock. A credit that small cannot be
-        # told from rounding here, and it is 1/50 of the 5e-14 mass-balance
-        # gate, which judges anything larger.
-        rounding = 4 * max(
-            math.ulp(exchange.high if uptake > 0 else exchange.low),
-            math.ulp(gas) if funded != uptake else 0.0,
-        )
+        # two stocks, so it is uncertain by the rounding of the stock, not of
+        # U. Every credit of the hour rounds the stock S by at most 2^-53 S:
+        # 12 credits of 2.3e-9 mol leave 1400 mol short by 1.3e-12 mol. One
+        # hour books at most about 60 vapours, so 64 x 2^-53 S = 7.1e-15 S
+        # covers them. That is 1/7 of the 5e-14 mass-balance gate.
+        rounding = 4 * math.ulp(exchange.high if uptake > 0 else exchange.low)
+        if funded != uptake:
+            rounding = max(rounding, 64.0 * 2.0**-53 * gas)
         if abs(applied - uptake) > max(NOOP_MOL, rounding):
             raise AccountingError(f'Melt O2 solved {uptake} mol but settled {applied} mol')
         reservoir.melt_redox_capacity_mol_per_ln_fO2 = exchange.capacity

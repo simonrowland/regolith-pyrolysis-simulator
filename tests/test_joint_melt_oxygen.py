@@ -222,17 +222,19 @@ def test_large_gas_stock_does_not_reject_its_own_rounding(monkeypatch):
     assert taken['melt_o2_uptake_mol'] == pytest.approx(.2, abs=1.5e-11)
 
 
-def test_small_credits_in_a_large_gas_stock_do_not_abort(monkeypatch):
+@pytest.mark.parametrize('stock,credit,count', [
+    (1e5, 3e-5, 5), (1400., 2.2738481675332877e-9, 12),
+])
+def test_small_credits_to_a_gas_stock_do_not_abort(monkeypatch, stock, credit, count):
     sim, x = _opening(monkeypatch)
-    # Five 3e-5 mol credits, each rounded into 1e5 mol, end 2.2 ulp low.
-    for _ in range(5):
+    sim.atom_ledger.load_external_mol(
+        'process.overhead_gas', {'O2': stock}, source='test', material_origin='feedstock')
+    for _ in range(count - 1):
         sim.atom_ledger.load_external_mol(
-            'process.overhead_gas', {'O2': 3e-5}, source='test', material_origin='feedstock')
-    gas = 1e5
-    for _ in range(5):
-        gas += 3e-5
-    x.wall_mol = 99999.80015000001
-    _settle(sim, .20000000000000107, gas=gas - sim._overhead_holdup_mol()['O2'])
+            'process.overhead_gas', {'O2': credit}, source='test', material_origin='feedstock')
+    # The solver sums the credits first; the ledger rounds after each one.
+    x.wall_mol = stock + count * credit - .2
+    _settle(sim, .2, gas=credit)
 
 
 def test_missing_credit_at_the_mass_gate_raises(monkeypatch):
