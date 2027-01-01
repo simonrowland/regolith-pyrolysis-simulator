@@ -9,7 +9,8 @@ import pytest
 import yaml
 
 from simulator.account_ids import C7_AL_CREDIT_ACCOUNT
-from simulator.accounting.formulas import parse_formula
+from simulator.accounting.formulas import load_species_formulas, parse_formula
+from simulator.accounting.ledger import AccountPolicy, AtomLedger
 from simulator.accounting.completeness import (
     CompletionContractBlocked,
     TargetExtractionCompleteness,
@@ -47,20 +48,63 @@ def _contracts_by_id() -> dict:
     }
 
 
-class _FakeLedger:
-    def __init__(self, accounts: dict[str, dict[str, float]]) -> None:
-        self._accounts = accounts
+REAGENT_INVENTORY = "process.reagent_inventory"
 
-    def kg_by_account(self, account: str | None = None):
-        if account is None:
-            return {
-                name: dict(species_kg)
-                for name, species_kg in self._accounts.items()
-            }
-        return dict(self._accounts.get(account, {}))
 
-    def project_account_kg(self, account: str):
-        return dict(self._accounts.get(account, {}))
+class _BookedLedger(AtomLedger):
+    """A real ledger loaded to stated balances, every lot with its origin.
+
+    Reagent inventory is charged reagent except for the named recovered
+    feedstock. Elsewhere stock is feedstock unless ``reagent_kg`` names it. A
+    negative reservoir is drawn through its credit line: first what the
+    inventory holds, the rest into slag.
+    """
+
+    def __init__(self, accounts, *, reagent_kg=None, recovered_kg=None,
+                 initial_feedstock_kg=None) -> None:
+        drawn = {
+            account: {name: -kg for name, kg in species.items() if kg < 0.0}
+            for account, species in accounts.items()
+        }
+        super().__init__(
+            load_species_formulas(DATA_DIR / "species_catalog.yaml"),
+            account_policies=[
+                AccountPolicy(account, allow_negative=True, credit_limit_kg_by_species=species)
+                for account, species in drawn.items() if species
+            ],
+        )
+        inventory_credit = {}
+        for account, species in drawn.items():
+            for name, kg in species.items():
+                held = min(kg, accounts.get(REAGENT_INVENTORY, {}).get(name, 0.0)
+                           - (recovered_kg or {}).get(name, 0.0))
+                inventory_credit[name] = held
+                for target, part in ((REAGENT_INVENTORY, held), ("terminal.slag", kg - held)):
+                    if part > 0.0:
+                        self.move("draw_credit", account, target, {name: part})
+        for account, species in accounts.items():
+            for name, kg in species.items():
+                if kg <= 0.0:
+                    continue
+                if account == REAGENT_INVENTORY:
+                    reagent = kg - (recovered_kg or {}).get(name, 0.0)
+                    kg -= inventory_credit.get(name, 0.0)
+                    reagent -= inventory_credit.get(name, 0.0)
+                elif account.startswith("reservoir.reagent."):
+                    reagent = kg
+                else:
+                    reagent = (reagent_kg or {}).get(account, {}).get(name, 0.0)
+                for origin, part in (("reagent", reagent), ("feedstock", kg - reagent)):
+                    if part > 0.0:
+                        self.load_external(account, {name: part}, material_origin=origin)
+        if initial_feedstock_kg is not None:
+            # The melt has since moved on; keep only what its first load recorded.
+            opening = AtomLedger(self.registry)
+            opening.load_external("process.cleaned_melt", initial_feedstock_kg,
+                                  material_origin="feedstock")
+            self._initial_cleaned_melt_non_reagent_element_moles = dict(
+                opening._initial_cleaned_melt_non_reagent_element_moles
+            )
 
 
 class _FakeQueries:
@@ -75,8 +119,18 @@ class _FakeQueries:
         non_feedstock_reagent_element_by_account: (
             dict[str, dict[str, float]] | None
         ) = None,
+        booked_reagent_kg: dict[str, dict[str, float]] | None = None,
+        initial_feedstock_kg: dict[str, float] | None = None,
     ) -> None:
-        self.ledger = _FakeLedger(accounts)
+        # The provenance map normally states what the ledger books as reagent.
+        # A test of an incomplete map gives the two separately.
+        self.ledger = _BookedLedger(
+            accounts,
+            reagent_kg=(non_feedstock_reagent_element_by_account
+                        if booked_reagent_kg is None else booked_reagent_kg),
+            recovered_kg=feedstock_recovered_reagents,
+            initial_feedstock_kg=initial_feedstock_kg,
+        )
         self.sim = SimpleNamespace(
             record=SimpleNamespace(additives_kg=additives_kg or {})
         )
@@ -136,7 +190,7 @@ class _NoReagentSurfaceQueries:
         accounts: dict[str, dict[str, float]],
         additives_kg: dict[str, float] | None = None,
     ) -> None:
-        self.ledger = _FakeLedger(accounts)
+        self.ledger = _BookedLedger(accounts)
         self.sim = SimpleNamespace(
             record=SimpleNamespace(additives_kg=additives_kg or {})
         )
@@ -381,6 +435,8 @@ def test_credit_line_diagnostic_subtracts_recovered_feedstock_balance() -> None:
             },
             feedstock_recovered_reagents={"Na": 6.0},
             c3_credit_outstanding={"Na": 20.0},
+            # 20 kg drawn: 2 kg still in the inventory, 18 kg spent into slag.
+            non_feedstock_reagent_element_by_account={"terminal.slag": {"Na": 18.0}},
         ),
     )
 
@@ -578,25 +634,13 @@ def test_extraction_completeness_counts_and_reports_wall_deposit() -> None:
 
 
 def test_target_species_yield_report_normalizes_gas_account_suffixes() -> None:
-    class Ledger:
-        def project_account_kg(self, account: str) -> dict[str, float]:
-            if account == "process.condensation_train":
-                return {
-                    "CaO_gas": 0.25 * MOLAR_MASS["CaO"] / 1000.0,
-                    "MgO_gas": 0.5 * MOLAR_MASS["MgO"] / 1000.0,
-                }
-            return {}
-
-        def kg_by_account(self, account: str | None = None):
-            accounts = {
-                "process.condensation_train": self.project_account_kg(
-                    "process.condensation_train"
-                )
-            }
-            return accounts if account is None else dict(accounts.get(account, {}))
-
     class Sim:
-        atom_ledger = Ledger()
+        atom_ledger = _BookedLedger({
+            "process.condensation_train": {
+                "CaO_gas": 0.25 * MOLAR_MASS["CaO"] / 1000.0,
+                "MgO_gas": 0.5 * MOLAR_MASS["MgO"] / 1000.0,
+            },
+        })
         _feedstock_recovered_reagent_kg_by_species = {}
         _non_feedstock_reagent_element_kg_by_account = {}
 
@@ -671,6 +715,7 @@ def test_e1b_target_yield_denominator_excludes_unspent_alkali_credit_line(
                 "process.reagent_inventory": {target: credit_line_kg},
             },
             c3_credit_outstanding={target: credit_line_kg},
+            initial_feedstock_kg={native_oxide: native_oxide_kg},
         ),
     )[target]
 
@@ -697,6 +742,7 @@ def test_e1b_target_yield_denominator_keeps_native_oxide_when_credit_unspent(
                 "process.reagent_inventory": {target: credit_line_kg},
             },
             c3_credit_outstanding={target: credit_line_kg},
+            initial_feedstock_kg={native_oxide: native_oxide_kg},
         ),
     )[target]
 
@@ -705,12 +751,14 @@ def test_e1b_target_yield_denominator_keeps_native_oxide_when_credit_unspent(
     assert result.yield_fraction == pytest.approx(1.0)
 
 
-def test_e1b_target_yield_denominator_caps_partially_spent_credit_line() -> None:
+def test_e1b_target_yield_denominator_excludes_partially_spent_credit_line() -> None:
     native_oxide_kg = 0.5 * MOLAR_MASS["Na2O"] / 1000.0
     credit_line_kg = 2.0 * MOLAR_MASS["Na"] / 1000.0
     live_credit_kg = 0.75 * MOLAR_MASS["Na"] / 1000.0
     spent_credit_product_kg = 1.25 * MOLAR_MASS["Na"] / 1000.0
-    gross_product_kg = 3.0 * MOLAR_MASS["Na"] / 1000.0
+    # Atoms: 1 mol Na native plus 2 mol on credit, 0.75 mol of it unspent,
+    # so 2.25 mol reach the train and 1.25 mol of them are reagent.
+    gross_product_kg = 2.25 * MOLAR_MASS["Na"] / 1000.0
 
     result = target_species_yield_by_initial_cleaned_melt(
         ("Na",),
@@ -724,23 +772,26 @@ def test_e1b_target_yield_denominator_caps_partially_spent_credit_line() -> None
                 "process.reagent_inventory": {"Na": live_credit_kg},
             },
             c3_credit_outstanding={"Na": credit_line_kg},
+            initial_feedstock_kg={"Na2O": native_oxide_kg},
             non_feedstock_reagent_element_by_account={
                 "process.condensation_train": {"Na": spent_credit_product_kg},
             },
         ),
     )["Na"]
 
-    assert result.initial_cleaned_target_equiv_mol == pytest.approx(2.25)
+    assert result.initial_cleaned_target_equiv_mol == pytest.approx(1.0)
     assert result.excluded_non_feedstock_reagent_target_equiv_mol == pytest.approx(
         1.25
     )
-    assert result.product_target_equiv_mol == pytest.approx(1.75)
-    assert result.yield_fraction == pytest.approx(1.75 / 2.25)
+    assert result.product_target_equiv_mol == pytest.approx(1.0)
+    assert result.yield_fraction == pytest.approx(1.0)
 
 
-def test_e1b_target_yield_denominator_keeps_fully_spent_credit_line() -> None:
+def test_e1b_target_yield_denominator_excludes_fully_spent_credit_line() -> None:
     native_oxide_kg = 0.5 * MOLAR_MASS["Na2O"] / 1000.0
     credit_line_kg = 2.0 * MOLAR_MASS["Na"] / 1000.0
+    # Atoms: 1 mol Na native plus 2 mol spent reagent give 3 mol product.
+    # The yield counts the native 1 mol only, above and below the line.
     gross_product_kg = 3.0 * MOLAR_MASS["Na"] / 1000.0
 
     result = target_species_yield_by_initial_cleaned_melt(
@@ -752,18 +803,19 @@ def test_e1b_target_yield_denominator_keeps_fully_spent_credit_line() -> None:
         _FakeQueries(
             {"process.condensation_train": {"Na": gross_product_kg}},
             c3_credit_outstanding={"Na": credit_line_kg},
+            initial_feedstock_kg={"Na2O": native_oxide_kg},
             non_feedstock_reagent_element_by_account={
                 "process.condensation_train": {"Na": credit_line_kg},
             },
         ),
     )["Na"]
 
-    assert result.initial_cleaned_target_equiv_mol == pytest.approx(3.0)
+    assert result.initial_cleaned_target_equiv_mol == pytest.approx(1.0)
     assert result.excluded_non_feedstock_reagent_target_equiv_mol == pytest.approx(
         2.0
     )
     assert result.product_target_equiv_mol == pytest.approx(1.0)
-    assert result.yield_fraction == pytest.approx(1.0 / 3.0)
+    assert result.yield_fraction == pytest.approx(1.0)
 
 
 def test_e1b_target_yield_denominator_excludes_tagged_cleaned_melt_reagent() -> None:
@@ -782,6 +834,7 @@ def test_e1b_target_yield_denominator_excludes_tagged_cleaned_melt_reagent() -> 
             non_feedstock_reagent_element_by_account={
                 "process.cleaned_melt": {"Na": tagged_reagent_kg},
             },
+            initial_feedstock_kg={"Na2O": native_oxide_kg},
         ),
     )["Na"]
 
@@ -801,6 +854,12 @@ def test_e1b_target_yield_blocks_helper_present_empty_unclean_additive_map() -> 
             {"process.condensation_train": {"Na": gross_product_kg}},
             additives_kg={"Na": 12.0},
             non_feedstock_reagent_element_by_account={},
+            booked_reagent_kg={
+                "process.condensation_train": {
+                    "Na": 2.0 * MOLAR_MASS["Na"] / 1000.0,
+                },
+            },
+            initial_feedstock_kg=initial,
         ),
     )["Na"]
 
@@ -824,6 +883,12 @@ def test_e1b_target_yield_blocks_helper_present_undercovered_additive_map() -> N
                     "Na": MOLAR_MASS["Na"] / 1000.0,
                 },
             },
+            booked_reagent_kg={
+                "process.condensation_train": {
+                    "Na": 2.0 * MOLAR_MASS["Na"] / 1000.0,
+                },
+            },
+            initial_feedstock_kg=initial,
         ),
     )["Na"]
 
@@ -846,6 +911,7 @@ def test_e1b_target_yield_accepts_helper_present_fully_covered_additive_map() ->
             non_feedstock_reagent_element_by_account={
                 "process.condensation_train": {"Na": additive_kg},
             },
+            initial_feedstock_kg=initial,
         ),
     )["Na"]
 
@@ -855,6 +921,25 @@ def test_e1b_target_yield_accepts_helper_present_fully_covered_additive_map() ->
         2.0
     )
     assert result.reason == ""
+
+
+def test_e1b_target_yield_blocks_credit_without_initial_melt_record() -> None:
+    sodium_kg = MOLAR_MASS["Na"] / 1000.0
+
+    result = target_species_yield_by_initial_cleaned_melt(
+        ("Na",),
+        {"Na2O": 0.5 * MOLAR_MASS["Na2O"] / 1000.0},
+        _FakeQueries(
+            {
+                "process.condensation_train": {"Na": sodium_kg},
+                REAGENT_INVENTORY: {"Na": sodium_kg},
+            },
+            c3_credit_outstanding={"Na": sodium_kg},
+        ),
+    )["Na"]
+
+    assert result.yield_fraction is None
+    assert "initial melt load record is unavailable" in result.reason
 
 
 def test_e1b_target_yield_allows_clean_run_with_empty_helper_map() -> None:
