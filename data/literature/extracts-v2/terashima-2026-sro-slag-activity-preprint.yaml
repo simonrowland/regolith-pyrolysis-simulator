@@ -47,8 +47,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000009180045'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -111,14 +111,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1473 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000009180045'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.00000000000000000906 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.00000000000000000906'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r02_c05
@@ -166,8 +215,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000009180045'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -236,14 +285,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1473 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000009180045'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.00000000000000000906 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.00000000000000000906'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r02_c06
   experiment_id: 10.2139/ssrn.7065037::terashima-2026-sro-slag-activity-preprint
   identity:
@@ -289,8 +387,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000009180045'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -353,14 +451,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1473 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000009180045'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.00000000000000000906 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.00000000000000000906'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r03_c04
@@ -408,8 +555,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000001681995'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -472,14 +619,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1523 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000001681995'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000166 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000166'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r03_c05
@@ -527,8 +723,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000001681995'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -597,14 +793,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1523 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000001681995'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000166 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000166'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r03_c06
   experiment_id: 10.2139/ssrn.7065037::terashima-2026-sro-slag-activity-preprint
   identity:
@@ -650,8 +895,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000001681995'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -714,14 +959,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1523 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000001681995'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000166 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000166'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r04_c04
@@ -769,8 +1063,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000029688225'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -833,14 +1127,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1573 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000029688225'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000293 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000293'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r04_c05
@@ -888,8 +1231,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000029688225'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -958,14 +1301,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1573 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000029688225'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000293 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000293'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r04_c06
   experiment_id: 10.2139/ssrn.7065037::terashima-2026-sro-slag-activity-preprint
   identity:
@@ -1011,8 +1403,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000029688225'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1075,14 +1467,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1573 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000029688225'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000293 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000293'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r05_c04
@@ -1130,8 +1571,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000005045985'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1194,14 +1635,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1623 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000005045985'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000498 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000498'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r05_c05
@@ -1249,8 +1739,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000005045985'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1319,14 +1809,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1623 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000005045985'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000498 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000498'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r05_c06
   experiment_id: 10.2139/ssrn.7065037::terashima-2026-sro-slag-activity-preprint
   identity:
@@ -1372,8 +1911,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000005045985'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1436,14 +1975,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1623 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000005045985'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000498 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000498'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r06_c04
@@ -1491,8 +2079,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000083187825'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1555,14 +2143,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1673 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000083187825'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000821 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000821'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r06_c05
@@ -1610,8 +2247,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000083187825'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1680,14 +2317,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1673 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000083187825'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000821 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000821'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r06_c06
   experiment_id: 10.2139/ssrn.7065037::terashima-2026-sro-slag-activity-preprint
   identity:
@@ -1733,8 +2419,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.0000000000083187825'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1797,14 +2483,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1673 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0000000000083187825'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.0000000000000000821 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.0000000000000000821'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r07_c04
@@ -1852,8 +2587,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000013273575'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -1916,14 +2651,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1723 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000013273575'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.000000000000000131 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.000000000000000131'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r07_c05
@@ -1971,8 +2755,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000013273575'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -2041,14 +2825,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1723 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000013273575'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.000000000000000131 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.000000000000000131'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r07_c06
   experiment_id: 10.2139/ssrn.7065037::terashima-2026-sro-slag-activity-preprint
   identity:
@@ -2094,8 +2927,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000013273575'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -2158,14 +2991,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1723 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000013273575'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.000000000000000131 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.000000000000000131'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r08_c04
@@ -2213,8 +3095,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000020771625'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -2277,14 +3159,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1773 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000020771625'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.000000000000000205 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.000000000000000205'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r08_c05
@@ -2332,8 +3263,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000020771625'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -2402,14 +3333,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1773 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000020771625'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.000000000000000205 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.000000000000000205'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r08_c06
   experiment_id: 10.2139/ssrn.7065037::terashima-2026-sro-slag-activity-preprint
   identity:
@@ -2455,8 +3435,8 @@ observations:
       tag: unknown
       reason: no composition mapped from source
     fO2_Pa:
-      tag: unknown
-      reason: source fO2 is bounded or not absolute; no point fO2_Pa assigned
+      tag: value
+      value: '0.000000000020771625'
     total_pressure_Pa:
       tag: unknown
       reason: no total_pressure_Pa mapped from source
@@ -2519,14 +3499,63 @@ observations:
         line_range: '225'
         note: Printed temperature and sample row; locator page is the physical PDF page.
         record: Ueda et al.[14], 1773 K
+    fO2_Pa:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.000000000020771625'
+          approximate: false
+      locator:
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        line_range: '225'
+        note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+        record: Ueda et al.[14], P_O2
+      inference:
+        relation: atm_to_Pa
+        inputs:
+        - P_Pa = P_atm × 101325
+        - original_unit=atm
+        - as_published=0.000000000000000205 atm
+        - printed=oxygen_partial_pressure
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '0.000000000000000205'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        - - factor
+          - state:
+              tag: value
+              value: '101325'
+            locator:
+              page: 13
+              pdf_page_index: 12
+              table: '4'
+              line_range: '225'
+              note: Table 4 prints the P_O2 number without a unit; atm is an inferred unit per the controller ruling.
+              record: Ueda et al.[14], P_O2
+        output_unit: Pa
+        references: []
     gas_mix:
       state:
         tag: value
         value: CO
       locator:
-        page: 8
-        pdf_page_index: 7
-        note: 'Experimental procedure: CO atmosphere at 30 mL/min; oxygen pressure was controlled by the C-CO equilibrium.'
+        page: 13
+        pdf_page_index: 12
+        table: '4'
+        note: Ueda et al. (2008), ueda-2008-sr-aluminate-gibbs, pp. 1338–1339, Table 1. Graphite crucible, CO at 100 mL/min
+          and 1 atm, C–CO equilibrium.
+        record: Ueda et al.[14]
   provenance:
     printed_phase: l
 - observation_id: terashima-2026-sro-slag-activity-preprint::terashima_2026_sro_t04_r09_c04
