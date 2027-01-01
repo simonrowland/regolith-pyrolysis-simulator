@@ -23118,14 +23118,18 @@ def _forward_beads(
     from simulator.battery.residue import _duration_seconds_with_source
 
     runs = {}
-    if not (experiment and experiment.method and experiment.method.is_value
-            and experiment.method.value is MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING):
+    if experiment is None:
         return runs
+    levitated = (experiment.method and experiment.method.is_value
+                 and experiment.method.value is MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING)
     for row in siblings:
         if quantity_token(row.identity) is not Quantity.MASS_LOSS_FRACTION:
             continue
         token = _residue_sample_token(row) or _yield_sample_token(row)
-        if token and row.source_id and _yield_schedule(_literature_extract(row.source_id), row):
+        if not token or not row.source_id:
+            continue
+        schedule = _yield_schedule(_literature_extract(row.source_id), row)
+        if schedule and (levitated or "residue_component_composition" in schedule["candidate_tokens"]):
             key = row.source_id, row.experiment_id, token
             runs[key] = (None, "ambiguous_forward_bead") if key in runs else (row, None)
 

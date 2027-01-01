@@ -519,7 +519,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 27947,
+        "line": 27952,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -943,7 +943,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 7050,
+        "line": 7068,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -959,7 +959,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 32798,
+        "line": 32803,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,

@@ -52,12 +52,18 @@ def test_yield_integrates_printed_charge(runs, label, mass, seconds, silica, mon
     assert any("mass_loss_schedule_assumption" in n.reason for n in residual.notices)
     if "SC" in label:
         # 900 to 1800 C at 20 C/min = 45 one-minute midpoints.
-        _, _, segments = residue._mass_loss_thermal_segments(experiment, 2073.15, seconds)
+        _, _, segments = residue._mass_loss_thermal_segments(experiment, 2073.15, float(seconds))
+        heating = residue._ramp_segments(1173.15, 2073.15, 20 / 60)
+        dwell = ((2073.15, float(seconds)),) if seconds else ()
+        assert repr(segments) == repr(heating + dwell)
         assert segments[0] == (1183.15, 60)
         assert segments[44] == (2063.15, 60)
         assert sum(t for _, t in segments) == 2700 + seconds
         assert segments[45:] == (((2073.15, seconds),) if seconds else ())
     else:
+        assert residue._mass_loss_thermal_segments(experiment, 2273.15, seconds) == (
+            2273.15, 0.0, ((2273.15, seconds),)
+        )
         decision = residue._mass_loss_method_for_prediction(
             experiment, observation=inputs, temperature_K=2273.15
         )

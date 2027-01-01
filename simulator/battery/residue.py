@@ -2451,7 +2451,7 @@ def _identity_exposure_duration_s(observation: object) -> tuple[float, str] | No
 
 
 def _point_minute_duration(observation: object) -> tuple[float, str] | None:
-    """The first located point time_min or duration_min, converted to seconds.
+    """Read a located minute clock. A hold-only clock requires a heating program.
 
     1 min = 60 s. An unknown located minute does not block the next field.
     A printed zero is returned as 0 s.
@@ -2460,7 +2460,7 @@ def _point_minute_duration(observation: object) -> tuple[float, str] | None:
     point_conditions = getattr(observation, "point_conditions", None)
     if not isinstance(point_conditions, Mapping):
         return None
-    for field in ("time_min", "duration_min"):
+    for field in ("time_min", "duration_min", "hold_time_min"):
         located = point_conditions.get(field)
         if located is None or getattr(located, "locator", None) is None:
             continue
@@ -2529,6 +2529,7 @@ def _printed_initial_mass_kg(observation: object) -> float | None:
 _FLAGGED_DURATION_FIELDS = frozenset({
     "identity.exposure.duration_s",
     "point_conditions.time_min",
+    "point_conditions.hold_time_min",
     "point_conditions.duration_min",
     "duration_min_as_published",
     "time_min",
@@ -3254,18 +3255,9 @@ def _mass_loss_thermal_segments(
     total_duration = (
         None if schedule is None else getattr(schedule, "total_duration_s", None)
     )
-    if _located_point(total_duration) is None:
-        ramps = getattr(schedule, "ramps", None)
-        if ramps and len(ramps) == 1 and ramps[0].end_temperature_K is None:
-            # The printed hold clock excludes heating. Integrate from the
-            # located start to each run's setpoint, even for zero dwell.
-            start = _located_point(ramps[0].start_temperature_K)
-            rate = _located_point(ramps[0].rate_K_s)
-            if start is None or rate is None or rate <= 0 or start >= temperature_K:
-                raise ResidueInventoryRefusal("thermal_schedule_invalid")
-            heating = _ramp_segments(start, temperature_K, rate)
-            hold = ((temperature_K, duration_s),) if duration_s > 0 else ()
-            return start, 0.0, heating + hold
+    ramps = getattr(schedule, "ramps", None)
+    row_clock = _located_point(total_duration) is None
+    if row_clock and not ramps:
         # Tachibana Table 3 and Zhang Table 1 report independent isothermal
         # runs: hold = printed Time; h × _SECONDS_PER_HOUR gives seconds
         # (Tachibana row 1: 8 h = 28800 s). Their shared ramp/preheat notes
@@ -3296,10 +3288,9 @@ def _mass_loss_thermal_segments(
         ):
             raise ResidueInventoryRefusal("thermal_schedule_invalid")
         return max(at for at, _hold in steps), 0.0, tuple(steps)
-    ramps = getattr(schedule, "ramps", None)
     method = getattr(getattr(schedule, "method", None), "state", None)
     method_text = str(getattr(method, "value", ""))
-    if not ramps or "about an hour" not in method_text:
+    if not ramps:
         raise ResidueInventoryRefusal("preheat_bound_not_stated")
     maximum = _located_point(ramps[0].start_temperature_K)
     if maximum is None:
@@ -3308,14 +3299,26 @@ def _mass_loss_thermal_segments(
     for hold in getattr(schedule, "setpoints_and_holds", None) or ():
         at = _located_point(hold.temperature_K)
         duration = _located_point(hold.hold_duration_s)
-        if at is None or duration is None or duration <= 0.0 or at in holds:
+        if (at is None or duration is None or duration < 0.0 or at in holds
+                or (duration == 0.0 and at != temperature_K)):
             raise ResidueInventoryRefusal("thermal_schedule_invalid")
         holds[at] = duration
+    # The row and the program can describe the same final dwell, including zero.
+    final_hold = holds.pop(temperature_K, None)
+    if final_hold is not None and not math.isclose(final_hold, duration_s, rel_tol=1e-9):
+        raise ResidueInventoryRefusal(
+            "thermal_schedule_invalid",
+            f"conflicting final hold at {temperature_K} K: schedule={final_hold} s, row={duration_s} s",
+        )
+    if not row_clock and "about an hour" not in method_text:
+        raise ResidueInventoryRefusal("preheat_bound_not_stated")
     segments = []
     last = maximum
-    for ramp in ramps:
+    for index, ramp in enumerate(ramps):
         start = _located_point(ramp.start_temperature_K)
         end = _located_point(ramp.end_temperature_K)
+        if row_clock and index == len(ramps) - 1 and ramp.end_temperature_K is None:
+            end = temperature_K
         rate = _located_point(ramp.rate_K_s)
         if start != last or end is None or rate is None or rate <= 0.0 or end <= start:
             raise ResidueInventoryRefusal("thermal_schedule_invalid")
@@ -3329,7 +3332,7 @@ def _mass_loss_thermal_segments(
         segments.append((temperature_K, duration_s))
     # The source calls the preheat "about an hour". The rectangle uses that
     # printed approximate duration, never an invented start T or ramp rate.
-    return maximum, _SECONDS_PER_HOUR, tuple(segments)
+    return maximum, 0.0 if row_clock else _SECONDS_PER_HOUR, tuple(segments)
 
 
 def _mass_loss_bound_gate(
@@ -4255,13 +4258,21 @@ def _mass_loss_total_pressure_from_score(observation: object | None):
 
 
 def _mass_loss_duration_provenance(
-    experiment: object, observation: object | None,
+    experiment: object, observation: object | None, *, temperature_K: float | None = None,
 ) -> tuple[float | None, str, dict[str, Any]]:
+    schedule = getattr(experiment, "thermal_schedule", None)
+    final_hold = None
+    if temperature_K is not None and getattr(schedule, "ramps", None):
+        final_hold = next((
+            _located_point(hold.hold_duration_s)
+            for hold in getattr(schedule, "setpoints_and_holds", None) or ()
+            if _located_point(hold.temperature_K) == temperature_K
+        ), None)
+    # A schedule total cannot stand in for the row's independently printed dwell.
     duration_s, duration_source = _duration_seconds_with_source(
-        experiment, observation
+        None if final_hold is not None else experiment, observation
     )
     if duration_source.startswith("experiment."):
-        schedule = getattr(experiment, "thermal_schedule", None)
         located_duration = (
             None if schedule is None else getattr(schedule, "total_duration_s", None)
         )
@@ -4269,7 +4280,7 @@ def _mass_loss_duration_provenance(
         point_conditions = getattr(observation, "point_conditions", None)
         duration_field = next(
             (
-                field for field in ("duration_s", "duration_h")
+                field for field in ("duration_s", "duration_h", "hold_time_min")
                 if duration_source.startswith(f"point_conditions.{field}")
             ),
             None,
@@ -4298,6 +4309,13 @@ def _mass_loss_duration_provenance(
     markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
     if markova_schedule is not None:
         provenance["schedule_assumption"] = markova_schedule[1]
+    elif final_hold is not None and duration_s is not None and math.isclose(
+        final_hold, duration_s, rel_tol=1e-9
+    ):
+        provenance["schedule_assumption"] = (
+            "mass_loss_schedule_assumption: identical final hold in schedule and row "
+            f"counted once at {temperature_K} K for {duration_s} s"
+        )
     return duration_s, duration_source, provenance
 
 
@@ -4525,7 +4543,7 @@ def predict_mass_loss_fraction(
     if temperature_K is None or not math.isfinite(float(temperature_K)):
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
     duration_s, duration_source, duration_provenance = (
-        _mass_loss_duration_provenance(experiment, observation)
+        _mass_loss_duration_provenance(experiment, observation, temperature_K=float(temperature_K))
     )
     composition_field = getattr(wt_pct, "field", None)
     if (
@@ -4538,7 +4556,8 @@ def predict_mass_loss_fraction(
         getattr(observation, "source_id", None) == RICHTER_CAI_SOURCE_ID
         or (getattr(observation, "provenance", None) or {}).get("forward_yield")
     )
-    if duration_s is None or duration_s < 0.0 or (duration_s == 0.0 and not ramp_clock):
+    needs_ramp = duration_s == 0.0 or duration_source == "point_conditions.hold_time_min"
+    if duration_s is None or duration_s < 0.0 or (needs_ramp and not ramp_clock):
         # Name the field the duration owner read. A printed zero on the row
         # is not experiment.thermal_schedule.total_duration_s. A Richter ramp
         # with a zero hold is a real clock, so it is not this refusal.
@@ -4824,9 +4843,8 @@ def _predict_mass_loss_fraction_after_duration(
             f"mass_loss_gas_film_sh2_stagnant_estimate: {_STAGNANT_FILM_NOTICE}; "
             f"gas_film_length_m={gas_film_length_m:.17g}"
         )
-    markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
-    if markova_schedule is not None:
-        flags.add(markova_schedule[1])
+    if "schedule_assumption" in provenance:
+        flags.add(provenance["schedule_assumption"])
     if pressure_assumption_flag is not None:
         flags.add(pressure_assumption_flag)
     flags.add(

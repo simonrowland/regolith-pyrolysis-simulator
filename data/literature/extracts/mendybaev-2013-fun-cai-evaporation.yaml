@@ -1465,6 +1465,30 @@ species:
           sigma: '0.10'
 
     context:
+    - observation_id: mendybaev_2013_table1_heating_program
+      type: printed_data_context
+      locator: &program {page: 4, published_page: 371, pdf_page_index: 3, section: Experimental}
+      units: K, K/s, s
+      values:
+        quantity: temperature_time_schedule
+        method_class: measured_tabulated
+        candidate_tokens: [mass_loss_fraction, residue_component_composition]
+        table: '1'
+        thermal_schedule:
+          method:
+            state: {tag: value, value: 'The model treats the Table 1 initial weight (p. 5) as the charge weighed before loading and carries it unchanged to 900 °C. Slow heating below 900 °C and cooling are excluded. The model applies homogeneous melt evaporation during heating and degassing to a sintered powder charge. Full melting is stated only at 1900 °C. Pressure bound reached after degassing before final ramp, earlier pressure unknown.'}
+            locator: *program
+          # 900, 1400, 1900 °C + 273.15. Rates 20 and 40 °C/min divided by 60.
+          ramps:
+          - start_temperature_K: {state: {tag: value, value: '1173.15'}, locator: *program}
+            end_temperature_K: &degas {state: {tag: value, value: '1673.15'}, locator: *program}
+            rate_K_s: {state: {tag: value, value: '0.3333333333333333333333333333'}, locator: *program}
+          - start_temperature_K: *degas
+            end_temperature_K: {state: {tag: value, value: '2173.15'}, locator: *program}
+            rate_K_s: {state: {tag: value, value: '0.6666666666666666666666666667'}, locator: *program}
+          setpoints_and_holds:
+          - temperature_K: *degas
+            hold_duration_s: {state: {tag: value, value: '1200'}, locator: *program}
     - observation_id: mendybaev_2013_table2_isotope_fractions_and_compositions
       type: printed_data_context
       locator:

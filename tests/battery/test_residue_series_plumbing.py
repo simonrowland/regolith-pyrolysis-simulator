@@ -15,6 +15,7 @@ import pytest
 import yaml
 
 import simulator.battery.migrate as migrate_module
+import simulator.battery.residue as residue_module
 import simulator.battery.score as score_module
 from simulator.battery.enums import AmountBasis, Engine, Quantity, ValueKind
 from simulator.battery.identity import Exposure
@@ -32,6 +33,7 @@ from simulator.battery.residue import (
     _duration_seconds_with_source,
     _identity_sample_mass_kg,
     _initial_oxide_wt_percent,
+    _mass_loss_thermal_segments,
     _predict_mass_loss_fraction_after_duration,
 )
 from simulator.battery.score import (
@@ -1242,3 +1244,125 @@ def test_without_the_ppm_predicate_lu_refuses_the_formula(monkeypatch) -> None:
         and item.refusal.detail["reason"] == "residue_formula_invalid"
         for item in scored
     )
+
+
+@pytest.mark.parametrize(
+    "row_s, scheduled_s, total_s, conflict",
+    [
+        (120, 120, None, False),
+        (120, None, None, False),
+        (None, 120, None, False),
+        (120, 60, None, True),
+        (0, 60, None, True),
+        (0, 0, None, False),
+        (60, 120, 120, True),
+        (0.03 * 60, 1.8, None, False),
+    ],
+)
+def test_final_hold_clocks(row_s, scheduled_s, total_s, conflict):
+    ramp = SimpleNamespace(
+        start_temperature_K=_point("1500"), end_temperature_K=_point("1560"), rate_K_s=_point("1")
+    )
+    holds = () if scheduled_s is None else (
+        SimpleNamespace(temperature_K=_point("1560"), hold_duration_s=_point(str(scheduled_s))),
+    )
+    experiment = SimpleNamespace(
+        thermal_schedule=SimpleNamespace(
+            ramps=(ramp,), setpoints_and_holds=holds,
+            total_duration_s=None if total_s is None else _point(str(total_s)),
+        )
+    )
+    row = _bare_observation()
+    if scheduled_s == 1.8:
+        row.point_conditions["hold_time_min"] = _point("0.03")
+    elif row_s is not None:
+        row.point_conditions["duration_s"] = _point(str(row_s))
+    duration, source, provenance = residue_module._mass_loss_duration_provenance(
+        experiment, row, temperature_K=1560
+    )
+    assert duration == row_s
+    if row_s is None:
+        assert source == "no located experiment or row duration"
+        row.point_conditions["starting_composition"] = Located(State.of(dict(_OXIDES)), _locator())
+        with pytest.raises(ResidueInventoryRefusal) as exc:
+            residue_module.predict_mass_loss_fraction(
+                "internal-analytical", experiment, temperature_K=1560, observation=row
+            )
+        assert exc.value.reason == "duration_not_stated"
+        return
+    if conflict:
+        with pytest.raises(ResidueInventoryRefusal) as exc:
+            _mass_loss_thermal_segments(experiment, 1560, duration)
+        assert exc.value.reason == "thermal_schedule_invalid"
+        assert f"schedule={scheduled_s}.0 s, row={duration} s" in exc.value.detail
+        return
+    _, _, segments = _mass_loss_thermal_segments(experiment, 1560, duration)
+    assert segments == (((1530, 60),) if row_s == 0 else ((1530, 60), (1560, row_s)))
+    assert ("counted once" in provenance.get("schedule_assumption", "")) == (scheduled_s is not None)
+
+
+def test_printed_two_ramps_share_run(monkeypatch):
+    migrator = Migrator(ROOT)
+    migrator._migrate_extract(ROOT / "data/literature/extracts/mendybaev-2013-fun-cai-evaporation.yaml")
+    migrator.finalize()
+    result = migrator.result
+    context = ScoreContext(
+        works=result.works, experiments=result.experiments,
+        observations=result.observations, root=ROOT,
+    )
+    runs = {}
+    for key, siblings in context._observations_by_experiment.items():
+        runs.update(score_module._forward_beads(context.experiments[key], siblings))
+    assert len(runs) == 24
+    for run, reason in runs.values():
+        assert reason is None
+        experiment = context.experiments[run.experiment_id]
+        inputs = score_module._yield_run_inputs(
+            run, experiment, context._observations_by_experiment[run.experiment_id]
+        )
+        assert "sample_mass_kg" in inputs.point_conditions
+        program = score_module._yield_schedule(score_module._literature_extract(run.source_id), run)
+        schedule = migrate_module._thermal_schedule_from_plain(program["thermal_schedule"])
+        seconds, field = _duration_seconds_with_source(None, run)
+        assert field == "point_conditions.hold_time_min"
+        _, rectangle, segments = _mass_loss_thermal_segments(
+            SimpleNamespace(thermal_schedule=schedule), 2173.15, seconds
+        )
+        assert rectangle == 0
+        assert segments[25] == (1673.15, 1200)
+        assert [at for at, _ in segments[26:39]] == pytest.approx(
+            [1673.15 + (i + 0.5) * 500 / 13 for i in range(13)], abs=1e-10
+        )
+        assert sum(t for _, t in segments[:39]) == pytest.approx(3450)
+        assert segments[39:] == (((2173.15, seconds),) if seconds else ())
+
+    run = next(row for row, _ in runs.values() if _residue_sample_token(row) == "FUN1-3")
+    cell = next(
+        row for row in result.observations.values()
+        if row.locator.note == "row=FUN1-3"
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    )
+    integrate = residue_module.predict_mass_loss_fraction
+    endpoints = []
+
+    def capture(*args, **kwargs):
+        result = integrate(*args, **kwargs)
+        endpoints.append(result.composition_wt_pct)
+        return result
+
+    monkeypatch.setattr(residue_module, "predict_mass_loss_fraction", capture)
+    cache = {}
+    for reference in (run, cell):
+        prediction = score_module._forward_bead_prediction(
+            context, reference, run, Engine.INTERNAL_ANALYTICAL, cache
+        )
+        assert prediction.value is not None, prediction.refusal_detail
+        assert any("integrated_s=3450" in notice.reason for notice in prediction.notices)
+        assert any("not stated for the hold" in notice.reason for notice in prediction.notices)
+        assert any("weighed before loading" in n.reason and "unchanged to 900" in n.reason
+                   and "cooling are excluded" in n.reason for n in prediction.notices)
+        assert any("p.4" in n.reason and "homogeneous melt" in n.reason
+                   and "sintered powder" in n.reason and "only at 1900" in n.reason
+                   for n in prediction.notices)
+    assert len(endpoints) == 1
+    assert prediction.value == Decimal(str(endpoints[0][cell.identity.species.formula]))
