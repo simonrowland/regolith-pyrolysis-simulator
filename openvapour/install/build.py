@@ -32,7 +32,11 @@ def command_failure(exc: subprocess.CalledProcessError) -> str:
         return signal.Signals(-exc.returncode).name
     if exc.stderr and exc.stderr.strip():
         lines = exc.stderr.strip().splitlines()
-        return "\n".join(lines[-5:]) if exc.cmd[0] == "git" else lines[-1]
+        if exc.cmd[0] == "git":
+            return "\n".join(lines[-5:])
+        causes = [line for line in lines[:-1]
+                  if "error:" in line or line.startswith(("ld:", "Undefined symbols"))]
+        return "\n".join([*causes[:5], lines[-1]])
     return f"exit {exc.returncode}"
 
 

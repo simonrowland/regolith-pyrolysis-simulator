@@ -29,6 +29,17 @@ class InstallationTests(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.registry = self.root / "config" / "engines.toml"
 
+    def test_failed_make_preserves_diagnostics(self):
+        causes = ["a.c:3: error: unknown type", "ld: missing library", "Undefined symbols for arm64:",
+                  "b.c:2: error: missing header", "ld: link failed"]
+        last = "make: *** [libphaseobjc.dylib] Error 1"
+        stderr = "\n".join(["warning", *causes, "ld: another failure", last])
+        failure = subprocess.CalledProcessError(2, ["make"], stderr=stderr)
+        with patch.object(subprocess, "run", autospec=True, side_effect=failure):
+            with self.assertRaises(RuntimeError) as caught:
+                command._run(["make"], environment={})
+        self.assertEqual(str(caught.exception).splitlines(), [*causes, last])
+
     def test_install_root_symlink(self):
         link = self.root / "alias"
         link.symlink_to(self.root, target_is_directory=True)
