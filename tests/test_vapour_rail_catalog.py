@@ -336,7 +336,9 @@ def test_t609_tabulated_h2o_knots_and_interval_change_are_sampled(
         temperature_K: proof._evaluation_or_exception(evaluator, temperature_K, 1.0)
         for _label, temperature_K in grid
     }
-    interpolate = vapour_rail_catalog._interpolate_log_pressure
+    from openvapour import catalog as physical
+
+    interpolate = physical._interpolate_log_pressure
 
     def changed_first_interval(points, temperature_K):
         result = interpolate(points, temperature_K)
@@ -345,7 +347,7 @@ def test_t609_tabulated_h2o_knots_and_interval_change_are_sampled(
         return result
 
     monkeypatch.setattr(
-        vapour_rail_catalog,
+        physical,
         "_interpolate_log_pressure",
         changed_first_interval,
     )

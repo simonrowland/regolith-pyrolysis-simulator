@@ -361,6 +361,42 @@ def test_import_boundary_baseline_is_shrink_only() -> None:
     assert not errors, "\n".join(errors)
 
 
+def test_only_simulator_catalog_imports_unregistered_pressure_evaluator() -> None:
+    violations = []
+    for path in _tracked_python_files(ROOT):
+        if not path.startswith(("simulator/", "engines/", "web/", "scripts/", "tools/")):
+            continue
+        if path == "simulator/vapour_rail/catalog.py":
+            continue
+        source = (ROOT / path).read_text(encoding="utf-8")
+        if "_PhysicalPressureEvaluator" in source:
+            violations.append(path)
+        if "openvapour" not in source:
+            continue
+        tree = ast.parse(source, filename=path)
+        packages = {"openvapour"}
+        catalogs = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "openvapour":
+                        packages.add(alias.asname or alias.name)
+                    if alias.name == "openvapour.catalog" and alias.asname:
+                        catalogs.add(alias.asname)
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    if node.module == "openvapour" and alias.name == "catalog":
+                        catalogs.add(alias.asname or alias.name)
+                    if node.module == "openvapour.catalog" and alias.name in ("CompiledPressureEvaluator", "*"):
+                        violations.append(f"{path}:{node.lineno}")
+        catalogs.update(f"{name}.catalog" for name in packages)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr == "CompiledPressureEvaluator":
+                if ast.unparse(node.value) in catalogs:
+                    violations.append(f"{path}:{node.lineno}")
+    assert not violations, f"Use simulator.vapour_rail.catalog for law registration: {violations}"
+
+
 def test_engine_cache_is_a_standard_library_leaf() -> None:
     path = ROOT / "simulator" / "engine_cache.py"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

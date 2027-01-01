@@ -528,6 +528,7 @@ def channel_edges(take):
 
 def compiler_edges(take):
     from copy import copy
+    from openvapour.catalog import realize_log10_pressure_pa
     from simulator.vapour_rail import catalog as c, channels
     from tests import test_vapour_rail_catalog as fixtures, test_vapour_batch_request as batch
     from tests import test_vr4b_runtime_thermo_families as thermo
@@ -552,7 +553,7 @@ def compiler_edges(take):
     take("forged", forge)
     endpoint = math.log10(math.nextafter(0., math.inf))
     for i, x in enumerate((math.nextafter(endpoint, -math.inf), endpoint, math.nextafter(endpoint, math.inf))):
-        take(f"endpoint.{i}", c.realize_log10_pressure_pa, x)
+        take(f"endpoint.{i}", realize_log10_pressure_pa, x)
     unbalanced = fixtures._reaction_fixture()
     row = unbalanced["families"]["potassium_test_family"]["physical_properties"]["species"]["K"]
     row["source_reactions"][0]["products"][1]["stoichiometry"] = .5

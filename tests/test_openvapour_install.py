@@ -213,13 +213,16 @@ class InstallationTests(unittest.TestCase):
     def test_package_alone_and_read_only_defaults(self):
         package = Path(__file__).parents[1] / "openvapour"
         shutil.copytree(package, self.root / "openvapour")
+        fixture = Path(__file__).parent / "fixtures" / "openvapour" / "pressure.py"
         subprocess.run(
             [sys.executable, "-I", "-S", "-B", "-c", """
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 from openvapour import antoine, nasa_cea, numeric, physical_constants, shomate, standard_state
-from openvapour import channels, notices, vapor_pressure_common
+from openvapour import catalog, channels, gas_row, notices, vapor_pressure_common
+""" + fixture.read_text() + """
+assert pressures(catalog) == EXPECTED
 from openvapour.install.find import engine_install_root, registry_path, find_registered
 from openvapour.install.pins import load_engine_lock
 assert engine_install_root() == Path.cwd() / "repos" / "engine-bin"
