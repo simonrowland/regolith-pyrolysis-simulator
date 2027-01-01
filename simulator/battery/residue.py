@@ -1087,18 +1087,21 @@ def _residue_oxygen_balance(
     on_accepted_evaluation=None,
 ):
     """The shared channel stoichiometry and pressure-root call for both paths."""
+    from simulator.melt_backend.openimcc_bridge import _residue_oxygen_trials
+
     try:
         root_kwargs = {}
         if background_pressure_Pa:
             root_kwargs["background_pressure_Pa"] = background_pressure_Pa
         if on_accepted_evaluation is not None:
             root_kwargs["on_accepted_evaluation"] = on_accepted_evaluation
-        return _solve_vacuum_oxygen_balance(
-            pressure_at,
-            _residue_oxygen_channels(terms, inventory),
-            temperature_K=temperature,
-            **root_kwargs,
-        )
+        with _residue_oxygen_trials():
+            return _solve_vacuum_oxygen_balance(
+                pressure_at,
+                _residue_oxygen_channels(terms, inventory),
+                temperature_K=temperature,
+                **root_kwargs,
+            )
     except ResidueInventoryRefusal:
         raise
     except ValueError as exc:

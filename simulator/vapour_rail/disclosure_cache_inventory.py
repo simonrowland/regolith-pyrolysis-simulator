@@ -719,11 +719,19 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/melt_backend/openimcc_bridge.py:_load_pack': {
         "path": 'simulator/melt_backend/openimcc_bridge.py',
-        "line": 970,
+        "line": 1006,
         "kind": 'lru',
         "name": '_load_pack',
         "carries_disclosure": False,
         "how": 'Pure loader or identity digest. It never evaluates a vapour law, so a cached value cannot carry a disclosure.',
+    },
+    'lru:simulator/melt_backend/openimcc_bridge.py:_melt_components': {
+        "path": 'simulator/melt_backend/openimcc_bridge.py',
+        "line": 199,
+        "kind": 'lru',
+        "name": '_melt_components',
+        "carries_disclosure": False,
+        "how": 'Immutable oxide names from the validated OpenIMCC registry. No vapour law runs during enumeration.',
     },
     'lru:simulator/melt_backend/pure_phase_janaf_score.py:bands_for_table_id': {
         "path": 'simulator/melt_backend/pure_phase_janaf_score.py',
@@ -935,7 +943,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 6916,
+        "line": 6919,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -943,7 +951,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_state_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 1934,
+        "line": 1937,
         "kind": 'store',
         "name": 'pressure_state_cache',
         "carries_disclosure": True,
