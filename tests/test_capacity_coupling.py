@@ -1737,9 +1737,29 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         for lot in transition.credits if lot.account == "process.overhead_gas"
     )
     assert returned_o2_kg > 0.0
+    # The cap leaves less O2 than the melt can take, so iron absorbs the
+    # whole release net of what CrO2 and CrO3 drew (8.9229e-5 kg). No O2
+    # flows past the walls: a known zero, not a missing value. The only O2
+    # in the gas is what the chromium deposit gives back (3.1042e-9 kg).
     surface = sim._surface_backpressure_diagnostic
+    assert OXYGEN_SPECIES not in surface["partial_pressures_Pa"]
+    assert surface["duct_wall_pO2_Pa"] == 0.0
+    vapour_o2_kg = math.fsum(
+        sign * lot.species_kg.get(OXYGEN_SPECIES, 0.0)
+        for transition in sim.atom_ledger.transitions
+        if transition.reason.startswith("evaporate_")
+        for sign, lots in ((1, transition.credits), (-1, transition.debits))
+        for lot in lots if lot.account == "process.overhead_gas"
+    )
+    uptake_o2_kg = math.fsum(
+        lot.species_kg.get(OXYGEN_SPECIES, 0.0)
+        for transition in sim.atom_ledger.transitions
+        if transition.reason == "fe_redox_respeciation"
+        for lot in transition.debits
+    )
+    assert uptake_o2_kg == pytest.approx(vapour_o2_kg, rel=1e-12)
     retained_pa = surface["retained_partials_Pa"][OXYGEN_SPECIES]
-    assert 0.0 < retained_pa < surface["partial_pressures_Pa"][OXYGEN_SPECIES]
+    assert retained_pa > 0.0
     retained_mol = retained_pa * sim._headspace_volume_m3() / (
         GAS_CONSTANT * sim._headspace_temperature_K()
     )
@@ -1753,6 +1773,7 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     # The stock is the small difference of the hour's O2 inflow and
     # outflow, about 3e-11 kg of 9e-5 kg moved. Compare in kg with the
     # floor of the mass closures below. The two owners agree to 1e-17 kg.
+    assert retained_o2_kg + bleed_o2_kg == pytest.approx(returned_o2_kg, rel=1e-9)
     assert abs(
         retained_o2_kg
         - retained_mol * resolve_species_formula(
