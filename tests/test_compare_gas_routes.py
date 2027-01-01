@@ -5,6 +5,7 @@ import json
 import math
 from pkgutil import resolve_name
 import struct
+import subprocess
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -115,8 +116,22 @@ def test_consumer_lazy_callback_and_threshold():
 
 
 def test_warm_replay_with_engine_double(tmp_path):
-    with patch.dict(sys.modules, openimcc=None):
-        cases = gas.replay(tmp_path / "cache", ("cold", "refusal", "warm", "refusal_warm"))
+    result = tmp_path / "replay.json"
+    subprocess.run([sys.executable, "-c", """
+import sys
+from pathlib import Path
+
+sys.modules["openimcc"] = None
+from scripts.compare_gas_routes import replay
+from scripts.compare_engine_routes import dump
+
+cases = replay(Path(sys.argv[1]), ("cold", "refusal", "warm", "refusal_warm"))
+dump(Path(sys.argv[2]), cases)
+""", tmp_path / "cache", result], cwd=gas.ROOT, check=True)
+    cases = json.loads(result.read_text())
+    for name in ("cold", "refusal"):
+        assert cases[name]["counters"]["stores"] == 1
+        assert cases[name]["native_starts"] == int(name == "cold")
     for name in ("warm", "refusal_warm"):
         assert cases[name]["counters"]["hits"] == 1
         assert cases[name]["native_starts"] == 0
