@@ -94,6 +94,16 @@ def run_campaign_headspace(
                 "SiO"
             ),
             "fO2_log": sim.melt.fO2_log,
+            # The joint solve of a finite outlet; absent on the passive path.
+            "interface_pO2_bar": (
+                None if (surface := sim._surface_backpressure_diagnostic or {})
+                .get("interface_oxygen_Pa") is None
+                else surface["interface_oxygen_Pa"] / 1.0e5
+            ),
+            "duct_pO2_bar": (
+                None if surface.get("duct_wall_pO2_Pa") is None
+                else surface["duct_wall_pO2_Pa"] / 1.0e5
+            ),
         }
     return sim, snapshots, hour_trace, sio_cumulative_kg
 

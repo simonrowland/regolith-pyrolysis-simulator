@@ -86,6 +86,14 @@ species:
             table: '1'
             note: Table 1 row 1 AD
           point_conditions:
+            Cr2O3_added_wt_percent: &chromium_addition
+              state: {tag: value, value: '0.5'}
+              as_printed: approximately 0.5 wt%
+              locator:
+                published_page: 1902
+                pdf_page_index: 1
+                table: '1'
+                note: Nominal addition excluded from the host analysis, per extraction method.
             T_C:
               state:
                 tag: value
@@ -115,6 +123,7 @@ species:
             table: '1'
             note: Table 1 row 1 AD
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -144,6 +153,7 @@ species:
             table: '1'
             note: Table 1 row 1 AD
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -222,6 +232,7 @@ species:
             table: '1'
             note: Table 1 row 1 AD
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -251,6 +262,7 @@ species:
             table: '1'
             note: Table 1 row 1 AD
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -280,6 +292,7 @@ species:
             table: '1'
             note: Table 1 row 1 AD
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -346,6 +359,7 @@ species:
             table: '1'
             note: Table 1 row 2 AD+Fo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -375,6 +389,7 @@ species:
             table: '1'
             note: Table 1 row 2 AD+Fo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -404,6 +419,7 @@ species:
             table: '1'
             note: Table 1 row 2 AD+Fo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -482,6 +498,7 @@ species:
             table: '1'
             note: Table 1 row 2 AD+Fo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -511,6 +528,7 @@ species:
             table: '1'
             note: Table 1 row 2 AD+Fo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -540,6 +558,7 @@ species:
             table: '1'
             note: Table 1 row 2 AD+Fo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -606,6 +625,7 @@ species:
             table: '1'
             note: Table 1 row 3 AD+Wo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -635,6 +655,7 @@ species:
             table: '1'
             note: Table 1 row 3 AD+Wo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -664,6 +685,7 @@ species:
             table: '1'
             note: Table 1 row 3 AD+Wo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -742,6 +764,7 @@ species:
             table: '1'
             note: Table 1 row 3 AD+Wo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -771,6 +794,7 @@ species:
             table: '1'
             note: Table 1 row 3 AD+Wo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -800,6 +824,7 @@ species:
             table: '1'
             note: Table 1 row 3 AD+Wo
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -866,6 +891,7 @@ species:
             table: '1'
             note: Table 1 row 4 AD+En
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -895,6 +921,7 @@ species:
             table: '1'
             note: Table 1 row 4 AD+En
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -924,6 +951,7 @@ species:
             table: '1'
             note: Table 1 row 4 AD+En
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1002,6 +1030,7 @@ species:
             table: '1'
             note: Table 1 row 4 AD+En
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1031,6 +1060,7 @@ species:
             table: '1'
             note: Table 1 row 4 AD+En
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1060,6 +1090,7 @@ species:
             table: '1'
             note: Table 1 row 4 AD+En
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1126,6 +1157,7 @@ species:
             table: '1'
             note: Table 1 row 5 AD+Qz
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1155,6 +1187,7 @@ species:
             table: '1'
             note: Table 1 row 5 AD+Qz
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1184,6 +1217,7 @@ species:
             table: '1'
             note: Table 1 row 5 AD+Qz
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1262,6 +1296,7 @@ species:
             table: '1'
             note: Table 1 row 5 AD+Qz
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1291,6 +1326,7 @@ species:
             table: '1'
             note: Table 1 row 5 AD+Qz
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1320,6 +1356,7 @@ species:
             table: '1'
             note: Table 1 row 5 AD+Qz
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1386,6 +1423,7 @@ species:
             table: '1'
             note: Table 1 row 6 Longhi1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1415,6 +1453,7 @@ species:
             table: '1'
             note: Table 1 row 6 Longhi1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1444,6 +1483,7 @@ species:
             table: '1'
             note: Table 1 row 6 Longhi1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1522,6 +1562,7 @@ species:
             table: '1'
             note: Table 1 row 7 Longhi2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1551,6 +1592,7 @@ species:
             table: '1'
             note: Table 1 row 7 Longhi2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1580,6 +1622,7 @@ species:
             table: '1'
             note: Table 1 row 7 Longhi2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1658,6 +1701,7 @@ species:
             table: '1'
             note: Table 1 row 8 Longhi3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1687,6 +1731,7 @@ species:
             table: '1'
             note: Table 1 row 8 Longhi3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1716,6 +1761,7 @@ species:
             table: '1'
             note: Table 1 row 8 Longhi3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1794,6 +1840,7 @@ species:
             table: '1'
             note: Table 1 row 9 Longhi4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1823,6 +1870,7 @@ species:
             table: '1'
             note: Table 1 row 9 Longhi4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1852,6 +1900,7 @@ species:
             table: '1'
             note: Table 1 row 9 Longhi4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1930,6 +1979,7 @@ species:
             table: '1'
             note: Table 1 row 10 Longhi5
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1959,6 +2009,7 @@ species:
             table: '1'
             note: Table 1 row 10 Longhi5
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -1993,6 +2044,7 @@ species:
             table: '1'
             note: Table 1 row 10 Longhi5
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2071,6 +2123,7 @@ species:
             table: '1'
             note: Table 1 row 11 Longhi6
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2100,6 +2153,7 @@ species:
             table: '1'
             note: Table 1 row 11 Longhi6
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2129,6 +2183,7 @@ species:
             table: '1'
             note: Table 1 row 11 Longhi6
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2207,6 +2262,7 @@ species:
             table: '1'
             note: Table 1 row 12 Osborn1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2236,6 +2292,7 @@ species:
             table: '1'
             note: Table 1 row 12 Osborn1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2265,6 +2322,7 @@ species:
             table: '1'
             note: Table 1 row 12 Osborn1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2343,6 +2401,7 @@ species:
             table: '1'
             note: Table 1 row 13 Osborn2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2372,6 +2431,7 @@ species:
             table: '1'
             note: Table 1 row 13 Osborn2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2401,6 +2461,7 @@ species:
             table: '1'
             note: Table 1 row 13 Osborn2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2479,6 +2540,7 @@ species:
             table: '1'
             note: Table 1 row 14 Osborn3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2508,6 +2570,7 @@ species:
             table: '1'
             note: Table 1 row 14 Osborn3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2542,6 +2605,7 @@ species:
             table: '1'
             note: Table 1 row 14 Osborn3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2620,6 +2684,7 @@ species:
             table: '1'
             note: Table 1 row 15 Osborn4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2649,6 +2714,7 @@ species:
             table: '1'
             note: Table 1 row 15 Osborn4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2683,6 +2749,7 @@ species:
             table: '1'
             note: Table 1 row 15 Osborn4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2761,6 +2828,7 @@ species:
             table: '1'
             note: Table 1 row 16 Osborn5
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2790,6 +2858,7 @@ species:
             table: '1'
             note: Table 1 row 16 Osborn5
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2824,6 +2893,7 @@ species:
             table: '1'
             note: Table 1 row 16 Osborn5
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2902,6 +2972,7 @@ species:
             table: '1'
             note: Table 1 row 17 Osborn6
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2931,6 +3002,7 @@ species:
             table: '1'
             note: Table 1 row 17 Osborn6
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -2965,6 +3037,7 @@ species:
             table: '1'
             note: Table 1 row 17 Osborn6
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3043,6 +3116,7 @@ species:
             table: '1'
             note: Table 1 row 18 CMAS–A
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3072,6 +3146,7 @@ species:
             table: '1'
             note: Table 1 row 18 CMAS–A
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3101,6 +3176,7 @@ species:
             table: '1'
             note: Table 1 row 18 CMAS–A
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3179,6 +3255,7 @@ species:
             table: '1'
             note: Table 1 row 19 CMAS–B
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3208,6 +3285,7 @@ species:
             table: '1'
             note: Table 1 row 19 CMAS–B
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3237,6 +3315,7 @@ species:
             table: '1'
             note: Table 1 row 19 CMAS–B
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3315,6 +3394,7 @@ species:
             table: '1'
             note: Table 1 row 20 CMAS–C
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3344,6 +3424,7 @@ species:
             table: '1'
             note: Table 1 row 20 CMAS–C
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3373,6 +3454,7 @@ species:
             table: '1'
             note: Table 1 row 20 CMAS–C
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3451,6 +3533,7 @@ species:
             table: '1'
             note: Table 1 row 21 CMAS–E
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3480,6 +3563,7 @@ species:
             table: '1'
             note: Table 1 row 21 CMAS–E
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3509,6 +3593,7 @@ species:
             table: '1'
             note: Table 1 row 21 CMAS–E
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3587,6 +3672,7 @@ species:
             table: '1'
             note: Table 1 row 22 CMAS–F
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3616,6 +3702,7 @@ species:
             table: '1'
             note: Table 1 row 22 CMAS–F
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3645,6 +3732,7 @@ species:
             table: '1'
             note: Table 1 row 22 CMAS–F
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3723,6 +3811,7 @@ species:
             table: '1'
             note: Table 1 row 23 CMAS–G
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3752,6 +3841,7 @@ species:
             table: '1'
             note: Table 1 row 23 CMAS–G
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3781,6 +3871,7 @@ species:
             table: '1'
             note: Table 1 row 23 CMAS–G
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3859,6 +3950,7 @@ species:
             table: '1'
             note: Table 1 row 24 CAS–2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3888,6 +3980,7 @@ species:
             table: '1'
             note: Table 1 row 24 CAS–2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3917,6 +4010,7 @@ species:
             table: '1'
             note: Table 1 row 24 CAS–2
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -3995,6 +4089,7 @@ species:
             table: '1'
             note: Table 1 row 25 CAS–3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4024,6 +4119,7 @@ species:
             table: '1'
             note: Table 1 row 25 CAS–3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4058,6 +4154,7 @@ species:
             table: '1'
             note: Table 1 row 25 CAS–3
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4136,6 +4233,7 @@ species:
             table: '1'
             note: Table 1 row 26 CAS–4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4165,6 +4263,7 @@ species:
             table: '1'
             note: Table 1 row 26 CAS–4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4194,6 +4293,7 @@ species:
             table: '1'
             note: Table 1 row 26 CAS–4
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4272,6 +4372,7 @@ species:
             table: '1'
             note: Table 1 row 27 MAS–1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4301,6 +4402,7 @@ species:
             table: '1'
             note: Table 1 row 27 MAS–1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value
@@ -4330,6 +4432,7 @@ species:
             table: '1'
             note: Table 1 row 27 MAS–1
           point_conditions:
+            Cr2O3_added_wt_percent: *chromium_addition
             T_C:
               state:
                 tag: value

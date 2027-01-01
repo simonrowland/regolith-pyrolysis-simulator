@@ -300,7 +300,7 @@ def test_register_executed_law_has_one_production_call() -> None:
     """
 
     files = subprocess.check_output(
-        ["git", "ls-files", "simulator", "engines", "tools", "scripts"],
+        ["git", "ls-files", "simulator", "engines", "openvapour", "tools", "scripts"],
         cwd=_ROOT,
         text=True,
     ).splitlines()

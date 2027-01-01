@@ -398,7 +398,7 @@ _HAND_ROLLED_HALVES = frozenset(
 # tracked artifact, so flagging them would train people to add exemptions.
 # Repo-root modules ARE walked -- a regenerator dropped at the top level is
 # exactly the case a package-only walk would miss.
-_WALKED_PACKAGES = ("simulator", "benchmarks", "scripts", "tools", "engines", "web")
+_WALKED_PACKAGES = ("simulator", "benchmarks", "scripts", "tools", "engines", "openvapour", "web")
 
 # Modules allowed to call the halves directly: the guard's own definition
 # site, which necessarily calls both from inside the context manager.

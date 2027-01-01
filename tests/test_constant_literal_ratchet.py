@@ -81,6 +81,18 @@ EXCLUSIONS = (
         1,
         "B1259 printed joule gas constant, not CODATA",
     ),
+    # Xiao et al. 2002 compute both activities from one cell voltage with R =
+    # 8.314 J/(mol K) (p. 597, Eqs. 11-12). The scorer inverts that step, so
+    # it needs their R: exp(dG/RT) with |dG|/T = 108636.6/1873 = 58.0 J/(mol K).
+    # CODATA would shift a(CrO) by 58.0 * (1/8.314 - 1/8.314463) / ln(10)
+    # = 1.7e-4 dex, an error of ours, not a better constant.
+    (
+        "simulator/battery/score.py",
+        "8.314",
+        "gas",
+        1,
+        "Xiao 2002 printed R, inverted in the shared chromium constraint",
+    ),
     (
         "simulator/melt_backend/sulfliq_matte.py",
         "8.31468",

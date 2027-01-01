@@ -8,21 +8,17 @@ import platform
 import shutil
 import subprocess
 import sys
-import urllib.request
 import venv
-import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from engine_local_config_loader import load_engine_local_config
+from openvapour.install import build
 
 _engine_config = load_engine_local_config(Path(__file__).resolve().parent)
-artifact_for_platform = _engine_config.artifact_for_platform
-engine_install_path = _engine_config.engine_install_path
 engine_install_root = _engine_config.engine_install_root
 load_engine_lock = _engine_config.load_engine_lock
-sha256_file = _engine_config.sha256_file
 write_locked_config = _engine_config.write_locked_config
 
 
@@ -98,103 +94,15 @@ def _install_with_pip(python: Path) -> None:
     _run([python, "-m", "pip", "install", "-r", REQUIREMENTS])
 
 
-def _download(url: str, target: Path) -> None:
-    print(f"Downloading {url}", flush=True)
-    with urllib.request.urlopen(url) as response:
-        target.write_bytes(response.read())
-
-
-def _write_runner(engine_dir: Path, package_dir: Path, binary_name: str) -> None:
-    if os.name == "nt":
-        runner = engine_dir / "run_alphamelts.command"
-        runner.write_text(
-            "@echo off\r\n"
-            f"\"%~dp0{package_dir.name}\\run-alphamelts.command\" %*\r\n",
-            encoding="utf-8",
-        )
-        return
-
-    runner = engine_dir / "run_alphamelts.command"
-    runner.write_text(
-        "#!/usr/bin/env bash\n"
-        "set -euo pipefail\n\n"
-        'SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"\n'
-        f'exec "$SCRIPT_DIR/{package_dir.name}/run-alphamelts.command" "$@"\n',
-        encoding="utf-8",
-    )
-    runner.chmod(0o755)
-
-    link = package_dir / "alphamelts2"
-    binary = package_dir / binary_name
-    if link.exists() or link.is_symlink():
-        link.unlink()
-    try:
-        link.symlink_to(binary.name)
-    except OSError:
-        shutil.copy2(binary, link)
-    binary.chmod(0o755)
-    link.chmod(0o755)
-    for script in package_dir.glob("*.command"):
-        script.chmod(0o755)
-
-
 def _install_alphamelts() -> None:
     system, machine = platform.system(), platform.machine()
     lock = load_engine_lock()
-    pin = lock.engines["alphamelts"]
-    try:
-        asset = artifact_for_platform(pin, f"{system}-{machine}")
-    except ValueError as exc:
-        raise SystemExit(f"No locked alphaMELTS app asset for {system}/{machine}") from exc
-    filename = asset.archive_filename
-    expected_hash = asset.pin
-    binary_name = PurePosixPath(asset.runtime_artifact).name
-    version = pin.version
-    url = asset.url
-    engine_dir = engine_install_path(
-        lock,
-        engine_install_root(),
-        "alphamelts",
-        platform_key=f"{system}-{machine}",
-    )
-    package_dir = engine_dir / PurePosixPath(asset.runtime_artifact).parent
-    binary = package_dir / binary_name
-
-    engine_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = engine_dir / filename
-
-    if (
-        not zip_path.exists()
-        or sha256_file(zip_path).removeprefix("sha256:") != expected_hash
-    ):
-        _download(url, zip_path)
-    actual_hash = sha256_file(zip_path).removeprefix("sha256:")
-    if actual_hash != expected_hash:
-        raise SystemExit(
-            f"alphaMELTS archive hash mismatch for {filename}: {actual_hash}"
-        )
-
-    if not binary.exists():
-        if package_dir.exists():
-            shutil.rmtree(package_dir)
-        print(f"Extracting alphaMELTS {version}", flush=True)
-        with zipfile.ZipFile(zip_path) as archive:
-            archive.extractall(engine_dir)
-    if not binary.is_file():
-        raise SystemExit(f"alphaMELTS binary missing after extraction: {binary}")
-
-    if asset.reference_sha256 is not None:
-        actual_binary_hash = sha256_file(binary).removeprefix("sha256:")
-        if actual_binary_hash != asset.reference_sha256:
-            raise SystemExit(
-                "alphaMELTS binary hash mismatch: "
-                f"expected {asset.reference_sha256}, found {actual_binary_hash}"
-            )
-
-    _write_runner(engine_dir, package_dir, binary_name)
+    root = engine_install_root()
+    io = build.BuildIO(lambda msg: print(msg, flush=True), print, _run, os.environ)
+    engine_dir = build.install_alphamelts(lock, root, io)
     local_config = write_locked_config(
         lock,
-        engine_install_root(),
+        root,
         platform_key=f"{system}-{machine}",
     )
     print(f"Engine paths written from lock: {local_config}", flush=True)

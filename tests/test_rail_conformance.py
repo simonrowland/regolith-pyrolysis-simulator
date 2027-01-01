@@ -708,7 +708,7 @@ def test_harness_ledgers_are_not_simulation_runtime_inputs() -> None:
     for module, relpath in entry_modules.items():
         files[module] = (relpath, (ROOT / relpath).read_text(encoding="utf-8"))
     for module, (relpath, source_text) in files.items():
-        if not relpath.startswith(("simulator/", "engines/", "web/")):
+        if not relpath.startswith(("simulator/", "engines/", "openvapour/", "web/")):
             continue
         if relpath.startswith("simulator/battery/"):
             continue

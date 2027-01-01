@@ -865,12 +865,11 @@ ENGINE_SETTINGS_PREDICTION_NEUTRAL_REASONS = {
         "warm_worker": "The OpenIMCC battery adapter has no worker scheduling option."
     },
     "alphamelts": {
-        "warm_worker": "The opener fixes warm_worker=False; worker reuse changes scheduling only.",
+        "warm_worker": "The opener fixes warm_worker=False; PetThermoTools uses a fresh process per solve.",
         "constructor:python_bridge": "The battery opener selects transport through canonical mode and does not forward the legacy alias.",
         "constructor:alphamelts": "The battery opener supplies flat settings and does not forward nested legacy config.",
         "constructor:redox_buffer_fallback": "The opener always supplies fO2_buffer, so the lower-priority redox_buffer fallback is unused.",
         "constructor:fe3fet_ratio_fallback": "The opener always supplies Fe3Fet_Liq, so the lower-priority fe3fet_ratio fallback is unused.",
-        "constructor:petthermotools_warm_call_timeout_s": "The opener leaves this optional startup timeout at its fixed backend default.",
         "constructor:timeout_s": "The opener leaves the backend subprocess timeout at its fixed default; request timeout is handled by the battery worker.",
         "constructor:require_petthermotools": "The opener does not request this legacy flag; the canonical mode selects transport.",
         "constructor:calc_mode_conflict": "This flag is derived from the projected model and effective calculation mode.",

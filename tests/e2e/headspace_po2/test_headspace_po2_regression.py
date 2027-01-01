@@ -31,7 +31,14 @@ def test_toggle_on_derives_non_floor_o2_headspace():
     )
 
     assert sio_cumulative_kg > 0.0
-    assert hour_trace[SIO_HEADSPACE_HOURS]["p_O2_bar"] >= 1.0e-5
+    # b-1338: the O2 of evaporating SiO and FeO meets a melt that takes it
+    # up (4 FeO + O2 -> 2 Fe2O3). Less than 0.01 % leaves by the outlet, so
+    # the surface holds the melt's own fO2: 2.98e-9 against 2.74e-9 bar at
+    # 1595 C. The former 1e-5 bar was 4000 times what this melt can hold.
+    final = hour_trace[SIO_HEADSPACE_HOURS]
+    melt_fO2_bar = 10.0 ** final["fO2_log"]
+    assert melt_fO2_bar < final["interface_pO2_bar"] < 1.2 * melt_fO2_bar
+    assert 0.5 * melt_fO2_bar < final["duct_pO2_bar"] < final["interface_pO2_bar"]
     assert max(abs(s.mass_balance_error_pct) for s in snapshots) <= 1.0e-12
 
 

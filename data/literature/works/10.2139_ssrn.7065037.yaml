@@ -666,6 +666,10 @@ experiments:
     line_range: '225'
     note: Table 4, Ueda et al.[14], Sr cell; every numeric cell was checked against the 600 dpi page render.
     record: Ueda et al.[14], Sr
+  fO2_control:
+    channel:
+      tag: unknown
+      reason: printed oxygen partial pressure; extract does not classify an fO2 channel
 context:
 - observation_id: terashima_2026_equations_2_3_8_9_model_context
   type: model_context

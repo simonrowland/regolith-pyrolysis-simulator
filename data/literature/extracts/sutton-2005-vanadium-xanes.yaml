@@ -5,6 +5,11 @@ source:
   doi: 10.1016/j.gca.2004.10.013
   url: https://doi.org/10.1016/j.gca.2004.10.013
   year: 2005
+provenance:
+  oxygen_by_table:
+    '3':
+      V:
+        oxygen_inferred_from_predicted_quantity: V oxybarometer applied to the same measured vanadium valence.
 extraction:
   method: Table 1-3 values transcribed from 220 dpi pdftoppm renders of the source PDF; pdftotext -layout used only to navigate. Synthetic Table 2 contains 49 rows and natural Table 3 contains 10 individual sample rows. Table 3 Lunar Mean is a summary without a printed temperature and is not promoted to a conditioned sample row. Valences are average oxidation states as printed. Table 2 Schreiber values are independently determined and attributed to Schreiber and Balazs (1982); the remaining values are author-reduced XANES estimates from the Schreiber calibration. Table 3 values are author-reduced XANES estimates. Table 3 oxygen fugacities are inferred from the V oxybarometer and its temperatures are assumed liquidus values, so neither those values nor the relative-to-IW calibration outputs are stored as run conditions; the extract has no typed calibration-output field.
   date: '2026-10-16'

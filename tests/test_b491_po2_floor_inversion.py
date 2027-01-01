@@ -101,6 +101,13 @@ def test_b984_sio_uses_actual_oxygen_beyond_evaluator_band(observation):
                 and repr(oxygen) in warning and "certified_band" in warning
                 for warning in answer.warnings
             )
+        elif oxygen == 1e-30:
+            # The lowest pO2 of the envelope. SiO carries its order -1/2, so
+            # the floor notice applies: 1e9 times the pressure at 1e-12 bar.
+            assert notice["reason"] == MELT_DISSOCIATION_PO2_FLOOR_INVERSION_REASON
+            assert notice["authority_level"] == "extrapolated"
+            assert notice["pO2_exponent"] == -0.5
+            assert notice["pO2_bar_used"] == oxygen
         else:
             assert notice is None
 

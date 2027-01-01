@@ -640,8 +640,11 @@ def test_internal_analytical_sossi_aithala_redox_payload_pin():
     # is part of residual_to_plain. Redox values and decisions are unchanged;
     # the hash moves to bf895b72aab6f6f69becd093d98778d6dee533f85753a94bce6745e5d02af158
     # (measured on Mac-Studio-256-2 at 11cea66f4a, not hand-computed).
+    # A residual written without its candidate now names the prediction's
+    # authority (candidate_authority, "extrapolated" on all 18). Without that
+    # key the payload still hashes to bf895b72...; no value or notice changes.
     assert hashlib.sha256(encoded).hexdigest() == (
-        "bf895b72aab6f6f69becd093d98778d6dee533f85753a94bce6745e5d02af158"
+        "fd0abd52c89d610407d2b9b481f3ec94dc26f834546f46c30d8ac274591f5882"
     )
 
 

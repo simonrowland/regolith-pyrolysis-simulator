@@ -537,7 +537,7 @@ def test_no_non_custodian_module_imports_the_instrument() -> None:
         "tests/test_w0_sens_",
     )
     violations = []
-    for root_name in ("simulator", "engines", "web", "scripts", "benchmarks", "tests"):
+    for root_name in ("simulator", "engines", "openvapour", "web", "scripts", "benchmarks", "tests"):
         root = repo / root_name
         if not root.is_dir():
             continue

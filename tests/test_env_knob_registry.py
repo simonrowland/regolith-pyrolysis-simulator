@@ -19,7 +19,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCTION_ROOTS = ("simulator/", "engines/", "web/", "tools/", "scripts/")
+PRODUCTION_ROOTS = ("simulator/", "engines/", "openvapour/", "web/", "tools/", "scripts/")
 PRODUCTION_FILES = ("app.py",)
 OPERATOR_DOC = ROOT / "docs" / "configuration.md"
 # t-1747 adds two reviewed sites to the 94-token count after removing two
@@ -32,7 +32,9 @@ OPERATOR_DOC = ROOT / "docs" / "configuration.md"
 # 95 + 1 = 96.
 # scripts/diagnose_magemin_spinel_hang.py names its per-scan solve file with
 # MAGEMIN_PROBE_SCAN_ID, a registered probe key it already read. 96 + 1 = 97.
-ENV_ACCESS_TOKEN_CEILING = 97
+# scripts/compare_engine_routes.py fixes its own environment, no new key. 97 + 2 = 99.
+# The same script does so once more for VapoRock. 99 + 1 = 100.
+ENV_ACCESS_TOKEN_CEILING = 100
 ENV_ACCESS_TOKEN = re.compile(r"\b(?:environ|getenv)\b")
 
 # Internal means a probe, diagnostic, debug switch, or harness control. Keep

@@ -17,6 +17,25 @@ source_files:
     sha256:
       tag: value
       value: 94496a3bc606991e1c4c18cbb78cc05fbc8d3f26c67e924c230fa30655e24f65
+provenance:
+  oxygen_by_table:
+    I:
+      CrO1.5:
+        derived_oxygen: &emf >-
+          Pressure and activities from the same cell voltage, Eqs. 4–6 and 7–12.
+          Eq. 6 extrapolated below 1938 K. Independent slag composition tests saturation.
+      CrO:
+        derived_oxygen: *emf
+        oxygen_caveat: 'same_constraint: CrO from solid CrO1.5 via Eqs. 6 and 10.'
+        # At 1873 K, pure liquid CrO and pure solid CrO1.5.
+        # ΔG°(CrO + 1/4 O2 -> CrO1.5) = (-554540 + 123.54 T) - (-333898 + 63.74 T).
+        same_constraint: {delta_g_J_mol: -108636.6}
+      Cr:
+        derived_oxygen: *emf
+        oxygen_caveat: >-
+          Cr(II) titration and total Cr by XRF (p. 597). Possible CrO disproportionation
+          on cooling, partly compensated in analysis, and oxidation during dissolution
+          (pp. 599–600).
 extraction:
   method: MinerU Table I and II drafts were emitted to one record per measured cell and reconciled against the born-digital
     pdftotext layout; 600 dpi renders of physical PDF pages 4 and 5 confirmed every row/column assignment. Table
