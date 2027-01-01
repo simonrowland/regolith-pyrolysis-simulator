@@ -13,7 +13,7 @@ import yaml
 import simulator.battery.score as score_module
 from simulator.battery.enums import Engine, NoticeKind, Quantity
 from simulator.battery.migrate import LITERATURE, Migrator
-from simulator.battery.residue import ResidueInventoryRefusal, _mass_loss_sourced_alphas
+from simulator.battery.residue import ResidueInventoryRefusal, _experiment_alpha_fits
 from simulator.battery.score import (
     FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     flagged_strata,
@@ -27,7 +27,10 @@ def fig3_source():
     # Exact executable fields of 04e03ba08's Fig. 3 context, restricted to R-11.
     # The source domain includes the six Richter 2002 H2 runs at 1500 C;
     # its local applicability list covers vacuum runs and excludes R-7.
-    document = {"source_id": "kems-010-richter-2007", "species": {}}
+    document = {
+        "source_id": "kems-010-richter-2007", "species": {},
+        "extraction": {"starting_melt_families": {"all": ["type_B_CMAS"]}},
+    }
     for formula, gas, prefix, energy, sigma in (
         ("Mg", "Mg(g)", 143.0, 121000.0, 53000.0),
         ("SiO", "SiO(g)", 25.3, 92000.0, 37000.0),
@@ -63,7 +66,7 @@ def fig3_source():
 
 def test_fig3_alphas_use_printed_fit_and_locator(fig3_source):
     experiment = SimpleNamespace(experiment_id="work::experiment::cai-r-11")
-    fits = _mass_loss_sourced_alphas(experiment, fig3_source, 2073.15)
+    fits = _experiment_alpha_fits(experiment, fig3_source, 2073.15)
     # Independent 50-digit Decimal evaluation of the printed fits, not engine output.
     assert fits["Mg"]["alpha"] == pytest.approx(0.12780152611500154, rel=1e-13)
     assert fits["SiO"]["alpha"] == pytest.approx(0.12162550464734534, rel=1e-13)
@@ -77,14 +80,14 @@ def test_fit_domain_includes_1500C_and_labels_extrapolation(
     fig3_source, temperature, extrapolated
 ):
     experiment = SimpleNamespace(experiment_id="work::experiment::cai-r-11")
-    fits = _mass_loss_sourced_alphas(experiment, fig3_source, temperature)
+    fits = _experiment_alpha_fits(experiment, fig3_source, temperature)
     assert all(fit["extrapolated"] is extrapolated for fit in fits.values())
 
 
 @pytest.mark.parametrize("local_id,document_present", [("cai-r-7", True), ("cai-r-11", False)])
 def test_absent_or_inapplicable_fits_keep_d204(fig3_source, local_id, document_present):
     experiment = SimpleNamespace(experiment_id=f"work::experiment::{local_id}")
-    assert _mass_loss_sourced_alphas(
+    assert _experiment_alpha_fits(
         experiment, fig3_source if document_present else {}, 2073.15
     ) == {}
 
@@ -145,7 +148,7 @@ def test_sourced_channels_close_oxygen_with_declared_unity_escape(
 ):
     from simulator.battery.residue import ResidueChannel, integrate_residue_inventory
 
-    fits = _mass_loss_sourced_alphas(
+    fits = _experiment_alpha_fits(
         SimpleNamespace(experiment_id="work::experiment::cai-r-11"), fig3_source, 2073.15
     )
     channels = [
@@ -448,16 +451,16 @@ def test_zhang_point_alpha_and_unity_default_reach_integrator_flagged(
     assert_run(row_1400, 0.14)
     assert_run(row_1200, 0.08)
 
-    original_alpha_resolver = residue._mass_loss_sourced_alphas
+    original_alpha_resolver = residue._experiment_alpha_fits
 
-    def wrong_temperature_point(experiment_arg, document, temperature_K):
+    def wrong_temperature_point(experiment_arg, document, temperature_K, **kwargs):
         if temperature_K == 1473.15:
             point = original_alpha_resolver(experiment_arg, document, 1673.15)["Na"]
             return {"Na": point}
-        return original_alpha_resolver(experiment_arg, document, temperature_K)
+        return original_alpha_resolver(experiment_arg, document, temperature_K, **kwargs)
 
     with monkeypatch.context() as mutation:
-        mutation.setattr(residue, "_mass_loss_sourced_alphas", wrong_temperature_point)
+        mutation.setattr(residue, "_experiment_alpha_fits", wrong_temperature_point)
         with pytest.raises(AssertionError):
             assert_run(row_1200, 0.08)
 
@@ -548,7 +551,7 @@ def test_r11_hand_computed_hkl_and_shrinking_area(fig3_source, r11_inputs):
     wt = _initial_oxide_wt_percent(experiment.sample)
     inventory = {oxide: m0 * amount / sum(wt.values()) / _formula_terms(oxide)[1]
                  for oxide, amount in wt.items()}
-    alpha = _mass_loss_sourced_alphas(experiment, fig3_source, 2073.15)["Mg"]["alpha"]
+    alpha = _experiment_alpha_fits(experiment, fig3_source, 2073.15)["Mg"]["alpha"]
     area, _, _, _ = _mass_loss_area_inputs(
         experiment, row, fig3_source, sample_mass_kg=m0
     )
@@ -587,6 +590,10 @@ def prescribed_pressure_engine(monkeypatch, fig3_source, request):
 
     def gas_channels(*_):
         channels = [("Mg", ("MgO", 1.0, -0.5)), ("O2", (request.param, 0.0, 1.0))]
+        if state.get("include_sio"):
+            channels.insert(1, ("SiO", ("SiO2", 1.0, -0.5)))
+        if state.get("include_fe"):
+            channels.insert(1, ("Fe", ("FeO", 1.0, -0.5)))
         if state["unsourced_ca"]:
             channels.insert(1, ("Ca", ("CaO", 1.0, -0.5)))
         return tuple(channels), ()
@@ -597,8 +604,12 @@ def prescribed_pressure_engine(monkeypatch, fig3_source, request):
 
         def pressure(_inventory, logp):
             p = 10.0**logp
+            if state.get("flux_pin"):
+                partial = 0.001 / p**0.5
+                return {"Mg": partial, "SiO": partial, "Fe": partial, "O2": 100000.0 * p}
             factor = (at / 2073.15)**20
             return {"Mg": 0.00001 * factor / p**0.5, "O2": 100000.0 * p,
+                    "SiO": 0.000001 * factor / p**0.5,
                     "Ca": state["ca_coefficient"] * factor / p**0.5}
         return pressure
 
@@ -614,6 +625,7 @@ def prescribed_pressure_engine(monkeypatch, fig3_source, request):
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 def test_sourced_r11_integrates_schedule_and_exposes_bounds(
+    historical_residue_alphas,
     r11_inputs, prescribed_pressure_engine,
 ):
     row, experiment = r11_inputs
@@ -849,6 +861,7 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
 
 
 def test_real_r11_corner_bounds_reach_gate(
+    historical_residue_alphas,
     fig3_source, r11_inputs, monkeypatch
 ):
     import simulator.battery.residue as residue
@@ -946,7 +959,7 @@ def test_real_r11_corner_bounds_reach_gate(
 def test_pressure_ceiling_uses_net_flux_and_preserves_equilibrium_guard(fig3_source):
     from simulator.battery.oxygen_balance import _VacuumOxygenChannel, _solve_vacuum_oxygen_balance
 
-    alpha = _mass_loss_sourced_alphas(
+    alpha = _experiment_alpha_fits(
         SimpleNamespace(experiment_id="work::experiment::cai-r-11"), fig3_source, 2073.15
     )["Mg"]["alpha"]
     channels = (
@@ -1199,3 +1212,423 @@ def test_mass_loss_uses_tiny_pressure_and_refuses_missing_channel(
     assert refused.value is None
     assert refused.refusal_detail["reason"] == "residue_pressure_channels_missing"
     assert refused.refusal_detail["detail"] == "Ca"
+
+
+def _frozen_lookups():
+    # Pivot of all 335 lookup lines in FROZEN-alpha-table-v3-2027-01-01.csv
+    # SHA256 3b5c775229b81ba8b0d9158c85f409d0fc78747aca8ed6513974edc0ef055850.
+    import csv
+    from pathlib import Path
+    with Path(__file__).with_name("frozen_alpha_v3.csv").open() as stream:
+        return list(csv.DictReader(stream))
+
+
+def test_independent_rule_matches_frozen_alpha_v3():
+    from simulator.battery.residue import _mass_loss_sourced_alphas
+
+    rows = _frozen_lookups()
+    assert len(rows) == 67
+    for row in rows:
+        document = score_module._literature_extract(row["source"])
+        assert document["source_id"] == row["source"]
+        experiment = SimpleNamespace(experiment_id=row["experiment"])
+        fits = _mass_loss_sourced_alphas(
+            experiment, document, float(row["T_K"]) if row["T_K"] != "?" else None,
+            vacuum=row["gas"] == "vacuum", sample=row["experiment"],
+        )
+        for species in ("Mg", "SiO", "Ca", "Al", "Fe"):
+            if row[species] == "none":
+                assert species not in fits, row
+                continue
+            fit = fits[species]
+            assert fit["alpha"] == pytest.approx(float(row[species]), abs=5e-8), row
+            assert fit["band"] == pytest.approx(
+                list(map(float, row[species + "_band"].split(" to "))), abs=5e-8
+            ), row
+            assert sorted(d["paper"] for d in fit["donors"]) == sorted(row["papers"].split())
+            for donor in fit["donors"]:
+                assert donor["held_distance_K"] == pytest.approx(float(row["held_K"] or 0))
+                assert donor["pressure_model"]
+                assert row["source"] not in donor["data_owners"]
+
+
+def test_exclude_data_owner_and_carrier_even_when_the_family_matches(fig3_source, r11_inputs):
+    from simulator.battery.residue import _mass_loss_method_for_prediction, _mass_loss_sourced_alphas
+    from simulator.battery.records import Located, State
+
+    row, experiment = r11_inputs
+    document = score_module._literature_extract("wang-2001-solar-melt-evaporation-residues")
+    owner = dict(document, source_id="kems-015-hashimoto-1983")
+    assert not _mass_loss_sourced_alphas(experiment, owner, 2073.15, vacuum=True)
+    sweep = Located(State.of(SimpleNamespace(species="H2")), None)
+    gas_run = replace(experiment, pressure_environment=replace(
+        experiment.pressure_environment, sweep_gas=sweep,
+    ))
+    decision = _mass_loss_method_for_prediction(gas_run, observation=row)
+    assert not decision.vacuum_alpha
+    assert any("declared vacuum conflicts with printed gas H2" in flag for flag in decision.flags)
+    assert not _mass_loss_sourced_alphas(
+        gas_run, fig3_source, 2073.15, vacuum=decision.vacuum_alpha
+    )
+
+
+@pytest.mark.engine_cache_off
+def test_r11_literature_and_unity_restart_oxygen_balance(
+    r11_inputs, prescribed_pressure_engine, monkeypatch,
+):
+    import simulator.battery.residue as residue
+
+    row, experiment = r11_inputs
+    monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda exp, t, duration: (
+        t, 0.0, ((t, duration),),
+    ))
+    arms = {}
+    pressure_model = residue._make_residue_pressure_model
+
+    def tracked_pressure(*args, **kwargs):
+        pressure = pressure_model(*args, **kwargs)
+        pressure.flags = kwargs["engine_flags"]
+        return pressure
+
+    monkeypatch.setattr(residue, "_make_residue_pressure_model", tracked_pressure)
+    integrate = residue._hashimoto_integrate_geometry
+
+    def capture(inventory, channels, pressure, **kwargs):
+        result = integrate(inventory, channels, pressure, **kwargs)
+        if kwargs["background_pressure_Pa"]:
+            alpha = next(c.alpha for c in channels if c.species == "Mg")
+            arms[alpha] = (inventory, result)
+            if alpha == 1.0:
+                pressure.flags.add("openimcc_extrapolated")
+        return result
+
+    monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", capture)
+    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    assert set(arms) == {0.18, 1.0}
+    upper = prediction.refusal_detail["alpha_one_upper_bound"]
+    assert "openimcc_extrapolated" in upper["flags"]
+    assert all(n.reason != "openimcc_extrapolated" for n in prediction.notices)
+    assert arms[0.18][0] == arms[1.0][0]
+    assert arms[0.18][1].pO2_steps != arms[1.0][1].pO2_steps
+    for alpha, (_, result) in arms.items():
+        assert result.evaporated_mol["O2"] == pytest.approx(result.evaporated_mol["Mg"] / 2)
+        loss = result.evaporated_mol["Mg"] * residue._formula_terms("MgO")[1] / 0.0001904
+        if alpha == 1.0:
+            assert upper["mass_loss_fraction"] == pytest.approx(loss)
+        else:
+            assert float(prediction.value) == pytest.approx(loss)
+    assert "richter_2002_table1_per_run_gamma_context" in prediction.coefficient_sources
+    assert any("single source" in notice.reason for notice in prediction.notices)
+
+
+@pytest.mark.parametrize("owners", [None, [], ["unregistered-work"]])
+def test_bad_lineage_excludes_only_that_donor(owners):
+    from simulator.battery.residue_alpha import _donors, independent_alphas
+
+    fedkin = deepcopy(score_module._literature_extract("kems-005-fedkin-2006"))
+    declaration = fedkin["extraction"]["alpha_donor"]
+    if owners is None:
+        del declaration["data_owners"]
+    else:
+        declaration["data_owners"] = owners
+    inventory = _donors(
+        (yaml.safe_dump(fedkin).encode(), (LITERATURE / "extracts/kems-037-richter-2002.yaml").read_bytes()),
+        (LITERATURE / "works/ALIASES.yaml").read_bytes(),
+    )
+    target = score_module._literature_extract("wang-2001-solar-melt-evaporation-residues")
+    flags = set()
+    assert not independent_alphas(target, "", 2073.15, vacuum=True, inventory=inventory, flags=flags)
+    assert any("data_owners" in flag for flag in flags)
+    richter = score_module._literature_extract("kems-010-richter-2007")
+    assert independent_alphas(richter, "", 2073.15, vacuum=True, inventory=inventory)["Mg"]["alpha"] == 0.18
+
+
+def test_alias_cannot_supply_its_own_fit(fig3_source):
+    from simulator.battery.residue_alpha import independent_alphas
+
+    target = dict(fig3_source, source_id="richter-et-al-2007")
+    fits = independent_alphas(target, "", 2173.15, vacuum=True)
+    assert [d["paper"] for d in fits["Mg"]["donors"]] == ["kems-037-richter-2002"]
+
+
+def test_changed_donor_invalidates_residue_key(tmp_path, monkeypatch):
+    from simulator.battery import migrate
+    from simulator.battery.residue_alpha import alpha_cache_key
+
+    (tmp_path / "extracts").mkdir()
+    (tmp_path / "works").mkdir()
+    (tmp_path / "works/ALIASES.yaml").write_bytes((LITERATURE / "works/ALIASES.yaml").read_bytes())
+    path = tmp_path / "extracts/declared.yaml"
+    payload = (LITERATURE / "extracts/kems-005-fedkin-2006.yaml").read_text()
+    path.write_text(payload)
+    target = score_module._literature_extract("wang-2001-solar-melt-evaporation-residues")
+    target = SimpleNamespace(provenance={"residue_alpha": {
+        key: target["extraction"][key] for key in ("starting_melt_families", "run_phases")
+    }})
+    monkeypatch.setattr(migrate, "LITERATURE", tmp_path)
+    before = alpha_cache_key(target)
+    family = deepcopy(target)
+    family.provenance["residue_alpha"]["starting_melt_families"]["all"] = ["forsteritic"]
+    assert alpha_cache_key(family) != before
+    phase = deepcopy(target)
+    del phase.provenance["residue_alpha"]["run_phases"]["SC12"]
+    assert alpha_cache_key(phase) != before
+    path.write_text(payload.replace("alpha: 0.24", "alpha: 0.241", 1))
+    assert alpha_cache_key(target) != before
+
+
+def test_langmuir_without_printed_vacuum_gets_no_donor():
+    from simulator.battery.enums import MethodToken
+    from simulator.battery.residue import _mass_loss_method_for_prediction
+
+    for method in (MethodToken.LANGMUIR_FREE_EVAPORATION, MethodToken.VACUUM_CHAMBER_PYROLYSIS):
+        assert not _mass_loss_method_for_prediction(SimpleNamespace(method=method)).vacuum_alpha
+
+
+def test_pumped_before_backfill_is_not_a_vacuum_run(r11_inputs):
+    from simulator.battery.residue import _mass_loss_method_for_prediction
+    from simulator.battery.records import Locator
+
+    row, experiment = r11_inputs
+    pressure = experiment.pressure_environment.total_pressure_Pa
+    before = replace(pressure, locator=Locator(page=1, note="Pumped before filling with argon."))
+    run = replace(experiment, pressure_environment=replace(
+        experiment.pressure_environment, total_pressure_Pa=before,
+    ))
+    provenance = deepcopy(row.provenance)
+    del provenance["residue_alpha"]["run_atmosphere"]
+    decision = _mass_loss_method_for_prediction(run, observation=replace(row, provenance=provenance))
+    assert not decision.vacuum_alpha
+    assert any("run atmosphere not declared as vacuum" in flag for flag in decision.flags)
+
+
+def test_unresolved_target_receives_no_fit(fig3_source):
+    from simulator.battery.residue_alpha import independent_alphas
+
+    flags = set()
+    assert not independent_alphas(dict(fig3_source, source_id="unknown"), "", 2173.15,
+                                  vacuum=True, flags=flags)
+    assert any("unresolved target" in flag for flag in flags)
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize("notice", [
+    "IsolatedOpenImccWorkerError (DomainError)",
+    "residue_flux_alpha_fallback: Mg",
+])
+def test_unity_error_keeps_the_point_and_notice(r11_inputs, prescribed_pressure_engine, monkeypatch, notice):
+    from simulator.battery import residue
+
+    row, experiment = r11_inputs
+    integrate = residue._hashimoto_integrate_geometry
+    point = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+
+    def fail_comparison(inventory, channels, *args, **kwargs):
+        if any(c.species == "Mg" and c.alpha == 1.0 for c in channels):
+            if notice.startswith("residue_flux_alpha_fallback:"):
+                raise ResidueInventoryRefusal("residue_flux_alpha_fallback", "Mg")
+            raise residue.IsolatedOpenImccWorkerError("DomainError", "comparison only")
+        return integrate(inventory, channels, *args, **kwargs)
+
+    monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", fail_comparison)
+    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    assert prediction.value is not None and prediction.value == point.value
+    assert "alpha_one_upper_bound" not in prediction.refusal_detail
+    assert all("band" not in c for c in prediction.refusal_detail["alpha_by_channel"])
+    assert any(notice in n.reason for n in prediction.notices)
+
+
+@pytest.mark.engine_cache_off
+def test_r11_ramp_resolves_sio_at_each_midpoint(r11_inputs, prescribed_pressure_engine):
+    row, experiment = r11_inputs
+    prescribed_pressure_engine["include_sio"] = True
+    prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
+    assert prediction.value is not None, prediction.refusal_detail
+    curve = {round(record["temperature_K"], 2): record["alpha_value"]
+             for record in prediction.refusal_detail["alpha_by_channel"] if record["channel"] == "SiO"}
+    # 20 K steps on the second printed ramp, from 1673.15 to 2073.15 K.
+    assert curve[1683.15] == pytest.approx(0.14)
+    assert 0.14 < curve[1983.15] < curve[2063.15] < 0.17
+    assert any("mass_loss_alpha_held: SiO" in n.reason for n in prediction.notices)
+
+
+@pytest.mark.parametrize("source,expected", [
+    ("wang-2001-solar-melt-evaporation-residues", {"all": [432, 16]}),
+    ("kems-010-richter-2007", {"all": [204, 50]}),
+    ("mendybaev-2013-fun-cai-evaporation", {"fun1": [56, 14], "fun2": [40, 10]}),
+    ("ivanova-2018-spinel-rich-cai-evaporation", {"all": [32, 0]}),
+])
+def test_printed_vacuum_coverage_for_residues_and_yields(source, expected):
+    from simulator.battery.residue import _mass_loss_method_for_prediction, _mass_loss_sourced_alphas
+    from simulator.battery.residue_alpha import donor_pool
+
+    migrator = Migrator()
+    migrator._migrate_extract(LITERATURE / "extracts" / f"{source}.yaml")
+    migrator.finalize()
+    doc = score_module._literature_extract(source)
+    pool = donor_pool()
+    counts = {name: [0, 0] for name in expected}
+    for row in migrator.result.observations.values():
+        if quantity_token(row.identity) not in {Quantity.MASS_LOSS_FRACTION, Quantity.RESIDUE_COMPONENT_COMPOSITION}:
+            continue
+        assert row.provenance["residue_alpha"]["starting_melt_families"] == doc["extraction"]["starting_melt_families"]
+        exp = migrator.result.experiments[row.experiment_id]
+        pressure = score_module._located_run_pressure(row)
+        if pressure is not None and not score_module._pressure_is_usable(exp.pressure_environment.total_pressure_Pa):
+            exp = replace(exp, pressure_environment=replace(exp.pressure_environment, total_pressure_Pa=pressure))
+        t = float(score_module.temperature_of(row.identity))
+        decision = _mass_loss_method_for_prediction(exp, observation=row, temperature_K=t)
+        sample = score_module._residue_sample_token(row)
+        fits = _mass_loss_sourced_alphas(exp, doc, t, vacuum=decision.vacuum_alpha, sample=sample, inventory=pool)
+        for species in ("Mg", "SiO"):
+            assert 0 < fits[species]["alpha"] < 1, row.observation_id
+        if source.startswith("wang") and t < 1800:
+            assert fits["Mg"]["band"] == [0.09, 1.0], row.observation_id
+        if source.startswith("mendybaev"):
+            assert fits["Mg"]["alpha"] == pytest.approx(0.205 if "fun1" in row.experiment_id else 0.19076735)
+        name = next(key for key in expected if key == "all" or key in row.experiment_id)
+        counts[name][int(quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION)] += 1
+    assert counts == expected
+
+
+def test_vacuum_eligibility_and_transport_conflicts(r11_inputs, monkeypatch):
+    from simulator.battery.enums import MethodToken
+    from simulator.battery.records import Located, State, Value
+    from simulator.battery.residue import _mass_loss_method_for_prediction
+    from simulator.battery.score import _yield_alpha_cache_key
+
+    row, experiment = r11_inputs
+    provenance = deepcopy(row.provenance)
+    del provenance["residue_alpha"]["run_atmosphere"]["locator"]["note"]
+    row = replace(row, provenance=provenance)
+
+    def decide(run):
+        return _mass_loss_method_for_prediction(run, observation=row, temperature_K=2073.15)
+
+    assert decide(experiment).vacuum_alpha
+    film_run = replace(experiment, method=State.of(MethodToken.TGA))
+    film = decide(film_run)
+    assert _yield_alpha_cache_key(row, film_run)[1] == film
+    assert film.regime == "gas_film" and not film.vacuum_alpha
+    assert "mass_loss_alpha_ineligible: declared vacuum conflicts with gas_film transport" in film.flags
+
+    mixture = SimpleNamespace(species=None, components=(SimpleNamespace(species="H2"),))
+    sweep = Located(State.of(SimpleNamespace(species=None, alternatives=(mixture,))), row.locator)
+    other = replace(experiment, pressure_environment=replace(experiment.pressure_environment, sweep_gas=sweep))
+    assert _yield_alpha_cache_key(row, other) != _yield_alpha_cache_key(row, experiment)
+    decision = decide(other)
+    assert not decision.vacuum_alpha
+    assert "mass_loss_alpha_ineligible: declared vacuum conflicts with printed gas H2" in decision.flags
+
+    flow = Located(State.of(Value.point_of("375")), row.locator)
+    streaming = replace(row, point_conditions={**(row.point_conditions or {}), "gas_flow_rate_cm3_min": flow})
+    decision = _mass_loss_method_for_prediction(experiment, observation=streaming, temperature_K=2073.15)
+    assert not decision.vacuum_alpha
+    assert any("declared vacuum conflicts with printed gas with a printed flow" in flag for flag in decision.flags)
+
+    # Transport must remain in the key even when the donor key is absent.
+    del provenance["residue_alpha"]["starting_melt_families"]
+    row = replace(row, provenance=provenance)
+    no_method = replace(experiment, method=None)
+    monkeypatch.setattr("simulator.battery.residue._mass_loss_vacuum_printed", lambda *_: True)
+    vacuum_key = _yield_alpha_cache_key(row, no_method)
+    monkeypatch.setattr("simulator.battery.residue._mass_loss_vacuum_printed", lambda *_: False)
+    film_key = _yield_alpha_cache_key(row, no_method)
+    assert vacuum_key[0] is film_key[0] is None
+    assert vacuum_key != film_key
+    assert vacuum_key[1].vacuum_alpha and not film_key[1].vacuum_alpha
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize("prescribed_pressure_engine", [None], indirect=True)
+@pytest.mark.parametrize("source,sample", [
+    ("wang-2001-solar-melt-evaporation-residues", "SC1"),
+    ("mendybaev-2013-fun-cai-evaporation", "FUN1-15"),
+    ("mendybaev-2013-fun-cai-evaporation", "FUN2-5"),
+    ("kems-010-richter-2007", "R-11"),
+])
+def test_frozen_alphas_reach_integrator_on_both_rails(
+    source, sample, prescribed_pressure_engine, monkeypatch,
+):
+    from simulator.battery import migrate, residue
+    from tests.battery.test_langmuir_residue_predictions import _extract_context
+
+    monkeypatch.setattr(score_module, "load_yaml", migrate.load_yaml)
+    ctx = _extract_context(LITERATURE / "extracts" / f"{source}.yaml")
+    rows = [row for row in ctx.observations.values()
+            if score_module._residue_sample_token(row) == sample
+            or (sample == "R-11" and row.experiment_id.endswith("cai-r-11"))]
+    run = next(row for row in rows if quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION)
+    cell = next(row for row in rows if quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+                and row.identity.species.formula == "MgO")
+    temperature = float(score_module.temperature_of(run.identity))
+    frozen = next(r for r in _frozen_lookups() if r["source"] == source and float(r["T_K"]) == temperature
+                  and run.experiment_id.endswith(r["experiment"]))
+    expected = {gas: float(frozen[gas]) for gas in ("Mg", "SiO", "Fe") if frozen[gas] != "none"}
+    prescribed_pressure_engine.update(flux_pin=True, include_sio=True, include_fe="Fe" in expected)
+    # Retain the real oxygen solve, active-channel selection and HKL step.
+    monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda *_: (0.0, 0.0, ((temperature, 1.0),)))
+    used = []
+    dispatch = residue.BuiltinEvaporationFluxProvider.dispatch
+
+    def capture(provider, request):
+        result = dispatch(provider, request)
+        used.append(result.diagnostic["alpha_used_by_species"])
+        return result
+
+    monkeypatch.setattr(residue.BuiltinEvaporationFluxProvider, "dispatch", capture)
+    engine = Engine.OPENIMCC
+
+    def point(reference):
+        used.clear()
+        if sample.startswith("FUN"):
+            prediction = score_module._forward_bead_prediction(ctx, reference, run, engine, {})
+        elif reference is run:
+            exp = ctx.experiments[run.experiment_id]
+            inputs = score_module._yield_run_inputs(run, exp, ctx._observations_by_experiment[run.experiment_id])
+            prediction = predict_with_engine(engine, inputs, experiment=exp)
+        elif sample == "R-11":
+            prediction = score_module._richter_residue_prediction(ctx, cell, engine, {})
+        else:
+            prediction = score_module._langmuir_residue_prediction(
+                ctx, cell, engine, {}, congruent_vacuum_preset=True,
+            )
+        assert used, prediction.refusal_detail
+        return used[0]  # Point precedes the zero-background diagnostic and unity comparison.
+
+    for reference in (run, cell):
+        assert point(reference) == pytest.approx(expected, abs=5e-8)
+
+    if sample == "SC1":
+        # Lose the Mg fit first before integration, then inside the integrator.
+        for name in ("_hashimoto_integrate_geometry", "integrate_residue_inventory"):
+            original = getattr(residue, name)
+
+            def drop_fit(inventory, channels, *args, **kwargs):
+                changed = [replace(c, alpha=1.0) if c.species == "Mg" else c for c in channels]
+                return original(inventory, changed, *args, **kwargs)
+
+            with monkeypatch.context() as mutation:
+                mutation.setattr(residue, name, drop_fit)
+                actual = point(cell)
+                assert actual["Mg"] == 1.0
+                assert actual != pytest.approx(expected, abs=5e-8)
+
+
+@pytest.mark.engine_cache_off
+def test_provider_alpha_fallback_refuses_the_step(monkeypatch):
+    from simulator.battery import residue
+
+    def fallback(provider, request):
+        return SimpleNamespace(status="ok", diagnostic={"unmeasured_alpha_fallback_species": ["Mg"]})
+
+    monkeypatch.setattr(residue.BuiltinEvaporationFluxProvider, "dispatch", fallback)
+    terms = residue._channel_terms((
+        residue.ResidueChannel("Mg", "Mg", "MgO", 0.18, "vacuum measurement"),
+        residue.ResidueChannel("O2", "O2", None, 1.0, "coproduct"),
+    ))
+    with pytest.raises(ResidueInventoryRefusal) as error:
+        residue._finite_step_fluxes(terms, {"MgO": 1.0}, temperature_K=2073.15,
+                                    area_m2=1.0, pressures_Pa={"Mg": 1.0})
+    assert error.value.reason == "residue_flux_alpha_fallback"
+    assert "Mg" in error.value.detail

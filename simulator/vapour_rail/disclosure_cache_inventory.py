@@ -255,7 +255,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:residue_prediction_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 20703,
+        "line": 20741,
         "kind": 'store',
         "name": 'residue_prediction_cache',
         "carries_disclosure": True,
@@ -519,7 +519,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 28063,
+        "line": 28127,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -551,7 +551,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_literature_extract': {
         "path": 'simulator/battery/score.py',
-        "line": 21947,
+        "line": 21985,
         "kind": 'lru',
         "name": '_literature_extract',
         "carries_disclosure": False,
@@ -567,7 +567,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_printed_run_inputs': {
         "path": 'simulator/battery/score.py',
-        "line": 22060,
+        "line": 22098,
         "kind": 'lru',
         "name": '_printed_run_inputs',
         "carries_disclosure": False,
@@ -911,7 +911,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:manifest_cache': {
         "path": 'simulator/battery/migrate.py',
-        "line": 37584,
+        "line": 37594,
         "kind": 'store',
         "name": 'manifest_cache',
         "carries_disclosure": False,
@@ -919,7 +919,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:equality_fallback_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 36937,
+        "line": 36947,
         "kind": 'store',
         "name": 'equality_fallback_entries',
         "carries_disclosure": False,
@@ -927,7 +927,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:seen_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 36936,
+        "line": 36946,
         "kind": 'store',
         "name": 'seen_entries',
         "carries_disclosure": False,
@@ -935,15 +935,31 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/migrate.py:unique_entries': {
         "path": 'simulator/battery/migrate.py',
-        "line": 36935,
+        "line": 36945,
         "kind": 'store',
         "name": 'unique_entries',
         "carries_disclosure": False,
         "how": 'Migration dedup of queue entries. Not a vapour-law result.',
     },
+    'lru:simulator/battery/residue_alpha.py:_declared_extract': {
+        "path": 'simulator/battery/residue_alpha.py',
+        "line": 43,
+        "kind": 'lru',
+        "name": '_declared_extract',
+        "carries_disclosure": False,
+        "how": 'Extract bytes only. No pressure or flux evaluations.',
+    },
+    'lru:simulator/battery/residue_alpha.py:_donors': {
+        "path": 'simulator/battery/residue_alpha.py',
+        "line": 63,
+        "kind": 'lru',
+        "name": '_donors',
+        "carries_disclosure": False,
+        "how": 'Printed coefficient inputs only. No pressure or flux evaluations.',
+    },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 7156,
+        "line": 7314,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -951,7 +967,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_state_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 1936,
+        "line": 1946,
         "kind": 'store',
         "name": 'pressure_state_cache',
         "carries_disclosure": True,
@@ -959,7 +975,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 32914,
+        "line": 32978,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,
@@ -1303,7 +1319,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_catalog_score_rows': {
         "path": 'simulator/battery/score.py',
-        "line": 17512,
+        "line": 17544,
         "kind": 'lru',
         "name": '_catalog_score_rows',
         "carries_disclosure": False,

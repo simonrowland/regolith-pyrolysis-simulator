@@ -2023,7 +2023,7 @@ def test_bulk_residue_uses_declared_scope_and_keeps_printed_conditions(monkeypat
         assert refusal_census([refused]) == {f"{refused.refusal.reason.value}:{reason}": 1}
 
 
-def test_wang_openimcc_exhausted_iron_scores_absolute_difference(wang_context):
+def test_wang_openimcc_exhausted_iron_scores_absolute_difference(wang_context, historical_residue_alphas):
     row = wang_context.observations[WANG_ELECTRON + "row=sc15:h=a75578721169"]
     result = _score_single(wang_context, row, Engine.OPENIMCC)
     assert result.numeric.value == -row.value.point
@@ -2059,6 +2059,29 @@ def test_wang_openimcc_iron_without_duration_stays_refused(wang_context):
     result = _score_single(wang_context, row, Engine.OPENIMCC)
     assert result.numeric is None
     assert result.refusal.detail["reason"] == "duration_not_stated"
+
+
+def test_wang_sc3_iron_exhausts_with_literature_alpha(wang_context):
+    row = wang_context.observations[WANG_ELECTRON + "row=sc3:h=aadfd34aa387"]
+    assert row.identity.species.formula == "FeO"
+    result = _score_single(wang_context, row, Engine.OPENIMCC)
+    assert result.numeric.value == -row.value.point
+    assert any("FeO component exhausted in the model at t =" in n.reason
+               and "predicted 0 wt%" in n.reason for n in result.notices)
+
+
+def test_wang_sc15_iron_uses_fedkin_and_keeps_unity_exhaustion(wang_context):
+    from simulator.battery.score import _langmuir_residue_prediction, candidate_observation
+
+    row = wang_context.observations[WANG_ELECTRON + "row=sc15:h=a75578721169"]
+    prediction = _langmuir_residue_prediction(wang_context, row, Engine.OPENIMCC, {})
+    assert prediction.value is not None and prediction.value > 0
+    candidate = candidate_observation(row, prediction)
+    assert candidate.value.point == prediction.value
+    assert candidate.provenance["alpha_one_upper_bound"] == 0
+    iron = next(c for c in candidate.provenance["alpha_by_channel"] if c["channel"] == "Fe")
+    assert iron["alpha_value"] == 0.25
+    assert iron["donors"][0]["data_owners"] == ["kems-015-hashimoto-1983"]
 
 
 def test_bulk_vacuum_cache_uses_identity_pressure_without_located_pressure(monkeypatch, wang_context):
@@ -2242,3 +2265,31 @@ def test_mixed_gas_requires_secondary_parent_at_first_evaluation(monkeypatch, si
     else:
         assert flags == {"mass_loss_not_modelled: AlSiO has no initial SiO2"}
         assert not result.exhaustion_notices
+
+
+@pytest.mark.parametrize("engine", [Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC])
+def test_wang_subliquidus_residues_share_the_heated_run(wang_context, engine):
+    from simulator.battery import score
+
+    runs = {}
+    for key, siblings in wang_context._observations_by_experiment.items():
+        runs.update(score._forward_beads(wang_context.experiments[key], siblings))
+    assert {sample for _, _, sample in runs} == {"SC11", "SC12"}
+    cache = {}
+    for (_, experiment_id, sample), (run, reason) in runs.items():
+        assert reason is None
+        siblings = wang_context._observations_by_experiment[experiment_id]
+        oxide = next(
+            row for row in siblings
+            if score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and score._residue_sample_token(row) == sample and row.identity.species.formula == "MgO"
+        )
+        for row in (run, oxide):
+            prediction = score._forward_bead_prediction(wang_context, row, run, engine, cache)
+            assert prediction.value is not None, prediction.refusal_detail
+            assert any("partly molten in print" in n.reason for n in prediction.notices)
+            assert any("mass_loss_alpha_held" in n.reason for n in prediction.notices)
+            mg = next(c for c in prediction.refusal_detail["alpha_by_channel"] if c["channel"] == "Mg")
+            assert mg["alpha_value"] == 0.24
+            assert mg["band"] == [0.09, 1.0]
+    assert len(cache) == 2

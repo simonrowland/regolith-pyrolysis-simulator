@@ -15762,6 +15762,38 @@ def _forward_yield_conditions(experiment: Experiment, observation: Observation):
     return experiment, observation
 
 
+def _scheduled_yield_inputs(experiment, observation, schedule):
+    experiment = replace(
+        experiment, thermal_schedule=_migrate._thermal_schedule_from_plain(
+            schedule["thermal_schedule"]
+        )
+    )
+    return _forward_yield_conditions(experiment, observation)
+
+
+def _yield_alpha_cache_key(observation, experiment):
+    """Key the shared result on the transport decision made for the run."""
+    from simulator.battery.residue import ResidueInventoryRefusal, _mass_loss_method_for_prediction
+    from simulator.battery.residue_alpha import alpha_cache_key
+
+    key = alpha_cache_key(observation, experiment)
+    if experiment is None:
+        return key
+    schedule = _yield_schedule(_literature_extract(observation.source_id), observation)
+    temperature = temperature_of(observation.identity)
+    try:
+        if schedule is not None:
+            experiment, observation = _scheduled_yield_inputs(experiment, observation, schedule)
+        decision = _mass_loss_method_for_prediction(
+            experiment, observation=observation,
+            temperature_K=None if temperature is None else float(temperature),
+        )
+    except ResidueInventoryRefusal as exc:
+        # Let the prediction owner return the typed refusal on a cache miss.
+        return key, exc.reason, exc.detail
+    return key, decision
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -15791,12 +15823,7 @@ def _predict_mass_loss_with_residue(
     )
     try:
         if schedule is not None and experiment is not None:
-            experiment = replace(
-                experiment, thermal_schedule=_migrate._thermal_schedule_from_plain(
-                    schedule["thermal_schedule"]
-                )
-            )
-            experiment, observation = _forward_yield_conditions(experiment, observation)
+            experiment, observation = _scheduled_yield_inputs(experiment, observation, schedule)
         result = predict_mass_loss_fraction(
             engine.value,
             experiment,
@@ -15958,7 +15985,7 @@ def _predict_mass_loss_with_residue(
         flag_notice(flag)
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
-        or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
+        or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:", "residue_flux_alpha_fallback:"))
         # The point trajectory reports "<component> at <time>". The callback's
         # "; retired <gas>" flags may come from auxiliary trajectories.
         or (flag.startswith("component_exhausted:") and "; retired " not in flag)
@@ -15980,6 +16007,7 @@ def _predict_mass_loss_with_residue(
             "trajectory",
             "not_modelled",
             "residue_identity_conditions",
+            "alpha_one_upper_bound",
         )
         if key in result.engine_metadata
     }
@@ -15990,6 +16018,9 @@ def _predict_mass_loss_with_residue(
             "composition_wt_pct": result.composition_wt_pct,
             "exhausted_at_s": json.loads(result.engine_metadata.get("exhausted_at_s", "{}")),
             "final_inventory_mol": result.final_inventory_mol,
+            "alpha_one_upper_bound": diagnostics.get("alpha_one_upper_bound"),
+            "alpha_by_channel": json.loads(result.engine_metadata.get("alpha_by_channel", "[]")),
+            "alpha_sources": json.loads(result.engine_metadata.get("alpha_sources", "[]")),
             "law_disclosures": list(law_disclosures),
             "not_modelled_oxides": tuple(_langmuir_not_modelled_oxides(result.engine_metadata)),
             **{key: result.engine_metadata.get(key)
@@ -16055,13 +16086,14 @@ def _richter_residue_prediction(
             },
             identity=identity,
         )
+    experiment = context.experiments.get(reference.experiment_id)
+    selection = (_yield_alpha_cache_key(reference, experiment),)
     cached = _residue_prediction_cache_entry(
-        cache, RICHTER_CAI_SOURCE_ID, engine
+        cache, RICHTER_CAI_SOURCE_ID, engine, selection
     )
     predictions_by_run = dict(cached or {})
     mass_loss_prediction = predictions_by_run.get(reference.experiment_id)
     if mass_loss_prediction is None:
-        experiment = context.experiments.get(reference.experiment_id)
         if experiment is None:
             raise ValueError("richter_residue_experiment_missing")
         mass_loss_prediction = _predict_mass_loss_with_residue(
@@ -16074,7 +16106,7 @@ def _richter_residue_prediction(
         )
         predictions_by_run[reference.experiment_id] = mass_loss_prediction
         _residue_prediction_cache_entry(
-            cache, RICHTER_CAI_SOURCE_ID, engine, value=predictions_by_run
+            cache, RICHTER_CAI_SOURCE_ID, engine, selection, value=predictions_by_run
         )
     if (
         mass_loss_prediction.execution.state is not ExecutionState.PRODUCED
@@ -20558,6 +20590,12 @@ def candidate_observation(
     )
     if "element_loss" in prediction.refusal_detail:
         provenance = {**(provenance or {}), "element_loss": prediction.refusal_detail["element_loss"]}
+    if "alpha_one_upper_bound" in prediction.refusal_detail:
+        provenance = {
+            **(provenance or {}),
+            "alpha_one_upper_bound": prediction.refusal_detail["alpha_one_upper_bound"],
+            "alpha_by_channel": prediction.refusal_detail["alpha_by_channel"],
+        }
     selected_oxygen = _selected_shared_ladder_oxygen(prediction)
     if selected_oxygen is not None:
         if provenance is None:
@@ -23176,6 +23214,8 @@ def _forward_beads(
         if not token or not row.source_id:
             continue
         schedule = _yield_schedule(_literature_extract(row.source_id), row)
+        if schedule and "residue_samples" in schedule and token not in schedule["residue_samples"]:
+            continue
         if schedule and (levitated or "residue_component_composition" in schedule["candidate_tokens"]):
             key = row.source_id, row.experiment_id, token
             runs[key] = (None, "ambiguous_forward_bead") if key in runs else (row, None)
@@ -23217,8 +23257,8 @@ def _forward_bead_prediction(
 
     source = run.source_id
     experiment = context.experiments[run.experiment_id]
-    selection = (run.experiment_id, run.observation_id)
     run = _yield_flow_conditions(run)
+    selection = (run.experiment_id, run.observation_id, _yield_alpha_cache_key(run, experiment))
     flow = _printed_sample_flow(experiment, run)
     if flow is not None:
         film_experiment, film_run = _forward_yield_conditions(experiment, run)
@@ -23451,8 +23491,11 @@ def _langmuir_residue_prediction(
                 )
             # A shared sample can have different vacuum evidence or carrier
             # text on individual cells. Key on the frozen transport decision.
+            from simulator.battery.residue_alpha import alpha_cache_key
+
             printed_oxygen = _printed_oxygen_input(reference)
             selection = (
+                alpha_cache_key(reference, scoring),
                 reference.experiment_id, sample_token, composition_field,
                 tuple(sorted(weights.items())), omitted_ppm, mass_kg, mass_field,
                 area_m2, geometry_default, temperature, congruent_vacuum_preset, decision,
@@ -23607,6 +23650,11 @@ def _langmuir_residue_prediction(
                         "exhausted_at_s": json.loads(
                             (engine_metadata or {}).get("exhausted_at_s", "{}")
                         ),
+                        **{
+                            name: json.loads(engine_metadata[name])
+                            for name in ("alpha_one_upper_bound", "alpha_by_channel", "alpha_sources")
+                            if name in (engine_metadata or {})
+                        },
                         "final_inventory_mol": dict(result.final_inventory_mol or {}),
                         "initial_inventory_mol": initial_inventory_mol,
                         "flags": tuple(flag_list),
@@ -23870,6 +23918,22 @@ def _langmuir_residue_prediction(
                     + (f" Printed outside model closure: {', '.join(extra)}." if extra else "")
                 ),
             ),)
+        upper = cached.get("alpha_one_upper_bound")
+        comparison = {}
+        if upper:
+            if subtype == "oxide_wt_percent":
+                upper_value = upper.get("residue_wt_pct", {}).get(formula)
+            elif subtype == "element_ppm_by_mass" and upper.get("inventory_mol"):
+                total, masses = _inventory_bulk_and_element_masses_kg(
+                    upper["inventory_mol"], 0.0, (formula,)
+                )
+                upper_value = masses[formula] / total * 1.0e6
+            else:
+                upper_value = None
+            comparison["alpha_one_upper_bound"] = upper_value
+        if upper or any("donors" in record for record in cached.get("alpha_by_channel", ())):
+            comparison["alpha_by_channel"] = cached["alpha_by_channel"]
+            sources = (*sources, *cached["alpha_sources"])
         prediction = _langmuir_cell_prediction(
             engine,
             channel,
@@ -23884,8 +23948,8 @@ def _langmuir_residue_prediction(
             notices=notices,
         )
         if forward is not None and bulk_start is not None:
-            return replace(prediction, refusal_detail={"forward_bead": True})
-        return prediction
+            comparison["forward_bead"] = True
+        return replace(prediction, refusal_detail=comparison) if comparison else prediction
     except ResidueInventoryRefusal as exc:
         return _langmuir_refusal_from_reason(
             engine,

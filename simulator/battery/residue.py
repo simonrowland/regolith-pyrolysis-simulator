@@ -32,6 +32,7 @@ from simulator.battery.records import (
     Value, nominal_pressure_pa,
 )
 from simulator.battery.enums import AmountBasis, NoticeKind, Quantity, ValueKind
+from simulator.battery.residue_alpha import donor_pool, independent_alphas
 from simulator.battery.source_declarations import NEUMAN_2026_SOURCE_ID, ZHANG_2021_SOURCE_ID
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
@@ -661,6 +662,7 @@ class ResidueMassLossPrediction:
 class _MassLossMethodDecision:
     method: str | None
     regime: str
+    vacuum_alpha: bool
     assumption: str | None = None
     total_pressure_Pa: float | None = None
     pressure_bound_notice: str | None = None
@@ -1106,6 +1108,14 @@ def _finite_step_fluxes(
     )
     result = provider.dispatch(request)
     diagnostic = dict(result.diagnostic or {})
+    fallback = set(diagnostic.get("unmeasured_alpha_fallback_species") or ()).intersection(
+        term.source.species for term in parent_channels
+    )
+    if fallback:
+        raise ResidueInventoryRefusal(
+            "residue_flux_alpha_fallback",
+            f"provider used fallback despite explicit evaporation alpha for {', '.join(sorted(fallback))}",
+        )
     missing = diagnostic.get("missing_transport_parameters") or {}
     if str(result.status) == "unavailable" and missing:
         raise ResidueInventoryRefusal("missing_transport_parameters", ", ".join(sorted(missing)))
@@ -2746,9 +2756,26 @@ def _initial_oxide_wt_percent(
 
 
 def _mass_loss_sourced_alphas(
+    experiment, source_document, temperature_K, *, vacuum=False, sample=None, inventory=None, flags=None,
+):
+    # Local points (e.g. Zhang alkalis) remain in force outside d-277.
+    fits = _experiment_alpha_fits(
+        experiment, source_document, temperature_K,
+        exclude=frozenset({"Mg", "SiO", "Ca", "Al", "Fe"}),
+    )
+    fits.update(independent_alphas(
+        source_document, getattr(experiment, "experiment_id", ""), temperature_K,
+        vacuum=vacuum, sample=sample, inventory=inventory, flags=flags,
+        work_id=getattr(experiment, "work_id", None),
+    ))
+    return fits
+
+
+def _experiment_alpha_fits(
     experiment: object,
     source_document: Mapping[str, Any],
     temperature_K: float,
+    *, exclude: frozenset[str] = frozenset(),
 ) -> dict[str, dict[str, Any]]:
     """Resolve experiment-linked Arrhenius fits and exact-temperature points."""
     from simulator.battery.extract_context import iter_extract_context_containers
@@ -2790,6 +2817,8 @@ def _mass_loss_sourced_alphas(
             form = values["alpha_form"]
             try:
                 species = str(values["gas_species"]).removesuffix("(g)")
+                if species in exclude:
+                    continue
                 locator = row["locator"]
                 observation_id = row["observation_id"]
                 if not species or not observation_id or not locator:
@@ -3779,6 +3808,18 @@ def _printed_sample_flow(experiment, observation) -> _SampleFlow | None:
                        oxygen_ppm=ppm or 0.0)
 
 
+def _printed_run_gases(row_gas, sweep_gas):
+    """Keep printed gases, including mixtures nested under alternatives."""
+    gases = [row_gas]
+    pending = [sweep_gas]
+    while pending:
+        gas = pending.pop()
+        gases.append(getattr(gas, "species", None))
+        gases.extend(c.species for c in getattr(gas, "components", None) or ())
+        pending.extend(getattr(gas, "alternatives", None) or ())
+    return tuple(g for g in gases if g and str(g).strip().casefold() != "vacuum")
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
@@ -3835,6 +3876,25 @@ def _mass_loss_method_for_prediction(
     pure_oxygen = (forward or sample_flow is not None) and (row_gas or "").casefold() == "pure o2"
     if row_gas_used:
         gas_text = "O2" if pure_oxygen else row_gas
+    # Only a located statement about the run authorizes vacuum coefficients.
+    # Method, pressure and preparation notes still belong to transport.
+    declaration = (getattr(observation, "provenance", None) or {}).get("residue_alpha", {})
+    atmosphere = declaration.get("run_atmosphere", {})
+    locator = atmosphere.get("locator", {})
+    vacuum_alpha = bool(
+        locator.get("page") and any(locator.get(k) for k in ("note", "section", "table"))
+        and atmosphere.get("state") == {"tag": "value", "value": "vacuum"}
+        and ("table" not in locator or locator["table"] == getattr(observation.locator, "table", None))
+    )
+    alpha_flags = ()
+    if declaration and not vacuum_alpha:
+        alpha_flags = ("mass_loss_alpha_ineligible: run atmosphere not declared as vacuum",)
+    elif vacuum_alpha and (gases := _printed_run_gases(row_gas, sweep_gas) or (
+        # A printed flow contradicts vacuum even if the paper names no gas.
+        ("with a printed flow but no name",) if _printed_sample_flow(experiment, observation) else ()
+    )):
+        vacuum_alpha = False
+        alpha_flags = (f"mass_loss_alpha_ineligible: declared vacuum conflicts with printed gas {', '.join(gases)}",)
     # Keep the printed chemistry even when the transport surrogate is Ar or N2.
     printed_carrier = gas_text
     argon_basis = None
@@ -3857,6 +3917,10 @@ def _mass_loss_method_for_prediction(
             gas_text = "Ar"
     assumption = None
     hydrogen_ambient = False
+    interface = (
+        "Hertz-Knudsen free evaporation (alpha=1 gives the kinetic upper bound at fixed state)"
+        if vacuum_alpha else "kinetic upper bound: Hertz-Knudsen free evaporation with alpha=1"
+    )
     if method is None:
         hydrogen_ambient = str(gas_text or "").strip().casefold() in {
             "h2", "hydrogen",
@@ -3870,8 +3934,8 @@ def _mass_loss_method_for_prediction(
         if _mass_loss_vacuum_printed(experiment, observation):
             method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
             assumption += (
-                "default=langmuir_free_evaporation; kinetic upper bound: "
-                "Hertz-Knudsen free evaporation with alpha=1, no Clausing factor, "
+                "default=langmuir_free_evaporation; "
+                f"{interface}, no Clausing factor, "
                 "and no gas film"
             )
         else:
@@ -3902,8 +3966,8 @@ def _mass_loss_method_for_prediction(
         assumption = (
             "mass_loss_method_assumption: "
             f"experiment.method={original_method!r} has no residue adapter; "
-            "default=langmuir_free_evaporation; kinetic upper bound: "
-            "Hertz-Knudsen free evaporation with alpha=1, no Clausing factor, "
+            "default=langmuir_free_evaporation; "
+            f"{interface}, no Clausing factor, "
             "and no gas film"
         )
 
@@ -3982,19 +4046,21 @@ def _mass_loss_method_for_prediction(
         return _MassLossMethodDecision(
             method=method_value,
             regime=regime,
+            vacuum_alpha=vacuum_alpha,
             assumption=assumption,
             total_pressure_Pa=total_pressure_Pa,
             pressure_bound_notice=pressure_bound_notice,
             species_backpressure_Pa=0.0 if hydrogen_ambient else None,
-            flags=(
+            flags=alpha_flags + ((
                 "mass_loss_far_field_species_backpressure_zero_open_sweep: "
                 "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink",
-            ) if hydrogen_ambient else (),
+            ) if hydrogen_ambient else ()),
         )
     if regime == "free_molecular":
         return _MassLossMethodDecision(
             method=method_value,
             regime=regime,
+            vacuum_alpha=vacuum_alpha,
             assumption=(
                 "mass_loss_method_assumption: "
                 "method_bridge_vacuum_chamber_as_langmuir; "
@@ -4004,7 +4070,7 @@ def _mass_loss_method_for_prediction(
             pressure_bound_notice=pressure_bound_notice,
             species_backpressure_Pa=0.0,
             carrier_pressure_Pa=0.0,
-            flags=(
+            flags=alpha_flags + (
                 "mass_loss_far_field_species_backpressure_zero_open_purge: "
                 "default=0 Pa; basis=open vacuum sink",
             ),
@@ -4041,6 +4107,7 @@ def _mass_loss_method_for_prediction(
             )
 
     flags = [
+        *alpha_flags,
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
@@ -4204,6 +4271,7 @@ def _mass_loss_method_for_prediction(
         return _MassLossMethodDecision(
             method=method_value,
             regime="legacy_free_molecular",
+            vacuum_alpha=vacuum_alpha,
             assumption=assumption,
             total_pressure_Pa=source_pressure,
             pressure_bound_notice=pressure_bound_notice,
@@ -4280,9 +4348,13 @@ def _mass_loss_method_for_prediction(
             f"; {_STAGNANT_FILM_NOTICE}; "
             "exposed area and diffusion path of this apparatus not modelled"
         )
+    if vacuum_alpha:
+        vacuum_alpha = False
+        flags.append("mass_loss_alpha_ineligible: declared vacuum conflicts with gas_film transport")
     return _MassLossMethodDecision(
         method=method_value,
         regime="gas_film",
+        vacuum_alpha=vacuum_alpha,
         assumption=assumption,
         total_pressure_Pa=source_pressure,
         pressure_bound_notice=pressure_bound_notice,
@@ -4833,9 +4905,28 @@ def _predict_mass_loss_fraction_after_duration(
         raise ResidueInventoryRefusal("residue_gas_channel_missing", str(omissions))
     if not gas_channels:
         raise ResidueInventoryRefusal("residue_gas_channels_missing")
-    fits = _mass_loss_sourced_alphas(
-        experiment, source_document or {}, float(temperature_K)
+
+    from simulator.battery.score import _residue_sample_token
+
+    target = (getattr(observation, "provenance", None) or {}).get("residue_alpha")
+    if target is not None:
+        source_document = {**(source_document or {}), "extraction": target}
+    elif (source_document or {}).get("extraction", {}).get("starting_melt_families"):
+        flags.add("mass_loss_alpha_ineligible: run atmosphere not declared as vacuum")
+    extraction = (source_document or {}).get("extraction", {})
+    sample_token = _residue_sample_token(observation) if observation and extraction.get("run_phases") else None
+    alpha_inventory = (
+        donor_pool() if method_decision.vacuum_alpha and extraction.get("starting_melt_families")
+        else None
     )
+
+    def segment_alphas(at_K):
+        return _mass_loss_sourced_alphas(
+            experiment, source_document or {}, at_K, vacuum=method_decision.vacuum_alpha,
+            sample=sample_token, inventory=alpha_inventory, flags=flags,
+        )
+
+    fits = segment_alphas(float(temperature_K))
     if total_pressure_Pa is None or not math.isfinite(total_pressure_Pa) or total_pressure_Pa < 0:
         raise ResidueInventoryRefusal("total_pressure_not_stated")
     preheat_maximum_K, preheat_duration_s, segments = _mass_loss_thermal_segments(
@@ -4843,11 +4934,17 @@ def _predict_mass_loss_fraction_after_duration(
     )
     metadata: dict[str, str] = {}
 
-    def segment_pressure_model(at_K):
+    upper_flags: set[str] = set()
+
+    def segment_pressure_model(at_K, *, unity_arm=False):
+        # An extrapolation on the comparison trajectory must not change
+        # authority or eligibility for the literature point.
         return _make_residue_pressure_model(
             engine, gas_channels, gas_pack, temperature_K=at_K,
-            total_pressure_Pa=total_pressure_Pa, engine_metadata=metadata,
-            engine_flags=flags, missing_channels_reason="residue_pressure_channels_missing",
+            total_pressure_Pa=total_pressure_Pa,
+            engine_metadata={} if unity_arm else metadata,
+            engine_flags=upper_flags if unity_arm else flags,
+            missing_channels_reason="residue_pressure_channels_missing",
             caller="Mass-loss residue prediction",
         )
 
@@ -4995,11 +5092,12 @@ def _predict_mass_loss_fraction_after_duration(
         rectangle: bool = False, zero_background: bool = False,
         capture_assumed_alpha_loss: bool = False,
         free_losses: dict[str, float] | None = None,
+        unity_arm: bool = False,
     ) -> tuple[Mapping[str, float], float]:
-        at_fits = _mass_loss_sourced_alphas(experiment, source_document or {}, at_K)
+        at_fits = segment_alphas(at_K)
         assumed_alpha_species: set[str] = set()
         for species, fit in at_fits.items():
-            if fit["extrapolated"]:
+            if fit.get("extrapolated"):
                 flags.add(f"alpha_extrapolated:{species}:source_domain_K={fit['T_range_K']}")
         channels = []
         for species, (parent, *_rest) in gas_channels:
@@ -5017,8 +5115,8 @@ def _predict_mass_loss_fraction_after_duration(
                 }
             elif species in at_fits:
                 fit = at_fits[species]
-                alpha = fit["alpha"]
-                provenance = fit["source_observation_id"]
+                alpha = 1.0 if unity_arm else fit["alpha"]
+                provenance = "unity upper bound" if unity_arm else fit["source_observation_id"]
                 channel = ResidueChannel(species, species, parent, alpha, provenance)
                 record = {
                     "channel": species,
@@ -5026,8 +5124,8 @@ def _predict_mass_loss_fraction_after_duration(
                     "alpha_assumed": False,
                     "alpha_source": provenance,
                     "source_observation_id": provenance,
-                    "locator": fit["locator"],
-                    "quote": fit["quote"],
+                    "locator": fit.get("locator"),
+                    "quote": fit.get("quote"),
                     "alpha_form_type": fit["alpha_form_type"],
                     "temperature_K": at_K,
                 }
@@ -5047,11 +5145,29 @@ def _predict_mass_loss_fraction_after_duration(
                 flags.add(f"mass_loss_alpha_assumed_unity:{species}")
                 assumed_alpha_species.add(species)
             channels.append(channel)
-            alpha_records[(species, at_K)] = record
-        pressure_model = segment_pressure_model(at_K)
+            if not unity_arm:
+                donors = at_fits.get(species, {}).get("donors")
+                if donors:
+                    record.update(donors=donors, band=at_fits[species]["band"])
+                    count = "single source" if len(donors) == 1 else f"{len(donors)} sources"
+                    flags.add(f"mass_loss_alpha_literature: {species}; {count}; "
+                              f"donor chosen by starting composition; {record['alpha_source']}")
+                    if phase := at_fits[species].get("phase"):
+                        record["phase"] = phase
+                        flags.add("mass_loss_alpha_phase: partly molten in print; melt coefficient used, "
+                                  "solid silicate values are lower, so the loss is an upper estimate")
+                    for donor in donors:
+                        if limit := donor.get("limit"):
+                            flags.add(f"mass_loss_alpha_limit: {limit}")
+                        if distance := donor["held_distance_K"]:
+                            flags.add(f"mass_loss_alpha_held: {species} at {at_K:g} K; "
+                                      f"alpha held outside its range by {distance:g} K; "
+                                      "true value may be lower")
+                alpha_records[(species, at_K)] = record
+        pressure_model = segment_pressure_model(at_K, unity_arm=unity_arm)
         if method_decision.sample_flow and free_losses is None:
             pressure_model.sample_flow = method_decision.sample_flow
-            pressure_model.film_flags = flags
+            pressure_model.film_flags = upper_flags if unity_arm else flags
             if capture_assumed_alpha_loss:
                 pressure_model.stefan = stefan_steps
         if capture_assumed_alpha_loss and gas_film_length_m is not None:
@@ -5149,6 +5265,11 @@ def _predict_mass_loss_fraction_after_duration(
                 assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
         return result.inventory_mol, math.fsum(parent_loss.values())
 
+    def report_alpha_fallback(exc):
+        # Diagnostic failures stay non-gating but must name the affected gas.
+        if isinstance(exc, ResidueInventoryRefusal) and exc.reason == "residue_flux_alpha_fallback":
+            flags.add(f"{exc.reason}: {exc.detail}")
+
     # The unknown preheat is an upper rectangle only: do not debit it as a
     # measured trajectory. All its removal, not just unsourced channels, joins B.
     try:
@@ -5160,6 +5281,7 @@ def _predict_mass_loss_fraction_after_duration(
                     rectangle=True, zero_background=True,
                 )
             except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+                report_alpha_fallback(exc)
                 if not use_bounds:
                     raise
                 preheat_unavailable = exc.reason
@@ -5185,6 +5307,7 @@ def _predict_mass_loss_fraction_after_duration(
                     )
                     joint_loss_kg += joint_loss
                 except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+                    report_alpha_fallback(exc)
                     joint_refusal = {"reason": exc.reason, "detail": exc.detail}
             documented_loss_kg += loss
             elapsed += seconds
@@ -5239,6 +5362,7 @@ def _predict_mass_loss_fraction_after_duration(
                 free_total = math.fsum(free_losses.values())
                 unavailable = "no_free_loss"
             except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+                report_alpha_fallback(exc)
                 free_total = None
                 unavailable = exc.reason
             for species in sorted(missing_transport):
@@ -5365,15 +5489,49 @@ def _predict_mass_loss_fraction_after_duration(
             })
         flags.add("mass_loss_bound:" + json.dumps(diagnostics, sort_keys=True))
         metadata["mass_loss_bound"] = json.dumps(diagnostics, sort_keys=True)
-        metadata["sourced_alphas"] = json.dumps(fits, sort_keys=True)
-        metadata["alpha_sources"] = json.dumps([fit["source_observation_id"] for fit in fits.values()])
-        metadata["alpha_by_channel"] = json.dumps(
-            [alpha_records[key] for key in sorted(alpha_records)], sort_keys=True
-        )
         metadata["alpha_assumed_contributions"] = json.dumps(
             assumed_alpha_disclosure, sort_keys=True
         )
         mass_loss_fraction = point_loss_kg / sample_mass_kg
+        if any("donors" in record for record in alpha_records.values()):
+            # J_i depends on alpha AND on the surface pO2 set by the
+            # stoichiometric oxygen release of all active channels (d-376).
+            # Restart the charge, area history and oxygen solve for unity.
+            # Like the joint diagnostic, failure never gates the point.
+            upper_inventory = initial_inventory_mol
+            upper_loss = 0.0
+            try:
+                for at_K, seconds in segments:
+                    upper_inventory, loss = run_segment(
+                        upper_inventory, at_K, seconds, unity_arm=True,
+                    )
+                    upper_loss += loss
+            except Exception as exc:
+                report_alpha_fallback(exc)
+                # An optional diagnostic must never invalidate the solved point.
+                error = type(exc).__name__
+                if isinstance(exc, IsolatedOpenImccWorkerError):
+                    error += f" ({exc.error_name})"
+                flags.add(f"mass_loss_alpha_comparison_unavailable: {error}")
+                for record in (*fits.values(), *alpha_records.values()):
+                    record.pop("band", None)
+            else:
+                upper = {
+                    "mass_loss_fraction": upper_loss / sample_mass_kg,
+                    "residue_yield_fraction": 1.0 - upper_loss / sample_mass_kg,
+                    "inventory_mol": upper_inventory,
+                    "residue_wt_pct": _hashimoto_project_oxide_wt_pct(upper_inventory),
+                }
+                upper["flags"] = sorted(upper_flags)
+                metadata["alpha_one_upper_bound"] = json.dumps(upper)
+        metadata["sourced_alphas"] = json.dumps(fits, sort_keys=True)
+        metadata["alpha_sources"] = json.dumps([
+            donor["record"] for fit in fits.values()
+            for donor in fit.get("donors", [{"record": fit["source_observation_id"]}])
+        ])
+        metadata["alpha_by_channel"] = json.dumps(
+            [alpha_records[key] for key in sorted(alpha_records)], sort_keys=True
+        )
         if area_default is not None:
             default_record = dict(area_default)
             default_record["predicted_mass_loss_fraction"] = mass_loss_fraction

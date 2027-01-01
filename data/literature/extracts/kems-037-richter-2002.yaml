@@ -6,6 +6,13 @@ source:
     and constraints on their thermal evolution", Geochim. Cosmochim. Acta 66:521-540'
   year: 2002
 extraction:
+  alpha_donor:
+    records: [richter_2002_table1_per_run_gamma_context]
+    data_owners: [kems-037-richter-2002]
+    family: type_B_CMAS
+    phase: melt
+    gas: vacuum
+    pressure_model: Berman 1983 CMAS / Grossman
   method: OCR-artifact transcription (MinerU vlm) + phase-2 free-evap geometry extract; validated in an internal review, 2026-08-03, ocr-artifacts
   date: '2026-08-03'
   worker: ocr-phase2b-gk

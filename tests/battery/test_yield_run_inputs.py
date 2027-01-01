@@ -524,6 +524,21 @@ def test_unscheduled_tga_keeps_fixed_film_and_green_yield(monkeypatch):
     assert films and all(diameter > 0 and not shrinking for diameter, shrinking in films)
 
 
+def test_printed_levitation_flow_vetoes_a_vacuum_donor(runs):
+    row = score._yield_flow_conditions(_loss(runs, "row 2-2;"))
+    declaration = score._literature_extract("wang-2001-solar-melt-evaporation-residues")["extraction"]
+    row = replace(row, provenance={**(row.provenance or {}), "residue_alpha": declaration})
+    decision = residue._mass_loss_method_for_prediction(
+        runs.experiments[row.experiment_id], observation=row,
+        temperature_K=float(row.identity.temperature_K.value),
+    )
+    assert decision.sample_flow.flow_cm3_min == 375
+    assert decision.carrier_gas == "Ar"
+    assert not decision.vacuum_alpha
+    assert any("declared vacuum conflicts with printed gas" in flag and "CO2" in flag
+               for flag in decision.flags)
+
+
 def test_levitated_mixture_uses_located_fractions_or_discloses_still_film(runs):
     row = score._yield_flow_conditions(_loss(runs, "row 2-2;"))
     experiment = runs.experiments[row.experiment_id]

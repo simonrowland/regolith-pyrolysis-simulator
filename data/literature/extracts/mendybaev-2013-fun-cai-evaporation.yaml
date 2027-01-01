@@ -8,6 +8,13 @@ source:
   corpus_asset: raw/mendybaev-2013-fun-cai-evaporation/mendybaev-2013-fun-cai-evaporation.pdf
   corpus_sha256: 10505b3802f450eecf478d238c44a537000f676a9b14c2867825a889dfdc8c46
 extraction:
+  # Table 1 starting glasses, grouping by regolith-physics, 2027-01-01.
+  run_atmosphere:
+    state: {tag: value, value: vacuum}
+    locator: {page: 4, published_page: 371, figure: '2', note: FUN1 and FUN2 are the starting compositions for the two sets of vacuum evaporation experiments.}
+  starting_melt_families:
+    mendybaev-fun1-vacuum-evaporation: [forsteritic]
+    mendybaev-fun2-vacuum-evaporation: [forsteritic, type_B_CMAS]
   method: Manual transcription from pdftotext-layout.txt; Table 1 rendered at 600 dpi for cell verification.
   date: '2026-10-18'
   worker: fam10-1019
