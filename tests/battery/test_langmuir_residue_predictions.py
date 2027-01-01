@@ -73,6 +73,10 @@ def _score_single(context: ScoreContext, row, engine: Engine):
         engines=(engine,),
         rail=Rail.RESIDUE_COMPOSITION,
     )
+    for record in (*residuals, *_candidates.values()):
+        for notice in record.notices:
+            if notice.kind is NoticeKind.FALLBACK:
+                assert notice.source and notice.destination, notice.reason
     return next(residual for residual in residuals if residual.reference == row.observation_id)
 
 
@@ -1752,3 +1756,91 @@ def test_langmuir_shared_cache_keeps_integration_disclosures_across_cell_order(
     # Both cells of both orders register the laws of the shared run, also the
     # cell that then refuses because CaO has no evaporation channel.
     assert len(accepted) == 4
+
+
+@pytest.mark.parametrize(("oxide", "gas"), [("MnO", "Mn"), ("Cr2O3", "Cr"), ("CaO", "Mn")])
+def test_openimcc_retains_unreturned_own_parent_with_bounds(oxide, gas):
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    row = next(
+        row for row in _residue_rows(context, NEUMAN_SOURCE).values()
+        if row.identity.species.formula == oxide
+        and row.locator.note == context.observations[NEUMAN_CAO].locator.note
+    )
+    residual = _score_single(context, row, Engine.OPENIMCC)
+    assert residual.numeric is not None, residual.refusal
+    parent = "MnO" if gas == "Mn" else "Cr2O3"
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and notice.reason.startswith(f"{gas} omitted from residue flux")
+        and f"loss of {parent} is a lower bound" in notice.reason
+        and f"retained {parent} is an upper bound" in notice.reason
+        and "other species are not bounded" in notice.reason
+        for notice in residual.notices
+    )
+    assert all("loss of CaO" not in notice.reason for notice in residual.notices)
+
+
+def test_langmuir_cache_separates_resolved_starting_charges(monkeypatch):
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    from simulator.battery.records import Located, State
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context = load_score_context(sources=(NEUMAN_SOURCE,))
+    reference = context.observations[NEUMAN_CAO]
+    cache = {}
+    charges = []
+
+    def predict(engine, experiment, **kwargs):
+        charges.append(experiment.sample.initial_composition.state.value)
+        return SimpleNamespace(
+            composition_wt_pct={"CaO": 10.0 * len(charges)},
+            final_inventory_mol={"CaO": 1.0}, engine_flags=(),
+            engine_metadata={"law_disclosures": "[]"},
+        )
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict)
+
+    def project(weights, mass=0.001):
+        row = replace(reference, point_conditions={
+            **(reference.point_conditions or {}),
+            "starting_composition": Located(State.of(weights), reference.locator),
+            "sample_mass_kg": Located(State.of(mass), reference.locator),
+        })
+        return _langmuir_residue_prediction(context, row, Engine.INTERNAL_ANALYTICAL, cache)
+
+    assert project({"CaO": 10, "SiO2": 90}).value == 10
+    assert project({"CaO": 20, "SiO2": 80}).value == 20
+    assert project({"SiO2": 90, "CaO": 10}).value == 10
+    assert project({"CaO": 10.0, "SiO2": 90.0}, mass=Decimal("0.0010")).value == 10
+    assert len(charges) == 2 and charges[0] != charges[1]
+    assert project({"CaO": 10, "SiO2": 90}, mass=0.002).value == 30
+
+
+def test_opening_pressure_for_one_gas_precludes_parent_bounds():
+    from simulator.battery.residue import _opening_residue_species
+
+    notices = []
+    _opening_residue_species(
+        {"SiO": "SiO2", "SiO2": "SiO2"}, {"SiO": 0.0}, notices,
+        Quantity.MASS_LOSS_FRACTION,
+    )
+    notice, = notices
+    assert notice.kind is NoticeKind.INPUT_OMITTED
+    assert "no opening pressure for SiO2" in notice.reason
+    assert "loss of SiO2 excludes SiO2 gas" in notice.reason
+    assert "bound" not in notice.reason
+
+
+def test_opening_notice_for_a_gas_without_parent_oxide_claims_no_bound():
+    from simulator.battery.residue import _opening_residue_species
+
+    notices = []
+    _opening_residue_species(
+        {"Na": "Na2O", "O2": None}, {"Na": 1.0}, notices,
+        Quantity.MASS_LOSS_FRACTION,
+    )
+    notice, = notices
+    assert "no opening pressure for O2; no parent oxide, so no bound" in notice.reason
+    assert "None" not in notice.reason

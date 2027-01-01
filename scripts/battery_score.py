@@ -48,6 +48,7 @@ from simulator.battery.pins import (  # noqa: E402
 )
 from simulator.battery.score import (  # noqa: E402
     SCORE_ENGINE_SET,
+    _incomplete_fallback_counts,
     _render_score_report_from_public_payloads,
     _render_score_report_from_payloads_legacy,
     _ResidualJsonlRows,
@@ -832,6 +833,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         report = _render_score_report_from_public_payloads(
             public_payloads,
+            incomplete=_incomplete_fallback_counts(
+                payloads, resolver=resolver, catalog=context.observations
+            ),
             engines=engines,
             hostname=socket.gethostname(),
             pin_failures=failures,

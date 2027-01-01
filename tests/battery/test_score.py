@@ -1348,6 +1348,76 @@ def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
     assert "calibration-not-grounded | vapour | internal-analytical | 1" in report
 
 
+@pytest.mark.parametrize("quantity", [Quantity.P_PARTIAL, Quantity.ACTIVITY])
+def test_model_caveats_keep_fallback_exclusions(quantity) -> None:
+    from types import SimpleNamespace
+
+    cell = SimpleNamespace(notices=[
+        {"kind": "fallback", "reason": "unspecified"},
+        {"kind": "fallback", "reason": "specified", "from": "a", "to": "b"},
+        {"kind": "engine_model_caveat", "reason": "advisory"},
+    ])
+    missing, complete, advisory = score_mod.cell_notices(quantity, Engine.OPENIMCC, cell)
+    assert missing.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    assert complete.kind is NoticeKind.FALLBACK
+    assert (complete.source, complete.destination) == ("a", "b")
+    band = replace(advisory, origin="decision-band", reason="zero_scatter_aligned_group")
+    notices = (missing, complete, advisory, band)
+    assert score_mod.blocking_qualifications(quantity, notices) == (missing, complete, band)
+    assert score_mod.flagged_strata(notices) == ()
+    assert score_mod._owner_no_band_reasons(notices) == (band.reason,)
+
+
+def test_unmapped_mass_loss_assumption_keeps_its_flagged_stratum() -> None:
+    reason = "mass_loss_method_assumption: a wording the table does not know"
+    assert score_mod._mass_loss_substitution(reason) == (None, None)
+    for kind in (NoticeKind.FALLBACK, NoticeKind.ENGINE_MODEL_CAVEAT):
+        notice = Notice(
+            kind=kind,
+            affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+            reason=reason,
+            origin="engine:openimcc",
+        )
+        assert score_mod.flagged_strata((notice,)) == (
+            score_mod.FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION,
+        )
+
+
+def test_mass_loss_substitutions_require_applied_defaults() -> None:
+    pair = score_mod._mass_loss_substitution
+    carrier = "mass_loss_carrier_unsupported_default:"
+    purge = "mass_loss_far_field_species_backpressure_zero_open_purge:"
+    rectangle = "mass_loss_preheat_rectangle:"
+    failed = "mass_loss_preheat_bound_unavailable:"
+    # A printed crucible diameter adds no length assumption, but the film and
+    # its substitute carrier are used all the same.
+    assert pair(carrier, (carrier,)) == (None, None)
+    assert pair(carrier, (carrier, purge)) == ("unsupported carrier", "N2")
+    assert pair(rectangle, (rectangle, failed)) == (None, None)
+    assert all(pair(rectangle, (rectangle,)))
+    assert pair("mass_loss_co2_carrier_redox_unbuffered_open_sink:") == (None, None)
+    assert all(pair("mass_loss_co2_carrier_redox_default:"))
+
+
+def test_fallback_report_counts_each_incomplete_notice_once_per_row() -> None:
+    from simulator.battery.reality_panel import _build_identity_resolver
+
+    resolver = _build_identity_resolver({}, identity_index={})
+    missing = {"kind": "fallback", "reason": "no destination", "source": "a"}
+    candidate_only = {"kind": "fallback", "reason": "no source", "destination": "b"}
+    row = {
+        "notices": [missing, dict(missing, destination="b")],
+        "candidate_observation": {"notices": [missing, candidate_only]},
+    }
+    counts = score_mod.notice_backlog_payloads([row, row])
+    incomplete = Counter()
+    for payload in (row, row):
+        score_mod._count_incomplete_fallbacks(payload, incomplete, resolver=resolver, catalog=None)
+    assert counts == {"fallback": 4}
+    assert incomplete == {"no destination": 2, "no source": 2}
+    assert "Fallback notices missing from/to: 4" in score_mod._fallback_report("", incomplete)
+
+
 def test_admitted_figure_only_kems_partial_pressure_scores_with_apparatus_flag() -> None:
     from simulator.battery.score import (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
@@ -17438,6 +17508,7 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
         _aggregate=metadata.aggregate,
     )
     assert streamed_report.encode("utf-8") == old_report.encode("utf-8")
+    assert "Fallback notices missing from/to" not in streamed_report
     assert "### Unrouted compilation engine pairs" in streamed_report
 
     rows = score_mod.load_residuals_jsonl(partial_path)
@@ -17548,6 +17619,12 @@ def test_compact_static_refusals_are_opt_in_and_preserve_numeric_rows(
     static_row = fixture_residuals[static_id]
     fixture_residuals[static_id] = replace(
         static_row,
+        notices=(Notice(
+            kind=NoticeKind.FALLBACK,
+            affected_quantities=(Quantity.P_SAT,),
+            origin="fixture",
+            reason="static refusal",
+        ),),
         execution=Execution(state=ExecutionState.UNSUPPORTED),
         candidate_request=CandidateRequest(
             context.observations[static_id].experiment_id,
@@ -17664,6 +17741,8 @@ def test_compact_static_refusals_are_opt_in_and_preserve_numeric_rows(
         }
     ]
     assert compact_written == default_written - 2
+    for metadata in (_default_metadata, compact_metadata):
+        assert metadata.aggregate.incomplete_fallbacks["static refusal"] == 1
     assert compact_metadata.static_refusals == expected_static
     assert score_mod.load_residuals_stamp(compact_partial)["static_refusals"] == expected_static
     assert all(row["reference"] != static_id for row in compact_rows)

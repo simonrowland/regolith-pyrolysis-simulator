@@ -487,6 +487,19 @@ def _table_payloads(
     return tuple(payloads)
 
 
+def _blocking_model_caveat(notice: Notice) -> bool:
+    # These qualifications previously blocked as fallbacks. Other model
+    # caveats (including the bulk chromium disclosure) remain advisory.
+    return notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT and (
+        notice.origin == "decision-band"
+        or (notice.origin.startswith("engine:") and notice.origin.endswith(":fallback"))
+        or (
+            notice.origin == "simulator.chemistry.melt_activity.melt_oxide_activity"
+            and notice.authority is Authority.BRIDGE
+        )
+    )
+
+
 def _pressure_blocking_notices(
     *groups: tuple[Notice, ...] | None,
     oxygen_balance_effusion_solved: bool = False,
@@ -494,7 +507,7 @@ def _pressure_blocking_notices(
     notices = tuple(notice for group in groups if group for notice in group)
     found: list[Notice] = []
     for notice in notices:
-        if notice.kind not in _PRESSURE_BLOCKING_NOTICES:
+        if notice.kind not in _PRESSURE_BLOCKING_NOTICES and not _blocking_model_caveat(notice):
             continue
         if (
             oxygen_balance_effusion_solved
