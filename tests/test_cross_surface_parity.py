@@ -38,7 +38,9 @@ SETPOINT_OVERRIDES = {
     "C2B": {"max_hours": 1.0, "ramp_rate": 2000.0},
     "C3_K": {"max_hours": 1.0, "ramp_rate": 2000.0},
     "C3_NA": {"max_hours": 1.0, "ramp_rate": 2000.0},
-    "C4": {"ramp_rate": 2000.0},
+    # b-1338: melt Na leaves too slowly to end C4 early, so the 20 h hold
+    # would use up the whole budget. Six hours reach C2A and C6 as before.
+    "C4": {"max_hours": 6.0, "ramp_rate": 2000.0},
     "C5": {"ramp_rate": 2000.0},
 }
 
@@ -160,10 +162,9 @@ def test_batch_cli_web_mol_ledger_parity(monkeypatch):
     ]
 
     campaigns = _campaigns(batch.summaries)
-    # 2026-12-30: C4's 20 h hold is a cap. Since 81686919c0 (d-388) C4 also
-    # ends once residual melt Na is at most 0.05% of feed Na, with Mg still in
-    # the melt. On this drive that happens after 6 h (stop detail
-    # na_residual), so the 20 h budget reaches the first hour of C6.
+    # C4 ends at the drive's 6 h limit, so the 20 h budget reaches the first
+    # hour of C6. Its Na criterion (at most 0.05% of feed Na left, d-388) is
+    # not met within 20 h since b-1338 prices Na at the melt's own oxygen.
     assert campaigns == ["C0", "C0B", "C2A_STAGED", "C3_NA", "C4", "C2A", "C6"]
     assert _campaign_transition_exercised(batch.summaries)
     assert web.campaign_event_count >= 1

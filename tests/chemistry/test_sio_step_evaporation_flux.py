@@ -27,7 +27,7 @@ from simulator.evaporation import _load_evaporation_alpha_by_species
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SIO_ANCHOR_PRESSURE_PA = 0.3824
-SIO_ANCHOR_MOLAR_MASS_KG_MOL = 0.04408
+SIO_ANCHOR_MOLAR_MASS_KG_MOL = 0.044084  # Si 28.085 + O 15.999 g/mol, the registry mass
 SIO_ANCHOR_T_K = 1600.0 + 273.15
 SIO_ANCHOR_ALPHA = 0.52 * math.exp(-3685.0 / SIO_ANCHOR_T_K)
 SIO_ANCHOR_FLUX_KG_HR = (

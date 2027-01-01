@@ -195,7 +195,8 @@ def test_native_fe_saturation_split_routes_fe_to_drain_tap() -> None:
         split_fe_mol * feo_mm,
     )
     retained_o2_mol = fo2_buffer_mol.get("O2", 0.0)
-    # 2026-07-02 re-speciation #82: vapor Fe keeps its oxide O in fO2 buffer.
+    # b-1338: FeO -> Fe + 1/2 O2 books all its O2 into the gas, for vapor and
+    # tapped Fe alike. The joint balance then decides what the melt takes back.
     assert overhead["O2"] + retained_o2_mol * o2_mm == pytest.approx(
         0.5 * split_fe_mol * o2_mm
     )
@@ -203,7 +204,7 @@ def test_native_fe_saturation_split_routes_fe_to_drain_tap() -> None:
     assert partition["native_fe_pool_mol"] == pytest.approx(split_fe_mol)
     assert partition["native_fe_tap_mol"] == pytest.approx(tap_mol["Fe"])
     assert partition["native_fe_vapor_mol"] == pytest.approx(routed_vapor_mol)
-    assert retained_o2_mol == pytest.approx(0.5 * routed_vapor_mol)
+    assert retained_o2_mol == 0.0
     assert sim._make_snapshot().mass_balance_error_pct == pytest.approx(
         0.0,
         abs=5e-12,
