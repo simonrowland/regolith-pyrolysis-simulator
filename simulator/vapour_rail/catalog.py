@@ -12,7 +12,6 @@ from collections.abc import Mapping, Sequence
 from collections import OrderedDict
 from copy import deepcopy
 from dataclasses import dataclass
-from fractions import Fraction
 import hashlib
 import json
 import marshal
@@ -34,6 +33,21 @@ from openvapour.catalog import (
     PressureObservable,
     ValidationStatus,
     _ReferencePressureModel,
+    _THERMO_FAMILY_ALIASES,
+    _THERMO_REFERENCE_PRESSURE_PA,
+    _compile_reference_model,
+    _domain_temperature_bounds,
+    _finite_real,
+    _formula_atoms,
+    _mapping,
+    _normalize_thermo_family,
+    _polynomial_from_thermo_record,
+    _require_poly_covers_domain,
+    _required_string,
+    _source_reaction_components,
+    _strip_phase_suffix,
+    _validate_balanced_reaction,
+    source_reaction_terms,
     _evaluation_pO2_bar_used,
     _finite_positive,
     _interpolate_log_pressure,
@@ -64,22 +78,8 @@ from simulator.vapour_rail.channels import (
     is_dioxygen_formula,
     o2_potential_from_pO2_bar,
 )
-from engines.antoine import (
-    _AntoineCoefficientRefusal,
-    _antoine_log10_pressure,
-    _read_antoine_coefficients,
-)
-from simulator.vapour_rail.nasa_cea import (
-    Nasa7Segment,
-    Nasa9Segment,
-    NasaCeaPolynomial,
-    reaction_equilibrium_constant,
-)
-from simulator.vapour_rail.shomate import (
-    ShomatePolynomial,
-    ShomateSegment,
-    coefficients_from_mapping,
-)
+from engines.antoine import _antoine_log10_pressure
+from simulator.vapour_rail.nasa_cea import reaction_equilibrium_constant
 from simulator.physical_constants import PA_PER_BAR
 
 
@@ -91,18 +91,6 @@ FOUR_STRATA = (
     "code_metadata",
 )
 OUT_OF_RANGE_STATUS = "out_of_range_conservative_continuation"
-# Runtime thermo evaluator families (VR-4b). Short aliases accepted in YAML.
-_THERMO_FAMILY_ALIASES: Mapping[str, str] = MappingProxyType(
-    {
-        "nasa7": "nasa_cea_7",
-        "nasa9": "nasa_cea_9",
-        "nasa_cea_7": "nasa_cea_7",
-        "nasa_cea_9": "nasa_cea_9",
-        "shomate": "shomate",
-    }
-)
-# CEA / JANAF standard-state pressure P° (Pa).
-_THERMO_REFERENCE_PRESSURE_PA = PA_PER_BAR
 _THERMO_EXTRACT_DIR = (
     Path(__file__).resolve().parents[2] / "data" / "literature" / "extracts"
 )
@@ -323,92 +311,6 @@ def _thermo_extract_dependencies(payload: Mapping[str, Any]) -> dict[str, Any]:
     return dependencies
 
 
-def _strip_phase_suffix(formula: str) -> str:
-    """``M(g)`` / ``O2(cr)`` → ``M`` / ``O2``; bare formulas unchanged."""
-    return re.sub(r"\([^)]*\)$", "", str(formula).strip())
-
-
-def _source_reaction_components(
-    reaction: object,
-) -> tuple[tuple[int, str, Fraction], ...] | None:
-    if not isinstance(reaction, Mapping):
-        return None
-    components: list[tuple[int, str, Fraction]] = []
-    for sign, side in ((-1, "reactants"), (1, "products")):
-        members = reaction.get(side)
-        if members is None:
-            members = []
-        if not isinstance(members, list):
-            return None
-        for member in members:
-            if not isinstance(member, Mapping):
-                return None
-            formula = member.get("formula")
-            try:
-                amount = Fraction(str(member.get("stoichiometry")))
-            except (TypeError, ValueError, ZeroDivisionError):
-                return None
-            if not formula or amount <= 0:
-                return None
-            components.append((sign, str(formula), amount))
-    return tuple(components) or None
-
-
-def source_reaction_terms(reaction: object) -> dict[str, Fraction] | None:
-    """Return the signed bare-formula map for one declared source reaction."""
-
-    components = _source_reaction_components(reaction)
-    if components is None:
-        return None
-    signed: dict[str, Fraction] = {}
-    for sign, formula, amount in components:
-        key = _strip_phase_suffix(formula)
-        signed[key] = signed.get(key, Fraction(0)) + sign * amount
-    return {key: value for key, value in signed.items() if value != 0} or None
-
-
-def _domain_temperature_bounds(
-    domain: Mapping[str, Any], *, field: str
-) -> tuple[float, float]:
-    """Read ``temperature_K: [lo, hi]`` or CEA-ingest ``T_min_K``/``T_max_K``."""
-    bounds = domain.get("temperature_K")
-    if (
-        isinstance(bounds, Sequence)
-        and not isinstance(bounds, (str, bytes))
-        and len(bounds) == 2
-    ):
-        low = _finite_positive(bounds[0], f"{field}.temperature_K[0]")
-        high = _finite_positive(bounds[1], f"{field}.temperature_K[1]")
-    elif "T_min_K" in domain and "T_max_K" in domain:
-        low = _finite_positive(domain.get("T_min_K"), f"{field}.T_min_K")
-        high = _finite_positive(domain.get("T_max_K"), f"{field}.T_max_K")
-    else:
-        raise CatalogCompileError(
-            f"{field} must provide temperature_K [low, high] or T_min_K/T_max_K"
-        )
-    if low >= high:
-        raise CatalogCompileError(f"{field}: invalid temperature domain")
-    return low, high
-
-
-def _require_poly_covers_domain(
-    *,
-    species_id: str,
-    label: str,
-    poly: Any,
-    domain_low: float,
-    domain_high: float,
-) -> None:
-    """Compile-time: model domain must sit inside every polynomial segment cover."""
-    t_min = float(getattr(poly, "T_min_K"))
-    t_max = float(getattr(poly, "T_max_K"))
-    if t_min > domain_low + 1.0e-12 or t_max < domain_high - 1.0e-12:
-        raise CatalogCompileError(
-            f"{species_id}: thermo polynomial {label!r} covers "
-            f"[{t_min}, {t_max}] K but model valid_domain is "
-            f"[{domain_low}, {domain_high}] K — polynomial must cover the "
-            "full declared model domain"
-        )
 # Two distinct memo layers — do not collapse into one (different consumers):
 # 1. _COMPILE_CACHE (VR-6 / cache-identity hygiene): content-digest memo of the
 #    compile-input vector → compiled catalog. Capability probes and full
@@ -2046,19 +1948,6 @@ def validate_species_catalog(payload: Mapping[str, Any]) -> None:
                 raise CatalogCompileError(
                     f"{species_id}.code_metadata.canonical_aliases must be a list"
                 )
-
-
-def _normalize_thermo_family(raw: str, *, field: str) -> str:
-    key = raw.strip()
-    # Accept ``evaluator: nasa9`` spelling as an alias of evaluator_family.
-    if key not in _THERMO_FAMILY_ALIASES and key.lower() in _THERMO_FAMILY_ALIASES:
-        key = key.lower()
-    if key not in _THERMO_FAMILY_ALIASES:
-        raise CatalogCompileError(
-            f"{field}: unknown thermo evaluator family {raw!r}; "
-            f"expected one of {sorted(set(_THERMO_FAMILY_ALIASES))}"
-        )
-    return _THERMO_FAMILY_ALIASES[key]
 
 
 def _resolve_model_evaluator_family(
@@ -3775,53 +3664,6 @@ def _compile_source_reaction_activity(
     )
 
 
-def _compile_reference_model(
-    species_id: str, model: Mapping[str, Any]
-) -> _ReferencePressureModel:
-    family = _required_string(
-        model.get("evaluator_family"), f"{species_id}.reference.evaluator_family"
-    )
-    coefficients: Mapping[str, Any] = {}
-    points: tuple[tuple[float, float], ...] = ()
-    if family == "antoine":
-        coefficients = _mapping(
-            model.get("coefficients"), f"{species_id}.reference.coefficients"
-        )
-        try:
-            _read_antoine_coefficients(coefficients)
-        except _AntoineCoefficientRefusal as exc:
-            raise CatalogCompileError(
-                f"{species_id}.reference.coefficients: {exc}"
-            ) from exc
-    elif family == "tabulated_equilibrium":
-        raw_points = model.get("points")
-        if not isinstance(raw_points, list) or len(raw_points) < 2:
-            raise CatalogCompileError(
-                f"{species_id}: tabulated reference requires at least two points"
-            )
-        parsed: list[tuple[float, float]] = []
-        for index, value in enumerate(raw_points):
-            point = _mapping(value, f"{species_id}.points[{index}]")
-            parsed.append(
-                (
-                    _finite_positive(point.get("temperature_K"), "temperature_K"),
-                    _finite_positive(point.get("pressure_Pa"), "pressure_Pa"),
-                )
-            )
-        points = tuple(sorted(parsed))
-        if len({item[0] for item in points}) != len(points):
-            raise CatalogCompileError(f"{species_id}: duplicate table temperature")
-    else:
-        raise CatalogCompileError(
-            f"{species_id}: unsupported reference evaluator {family!r}"
-        )
-    return _ReferencePressureModel(
-        evaluator_family=family,
-        coefficients=MappingProxyType(deepcopy(dict(coefficients))),
-        points=points,
-    )
-
-
 def _compile_thermo_reference_model(
     *,
     species_id: str,
@@ -4466,180 +4308,6 @@ def _collect_phase_thermo_records(
     return out
 
 
-def _polynomial_from_thermo_record(
-    *,
-    name: str,
-    family: str,
-    record: Mapping[str, Any],
-    default_standard_state: str | None = None,
-) -> NasaCeaPolynomial | ShomatePolynomial:
-    """Build a landed NASA or Shomate polynomial from a catalog thermo record."""
-    fam = family
-    if record.get("evaluator_family") or record.get("evaluator"):
-        fam = _normalize_thermo_family(
-            str(record.get("evaluator_family") or record.get("evaluator")),
-            field=f"{name}.evaluator",
-        )
-    standard_state = (
-        record.get("standard_state")
-        or default_standard_state
-    )
-    if not isinstance(standard_state, str) or not standard_state.strip():
-        raise CatalogCompileError(
-            f"{name}: thermo record requires standard_state convention"
-        )
-    standard_state = standard_state.strip()
-    delta_f = record.get("delta_f_H_298_15_J_per_mol")
-    delta_f_f = float(delta_f) if delta_f is not None else None
-    formula = record.get("formula")
-    formula_s = str(formula) if formula is not None else None
-    citation = record.get("citation")
-    citation_s = str(citation) if citation is not None else None
-    Pstd = _finite_positive(
-        record.get("reference_pressure_Pa", _THERMO_REFERENCE_PRESSURE_PA),
-        f"{name}.reference_pressure_Pa",
-    )
-
-    if fam in ("nasa_cea_7", "nasa_cea_9"):
-        segments_raw = record.get("segments")
-        if not isinstance(segments_raw, list) or not segments_raw:
-            raise CatalogCompileError(
-                f"{name}: NASA thermo record requires a non-empty segments list"
-            )
-        segs: list[Any] = []
-        for index, seg in enumerate(segments_raw):
-            sm = _mapping(seg, f"{name}.segments[{index}]")
-            t_min = float(sm.get("T_min_K", sm.get("t_min_K")))
-            t_max = float(sm.get("T_max_K", sm.get("t_max_K")))
-            if fam == "nasa_cea_7":
-                coeffs = sm.get("coefficients") or sm.get("a_coefficients")
-                if not isinstance(coeffs, (list, tuple)) or len(coeffs) != 7:
-                    raise CatalogCompileError(
-                        f"{name}: NASA-7 segment needs 7 coefficients"
-                    )
-                segs.append(
-                    Nasa7Segment(
-                        t_min,
-                        t_max,
-                        tuple(float(c) for c in coeffs),  # type: ignore[arg-type]
-                    )
-                )
-            else:
-                coeffs = sm.get("a_coefficients") or sm.get("coefficients")
-                if not isinstance(coeffs, (list, tuple)) or len(coeffs) != 7:
-                    raise CatalogCompileError(
-                        f"{name}: NASA-9 segment needs 7 a-coefficients"
-                    )
-                try:
-                    b1 = float(sm["b1"])
-                    b2 = float(sm["b2"])
-                except (KeyError, TypeError, ValueError) as exc:
-                    raise CatalogCompileError(
-                        f"{name}: NASA-9 segment requires b1 and b2"
-                    ) from exc
-                segs.append(
-                    Nasa9Segment(
-                        t_min,
-                        t_max,
-                        tuple(float(c) for c in coeffs),  # type: ignore[arg-type]
-                        b1,
-                        b2,
-                    )
-                )
-        return NasaCeaPolynomial(
-            name=name,
-            family=fam,  # type: ignore[arg-type]
-            standard_state=standard_state,  # type: ignore[arg-type]
-            segments=tuple(segs),
-            formula=formula_s,
-            delta_f_H_298_15_J_per_mol=delta_f_f,
-            citation=citation_s,
-            reference_pressure_Pa=Pstd,
-        )
-
-    if fam == "shomate":
-        segments_raw = record.get("segments")
-        segs_s: list[ShomateSegment] = []
-        if isinstance(segments_raw, list) and segments_raw:
-            for index, seg in enumerate(segments_raw):
-                sm = _mapping(seg, f"{name}.segments[{index}]")
-                t_min = float(sm.get("T_min_K", sm.get("range_K", [None, None])[0]))
-                t_max = float(sm.get("T_max_K", sm.get("range_K", [None, None])[1]))
-                coeffs_raw = sm.get("coefficients") or sm.get("coeffs")
-                coeffs = coefficients_from_mapping(coeffs_raw)
-                segs_s.append(
-                    ShomateSegment(t_min, t_max, coeffs)  # type: ignore[arg-type]
-                )
-        else:
-            # Single-segment form: coefficients + valid domain on the record.
-            domain = record.get("valid_domain") or record.get("range_K")
-            if isinstance(domain, Mapping) and "temperature_K" in domain:
-                bounds = domain["temperature_K"]
-                t_min, t_max = float(bounds[0]), float(bounds[1])
-            elif isinstance(domain, (list, tuple)) and len(domain) == 2:
-                t_min, t_max = float(domain[0]), float(domain[1])
-            else:
-                raise CatalogCompileError(
-                    f"{name}: Shomate record needs segments or valid temperature bounds"
-                )
-            coeffs_raw = record.get("coefficients") or record.get("coeffs")
-            coeffs = coefficients_from_mapping(coeffs_raw)
-            segs_s.append(
-                ShomateSegment(t_min, t_max, coeffs)  # type: ignore[arg-type]
-            )
-        return ShomatePolynomial(
-            name=name,
-            standard_state=standard_state,  # type: ignore[arg-type]
-            segments=tuple(segs_s),
-            formula=formula_s,
-            delta_f_H_298_15_J_per_mol=delta_f_f,
-            citation=citation_s,
-            reference_pressure_Pa=Pstd,
-        )
-
-    raise CatalogCompileError(f"{name}: unsupported thermo family {fam!r}")
-
-
-def _validate_balanced_reaction(species_id: str, reaction: Mapping[str, Any]) -> None:
-    reactants = reaction.get("reactants")
-    products = reaction.get("products")
-    if not isinstance(reactants, list) or not reactants:
-        raise CatalogCompileError(f"{species_id}: reaction requires reactants")
-    if not isinstance(products, list) or not products:
-        raise CatalogCompileError(f"{species_id}: reaction requires products")
-    balance: dict[str, float] = {}
-    for sign, participants in ((-1.0, reactants), (1.0, products)):
-        for item in participants:
-            participant = _mapping(item, f"{species_id}.reaction participant")
-            formula = _required_string(
-                participant.get("formula"), f"{species_id}.reaction.formula"
-            )
-            amount = _finite_positive(
-                participant.get("stoichiometry"),
-                f"{species_id}.reaction.stoichiometry",
-            )
-            for element, count in _formula_atoms(formula).items():
-                balance[element] = balance.get(element, 0.0) + sign * amount * count
-    unbalanced = {key: value for key, value in balance.items() if abs(value) > 1.0e-9}
-    if unbalanced:
-        raise CatalogCompileError(
-            f"{species_id}: source reaction is not atom balanced: {unbalanced}"
-        )
-
-
-def _formula_atoms(formula: str) -> dict[str, float]:
-    cleaned = re.sub(r"\([^)]*\)$", "", formula.strip())
-    matches = list(re.finditer(r"([A-Z][a-z]?)(\d+(?:\.\d+)?|\.\d+)?", cleaned))
-    if not matches or "".join(match.group(0) for match in matches) != cleaned:
-        raise CatalogCompileError(f"unsupported reaction formula {formula!r}")
-    atoms: dict[str, float] = {}
-    for match in matches:
-        atoms[match.group(1)] = atoms.get(match.group(1), 0.0) + float(
-            match.group(2) or 1.0
-        )
-    return atoms
-
-
 def _legacy_species_row(
     *,
     species_id: str,
@@ -5023,32 +4691,6 @@ def _validation_status(
             "string anchor reference"
         )
     return status
-
-
-def _mapping(value: Any, field_name: str) -> Mapping[str, Any]:
-    if not isinstance(value, Mapping):
-        raise CatalogCompileError(f"{field_name} must be a mapping")
-    return value
-
-
-def _required_string(value: Any, field_name: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise CatalogCompileError(f"{field_name} must be a non-empty string")
-    return value.strip()
-
-
-def _finite_real(value: Any, field_name: str) -> float:
-    """Coerce a finite real, including zero and negatives; refuse bool/NaN/inf."""
-
-    if isinstance(value, bool):
-        raise CatalogCompileError(f"{field_name} must be numeric, not boolean")
-    try:
-        result = float(value)
-    except (TypeError, ValueError) as exc:
-        raise CatalogCompileError(f"{field_name} must be numeric") from exc
-    if not math.isfinite(result):
-        raise CatalogCompileError(f"{field_name} must be finite")
-    return result
 
 
 def _pO2_floor_inversion_notice(
