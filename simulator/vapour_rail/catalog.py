@@ -26,6 +26,7 @@ from typing import Any
 
 import yaml
 
+from openvapour.notices import _is_continuation_only_notice
 from simulator.yaml_cache import load_cached_safe_yaml
 from simulator.scalar_boundary import is_declared_real_scalar
 
@@ -1022,10 +1023,6 @@ def _thermo_domain_extension_notice(
         },
         "continuation": "reciprocal_T_tangent",
     }
-
-
-def _is_continuation_only_notice(notice: Mapping[str, Any]) -> bool:
-    return bool(notice) and set(notice) == {"continuation"}
 
 
 def _primary_temperature_notice(
