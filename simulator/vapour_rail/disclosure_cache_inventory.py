@@ -1795,6 +1795,16 @@ def classify_controller_cache_line(
                 None,
             )
 
+    if path == "simulator/evaporation.py" and re.search(
+        r"\bstoich_memo\s*[:=]", text
+    ):
+        return (
+            "inert",
+            "Checked product stoichiometry per species, alive for one surface "
+            "solve. It holds no pressure or activity, so no flagged value.",
+            None,
+        )
+
     if path == "simulator/optimize/physics.py" and re.search(
         r"\bshared_cache\s*(?::|=)", text
     ):
