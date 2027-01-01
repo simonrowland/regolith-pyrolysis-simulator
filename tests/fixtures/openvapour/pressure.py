@@ -38,3 +38,35 @@ EXPECTED = {
     "nasa_cea_7": "0x1.ebc79f693b38ep+28",
     "shomate": "0x1.a0bded8b80cb8p+27",
 }
+
+
+def compiled_pressures(catalog):
+    kinetics = dict(extrapolation_policy=catalog.DEFAULT_EXTRAPOLATION_POLICY,
+                    out_of_range_status="outside", acquisition_flag="acquire")
+    result = {}
+    for family, coefficients in (
+        ("antoine", dict(A=7., B=4500., C=-40.)),
+        ("nasa_cea_7", [2.5, 0., 0., 0., 0., 12000., 1.]),
+        ("shomate", [25., 1., 0., 0., 0., 45., 110., 0.]),
+    ):
+        model = dict(evaluator_family=family, species_basis="M",
+                     pressure_kind="pure_component_saturation_pressure",
+                     valid_domain={"temperature_K": [500., 2000.]})
+        if family == "antoine":
+            model["coefficients"] = coefficients
+        else:
+            for phase, values in (("gas", coefficients), ("condensed", [1.] + [0.] * (len(coefficients) - 1))):
+                model[phase + "_thermo_record"] = dict(
+                    standard_state=phase, segments=[dict(T_min_K=500., T_max_K=2000., coefficients=values)])
+        ev = catalog._compile_evaluator(
+            family_id="metal", species_id="M", row={"formula": "M"}, model=model,
+            validation_status=catalog.ValidationStatus.VALIDATED, kinetics=kinetics)
+        result[family] = ev.evaluate(1500.).pressure_pa.hex()
+    return result
+
+
+COMPILED_EXPECTED = {
+    "antoine": "0x1.029e216cbfabep+13",
+    "nasa_cea_7": "0x1.2095c68305216p+20",
+    "shomate": "0x1.1b1b9aa9142b9p+28",
+}

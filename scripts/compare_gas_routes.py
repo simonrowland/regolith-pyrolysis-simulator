@@ -381,6 +381,10 @@ def catalogue(take):
                     take(f"{label}.{key}", ev.evaluate, 1800., source_activity=1., pO2_bar=1.)
             continue
         take("legacy", rail.legacy_view)
+        for key, ev in evaluators.items():
+            if ev is not None and ev.reference_model.thermo_log10_pressure is not None:
+                take(key + ".closure", grid._digest, grid._canonical(ev.reference_model))
+                take(key + ".base_removed", hasattr, ev.reference_model, "_association_base")
         pressure_grid(take, evaluators)
         competing_notices(take, evaluators["CrO"])
     channel_edges(take)
@@ -406,6 +410,39 @@ def catalogue(take):
         extract = dict(source_id=source, species={"X": {"observations": [ref] * count}})
         with patch.object(c, "_load_thermo_extract", autospec=True, return_value=extract):
             take(f"matches.{count}", c._thermo_extract_observation, ref, field="probe")
+    compile_lookups(take, payload)
+
+
+def compile_lookups(take, payload):
+    from simulator.vapour_rail import catalog as c
+
+    captured = c._captured_association_base
+    identities = []
+
+    def admission(evaluator):
+        base = captured(evaluator)
+        if base is not None:
+            closure = evaluator.reference_model.thermo_log10_pressure.__closure__
+            identities.append((evaluator.species_id, any(cell.cell_contents is base for cell in closure)))
+        return base
+
+    for case in ("extract.valid", "extract.competing"):
+        if case == "extract.competing":
+            row = payload["families"]["oxide_vapors_tio_family"]["physical_properties"]["species"]["TiO"]
+            records = row["pressure_models"][0]["species_thermo"]
+            for formula in ("TiO", "O2"):
+                records[formula]["extract_ref"]["observation_id"] = "missing_" + formula
+        c.clear_vapour_rail_compile_cache()
+        with (
+            patch.object(c, "_captured_association_base", autospec=True, side_effect=admission),
+            patch.object(c, "_thermo_extract_observation", autospec=True,
+                         side_effect=c._thermo_extract_observation) as lookup,
+        ):
+            take(case, lambda: tuple(c.compile_vapour_rail_catalog(payload, emit_u0_request_rules=False).species))
+        take(case + ".lookups", lambda: [(call.args[0]["source_id"], call.args[0]["observation_id"],
+                                         call.kwargs["field"]) for call in lookup.call_args_list])
+        if case == "extract.valid":
+            take("composite.base_identity", tuple, identities)
 
 
 def evaluator_edges(take, rail, evaluators):
@@ -558,20 +595,47 @@ def compiler_edges(take):
     row = unbalanced["families"]["potassium_test_family"]["physical_properties"]["species"]["K"]
     row["source_reactions"][0]["products"][1]["stoichiometry"] = .5
 
-    def pure():
+    def pure(bad_record=False, observable="pure_component_saturation_pressure"):
         model = dict(source_reaction_id="m_subl", species_thermo={
             "M": thermo._const_nasa7(standard_state="gas"),
             "M(cr)": thermo._const_nasa7(standard_state="condensed_solid", a7=2.)})
         reaction = dict(id="m_subl", reactants=[dict(formula="M(cr)", stoichiometry=1.)],
                         products=[dict(formula="M", stoichiometry=1.)])
+        if bad_record:
+            model["species_thermo"]["M"]["extract_ref"] = {}
         reference, exponent = c._compile_thermo_reference_model(
             species_id="M", row={"formula": "M", "source_reactions": [reaction]}, model=model,
-            evaluator_family="nasa_cea_7", pressure_kind="pure_component_saturation_pressure",
+            evaluator_family="nasa_cea_7", pressure_kind=observable,
             domain_low=400., domain_high=1500., pO2_exponent=0., pO2_exponent_declared=False,
             pO2_reference_bar=1.)
         return reference.log10_pressure(1000.), exponent
 
     take("pure", pure)
+    take("observable.before.extract", pure, True)
+    take("mixed.extract", pure, True, "equilibrium_partial_pressure")
+
+    def psat_closure():
+        psat, _ = c._compile_thermo_reference_model(
+            species_id="M", row={}, model=dict(
+                gas_thermo_record=thermo._const_nasa7(standard_state="gas"),
+                condensed_thermo_record=thermo._const_nasa7(standard_state="condensed_solid", a7=2.)),
+            evaluator_family="nasa_cea_7", pressure_kind="pure_component_saturation_pressure",
+            domain_low=400., domain_high=1500., pO2_exponent=0., pO2_exponent_declared=False,
+            pO2_reference_bar=1.)
+        return grid._canonical(psat)
+
+    take("psat.closure", psat_closure)
+    take("bad.coefficients", c._compile_reference_model, "M", dict(evaluator_family="antoine", coefficients={}))
+    take("bad.domain", c._domain_temperature_bounds, {"temperature_K": [1000., 500.]}, field="M")
+    take("bad.family", c._normalize_thermo_family, "unknown", field="M")
+    for value in (None, 1):
+        take(f"formula.{value}", c._formula_atoms, value)
+    unavailable = batch._minimal_family("K", availability="unavailable_pending_acquisition")
+    model = unavailable["families"]["k_test_family"]["physical_properties"]["species"]["K"]["pressure_models"][0]
+    model["reference_pressure_model"] = {}
+    # b-189-exempt: a pending row must have no evaluator
+    take("pending.valid", lambda: c.compile_vapour_rail_catalog(
+        unavailable, emit_u0_request_rules=False).species["K"].evaluator is None)
     pending = batch._minimal_family("K", availability="invalid")
     pending["families"]["k_test_family"]["physical_properties"]["species"]["K"]["pressure_models"][0][
         "pressure_kind"] = "invalid"
@@ -765,6 +829,8 @@ def identities(take):
     payload = _yaml("vapor_pressures.yaml")
     for label, options in variants(payload):
         take(label, c._compile_input_identity, payload, **options)
+        hint = c._COMPILE_IDENTITY_HINTS[id(payload), options["emit_u0_request_rules"]]
+        take(label + ".marshal", grid._sha256_bytes, hint[1])
     take("extracts", c._thermo_extract_dependencies, payload)
     take("provider", _vapor_pressure_provider_code_fingerprint, DEFAULT_VAPOR_PRESSURE_PROVIDER_ID)
     c.vapor_pressure_legacy_view(payload)
@@ -788,6 +854,7 @@ def registrations(take, rail):
         ("direct", evaluate, 100., .5, 1e-35, None),
         ("typed", evaluate, 2000., .9, 1., typed),
         ("composite", composite.evaluate, 2000., .9, 1., None),
+        ("composite.outside", composite.evaluate, 100., .9, 1., None),
     ):
         with disclosure.disclosure_scope(inherit=False), patch.object(
             disclosure, "register_executed_law", autospec=True, side_effect=disclosure.register_executed_law
