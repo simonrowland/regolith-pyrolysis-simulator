@@ -445,9 +445,14 @@ def _pressure_independent_comparison(
     quantity = quantity_token(identity)
     pressure = identity.total_pressure_Pa
     return (
-        (prediction.engine, quantity)
-        in _TOTAL_PRESSURE_INDEPENDENT_PREDICTION_PATHS
-        and (pressure is None or not pressure.is_value)
+        (pressure is None or not pressure.is_value)
+        and (
+            (prediction.engine, quantity) in _TOTAL_PRESSURE_INDEPENDENT_PREDICTION_PATHS
+            or (
+                quantity is Quantity.P_PARTIAL
+                and isinstance(prediction, _OxideActivityVapourPrediction)
+            )
+        )
     )
 
 
@@ -10466,14 +10471,15 @@ def _sum_gas_partial_pressures_pa(
 def _pressure_independent_comparison_notice(
     quantity: Quantity, prediction: EnginePrediction
 ) -> Notice:
+    reason = (
+        "oxide activity vapour bridge takes no total pressure at the selected oxygen condition"
+        if isinstance(prediction, _OxideActivityVapourPrediction)
+        else f"{prediction.engine.value} equilibrium {quantity.value} is total-pressure-independent"
+    )
     return Notice(
         kind=NoticeKind.PRESSURE_PROVENANCE_UNKNOWN,
         affected_quantities=(quantity,),
-        reason=(
-            "identity comparison does not require total_pressure_Pa: "
-            f"{prediction.engine.value} equilibrium {quantity.value} is "
-            "total-pressure-independent"
-        ),
+        reason=f"identity comparison does not require total_pressure_Pa: {reason}",
         origin="score:comparison_identity",
     )
 
@@ -34525,6 +34531,10 @@ def _catalog_temperature_extrapolated_notice(
     )
 
 
+class _OxideActivityVapourPrediction(EnginePrediction):
+    """Produced by the oxide activity bridge, which takes no total pressure."""
+
+
 def _oxide_activity_vapour_bridge_prediction(
     *,
     engine: Engine,
@@ -34709,7 +34719,7 @@ def _oxide_activity_vapour_bridge_prediction(
             ),
         )
     low_wt, high_wt = result.certified_band_wt_pct
-    return EnginePrediction(
+    return _OxideActivityVapourPrediction(
         engine=engine,
         channel=channel,
         execution=Execution(

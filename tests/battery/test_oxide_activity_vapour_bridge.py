@@ -20,7 +20,10 @@ from simulator.accounting.formulas import project_oxide_composition
 from simulator.battery.composition import composition_wt_pct
 from simulator.battery.enums import Authority, Engine, ExecutionState, RefusalReason
 from simulator.battery.score import (
+    EnginePrediction,
     _bench_for_score,
+    _comparison_identity,
+    _pressure_independent_comparison,
     load_score_context,
     predict_with_engine,
     temperature_of,
@@ -63,6 +66,7 @@ def bridge_context():
         ROOT,
         sources=(
             "shornikov-2020-cao-tio2-melts",
+            "mathieu-2009-sodium-solubility-thesis",
             "stolyarova-vorozhtcov-lopatin-2023-sro-al2o3-kems-supplement",
         ),
     )
@@ -140,6 +144,38 @@ def test_shornikov_cao_tio2_row_is_a_flagged_extrapolated_pressure(bridge_contex
     low, high = DEFAULT_SILICATE_NETWORK_BAND_WT_PCT
     assert float(stored["SiO2_wt_pct"][0]) == low
     assert float(stored["SiO2_wt_pct"][1]) == high
+
+
+def test_only_the_bridge_can_omit_total_pressure_on_alphamelts(bridge_context):
+    row = _row(bridge_context, STOLYAROVA_AL2O)
+    prediction = _predict(bridge_context, row)
+    assert _pressure_independent_comparison(row, replace(prediction, notices=()))
+    compared = _comparison_identity(row.identity, row, prediction)
+    assert compared.total_pressure_Pa.is_value
+    assert row.identity.total_pressure_Pa.is_unknown
+
+    printed = _row(bridge_context, SHORNIKOV_CAO)
+    bridge = _predict(bridge_context, printed)
+    assert not _pressure_independent_comparison(printed, bridge)
+    compared = _comparison_identity(printed.identity, printed, bridge)
+    assert compared.total_pressure_Pa == printed.identity.total_pressure_Pa
+
+    # Mathieu Table 1 is a direct engine call. Even copied bridge notices
+    # cannot discharge its missing in-cell pressure.
+    direct = _row(
+        bridge_context,
+        "mathieu-2009-sodium-solubility-thesis::mathieu_2009_t1_acms14_cms12_na2o_analysed",
+    )
+    ordinary = EnginePrediction(
+        engine=Engine.ALPHAMELTS,
+        channel=prediction.channel,
+        execution=replace(prediction.execution, call_evidence="alphamelts"),
+        identity=direct.identity,
+        notices=prediction.notices,
+    )
+    assert not _pressure_independent_comparison(direct, ordinary)
+    compared = _comparison_identity(direct.identity, direct, ordinary)
+    assert compared.total_pressure_Pa.is_unknown
 
 
 def test_stolyarova_al2o_row_flags_ideal_sro_not_al2o3(bridge_context):
