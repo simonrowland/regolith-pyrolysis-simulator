@@ -360,9 +360,14 @@ species:
         phase: glass
         units: fraction of total Fe (Fe3+/SumFe)
         uncertainty: {confidence_level: one_sigma}
+        derived_from: [berry_2018_table2_mossbauer_295K_fe3_sumfe]
+        derivation:
+          relation: Simultaneous weighted fit of all Table 2 data to equations (1), (3) and (4), described published p. 118 (PDF p. 5); values printed in Table 2 model column, published p. 119 (PDF p. 6).
+          inputs: [berry_2018_table2_mossbauer_295K_fe3_sumfe]
+          output_unit: fraction of total Fe
         values:
           quantity: Fe3plus_over_total_Fe
-          method_class: quoted_attributed
+          method_class: model_derived
           admission_status: admitted
           attribution: Table 2 model^a; results of fitting all data simultaneously.
           composition_wt_pct: {SiO2: 52.0, Al2O3: 16.1, CaO: 12.4, FeO: 10.0, MgO: 8.2, TiO2: 1.3}
