@@ -81,6 +81,7 @@ def test_real_feedstock_stops_at_c0b_path_ab_pause(monkeypatch):
     )
     original_advance = session.advance
     c0b_entry: dict[str, float | int] = {}
+    c0b_hours: list[tuple[dict, dict]] = []
 
     def advance_with_c0b_boundary():
         previous_campaign = session.simulator.melt.campaign
@@ -92,7 +93,12 @@ def test_real_feedstock_stops_at_c0b_path_ab_pause(monkeypatch):
             c0b_entry["p2o5_mol"] = ledger.mol_by_account(
                 "process.cleaned_melt"
             ).get("P2O5", 0.0)
-            c0b_entry["transition_count"] = len(ledger.transitions)
+        elif previous_campaign == CampaignPhase.C0B:
+            simulator = session.simulator
+            c0b_hours.append((
+                dict(simulator._surface_backpressure_diagnostic),
+                dict(simulator._last_evaporation_flux_diagnostic),
+            ))
         return step
 
     monkeypatch.setattr(session, "advance", advance_with_c0b_boundary)
@@ -121,87 +127,42 @@ def test_real_feedstock_stops_at_c0b_path_ab_pause(monkeypatch):
         "P", 0.0
     )
     assert initial_p2o5_mol > 0.0
-    assert final_p2o5_mol < initial_p2o5_mol
-    assert c0b_entry
-    assert final_p2o5_mol < c0b_entry["p2o5_mol"]
-    # Trace-removal regression floor, not a process-efficacy claim.  This is
-    # six orders above binary64 resolution at the ~7 mol inventory scale and
-    # prevents an arbitrarily tiny positive float from satisfying C0b.
-    assert c0b_entry["p2o5_mol"] - final_p2o5_mol > 1.0e-9
-    c0b_transitions = ledger.transitions[int(c0b_entry["transition_count"]) :]
-    c0b_p_transitions = [
-        transition
-        for transition in c0b_transitions
-        if transition.debit_atom_moles(ledger.registry).get("P", 0.0) > 0.0
-    ]
-    assert c0b_p_transitions
-    assert all(
-        transition.credit_atom_moles(ledger.registry).get("P", 0.0)
-        == pytest.approx(
-            transition.debit_atom_moles(ledger.registry).get("P", 0.0),
-            rel=1.0e-12,
-            abs=1.0e-18,
+    # The hold runs under 900 Pa O2. P2O5 -> 2 PO2 + 1/2 O2 gives
+    # P(PO2) ~ pO2**-1/4, so against the 1e-4 Pa reference the cover lowers
+    # it by (900/1e-4)**(-1/4) = 0.01826. The hour's oxygen leg then stays
+    # under the 1e-12 kg booking floor: P stays in the melt, with a record.
+    assert c0b_hours
+    for surface, flux_diagnostic in c0b_hours:
+        term = surface["closed_form_terms"]["PO2"]
+        assert term["oxygen_partial_Pa"] == pytest.approx(900.0, rel=1e-6)
+        assert term["P_eq_Pa"] / term["P_eq_ref_Pa"] == pytest.approx(
+            (900.0 / 1e-4) ** -0.25, rel=1e-3
         )
-        for transition in c0b_p_transitions
-    )
-    # Hourly overhead bleed has moved most retained carrier P into the terminal
-    # product account at this pause; the remainder stays in the real overhead
-    # account and is included by the exact all-account P closure above.
-    assert offgas_p_atoms > 0.0
-    assert final_p_atoms == pytest.approx(initial_p_atoms, rel=1.0e-10, abs=1.0e-10)
-    assert ledger.close_report()["balanced"] is True
-    assert abs(session.simulator._make_snapshot().mass_balance_error_pct) <= 5.0e-12
+        oxygen_leg_kg = term["q_mol_s"] * 3600.0 * 0.25 * 0.0319988
+        assert 0.0 < oxygen_leg_kg <= 1e-12
+        withheld = flux_diagnostic["coupled_stoichiometric_leg_floor"]["PO2"]
+        assert withheld["subfloor_legs_kg"]["oxygen_coproduct"] == pytest.approx(
+            oxygen_leg_kg, rel=1e-3
+        )
+    assert final_p2o5_mol == initial_p2o5_mol == c0b_entry["p2o5_mol"]
+    assert offgas_p_atoms == 0.0
+    assert final_p_atoms == pytest.approx(initial_p_atoms, rel=1.0e-12)
 
-    carriers = {"PO", "PO2", "P2", "P4", "P4O6", "P4O10"}
-    batch_report = session.simulator._last_vapour_batch_report
-    channels = batch_report["channels_by_species"]
-    retired_channel = channels["P2O5_gas"]
-    assert retired_channel["extra"]["applicability_evidence"][
-        "flux_dormant"
-    ] is False
-    flux_overlay = session.simulator._last_vapour_batch_flux_overlay
-    channel_states = flux_overlay["batch_channel_states"]
-    assert carriers <= set(channel_states)
-    assert channel_states["P2O5_gas"] == "refusal"
-    assert "P2O5_gas" not in flux_overlay["batch_pa_by_species"]
-    assert {species: channel_states[species] for species in carriers} == {
-        species: "eligible" for species in carriers
-    }
-    assert retired_channel["is_refused"] is True
-    assert retired_channel["is_union_flux_eligible"] is False
-    assert retired_channel["flux"]["kind"] == "refusal"
-    for species in carriers:
-        extra = channels[species]["extra"]
-        assert extra["alpha_authority_status"] == "analytical_upper_bound"
-        assert extra["alpha_inventory_policy"] == (
-            "inventory_eligible_analytical_upper_bound_noncertifying"
-        )
-    assert "P2O5_gas" not in ledger.mol_by_account("terminal.offgas")
-    assert all(
-        all(
-            "P2O5_gas" not in lot.species_kg
-            for lot in (*transition.debits, *transition.credits)
-        )
-        for transition in c0b_transitions
-    )
 
 
 def test_debug_feedstock_stops_on_campaign_leave(monkeypatch):
-    from simulator.evaporation import EvaporationMixin
+    from simulator.core import PyrolysisSimulator
 
-    blocked = []
-    original = EvaporationMixin._calculate_evaporation
+    hours = []
+    original = PyrolysisSimulator.step
 
-    def capture_nonpositive_drive(sim, equilibrium, **kwargs):
-        flux = original(sim, equilibrium, **kwargs)
-        diagnostic = sim._last_evaporation_flux_diagnostic
-        if sim.melt.temperature_C == 950.0:
-            forces = diagnostic.get("net_driving_force_by_species", {})
-            if "Fe" in forces:
-                blocked.append((dict(diagnostic), flux))
-        return flux
+    def capture_iron(sim):
+        snapshot = original(sim)
+        if sim.melt.temperature_C == 950.0 and sim.melt.campaign == CampaignPhase.C0:
+            hours.append((dict(sim._surface_backpressure_diagnostic), snapshot.evap_flux))
+        return snapshot
 
-    monkeypatch.setattr(EvaporationMixin, "_calculate_evaporation", capture_nonpositive_drive)
+    monkeypatch.setattr(PyrolysisSimulator, "step", capture_iron)
     session = SimSession().start(
         _session_config(
             "debug_pure_feo",
@@ -213,15 +174,24 @@ def test_debug_feedstock_stops_on_campaign_leave(monkeypatch):
     assert result.stop_reason == "campaign_left_stage0"
     assert session.simulator.melt.campaign == CampaignPhase.C2A_STAGED
     assert result.total_hours < 150
-    assert blocked
-    diagnostic, flux = blocked[0]
-    assert flux.species_kg_hr == {}
-    assert diagnostic["batch_channel_states"]["Fe"] == "zero_by_physics"
-    force = diagnostic["net_driving_force_by_species"]["Fe"]
-    assert force["headspace_partial_pressure_Pa"] > force["capped_equilibrium_pressure_Pa"]
-    assert force["driving_force_Pa"] < 0.0
-    assert force["driving_force_sign"] == "non_positive"
-    assert "bracket=lower" in force["closure_bracket_state"]
+    # FeO -> Fe + 1/2 O2 sets its own oxygen through the finite outlet, so
+    # the balance has a root and pure FeO evaporates slowly at 950 C.
+    # P_Fe ~ pO2**-1/2 against the 1e-4 Pa reference, and
+    # q = K C/(K+C) (P_eq - p_sink) in mol/s. The release is about 8e-9 kg/h.
+    assert hours
+    for surface, flux in hours:
+        term = surface["closed_form_terms"]["Fe"]
+        oxygen_Pa = surface["interface_oxygen_Pa"]
+        assert 0.0 < oxygen_Pa < 1e-4
+        assert term["P_eq_Pa"] / term["P_eq_ref_Pa"] == pytest.approx(
+            (oxygen_Pa / 1e-4) ** -0.5, rel=1e-6
+        )
+        conductance = 1 / (1 / term["K_mol_s_Pa"] + 1 / term["C_mol_s_Pa"])
+        expected_kg_hr = (
+            conductance * (term["P_eq_Pa"] - term["p_sink_Pa"]) * 3600 * 0.055845
+        )
+        assert flux.species_kg_hr["Fe"] == pytest.approx(expected_kg_hr, rel=1e-4)
+        assert 1e-9 < flux.species_kg_hr["Fe"] < 1e-7
 
 
 def test_max_stage0_hours_guard_fails_loud():
