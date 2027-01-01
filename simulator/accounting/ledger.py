@@ -994,6 +994,10 @@ class AtomLedger:
             ):
                 continue
             amounts = scale_weighted_parts(stored, [mol for _index, mol in parts])
+            # project() subtracts fsum(parts); the parts may sum 1 ulp high.
+            largest = max(range(len(amounts)), key=amounts.__getitem__)
+            while math.fsum(amounts) > stored:
+                amounts[largest] = math.nextafter(amounts[largest], 0.0)
             for (index, _mol), amount in zip(parts, amounts):
                 snapped.setdefault(index, {})[species] = amount
         if not snapped:

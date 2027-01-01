@@ -1328,13 +1328,61 @@ def test_booked_oxygen_limits_chromium_after_producers_are_withheld(large):
     assert sim.atom_ledger.assert_balanced()
 
 
-def test_c0_scaled_transport_stays_at_or_below_capacity():
+def test_trace_consumer_is_funded_after_the_larger_draw():
+    """0.004 mol O2: CrO2 takes nearly all, CrO3 (1e-6 of it) books last."""
+    sim = _real_capacity_sim()
+    sim.atom_ledger.load_external_mol("process.overhead_gas", {"O2": .004},
+                                      source="test", material_origin="reagent")
+    rates = {"CrO2": .4, "CrO3": 4e-7, "TiO": 9e-13 * 63.866 / 15.999}
+    flux = sim._apply_analytic_evaporation_depletion(EvaporationFlux(species_kg_hr=rates))
+    sim._withhold_unbookable_vapour(flux)
+    assert set(flux.species_kg_hr) == {"CrO2", "CrO3"}
+    for sp in ("CrO2", "CrO3"):
+        rate = flux.species_kg_hr[sp]
+        sim._credit_evaporation_transition(
+            sp, rate, rate, sim.vapor_pressures["oxide_vapors"][sp],
+            apply_evaporative_redox_source_terms=False,
+        )
+    # Cr2O3 + 1/2 O2 -> 2 CrO2 and + 3/2 O2 -> 2 CrO3 use the whole stock.
+    gas = sim.atom_ledger.mol_by_account("process.overhead_gas")
+    assert gas["CrO2"] / 4 + gas["CrO3"] * 3 / 4 == pytest.approx(.004, rel=1e-13)
+    assert sim.atom_ledger.assert_balanced()
+
+
+@pytest.mark.parametrize("pO2_mbar", [0., 1.])
+def test_sweep_oxygen_of_the_hour_funds_cro2(pO2_mbar):
+    """No O2 in the gas at the start; only the N2 sweep can bring it."""
+    from simulator.state import Atmosphere
+
+    sim = _real_capacity_sim()
+    sim.melt.campaign = CampaignPhase.C2A
+    sim.melt.atmosphere = Atmosphere.PN2_SWEEP
+    sim.melt.temperature_C = 1600.
+    sim.melt.p_total_mbar, sim.melt.pO2_mbar = 10., pO2_mbar
+    assert not sim.atom_ledger.mol_by_account("process.overhead_gas").get("O2")
+    flux = sim._apply_analytic_evaporation_depletion(
+        EvaporationFlux(species_kg_hr={"CrO2": .001}))
+    # 1/4 mol O2 per mol CrO2: 0.001 kg/h needs 0.00298 mol. The 0.01 mol/s
+    # sweep at pO2/pN2 = 1/9 brings 0.01 * 3600 / 9 = 4 mol.
+    need = .001 / .0839941 / 4
+    if pO2_mbar:
+        assert sim._surface_inlet_o2_mol() == pytest.approx(4., rel=1e-9)
+        # First-order draw on 4 mol loses need/8 = 0.04 %; the parent oxide
+        # stock is far larger than either.
+        assert need < .003
+        assert flux.species_kg_hr["CrO2"] == pytest.approx(.001, rel=2e-3)
+    else:
+        assert flux.species_kg_hr.get("CrO2", 0.) == 0.
+
+
+@pytest.mark.parametrize("iron_kg_hr", [4e-6, 2.4e-5])
+def test_c0_scaled_transport_stays_at_or_below_capacity(iron_kg_hr):
     sim = _real_capacity_sim()
     sim.melt.campaign = CampaignPhase.C0
     sim.melt.temperature_C = 1600.
     sim.melt.p_total_mbar = 0.
     sim._overhead_headspace_config["enabled"] = False
-    flux = EvaporationFlux(species_kg_hr={"Fe": 4e-6, "Na": 1.})
+    flux = EvaporationFlux(species_kg_hr={"Fe": iron_kg_hr, "Na": 1.})
     flux.update_totals()
     sim._cap_c0_joint_release_to_pipe_capacity(flux)
     transport = sim.overhead_model.estimate_transport_state(

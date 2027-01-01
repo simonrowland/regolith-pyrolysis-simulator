@@ -223,7 +223,7 @@ def scan_cache_sites(root: Path | None = None) -> dict[str, dict[str, Any]]:
 CACHE_SITES: dict[str, dict[str, Any]] = {
     'lru:simulator/accounting/completeness.py:_completeness_species_formula_registry': {
         "path": 'simulator/accounting/completeness.py',
-        "line": 1405,
+        "line": 1406,
         "kind": 'lru',
         "name": '_completeness_species_formula_registry',
         "carries_disclosure": False,
@@ -327,7 +327,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 5921,
+        "line": 5917,
         "kind": 'attr',
         "name": '_freeze_gate_shared_curve_cache',
         "carries_disclosure": True,
@@ -1015,7 +1015,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 9038,
+        "line": 9044,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
@@ -1063,7 +1063,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_held_curve_record': {
         "path": 'simulator/evaporation.py',
-        "line": 5511,
+        "line": 5507,
         "kind": 'store',
         "name": '_freeze_gate_held_curve_record',
         "carries_disclosure": True,
@@ -1071,7 +1071,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:_freeze_gate_liquid_fraction_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 6167,
+        "line": 6163,
         "kind": 'store',
         "name": '_freeze_gate_liquid_fraction_cache',
         "carries_disclosure": True,
@@ -1079,7 +1079,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/evaporation.py:computing_cache': {
         "path": 'simulator/evaporation.py',
-        "line": 5995,
+        "line": 5991,
         "kind": 'store',
         "name": 'computing_cache',
         "carries_disclosure": False,
@@ -1423,7 +1423,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:published_cache': {
         "path": 'simulator/core.py',
-        "line": 6121,
+        "line": 6127,
         "kind": 'store',
         "name": 'published_cache',
         "carries_disclosure": False,

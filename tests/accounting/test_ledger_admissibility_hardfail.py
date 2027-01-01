@@ -1188,6 +1188,26 @@ def test_full_reaction_debit_absorbs_kg_mol_rounding_only() -> None:
         convert(6.0e-13)
 
 
+def test_full_reaction_debit_in_two_lots_does_not_overdraw() -> None:
+    # Scaled to the stock, these two parts still sum one ulp above it.
+    stored, parts = 5.357430805416713, (4.32316824923875, 1.0342625561779841)
+    ledger = AtomLedger()
+    ledger.load_external_mol(
+        "process.stage0_foulant", {"NaCl": stored}, material_origin="feedstock",
+    )
+    assert math.fsum(parts) > stored
+    ledger.apply(LedgerTransition(
+        "two_lot_salt_evaporation",
+        debits=tuple(
+            ledger.debit_mol("process.stage0_foulant", {"NaCl": part}) for part in parts
+        ),
+        credits=(ledger.credit_mol(
+            "terminal.offgas", {"Na2Cl2": math.fsum(parts) / 2.0}),),
+    ))
+    left = ledger.mol_by_account("process.stage0_foulant").get("NaCl", 0.0)
+    assert 0.0 <= left <= 2 * math.ulp(stored)
+
+
 def test_small_account_relative_overdraft_is_not_hidden_by_display_floor() -> None:
     ledger = AtomLedger()
     ledger.load_external("process.cleaned_melt", {"SiO2": 1.1e-12}, material_origin="feedstock")

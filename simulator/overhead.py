@@ -262,6 +262,19 @@ _STAGE_AREA_ALIASES = {
 }
 
 
+def _pipe_capacity_used_pct(load_kg_hr: float, capacity_kg_hr: float) -> float:
+    """Return load / capacity in percent, without a rounding overload.
+
+    A load scaled to the capacity meets a capacity recomputed from the scaled
+    mixture. Sums over up to about 60 species round within 64 x 2^-53 = 7e-15,
+    which is a full pipe. Every larger excess is still shown.
+    """
+    used = load_kg_hr / capacity_kg_hr
+    if 1.0 < used <= 1.0 + 64.0 * 2.0**-53:
+        used = 1.0
+    return used * 100.0
+
+
 class _CoverPressureNotice(TypedDict):
     context: str
     commanded_Pa: float
@@ -2039,8 +2052,8 @@ class OverheadGasModel:
         elif total_evap_kg_hr <= 0.0:
             pipe_capacity_used_pct = 0.0
         elif pipe_conductance_kg_hr > 0.0:
-            pipe_capacity_used_pct = (
-                total_evap_kg_hr / pipe_conductance_kg_hr * 100.0
+            pipe_capacity_used_pct = _pipe_capacity_used_pct(
+                total_evap_kg_hr, pipe_conductance_kg_hr
             )  # percent — load / capacity at allowed upstream pressure
         else:
             pipe_capacity_used_pct = math.inf
@@ -2360,7 +2373,9 @@ class OverheadGasModel:
                 transport_state['pipe_capacity_used_pct'] = 0.0
             elif pipe_capacity_kg_hr > 0.0:
                 transport_state['pipe_capacity_used_pct'] = (
-                    inlet_load_kg_hr / pipe_capacity_kg_hr * 100.0
+                    _pipe_capacity_used_pct(
+                        inlet_load_kg_hr, pipe_capacity_kg_hr
+                    )
                 )
             else:
                 transport_state['pipe_capacity_used_pct'] = math.inf

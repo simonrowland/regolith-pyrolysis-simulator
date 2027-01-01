@@ -15,6 +15,7 @@ from simulator.accounting.formulas import (
     ATOMIC_WEIGHTS_G_PER_MOL,
     load_species_formulas,
     parse_formula,
+    resolve_catalog_species_formula,
     resolve_species_formula,
 )
 from simulator.account_ids import (
@@ -1412,8 +1413,8 @@ def _account_species_formula(species: str):
     """Resolve inventory formula keys without guessing gas aliases."""
     # The species catalog already declares every gas alias of the vapor
     # catalog, so no second configuration load is needed for a formula.
-    return resolve_species_formula(
-        str(species), _completeness_species_formula_registry()
+    return resolve_catalog_species_formula(
+        str(species), None, _completeness_species_formula_registry()
     )
 
 

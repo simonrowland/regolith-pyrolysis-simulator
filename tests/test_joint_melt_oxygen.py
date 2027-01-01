@@ -213,6 +213,15 @@ def test_short_credit_errors(monkeypatch):
         _settle(sim, .25)
 
 
+def test_large_gas_stock_does_not_reject_its_own_rounding(monkeypatch):
+    sim, x = _opening(monkeypatch)
+    # 1e5 - 99999.8 = 0.2 mol, known to ulp(1e5) = 1.5e-11 mol only.
+    x.wall_mol = 99999.8
+    _settle(sim, .2, gas=1e5)
+    taken = sim._redox_source_breakdown_diagnostic()['fe_redox_respeciation']
+    assert taken['melt_o2_uptake_mol'] == pytest.approx(.2, abs=1.5e-11)
+
+
 def _c0_hour(monkeypatch, rates, pump=1., pipe=1.):
     sim, exchange = _opening(monkeypatch)
     sim.melt.campaign = CampaignPhase.C0

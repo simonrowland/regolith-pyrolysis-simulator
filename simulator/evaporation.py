@@ -2395,11 +2395,7 @@ class EvaporationMixin:
             cleaned_melt_kg = self.atom_ledger.kg_by_account(
                 'process.cleaned_melt'
             )
-            available_o2_kg = float(
-                self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                    'O2', 0.0
-                )
-            )
+            available_o2_kg = self._hour_oxygen_stock_kg()
 
         depletion_trial: dict[str, Any] = {}
         depletion_notices: list[dict[str, Any]] = []
@@ -8009,6 +8005,30 @@ class EvaporationMixin:
             'interval_hr': float(interval_hr),
         }
 
+    def _hour_oxygen_stock_kg(self, dt_hr: float = 1.0) -> float:
+        """Return the O2 that oxygen-consuming vapours may draw on.
+
+        The hour books the sweep's O2 before any vapour, so both the opening
+        gas and the sweep supply consumers. mol/s x 3600 s/h x h x kg/mol = kg.
+        Check: 0.01 mol/s N2 with O2:N2 = 1:10 brings 3.6 mol; 0.001 kg/h CrO2
+        needs 0.0030 mol and must not be withheld for an empty opening gas.
+        """
+        stock = float(
+            self.atom_ledger.kg_by_account('process.overhead_gas').get('O2', 0.0)
+        )
+        model = self.overhead_model
+        carrier, _defaulted = model._resolve_surface_carrier_flow(self.melt, None)
+        if not carrier:
+            return stock
+        inlet_mol_s = model._surface_inlet_oxygen_flow_mol_s(
+            model.surface_cover_partials_Pa(self.melt), carrier,
+            self._resolve_condensation_carrier_gas(),
+        )
+        molar_mass = resolve_species_formula(
+            'O2', self.species_formula_registry
+        ).molar_mass_kg_per_mol()
+        return stock + inlet_mol_s * 3600.0 * dt_hr * molar_mass
+
     def _apply_analytic_evaporation_depletion(
         self, evap_flux: EvaporationFlux, dt_hr: float = 1.0,
     ) -> EvaporationFlux:
@@ -8027,11 +8047,7 @@ class EvaporationMixin:
             cleaned_melt_kg=self.atom_ledger.kg_by_account(
                 'process.cleaned_melt'
             ),
-            available_o2_kg=float(
-                self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                    'O2', 0.0
-                )
-            ),
+            available_o2_kg=self._hour_oxygen_stock_kg(dt_hr),
             supply_out=supply_out,
             inventory_notices_out=inventory_notices,
         )
@@ -8430,7 +8446,12 @@ class EvaporationMixin:
 
         # Integrate kinetics once. After filtering, only clip unfunded
         # demand, retaining the same proportional split and rounding.
-        depletion_fraction = math.nextafter(1.0, 0.0)
+        # Consumers are booked one after another. Each booking converts kg to
+        # mol and subtracts from a stock S, a few roundings of at most
+        # u = 2^-53 of S each. A trace consumer booked last then meets what
+        # those left: 4e-7 kg/h CrO3 after CrO2 found 7e-20 mol too little of
+        # 0.004 mol. Leaving 16 u S free covers all consumers together.
+        depletion_fraction = 1.0 - 16.0 * 2.0**-53
         if deplete:
             k_hr = total_o2_draw_kg_hr / float(available_o2_kg)
             depletion_fraction = min(depletion_fraction, -math.expm1(-k_hr * dt_hr))
