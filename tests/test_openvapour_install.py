@@ -213,6 +213,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 from openvapour import antoine, nasa_cea, numeric, physical_constants, shomate, standard_state
+from openvapour import channels, notices, vapor_pressure_common
 from openvapour.install.find import engine_install_root, registry_path, find_registered
 from openvapour.install.pins import load_engine_lock
 assert engine_install_root() == Path.cwd() / "repos" / "engine-bin"

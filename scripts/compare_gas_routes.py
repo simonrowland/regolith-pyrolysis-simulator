@@ -33,6 +33,8 @@ PRESSURE_CLASSES = ("VaporPressureComputationError", "_VaporPressureComputationO
 
 RELOCATIONS = (
     *grid.THERMO_RELOCATIONS,
+    *(("simulator.chemistry.vapor_pressure_common", "openvapour.vapor_pressure_common", name)
+      for name in PRESSURE_CLASSES),
     ("engines.antoine", "openvapour.antoine", "_AntoineCoefficientRefusal"),
     ("simulator.chemistry.standard_state", "openvapour.standard_state", "CatalogStandardStateRoles"),
 )
@@ -55,10 +57,7 @@ def references(take):
     from simulator.vapour_rail import channels, nasa_cea, shomate
 
     modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate, channels, pressure)}
-    for old, new, name in (
-        *RELOCATIONS,
-        *((pressure.__name__, pressure.__name__, name) for name in PRESSURE_CLASSES),
-    ):
+    for old, new, name in RELOCATIONS:
         cls = getattr(modules[old], name)
         public = public_name(cls)
         expected = new if (ROOT / (new.replace(".", "/") + ".py")).exists() else old

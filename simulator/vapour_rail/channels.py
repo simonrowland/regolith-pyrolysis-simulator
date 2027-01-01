@@ -9,7 +9,6 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-import math
 import re
 
 from openvapour import channels as _channels
@@ -58,13 +57,13 @@ from openvapour.channels import (
     GasChannelPotential,
     ReactionThermoInputs,
     is_dioxygen_formula,
+    _log_oxygen_ratio,
+    _pO2_evaluation_notice,
+    channel_linear_mass_action_factor,
+    channel_log10_contribution,
+    o2_potential_from_pO2_bar as _o2_potential_from_pO2_bar,
+    validate_physical_pO2_bar as _validate_physical_pO2_bar,
 )
-from simulator.physical_constants import (
-    GAS_CONSTANT,
-    MELT_DISSOCIATION_PO2_MAX_BAR,
-    MELT_DISSOCIATION_PO2_MIN_BAR,
-)
-from simulator.scalar_boundary import is_declared_real_scalar
 
 logger = logging.getLogger(__name__)
 
@@ -86,64 +85,24 @@ REFUSAL_CHANNEL_PLANE_UNSUPPORTED = "refused_channel_plane_unsupported"
 # ---------------------------------------------------------------------------
 
 
+def _warn_pO2(notice: dict[str, Any]) -> None:
+    # Skip this callback and the package validator to retain caller filters.
+    from simulator.engine_local_config import warn_once_with_summary
+
+    warn_once_with_summary(
+        'simulator.vapour_rail.channels.validate_physical_pO2_bar:'
+        f'{notice["reason"]}',
+        f'Physical pO2 evaluation notice: {notice}; physical pO2 is '
+        'outside the MELT dissociation evaluator band; extrapolating '
+        'without clamping.',
+        stacklevel=4,
+    )
+
+
 def validate_physical_pO2_bar(pO2_bar: float) -> float:
     """Admit the actual finite-positive oxygen scalar for O2 evaluation."""
 
-    if not is_declared_real_scalar(pO2_bar, allow_numeric_str=True):
-        raise TypeError("pO2_bar must be numeric")
-    oxygen = float(pO2_bar)
-    if not math.isfinite(oxygen) or oxygen <= 0.0:
-        raise ValueError(f"pO2_bar must be finite and positive; got {pO2_bar!r}")
-    notice = _pO2_evaluation_notice(oxygen)
-    if notice is not None:
-        from simulator.engine_local_config import warn_once_with_summary
-
-        warn_once_with_summary(
-            'simulator.vapour_rail.channels.validate_physical_pO2_bar:'
-            f'{notice["reason"]}',
-            f'Physical pO2 evaluation notice: {notice}; physical pO2 is '
-            'outside the MELT dissociation evaluator band; extrapolating '
-            'without clamping.',
-            stacklevel=2,
-        )
-    return oxygen
-
-
-def _pO2_evaluation_notice(oxygen: float) -> dict[str, Any] | None:
-    # The stated evaluator band limits evidence, not the supplied oxygen.
-    # Mass action uses p/p_ref (bar/bar): a decade in p changes log10(P)
-    # by the reaction exponent. Projecting to either edge would erase that
-    # dependence outside the band; at either edge this remains continuous.
-    if not MELT_DISSOCIATION_PO2_MIN_BAR <= oxygen <= MELT_DISSOCIATION_PO2_MAX_BAR:
-        return {
-            "reason": "pO2_outside_evaluator_band",
-            "authority_level": "extrapolated",
-            "certified_band": {
-                "pO2_bar": (
-                    MELT_DISSOCIATION_PO2_MIN_BAR,
-                    MELT_DISSOCIATION_PO2_MAX_BAR,
-                )
-            },
-            "pO2_bar_used": oxygen,
-            "was_clamped": False,
-        }
-    return None
-
-
-def _log_oxygen_ratio(
-    oxygen: float, reference: float, *, base10: bool = False,
-) -> float:
-    """Log of a positive bar/bar ratio without losing finite oxygen to division."""
-
-    logarithm = math.log10 if base10 else math.log
-    ratio = oxygen / reference
-    # Keep existing IEEE results whenever the ratio is representable. Otherwise
-    # log(p/p_ref) = log(p)-log(p_ref); both logs remain finite for positive
-    # finite inputs even if their dimensionless quotient under/overflows.
-    return (
-        logarithm(ratio) if 0.0 < ratio < math.inf
-        else logarithm(oxygen) - logarithm(reference)
-    )
+    return _validate_physical_pO2_bar(pO2_bar, warn=_warn_pO2)
 
 
 def o2_potential_from_pO2_bar(
@@ -155,221 +114,15 @@ def o2_potential_from_pO2_bar(
     state_fingerprint: str | None = None,
     authority: bool = False,
 ) -> GasChannelPotential:
-    """Wrap a legacy scalar pO2 into the typed O2 channel (1-bar standard state).
-
-    The channel stores ``reduced_potential_ln = ln(p / 1 bar)`` against
-    the design's 1-bar ideal-gas standard state.  The legacy
-    ``pO2_reference_bar`` is retained on the potential so the evaluator can
-    apply the bit-identical ratio form
-
-        e · log10(p / p_ref)
-
-    which is algebraically identical to the rebased composition
-
-        e · log10(p / 1) − e · log10(p_ref / 1)
-
-    (design §7.2). Within the stated evaluator band, the ratio form preserves
-    IEEE identity with the pre-t-571 evaluator for every catalog row.
-    """
-
-    if reaction_plane not in REACTION_PLANES:
-        raise ValueError(f"unknown reaction plane {reaction_plane!r}")
-    if not is_declared_real_scalar(
-        temperature_K,
-        allow_numeric_str=True,
-    ):
-        raise TypeError("temperature_K must be numeric")
-    temperature_K = float(temperature_K)
-    if not math.isfinite(temperature_K) or temperature_K <= 0.0:
-        raise ValueError(
-            f"temperature_K must be finite and positive; got {temperature_K!r}"
-        )
-    if not is_declared_real_scalar(
-        pO2_reference_bar,
-        allow_numeric_str=True,
-    ):
-        raise TypeError("pO2_reference_bar must be numeric")
-    p_ref = float(pO2_reference_bar)
-    if not math.isfinite(p_ref) or p_ref <= 0.0:
-        raise ValueError(
-            f"pO2_reference_bar must be finite and positive; got {pO2_reference_bar!r}"
-        )
-    # Owner gate: this factory is the registered Phase-1 runtime owner for
-    # the O2 channel.  The grant is minted against the registry entry, so
-    # removing the owner from CHANNEL_REGISTRY closes this adapter too.
-    grant = _grant_for_registered_owner(
-        _channels.CHANNEL_REGISTRY[CHANNEL_O2],
-        owner_id="legacy_pO2_adapter",
-        source_kind=SOURCE_KIND_LEGACY_SCALAR_ADAPTER,
-    )
-    oxygen = validate_physical_pO2_bar(pO2_bar)
-    # 1-bar ideal-gas standard state: (μ-μ0)/(R T) = ln(f / 1 bar).
-    reduced = math.log(oxygen / 1.0)
-    delta_mu = GAS_CONSTANT * temperature_K * reduced
-    receipt: dict[str, Any] = {
-        "kind": "legacy_pO2_bar",
-        "pO2_bar_input": float(pO2_bar),
-        # Historical receipt key retained; the value is now the actual input.
-        "pO2_bar_clamped": oxygen,
-        "pO2_reference_bar": p_ref,
-        "standard_state_bar": 1.0,
-    }
-    notice = _pO2_evaluation_notice(oxygen)
-    if notice is not None:
-        from simulator.vapour_rail.instrumentation import merge_public_notice
-
-        merge_public_notice(receipt, "extrapolation_notice", notice)
-    return GasChannelPotential(
-        channel_id=CHANNEL_O2,
-        gas_formula="O2",
-        gas_standard_state_id=GAS_STANDARD_STATE_O2,
-        reaction_plane=reaction_plane,
+    return _o2_potential_from_pO2_bar(
+        pO2_bar=pO2_bar,
         temperature_K=temperature_K,
-        verdict=ChannelVerdictKind.POINT,
-        reduced_potential_ln=reduced,
-        delta_mu_J_per_mol=delta_mu,
-        authority=authority,
+        reaction_plane=reaction_plane,
+        pO2_reference_bar=pO2_reference_bar,
         state_fingerprint=state_fingerprint,
-        source_kind=SOURCE_KIND_LEGACY_SCALAR_ADAPTER,
-        observation_or_setpoint_receipt=MappingProxyType(receipt),
-        attempts=("legacy_scalar_adapter",),
-        legacy_pO2_bar=oxygen,
-        legacy_pO2_reference_bar=p_ref,
-        _owner_grant=grant,
+        authority=authority,
+        warn=_warn_pO2,
     )
-
-
-def channel_log10_contribution(
-    term: CompiledReactionTerm,
-    potential: GasChannelPotential,
-    *,
-    legacy_pO2_reference_bar: float | None = None,
-) -> float:
-    """Convert one channel potential into a log10 pressure contribution.
-
-    O2 + legacy adapter uses the bit-identical ratio form
-    ``e · log10(p / p_ref)``.  All other finite-center potentials use the
-    general natural-log form ``e · reduced_potential_ln / ln(10)``.
-
-    Identity check in this function: ``potential.channel_id == term.input_id``.
-    This function does not compare ``term.required_plane`` with
-    ``potential.reaction_plane`` and does not read ``state_fingerprint``.
-    A finite-center potential for the matching ``channel_id`` produces a
-    numeric contribution even when those other identity fields disagree.
-    """
-
-    if term.role is not ReactionTermRole.EXCHANGE_CHANNEL:
-        raise ChannelEvaluationError(
-            "channel_log10_contribution requires an exchange term"
-        )
-    if potential.verdict is ChannelVerdictKind.REFUSAL:
-        raise ChannelEvaluationError(
-            f"refused channel {potential.channel_id}: {potential.refusal_code}"
-        )
-    if potential.verdict is ChannelVerdictKind.PROVEN_ZERO:
-        raise ChannelEvaluationError(
-            "proven-zero channel must be reduced pre-arithmetic by the composer"
-        )
-    if potential.verdict is ChannelVerdictKind.EXTENDED_BOUND:
-        raise ChannelEvaluationError(
-            "extended-bound channels require symbolic bound propagation"
-        )
-    if potential.channel_id != term.input_id:
-        raise ChannelEvaluationError(
-            f"potential channel {potential.channel_id} does not match term "
-            f"{term.input_id}"
-        )
-
-    # Bit-identity path for O2 (design §7.2).
-    if (
-        term.input_id == CHANNEL_O2
-        and potential.source_kind == SOURCE_KIND_LEGACY_SCALAR_ADAPTER
-        and potential.legacy_pO2_bar is not None
-    ):
-        p_ref = (
-            potential.legacy_pO2_reference_bar
-            if potential.legacy_pO2_reference_bar is not None
-            else legacy_pO2_reference_bar
-        )
-        if p_ref is None:
-            p_ref = 1.0
-        # Exact pre-t-571 expression.
-        return float(term.derived_exponent) * _log_oxygen_ratio(
-            float(potential.legacy_pO2_bar), float(p_ref), base10=True
-        )
-
-    if potential.reduced_potential_ln is None:
-        raise ChannelEvaluationError(
-            f"channel {potential.channel_id} has no reduced_potential_ln"
-        )
-    return (
-        float(term.derived_exponent)
-        * float(potential.reduced_potential_ln)
-        / math.log(10.0)
-    )
-
-
-def channel_linear_mass_action_factor(
-    term: CompiledReactionTerm,
-    potential: GasChannelPotential,
-) -> float:
-    """Linear-space mass-action factor ``(f / f_ref) ** e``.
-
-    Migration aid for the legacy linear-space composers in
-    ``engines/builtin/vapor_pressure.py`` (design §12 Phase 1): those rails
-    multiply pressure in linear space instead of summing log10 terms, so the
-    log-space :func:`channel_log10_contribution` form cannot preserve IEEE
-    identity there.  This helper applies the *same* channel potential through
-    the exact pre-t-571 linear expression:
-
-        factor = (legacy_pO2_bar / legacy_pO2_reference_bar) ** e
-
-    Derivation: premise — the legacy rail computes
-    ``P_eq = P_ref · a^ea · (p / p_ref)^e``. ``legacy_pO2_bar`` on the
-    potential is the validated input, and ``term.derived_exponent = -(-e)/1
-    = e`` bit-for-bit. Units: bar/bar is dimensionless. Within the stated
-    evaluator band this is identical to the pre-migration expression; beyond
-    it the actual oxygen is used and the potential carries a domain notice.
-
-    Fail-closed: only the O2 channel carried by the legacy scalar adapter is
-    linear-composable; every other channel / source kind must use the
-    log-space composer (or refuse).
-    """
-
-    if term.role is not ReactionTermRole.EXCHANGE_CHANNEL:
-        raise ChannelEvaluationError(
-            "channel_linear_mass_action_factor requires an exchange term"
-        )
-    if potential.channel_id != term.input_id:
-        raise ChannelEvaluationError(
-            f"potential channel {potential.channel_id} does not match term "
-            f"{term.input_id}"
-        )
-    if potential.verdict is not ChannelVerdictKind.POINT:
-        raise ChannelEvaluationError(
-            f"linear mass action requires a Point verdict; got "
-            f"{potential.verdict.value} for {potential.channel_id} "
-            f"({potential.refusal_code or 'no numeric potential'})"
-        )
-    if (
-        term.input_id != CHANNEL_O2
-        or potential.source_kind != SOURCE_KIND_LEGACY_SCALAR_ADAPTER
-        or potential.legacy_pO2_bar is None
-        or potential.legacy_pO2_reference_bar is None
-    ):
-        raise ChannelEvaluationError(
-            "linear mass action is defined only for the O2 legacy scalar "
-            f"adapter; got channel={term.input_id} "
-            f"source_kind={potential.source_kind}"
-        )
-    # Exact pre-t-571 linear expression (bit-identity bar).
-    oxygen = float(potential.legacy_pO2_bar)
-    reference = float(potential.legacy_pO2_reference_bar)
-    ratio = oxygen / reference
-    exponent = float(term.derived_exponent)
-    if 0.0 < ratio < math.inf:
-        return ratio ** exponent
-    return math.exp(exponent * _log_oxygen_ratio(oxygen, reference))
 
 
 # ---------------------------------------------------------------------------
