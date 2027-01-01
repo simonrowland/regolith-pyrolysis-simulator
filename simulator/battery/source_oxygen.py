@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Iterable, Mapping
 
-from simulator.battery.enums import AdmissionStatus, EvidenceClass, NoticeKind, Phase, Quantity, UncertaintyKind, ValueKind
+from simulator.battery.enums import AdmissionStatus, EvidenceClass, MEASURED_EVIDENCE, NoticeKind, Phase, Quantity, UncertaintyKind, ValueKind
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.records import Bench, Derivation, Located, Locator, Notice, Observation, Species, State, Uncertainty, Value, _is_source_internally_inconsistent
 from simulator.battery.source_declarations import source_rule_enabled
@@ -117,8 +117,18 @@ def source_oxygen_closure_notice(quantity: Quantity, row: Observation) -> Notice
     )
 
 
+def source_oxygen_description(derivation: Derivation) -> str:
+    """Describe the command before its conversion to a derived O2 condition."""
+    command_class = derivation.relation.rpartition("; command_class=")[2]
+    if command_class == EvidenceClass.MODEL_DERIVED:
+        return "author-calculated same-cell oxygen"
+    if command_class in MEASURED_EVIDENCE:
+        return "measured condition: same-cell source-linked oxygen"
+    return "same-cell source-linked oxygen"
+
+
 def source_oxygen_condition_notice(quantity: Quantity, row: Observation) -> Notice:
-    """Describe the measured same-cell oxygen condition and its lineage."""
+    """Describe the selected same-cell oxygen condition and its lineage."""
 
     point = oxygen_pressure_point(row)
     inference = None if point is None else point.inference
@@ -136,7 +146,7 @@ def source_oxygen_condition_notice(quantity: Quantity, row: Observation) -> Noti
         kind=NoticeKind.INPUT_OMITTED,
         affected_quantities=(quantity,),
         reason=(
-            "measured condition: same-cell source-linked oxygen; "
+            f"{source_oxygen_description(inference)}; "
             "rung=2:measured_same_cell_oxygen; "
             "condition=measured_same_cell_oxygen; target row has no printed fO2; "
             f"basis={inference.relation}; "
@@ -556,8 +566,12 @@ def resolve_source_oxygen(
     reference: Observation,
     observations: Iterable[Observation],
     bench: Bench | None,
+    *,
+    origins: Mapping[str, str] | None = None,
 ) -> SourceOxygenCondition | SourceOxygenFallback:
     """Select a unique printed condition using typed axes and gas ancestry."""
+    from simulator.battery.score import _origin_under_compilations
+
     rows = tuple(observations)
     oxygen_rows = [
         row for row in rows
@@ -584,6 +598,11 @@ def resolve_source_oxygen(
         row.observation_id: row for row in rows
         if quantity_token(row.identity) is Quantity.P_PARTIAL
         and row.source_id == reference.source_id and _point_key(row) == key
+        and not (
+            origins and row.identity.species.formula in {"O", "O2"}
+            and row.evidence.class_.value is EvidenceClass.MODEL_DERIVED
+            and _origin_under_compilations(origins.get(row.observation_id))
+        )
     }
     materials = {
         item.state.value.value for item in (bench.cell_materials or ())
@@ -626,8 +645,21 @@ def resolve_source_oxygen(
         gases, used = ancestry
         if formula == "O" and cell_pair and gases == cell_pair:
             # Measured >= quoted for the same identified cell reduction:
-            # stronger evidence must never lose the oxygen command.
-            if row.derived_from or row.evidence.class_.value in {
+            # stronger evidence must never lose the oxygen command. A typed
+            # model-derived reduction (located method, unprinted raw inputs)
+            # commands like the quoted reduction it replaces.
+            # Without explicit parents, input species alone do not
+            # establish which reaction the authors used.
+            reaction = row.identity.reaction
+            typed_model = (
+                row.evidence.class_.value is EvidenceClass.MODEL_DERIVED
+                and row.derivation is not None
+                and row.derivation.has_located_method
+                and row.derivation.declares_unprinted_raw_inputs
+                and reaction is not None and reaction.is_value
+                and {term.species.formula for term in reaction.value.terms} == cell_pair | {"O"}
+            )
+            if row.derived_from or typed_model or row.evidence.class_.value in {
                 EvidenceClass.QUOTED_ATTRIBUTED,
                 EvidenceClass.MEASURED_DIRECT,
                 EvidenceClass.MEASURED_REDUCED,
@@ -723,8 +755,11 @@ def resolve_source_oxygen(
         arithmetic = "printed pO2 in Pa (recorded source-unit conversion)"
     if source.derivation is not None:
         params.extend((name, value) for name, value in source.derivation.parameters if name == "cell_metal_activity")
+    relation = SOURCE_OXYGEN_RELATION + arithmetic + assumption
+    if source.evidence.class_.is_value:
+        relation += f"; command_class={source.evidence.class_.value.value}"
     derivation = Derivation(
-        relation=SOURCE_OXYGEN_RELATION + arithmetic + assumption,
+        relation=relation,
         inputs=tuple(sorted(used)), parameters=tuple(params), output_unit="Pa",
     )
     condition = replace(

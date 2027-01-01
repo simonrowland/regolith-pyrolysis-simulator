@@ -10435,7 +10435,7 @@ def _assert_no_model_derived_e15_points(
         and observation.evidence.class_.value
         in {EvidenceClass.MODEL_DERIVED, EvidenceClass.QUOTED_ATTRIBUTED}
     }
-    # 1995 now has measured oxygen; 1991/1996 retain quoted oxygen.
+    # The 1991 quoted and 1996 calculated oxygen rows both fall outside measured evidence.
     expected = {
         row.source_id for row in context.observations.values()
         if row.source_id in {
@@ -10813,10 +10813,9 @@ def test_e15_stolyarova_1996_real_axis_slope_and_report_path(tmp_path: Path) -> 
     points = tuple(point for _residual, point in selected)
     shape = score_mod._e15_level_shape_rows(points)[1]
     assert shape["x_axis"] == "x(CaO)"
-    # t-1534 (742704443) labels Table 2's 55 calculated oxygen columns
-    # quoted_attributed (eqs 7–9; d-110). resolve_source_oxygen commands that
-    # printed cell pO as fO2. d-488 excludes the seven apparatus-flagged pCa
-    # rows from this E15 population; the paper prints pressures, not slope.
+    # Table 2 Eq. (7) supplies the calculated cell pO used for fO2.
+    # d-488 excludes the seven apparatus-flagged pCa rows from this E15
+    # population. The slope is derived from the printed pressures.
     assert shape["slope_dex_per_x"].quantize(Decimal("0.01")) == Decimal("4.18")
 
     from simulator.battery.score import (
@@ -24845,12 +24844,10 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         and observation.admission.status is AdmissionStatus.ADMITTED
     }
     assert len(fresh_stolyarova_1996_pressures) == 55
-    # 606aedd6f relabelled these columns measured_reduced and the cell
-    # oxygen lineage became untyped. Table 2 footnote a and Eqs. (7)–(9)
-    # print calculated pressures; the ion-current inputs are not printed.
+    # Table 2 footnote a and Eqs. (7)–(9) identify author calculations.
     assert all(
         observation.evidence.class_.is_value
-        and observation.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+        and observation.evidence.class_.value is EvidenceClass.MODEL_DERIVED
         for observation in fresh_stolyarova_1996_pressures.values()
     )
     stolyarova_atomic_oxygen_pressures = {
@@ -24949,11 +24946,8 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         and observation.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
         for observation in fresh_stolyarova_pressures.values()
     )
-    # 1995 calculated oxygen stays measured_reduced. The 1996 Table 2
-    # columns are quoted_attributed: footnote a and Eqs. (7)–(9) calculate
-    # them, and the row ion currents are not printed.
     assert len(stolyarova_1995_derived_pressures) == 0
-    assert len(stolyarova_1996_derived_pressures) == 0
+    assert stolyarova_1996_derived_pressures == set(fresh_stolyarova_1996_pressures)
     stolyarova_1995_measured_pressures = {
         key
         for key, obs in observations.items()
@@ -24964,23 +24958,13 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         and obs.evidence.class_.is_value
         and obs.evidence.class_.value is EvidenceClass.MEASURED_REDUCED
     }
-    stolyarova_1996_measured_pressures = {
-        key
-        for key, obs in observations.items()
-        if obs.source_id == "stolyarova-1996-cao-alumina-silica-kems"
-        and isinstance(obs.identity, Identity)
-        and quantity_token(obs.identity) is Quantity.P_PARTIAL
-        and obs.admission.status is AdmissionStatus.ADMITTED
-        and obs.evidence.class_.is_value
-        and obs.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
-    }
     # Eqn 1 p_O (9), Eqn 2 p_O (8), and calculated p_O2 (9).
     assert len(stolyarova_1995_measured_pressures) == 26
     # Table 2's calculated 1933 K oxygen-pressure columns: 30 pO, 10 p'O, 15 p''O.
-    assert len(stolyarova_1996_measured_pressures) == 55
+    assert len(stolyarova_1996_derived_pressures) == 55
     assert {
         observations[key].observation_id.split("::")[1]
-        for key in stolyarova_1996_measured_pressures
+        for key in stolyarova_1996_derived_pressures
     } == {
         "stolyarova_1996_table2_pO_1933k",
         "stolyarova_1996_table2_pO_prime_1933k",
@@ -24989,7 +24973,7 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
     assert [
         sum(
             observations[key].observation_id.split("::")[1] == observation_id
-            for key in stolyarova_1996_measured_pressures
+            for key in stolyarova_1996_derived_pressures
         )
         for observation_id in (
             "stolyarova_1996_table2_pO_1933k",
@@ -25006,11 +24990,10 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
     assert len(
         stolyarova_activities | stolyarova_atomic_oxygen_pressures | kems_model_derived
     ) == 114
-    assert len(headline_diagnostic_references) == 78
+    assert len(headline_diagnostic_references) == 133
     assert admitted_model_derived == (
         headline_diagnostic_references
         - stolyarova_atomic_oxygen_pressures
-        - stolyarova_1996_derived_pressures
     )
     reprints = {key for key in kems_model_derived if "ms2000_044_sio2_activity_na_system_" in key}
     assert len(reprints) == 12
@@ -25280,7 +25263,7 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
             row
             for row in residuals
             if row.reference
-            in stolyarova_1996_derived_pressures | stolyarova_1996_measured_pressures
+            in stolyarova_1996_derived_pressures
             and row.key.rsplit("::", 1)[-1] == engine.value
         )
         unavailable_stolyarova_refs = {
@@ -25308,7 +25291,7 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
                 "kems-053-stolyarova-1991",
                 "stolyarova-1995-cao-alumina-kems",
             }
-        } | unavailable_stolyarova_refs | stolyarova_1996_derived_pressures | stolyarova_1996_measured_pressures
+        } | unavailable_stolyarova_refs | stolyarova_1996_derived_pressures
         assert {row.reference for row in stolyarova_rows} == expected_stolyarova_refs
         assert len(stolyarova_rows) == len(expected_stolyarova_refs)
         activity_rows = [
@@ -25321,9 +25304,6 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         ]
         assert len(activity_rows) == 54
         assert len(derived_pressure_rows) == 9
-        # 4e0819f6d and 3de591b81 type those oxygen columns quoted, so they
-        # are not the model-derived residual slice. d170a39b8 pinned the
-        # observation counts; the slice of this model-derived set is empty.
         stolyarova_1995_rows = [
             row
             for row in stolyarova_rows
@@ -25335,33 +25315,16 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
             for row in stolyarova_rows
             if row.reference in stolyarova_1996_derived_pressures
         ]
-        assert len(stolyarova_1996_rows) == 0
-        stolyarova_1996_measured_rows = [
-            row
-            for row in stolyarova_rows
-            if row.reference in stolyarova_1996_measured_pressures
-        ]
-        assert len(stolyarova_1996_measured_rows) == 55
-        assert all(
-            row.status is ResidualStatus.REFUSED for row in stolyarova_1996_measured_rows
-        )
-        assert all(not row.score_eligible for row in stolyarova_1996_measured_rows)
-        assert all(
-            observations[row.reference].evidence.class_.is_value
-            and observations[row.reference].evidence.class_.value
-            is EvidenceClass.QUOTED_ATTRIBUTED
-            for row in stolyarova_1996_measured_rows
-        )
-        # Quoted oxygen is outside MEASURED_EVIDENCE, so the apparatus gate
-        # (including effusion regime) does not apply. The rows still refuse
-        # identity_incomplete.
+        assert len(stolyarova_1996_rows) == 55
+        assert all(row.status is ResidualStatus.REFUSED for row in stolyarova_1996_rows)
+        assert all(not row.score_eligible for row in stolyarova_1996_rows)
+        # Model-derived oxygen is outside MEASURED_EVIDENCE.
         assert {
             row.refusal.reason
-            for row in stolyarova_1996_measured_rows
+            for row in stolyarova_1996_rows
             if row.refusal is not None
-        } == {
-            RefusalReason.IDENTITY_INCOMPLETE,
-        }
+        } == {RefusalReason.IDENTITY_INCOMPLETE}
+
         def _in_cell_effusion_refusal(row) -> bool:
             return (
                 row.refusal is not None
