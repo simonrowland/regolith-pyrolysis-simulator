@@ -878,15 +878,16 @@ class AccountingQueries:
             account: _ledger_o2_kg(self.ledger, account)
             for account in OXYGEN_STORED_ACCOUNTS
         }
-        vented_by_source = {
-            account: _o2_vent_origin_partition_kg(self.ledger, account)[
-                "non_external"
-            ]
+        vent_origins = {
+            account: _o2_vent_origin_partition_kg(self.ledger, account)
             for account in OXYGEN_VENTED_ACCOUNTS
         }
+        vented_by_source = {
+            account: origins["non_external"]
+            for account, origins in vent_origins.items()
+        }
         external_bubbler_vented = math.fsum(
-            _o2_vent_origin_partition_kg(self.ledger, account)["external"]
-            for account in OXYGEN_VENTED_ACCOUNTS
+            origins["external"] for origins in vent_origins.values()
         ) + _ledger_o2_kg(self.ledger, OXYGEN_BUBBLER_EXTERNAL_VENTED_ACCOUNT)
         captured_by_source = {
             account: _ledger_o2_kg(self.ledger, account)
@@ -1312,8 +1313,8 @@ def _ledger_o2_kg(ledger: Any, account: str) -> float:
 
 
 def _o2_vent_origin_partition_kg(ledger: Any, account: str) -> dict[str, float]:
-    origins = ledger.origin_atom_moles_by_account().get(account, {}).get("O", {})
-    unresolved = ledger.unresolved_origin_atom_moles_by_account().get(
+    origins = ledger.origin_atom_moles_by_account(account).get(account, {}).get("O", {})
+    unresolved = ledger.unresolved_origin_atom_moles_by_account(account).get(
         account, {}
     ).get("O", 0.0)
     # O atoms and O2 carry the same oxygen mass. Sum each explicitly tracked

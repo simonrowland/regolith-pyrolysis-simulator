@@ -192,11 +192,11 @@ def _fake_sim(
         def total_kg_by_account(self, account: str) -> float:
             return sum(self.kg_by_account(account).values())
 
-        def origin_atom_moles_by_account(self) -> dict[str, dict[str, dict[str, float]]]:
+        def origin_atom_moles_by_account(self, account=None) -> dict[str, dict[str, dict[str, float]]]:
             # This wall-only fixture has no vented oxygen to partition by origin.
             return {}
 
-        def unresolved_origin_atom_moles_by_account(self) -> dict[str, dict[str, float]]:
+        def unresolved_origin_atom_moles_by_account(self, account=None) -> dict[str, dict[str, float]]:
             return {}
 
     snapshot = HourSnapshot(

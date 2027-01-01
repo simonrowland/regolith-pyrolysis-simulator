@@ -497,12 +497,15 @@ class AtomLedger:
 
     def origin_atom_moles_by_account(
         self,
+        account: str | None = None,
     ) -> dict[str, dict[str, dict[str, float]]]:
+        """Tracked origin atoms, for one account when it is named."""
+        only = account
         origins: dict[str, dict[str, dict[str, float]]] = {}
         species_origins: dict[
             str, dict[str, dict[str, dict[str, float]]]
         ] = {}
-        for account, elements in self._species_origin_shares.items():
+        for account, elements in _account_rows(self._species_origin_shares, only):
             for element, species_shares in elements.items():
                 for species, shares in species_shares.items():
                     stock = self._species_element_moles(
@@ -525,7 +528,7 @@ class AtomLedger:
                             species_origins.setdefault(account, {}).setdefault(
                                 element, {}
                             ).setdefault(species, {})[origin] = amount
-        for account, elements in self._origin_shares.items():
+        for account, elements in _account_rows(self._origin_shares, only):
             physical = _signed_atom_moles_from_species_mol(
                 self._balances.get(account, {}), self.registry
             )
@@ -543,7 +546,7 @@ class AtomLedger:
                         origins.setdefault(account, {}).setdefault(element, {})[
                             origin
                         ] = amount
-        for account, species_mol in self._balances.items():
+        for account, species_mol in _account_rows(self._balances, only):
             for species, amount in species_mol.items():
                 if not self._is_authorized_reagent_credit(
                     str(account), str(species)
@@ -567,9 +570,12 @@ class AtomLedger:
 
     def unresolved_origin_atom_moles_by_account(
         self,
+        account: str | None = None,
     ) -> dict[str, dict[str, float]]:
+        """Atoms of unresolved origin, for one account when it is named."""
+        only = account
         result: dict[str, dict[str, float]] = {}
-        for account, elements in self._species_origin_shares.items():
+        for account, elements in _account_rows(self._species_origin_shares, only):
             for element, species_shares in elements.items():
                 unresolved_parts: list[float] = []
                 for species in species_shares:
@@ -593,7 +599,7 @@ class AtomLedger:
                 unresolved = math.fsum(unresolved_parts)
                 if unresolved > 0.0:
                     result.setdefault(account, {})[element] = unresolved
-        for account, elements in self._origin_shares.items():
+        for account, elements in _account_rows(self._origin_shares, only):
             physical = _signed_atom_moles_from_species_mol(
                 self._balances.get(account, {}), self.registry
             )
@@ -858,8 +864,8 @@ class AtomLedger:
                     str(species), self.registry
                 ).elements:
                     physical.setdefault(str(element), 0.0)
-        typed = self.origin_atom_moles_by_account().get(account, {})
-        unresolved = self.unresolved_origin_atom_moles_by_account().get(
+        typed = self.origin_atom_moles_by_account(account).get(account, {})
+        unresolved = self.unresolved_origin_atom_moles_by_account(account).get(
             account, {}
         )
         self._initial_cleaned_melt_non_reagent_element_moles = {
@@ -3550,6 +3556,16 @@ def _is_c7_terminal_slag_rework(
         "process.overhead_gas": {"Ca"},
         "terminal.slag": expected_slag_species,
     }
+
+
+def _account_rows(
+    book: Mapping[str, Any],
+    account: str | None,
+) -> Iterable[tuple[str, Any]]:
+    """Every account of a book, or only the named one if it is there."""
+    if account is None:
+        return book.items()
+    return ((account, book[account]),) if account in book else ()
 
 
 def _origin_close_enough(
