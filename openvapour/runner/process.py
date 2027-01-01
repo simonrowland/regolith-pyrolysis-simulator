@@ -264,8 +264,13 @@ class Runner:
         return self._process.poll() is None and not self._closed
 
     def close(self, *, deadline=None, signal_only=False) -> bool:
-        """Discard this stream. An interrupted close can resume until cleanup finishes."""
-        return self._close(_deadline(2.2, deadline), signal_only=signal_only, grace=not self._closed)
+        """Discard this stream. Reap the child before propagating an interrupt."""
+        until = _deadline(2.2, deadline)
+        try:
+            return self._close(until, signal_only=signal_only, grace=not self._closed)
+        except (KeyboardInterrupt, SystemExit):
+            self._close(until, grace=False)
+            raise
 
     def _close(self, deadline, signal_only=False, grace=True):
         def remaining():

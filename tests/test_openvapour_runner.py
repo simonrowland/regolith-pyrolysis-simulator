@@ -436,6 +436,21 @@ def test_interrupted_close_resumes(launch, monkeypatch):
     assert runner._process.returncode is not None
 
 
+def test_close_reaps_before_propagating_interrupt(launch, monkeypatch):
+    runner = launch(READY + HANG)
+    kill = runner.process.kill
+
+    def interrupt_once():
+        monkeypatch.setattr(runner.process, "kill", kill)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runner.process, "kill", interrupt_once)
+    with pytest.raises(KeyboardInterrupt):
+        runner.close()
+    assert runner.process.returncode == -signal.SIGKILL
+    assert runner not in process._live
+
+
 def test_exit_hook_reaps_forgotten_runner():
     script = f"""
 import sys
