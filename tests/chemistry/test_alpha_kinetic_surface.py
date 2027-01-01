@@ -195,8 +195,11 @@ def test_new_proxy_species_flux_scales_with_yaml_alpha():
     flux = result.diagnostic["evaporation_flux_kg_hr"]
 
     assert result.status == "ok"
+    # Hertz-Knudsen: m_dot = alpha P sqrt(M / (2 pi R T)). M is the formula
+    # mass, 47.867 and 40.078 g/mol, not the equal masses passed in above.
     assert flux["Ti"] / flux["Ca"] == pytest.approx(
         EXPECTED_ALPHA_BY_SPECIES["Ti"] / EXPECTED_ALPHA_BY_SPECIES["Ca"]
+        * math.sqrt(47.867 / 40.078)
     )
 
 

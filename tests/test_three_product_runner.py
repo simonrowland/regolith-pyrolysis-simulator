@@ -284,6 +284,9 @@ def test_default_classification_source_accounted_digest():
     # capture of every species, e-NTU bulk temperature, and the d-344
     # cartridge) moves the payload. The full digest is
     # 2c1e06d28b3dc5608de3c8ac1556c454b5fe4d53bf7fa2ea325f3cf40374cafb,
-    # reproduced on this seat and on the studio gate.
-    assert digest.startswith("2c1e06d28b3d")
-    assert digest.endswith("5f3cf40374cafb")
+    # reproduced on this seat and on the studio gate. b-1338 adds two fields,
+    # external_bubbler_vented = 0.0 in both oxygen partitions, and changes
+    # none of the 137 others.
+    assert digest == (
+        "4fd41b4bf8f0fd666b637064d987fbb91641e5c8813e501af304daf6bfee5749"
+    )

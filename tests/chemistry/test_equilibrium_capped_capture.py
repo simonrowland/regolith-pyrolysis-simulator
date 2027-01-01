@@ -6,7 +6,7 @@ import pytest
 
 from simulator import condensation
 from simulator.condensation_routing import NA_COLLECTOR_STAGE_KEY
-from simulator.state import CondensationTrain, EvaporationFlux, MeltState
+from simulator.state import MOLAR_MASS, CondensationTrain, EvaporationFlux, MeltState
 from tests.test_condensation_input_refusals import _configured_model
 
 
@@ -78,7 +78,7 @@ def test_capture_matches_numerical_excess_inventory_ode(sat_ratio, integrated_ca
     psat, refused = condensation._try_antoine_psat_pa("Fe", _fe_stage_wall_K(model))
     assert not refused
     pressure = psat / sat_ratio
-    molar_mass = condensation.MOLAR_MASS["Fe"] / 1000
+    molar_mass = MOLAR_MASS["Fe"] / 1000
     temperature = model.gas_temperature_C + 273.15
     coefficient = 0.02 / math.sqrt(
         2 * math.pi * molar_mass * condensation.GAS_CONSTANT_J_MOL_K * temperature
@@ -107,7 +107,7 @@ def test_free_molecular_rate_uses_actual_flow_inventory():
     assert not refused
     # Safarian & Engh HKL, molar form: J=alpha*dp/sqrt(2*pi*M*R*Tgas).
     # M from the species registry; flow is kg/h, so n_dot=flow/M/3600.
-    mass = condensation.MOLAR_MASS["Fe"] / 1000
+    mass = MOLAR_MASS["Fe"] / 1000
     gas_K = model.gas_temperature_C + 273.15
     coefficient = 0.02 / math.sqrt(
         2 * math.pi * mass * condensation.GAS_CONSTANT_J_MOL_K * gas_K
@@ -305,7 +305,7 @@ def test_mixed_saturation_band_matches_numerical_ode_below_mean_threshold(monkey
     )
     assert eta.hex() == "0x1.459050b43bb4fp-1"
 
-    molar_mass_kg_mol = condensation.MOLAR_MASS["Fe"] / 1000.0
+    molar_mass_kg_mol = MOLAR_MASS["Fe"] / 1000.0
     inventory_mol = available_kg / molar_mass_kg_mol / 3600.0 * residence_s
     area = model._stage_area_m2_for_stage(stage)
     pressure_scale_pa_per_mol = pressure_in_pa / inventory_mol
@@ -647,7 +647,7 @@ def test_mass_transfer_denominator_stays_at_bulk_temperature():
     sherwood = condensation._stirring_enhanced_sherwood(
         1.0, radial_stir_factor=1.0,
     )
-    molar_mass = condensation.MOLAR_MASS["Na"] / 1000.0
+    molar_mass = MOLAR_MASS["Na"] / 1000.0
     k_hkl = alpha / math.sqrt(
         2.0 * math.pi * molar_mass * condensation.GAS_CONSTANT_J_MOL_K * bulk_K
     )

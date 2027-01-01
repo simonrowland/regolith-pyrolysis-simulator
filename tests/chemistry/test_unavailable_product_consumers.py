@@ -66,7 +66,9 @@ def two_hour_run(request, vapor_pressure_data, feedstocks_data, setpoints_data):
 
     monkeypatch.setattr(sim, "_dispatch_only", dispatch)
     for _ in range(2):
-        sim.melt.campaign = CampaignPhase.C4
+        # The injected result has a gas film at 1000 Pa. C2A runs at that
+        # pressure; the C4 crown has no film and refuses such a row.
+        sim.melt.campaign = CampaignPhase.C2A
         sim.melt.temperature_C = 1500.0
         sim.step()
     assert len(sim.record.snapshots) == 2
