@@ -824,8 +824,10 @@ def test_hashimoto_internal_probe_diagnostic_does_not_survive_channel_refusal(
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
+@pytest.mark.parametrize("engine", ["openimcc", "internal-analytical"])
 def test_hashimoto_refinement_rechecks_activities_for_changed_composition(
     monkeypatch: pytest.MonkeyPatch,
+    engine: str,
 ) -> None:
     pytest.importorskip("openimcc")
     import simulator.battery.residue as residue
@@ -842,9 +844,9 @@ def test_hashimoto_refinement_rechecks_activities_for_changed_composition(
     activity_compositions: list[tuple[tuple[str, float], ...]] = []
     original_evaluate = openimcc_bridge._evaluate_uncached
 
-    def track_activities(*, composition_mol, **kwargs):
+    def track_activities(composition_mol=None, *args, **kwargs):
         activity_compositions.append(tuple(sorted(composition_mol.items())))
-        return original_evaluate(composition_mol=composition_mol, **kwargs)
+        return original_evaluate(composition_mol, *args, **kwargs)
 
     monkeypatch.setattr(
         residue,
@@ -854,13 +856,14 @@ def test_hashimoto_refinement_rechecks_activities_for_changed_composition(
     monkeypatch.setattr(openimcc_bridge, "_evaluate_uncached", track_activities)
     gas_pack = load_gas_datapack()
     for experiment in experiments[:2]:
+        activity_compositions.clear()
         setup = residue._hashimoto_run_setup(
             experiment,
             gas_pack=gas_pack,
             catalog_rows=catalog_rows,
             alpha_specs=alpha_specs,
             preform_dimensions_mm=preform_dimensions_mm,
-            engine="openimcc",
+            engine=engine,
             engine_metadata={},
             reference_printed_wt_pct=(
                 experiments[0]["sample"]["printed_composition"]["state"]["value"]
@@ -876,7 +879,9 @@ def test_hashimoto_refinement_rechecks_activities_for_changed_composition(
             geometry_policy_id=_HASHIMOTO_PRIMARY_GEOMETRY,
             initial_area_m2=setup.geometry_areas[_HASHIMOTO_PRIMARY_GEOMETRY],
         )
-    assert len(set(activity_compositions)) > 1
+        assert len(set(activity_compositions)) > 1
+        if engine == "internal-analytical":
+            assert len(activity_compositions) == len(set(activity_compositions)) == setup.steps
 
 
 def test_hashimoto_refinement_flags_the_finest_run_at_the_step_cap(

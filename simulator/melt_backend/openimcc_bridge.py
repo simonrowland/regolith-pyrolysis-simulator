@@ -195,6 +195,7 @@ OPENIMCC_PARENT_OXIDES = (
 )
 
 
+@lru_cache(maxsize=1)
 def _melt_components() -> tuple[str, ...]:
     """OpenIMCC registers both trace estimates and joint-solve components."""
     if _openimcc is None:
@@ -898,6 +899,31 @@ def _cleaned_melt_policy(
     return cleaned_composition_mol, policy
 
 
+_OXYGEN_TRIAL_MELTS: ContextVar[list[dict[tuple, OpenImccCleanedMeltResult] | None]] = (
+    ContextVar("openimcc_oxygen_trial_melts", default=[None])
+)
+
+
+@contextmanager
+def _residue_oxygen_trials():
+    """Share successful melt solutions only within one residue pressure root."""
+    slot = [{}]
+    token = _OXYGEN_TRIAL_MELTS.set(slot)
+    try:
+        yield
+    finally:
+        slot[0] = None  # A copied context keeps the slot, never the melts.
+        _OXYGEN_TRIAL_MELTS.reset(token)
+
+
+def _freeze_policy(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({k: _freeze_policy(v) for k, v in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_policy(item) for item in value)
+    return value
+
+
 def evaluate_cleaned_melt(
     composition_mol: Mapping[str, float],
     temperature_K: float,
@@ -911,6 +937,13 @@ def evaluate_cleaned_melt(
     composition_wt_pct = _composition_wt_pct_from_moles(
         cleaned_composition_mol
     )
+    # The iron fold uses inventory alone. Ferrous activity, pressure laws and
+    # their notices still run in the vapour provider at every trial pO2.
+    melts = _OXYGEN_TRIAL_MELTS.get()[0]
+    if melts is not None:
+        key = (tuple(composition_mol.items()), temperature_K, allow_extrapolation)
+        if key in melts:
+            return melts[key]
     bridge = evaluate(
         composition_mol=cleaned_composition_mol,
         temperature_K=temperature_K,
@@ -958,12 +991,15 @@ def evaluate_cleaned_melt(
             oxide, parent_activity, composition_mol
         )
         single_cation[oxide] = single_activity
-    return OpenImccCleanedMeltResult(
+    result = OpenImccCleanedMeltResult(
         bridge=bridge,
         composition_wt_pct=composition_wt_pct,
-        policy=policy,
+        policy=_freeze_policy(policy) if melts is not None else policy,
         single_cation_activities=single_cation,
     )
+    if melts is not None:
+        melts[key] = result
+    return result
 
 
 @lru_cache(maxsize=2)
