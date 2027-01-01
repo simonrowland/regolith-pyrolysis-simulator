@@ -24,6 +24,11 @@ sys.path.insert(0, str(ROOT))
 from scripts import compare_trace as trace
 
 
+NASA_CLASSES = ("NasaCeaError", "NasaCeaSegmentError", "NasaCeaConventionError", "NasaCeaDomainError",
+                "ThermoState", "Nasa7Segment", "Nasa9Segment", "NasaCeaPolynomial")
+SHOMATE_CLASSES = ("ShomateError", "ShomateSegmentError", "ShomateConventionError", "ShomateDomainError",
+                   "ShomateSegment", "ShomatePolynomial")
+
 RELOCATIONS = (
     ("engines.antoine", "openvapour.antoine", "_AntoineCoefficientRefusal"),
     ("simulator.chemistry.standard_state", "openvapour.standard_state", "CatalogStandardStateRoles"),
@@ -44,9 +49,14 @@ def public_name(cls):
 def references(take):
     from engines import antoine
     from simulator.chemistry import standard_state
+    from simulator.vapour_rail import nasa_cea, shomate
 
-    modules = {module.__name__: module for module in (antoine, standard_state)}
-    for old, new, name in RELOCATIONS:
+    modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate)}
+    for old, new, name in (
+        *RELOCATIONS,
+        *((nasa_cea.__name__, nasa_cea.__name__, name) for name in NASA_CLASSES),
+        *((shomate.__name__, shomate.__name__, name) for name in SHOMATE_CLASSES),
+    ):
         cls = getattr(modules[old], name)
         public = public_name(cls)
         expected = new if (ROOT / (new.replace(".", "/") + ".py")).exists() else old
@@ -171,10 +181,14 @@ def observe(section, *args):
 def thermo(take):
     from engines import antoine as a
     from simulator.physical_constants import GAS_CONSTANT, PA_PER_BAR
-    from simulator.vapour_rail import nasa_cea as n
+    from simulator import physical_constants as constants
+    from simulator.vapour_rail import nasa_cea as n, shomate
     from tests import test_nasa_cea_evaluator as nasa, test_shomate as sh
 
     references(take)
+    for name in ("GAS_CONSTANT", "GAS_CONSTANT_DECIMAL", "GAS_CONSTANT_10SIG", "J_PER_KJ", "PA_PER_BAR",
+                 "MELT_DISSOCIATION_PO2_MIN_BAR", "MELT_DISSOCIATION_PO2_MAX_BAR"):
+        take(name, getattr, constants, name)
     notices, seen = [], set()
     for i, row in enumerate([None, {}, {"A": False}, {"A": "bad"}, {"A": math.inf},
                              {"A": -1, "B": 2}, {"form": "A-B/T_K", "coefficients": {"A": 1, "B": 2}},
@@ -197,10 +211,17 @@ def thermo(take):
         (nasa._const_cp_nasa7(200., 1000.), nasa._const_cp_nasa7(1000., 3000., 4.)))
     take("mixed", n.reaction_equilibrium_constant, [(1., gas.evaluate(900.)), (-1., gas.evaluate(1100.))])
     segment = sh._o2_segment()
+    for i, raw in enumerate((dict(zip("ABCDEFGH", segment.coefficients)), segment.coefficients, {})):
+        take(f"coefficients.{i}", shomate.coefficients_from_mapping, raw)
     for poly in (gas, nasa._o2_poly(), replace(sh._o2_poly(), segments=(
             segment, replace(segment, T_min_K=700., T_max_K=1200.,
                              coefficients=(35., *segment.coefficients[1:]))))):
         family = poly.family
+        take(f"{family}.record", lambda: poly)
+        take(f"{family}.convention", replace, poly, standard_state="invalid")
+        state = poly.evaluate(poly.segments[1].T_min_K)
+        take(f"{family}.SI", lambda: (state.cp_J_per_mol_K, state.h_J_per_mol,
+                                      state.s_J_per_mol_K, state.g_J_per_mol))
         take(f"{family}.invalid", replace, poly.segments[0], T_max_K=0.)
         take(f"{family}.gap", replace, poly, segments=(poly.segments[0],
              replace(poly.segments[1], T_min_K=poly.segments[1].T_min_K + 1)))
