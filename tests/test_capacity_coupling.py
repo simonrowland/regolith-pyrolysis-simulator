@@ -1328,13 +1328,20 @@ def test_booked_oxygen_limits_chromium_after_producers_are_withheld(large):
     assert sim.atom_ledger.assert_balanced()
 
 
-def test_trace_consumer_is_funded_after_the_larger_draw():
-    """0.004 mol O2: CrO2 takes nearly all, CrO3 (1e-6 of it) books last."""
+@pytest.mark.parametrize("cro2", [.4, .0013428976012480863])
+def test_trace_consumer_is_funded_after_the_larger_draw(cro2):
+    """0.004 mol O2: CrO2 takes nearly all, the trace CrO3 books last.
+
+    At .00134 kg/h the two draws sum to the stock exactly: CrO2 takes
+    .0952388 and CrO3 .2400016 kg O2/kg, together 1.27992e-4 kg.
+    """
     sim = _real_capacity_sim()
     sim.atom_ledger.load_external_mol("process.overhead_gas", {"O2": .004},
                                       source="test", material_origin="reagent")
-    rates = {"CrO2": .4, "CrO3": 4e-7, "TiO": 9e-13 * 63.866 / 15.999}
-    flux = sim._apply_analytic_evaporation_depletion(EvaporationFlux(species_kg_hr=rates))
+    rates = {"CrO2": cro2, "CrO3": 4e-7, "TiO": 9e-13 * 63.866 / 15.999}
+    flux = EvaporationFlux(species_kg_hr=rates)
+    if cro2 == .4:  # the other rate already is a depleted one
+        flux = sim._apply_analytic_evaporation_depletion(flux)
     sim._withhold_unbookable_vapour(flux)
     assert set(flux.species_kg_hr) == {"CrO2", "CrO3"}
     for sp in ("CrO2", "CrO3"):

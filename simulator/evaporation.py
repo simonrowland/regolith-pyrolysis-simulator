@@ -8385,7 +8385,17 @@ class EvaporationMixin:
         available_o2_kg += same_hour_o2_credit_kg_hr * dt_hr
         total_o2_draw_kg_hr = sum(draw for _species, draw in o2_draws)
         requested_o2_kg = total_o2_draw_kg_hr * dt_hr
-        if total_o2_draw_kg_hr <= 1e-12 or (not deplete and requested_o2_kg <= available_o2_kg):
+        # Consumers are booked one after another. Each booking converts kg to
+        # mol and subtracts from a stock S, a few roundings of at most
+        # u = 2^-53 of S each. A trace consumer booked last then meets what
+        # those left: 4e-7 kg/h CrO3 after CrO2 found 7e-20 mol too little of
+        # 0.004 mol. Leaving 16 u S free covers all consumers together, also
+        # when their draws already sum to S exactly.
+        bookable_fraction = 1.0 - 16.0 * 2.0**-53
+        if total_o2_draw_kg_hr <= 1e-12 or (
+            not deplete
+            and requested_o2_kg <= available_o2_kg * bookable_fraction
+        ):
             return effective_rates
 
         if available_o2_kg <= 1e-12:
@@ -8446,12 +8456,7 @@ class EvaporationMixin:
 
         # Integrate kinetics once. After filtering, only clip unfunded
         # demand, retaining the same proportional split and rounding.
-        # Consumers are booked one after another. Each booking converts kg to
-        # mol and subtracts from a stock S, a few roundings of at most
-        # u = 2^-53 of S each. A trace consumer booked last then meets what
-        # those left: 4e-7 kg/h CrO3 after CrO2 found 7e-20 mol too little of
-        # 0.004 mol. Leaving 16 u S free covers all consumers together.
-        depletion_fraction = 1.0 - 16.0 * 2.0**-53
+        depletion_fraction = bookable_fraction
         if deplete:
             k_hr = total_o2_draw_kg_hr / float(available_o2_kg)
             depletion_fraction = min(depletion_fraction, -math.expm1(-k_hr * dt_hr))

@@ -3592,11 +3592,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # Opening iron limits are already expressed in mol O2. gas - W cancels
         # two stocks, so it is uncertain by a few ulp of the stock, not of U:
         # 1e5 mol gas with 99999.8 mol for the walls leaves U = 0.2 mol short
-        # by 2.9e-12 mol, 0.2 ulp(1e5).
-        rounding = 4 * max(
-            math.ulp(exchange.high if uptake > 0 else exchange.low),
-            math.ulp(gas) if funded != uptake else 0.0,
-        )
+        # by 2.9e-12 mol, 0.2 ulp(1e5). The allowance stays below the smallest
+        # O2 credit the ledger books (1e-12 kg / 0.031998 kg/mol = 3.1e-11
+        # mol), so a missing credit still raises at any stock.
+        rounding = 4 * math.ulp(exchange.high if uptake > 0 else exchange.low)
+        if funded != uptake:
+            rounding = max(rounding, min(
+                4 * math.ulp(gas), 0.99e-12 / OXYGEN_MOLAR_MASS_KG_PER_MOL,
+            ))
         if abs(applied - uptake) > max(NOOP_MOL, rounding):
             raise AccountingError(f'Melt O2 solved {uptake} mol but settled {applied} mol')
         reservoir.melt_redox_capacity_mol_per_ln_fO2 = exchange.capacity

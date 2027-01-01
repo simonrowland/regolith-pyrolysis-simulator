@@ -222,6 +222,15 @@ def test_large_gas_stock_does_not_reject_its_own_rounding(monkeypatch):
     assert taken['melt_o2_uptake_mol'] == pytest.approx(.2, abs=1.5e-11)
 
 
+def test_large_gas_stock_does_not_hide_a_missing_credit(monkeypatch):
+    sim, x = _opening(monkeypatch)
+    # 4.4e-11 mol = 1.4e-12 kg O2 is missing: above the 1e-12 kg booking
+    # floor, yet only 3 ulp of the stock.
+    x.wall_mol = 99999.80000000005
+    with pytest.raises(AccountingError, match='solved'):
+        _settle(sim, .2, gas=1e5)
+
+
 def _c0_hour(monkeypatch, rates, pump=1., pipe=1.):
     sim, exchange = _opening(monkeypatch)
     sim.melt.campaign = CampaignPhase.C0
