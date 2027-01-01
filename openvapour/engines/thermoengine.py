@@ -331,6 +331,19 @@ def _melts_quartz_correction_used(phase: Any) -> Optional[bool]:
         return None
 
 
+_FE2O3_ROUNDOFF_WT_TOLERANCE = 1.0e-12
+
+
+def _liquid_fe2o3(liquid: Mapping[str, float]) -> float:
+    fe2o3_wt = float(liquid.get('Fe2O3', 0.0) or 0.0)
+    if fe2o3_wt < -_FE2O3_ROUNDOFF_WT_TOLERANCE:
+        raise ValueError(
+            'ThermoEngine liquid Fe2O3 is physically negative beyond the '
+            f'{_FE2O3_ROUNDOFF_WT_TOLERANCE:g} wt% roundoff tolerance'
+        )
+    return fe2o3_wt
+
+
 class ThermoEngineSession:
     """Native state for one MELTS model."""
 
@@ -653,3 +666,215 @@ class ThermoEngineSession:
                 f'{context} is not finite: {value!r}'
             )
         return result
+
+    def _activities_from_chemical_potentials(
+        self,
+        *,
+        temperature_C: float,
+        pressure_bar: float,
+        component_mole_fraction: Mapping[str, float],
+        comp_wt: Mapping[str, float],
+        repair_notices: list[str] | None = None,
+    ) -> dict[str, float]:
+        _thermoengine_native_call = self._native_call
+        liq_phase = self._liq_phase
+        if liq_phase is None:
+            return {}
+
+        endmember_names = tuple(str(name) for name in liq_phase.endmember_names)
+        try:
+            mol = [
+                float(component_mole_fraction.get(name, 0.0) or 0.0)
+                for name in endmember_names
+            ]
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ThermoEngineNotConvergedError(
+                f'ThermoEngine liquid endmember fractions are invalid: {exc}'
+            ) from exc
+        if any(not math.isfinite(value) for value in mol):
+            raise ThermoEngineNonFiniteField(
+                'ThermoEngine liquid endmember fractions are not finite'
+            )
+        if any(value < 0.0 for value in mol):
+            raise ThermoEngineNotConvergedError(
+                'ThermoEngine liquid endmember fractions contain a negative value'
+            )
+        try:
+            total = math.fsum(mol)
+        except OverflowError as exc:
+            raise ThermoEngineNonFiniteField(
+                'ThermoEngine liquid endmember fraction total is not finite'
+            ) from exc
+        if not math.isfinite(total):
+            raise ThermoEngineNonFiniteField(
+                'ThermoEngine liquid endmember fraction total is not finite'
+            )
+        if total <= 0.0:
+            mol = self._endmember_moles_from_wt(
+                comp_wt,
+                endmember_names,
+                repair_notices=repair_notices,
+            )
+            if repair_notices is not None:
+                repair_notices.append(_thermoengine_repair_notice(
+                    'SR07',
+                    field='component_mole_fraction',
+                    item='liquid_endmember_vector',
+                    action='substituted',
+                    reason='empty_or_nonpositive_vector',
+                    replacement='wt_derived_endmember_moles',
+                ))
+            if any(not math.isfinite(value) for value in mol):
+                raise ThermoEngineNonFiniteField(
+                    'ThermoEngine liquid endmember fractions are not finite'
+                )
+            try:
+                total = math.fsum(mol)
+            except OverflowError as exc:
+                raise ThermoEngineNonFiniteField(
+                    'ThermoEngine liquid endmember fraction total is not finite'
+                ) from exc
+            if not math.isfinite(total):
+                raise ThermoEngineNonFiniteField(
+                    'ThermoEngine liquid endmember fraction total is not finite'
+                )
+        if total <= 0.0:
+            return {}
+        mol = [value / total for value in mol]
+
+        import numpy as np
+
+        T_K = float(temperature_C) + 273.15
+        P_bar = max(float(pressure_bar), 1.0e-6)
+        mu_values = np.asarray(
+            _thermoengine_native_call(
+                lambda: liq_phase.chem_potential(T_K, P_bar, mol=[mol])
+            ),
+            dtype=float,
+        ).reshape(-1)
+        activities: dict[str, float] = {}
+        for idx, name in enumerate(endmember_names):
+            if idx >= len(mu_values):
+                if repair_notices is not None:
+                    repair_notices.append(_thermoengine_repair_notice(
+                        'SR09',
+                        field='chemical_potentials',
+                        item=name,
+                        action='omitted',
+                        reason='missing_endmember_entry',
+                    ))
+                continue
+            pure = [0.0 for _ in endmember_names]
+            pure[idx] = 1.0
+            mu0_values = np.asarray(
+                _thermoengine_native_call(
+                    lambda pure=pure: liq_phase.gibbs_energy(
+                        T_K, P_bar, mol=[pure]
+                    )
+                ),
+                dtype=float,
+            ).reshape(-1)
+            if len(mu0_values) == 0:
+                if repair_notices is not None:
+                    repair_notices.append(_thermoengine_repair_notice(
+                        'SR09',
+                        field='pure_state_chemical_potential',
+                        item=name,
+                        action='omitted',
+                        reason='empty_pure_state_value',
+                    ))
+                continue
+            try:
+                # For a MELTS liquid component, mu_i - mu_i^0 = RT ln(a_i):
+                # chem_potential supplies mu_i and gibbs_energy at pure i,
+                # the same T and P, supplies mu_i^0. Both are J/mol and R is
+                # J/(mol K), so the exponent is dimensionless. This is the
+                # pure-liquid-endmember standard state. Parent-oxide identity
+                # mapping belongs to
+                # engines.alphamelts.domain.melts_endmember_to_parent_oxide_activity,
+                # and solid measurements reach this liquid basis through
+                # simulator.battery.score.fusion_comparison_reference. Keep the
+                # direct engine result: its pure-SiO2 limit is 1.00003004
+                # (1.3e-5 dex), also seen in the MELTS-v1 VapoRock cross-check;
+                # 1e-4 dex is negligible beside the rail's 0.1-0.8 dex residuals.
+                activity = self._activity_converter(
+                    float(mu_values[idx]),
+                    float(mu0_values[0]),
+                    T_K,
+                )
+            except (OverflowError, ValueError):
+                continue
+            if activity > 0.0 and math.isfinite(activity):
+                activities[name] = activity
+            elif repair_notices is not None:
+                repair_notices.append(_thermoengine_repair_notice(
+                    'SR09',
+                    field='activity',
+                    item=name,
+                    action='omitted',
+                    reason=(
+                        'nonfinite_computed_activity'
+                        if not math.isfinite(activity)
+                        else 'nonpositive_computed_activity'
+                    ),
+                ))
+        return activities
+
+    def _endmember_moles_from_wt(
+        self,
+        comp_wt: Mapping[str, float],
+        endmember_names: tuple[str, ...],
+        repair_notices: list[str] | None = None,
+    ) -> list[float]:
+        mol: list[float] = []
+        for name in endmember_names:
+            wt = float(comp_wt.get(name, 0.0) or 0.0)
+            if wt <= 0.0:
+                mol.append(0.0)
+                if wt < 0.0 and repair_notices is not None:
+                    repair_notices.append(_thermoengine_repair_notice(
+                        'SR08',
+                        field='liquid_composition_wt_pct',
+                        item=name,
+                        action='clamped',
+                        reason='negative_component',
+                        replacement='0.0',
+                    ))
+                continue
+            try:
+                molar_mass_g_per_mol = self._molar_mass_g_per_mol(name)
+            except Exception as exc:
+                raise ValueError(
+                    f'ThermoEngine cannot prove molar mass for endmember {name!r}; '
+                    f'refusing activity projection rather than inventing 0.0 mol'
+                ) from exc
+            mol.append(wt / molar_mass_g_per_mol if molar_mass_g_per_mol > 0.0 else 0.0)
+        return mol
+
+    def _fe_redox_split(self, liquid_comp: Mapping[str, float]) -> dict[str, float]:
+        feo_wt = float(liquid_comp.get('FeO', 0.0) or 0.0)
+        fe2o3_wt = _liquid_fe2o3(liquid_comp)
+        if fe2o3_wt < 0.0:
+            fe2o3_wt = 0.0
+        feo_mol = self._oxide_mol('FeO', feo_wt)
+        fe2o3_mol = self._oxide_mol('Fe2O3', fe2o3_wt)
+        total_fe_mol = feo_mol + 2.0 * fe2o3_mol
+        split = {
+            'FeO_wt_pct': feo_wt,
+            'Fe2O3_wt_pct': fe2o3_wt,
+        }
+        if total_fe_mol > 0.0:
+            split['Fe3Fet_Liq'] = (2.0 * fe2o3_mol) / total_fe_mol
+        return split
+
+    def _oxide_mol(self, oxide: str, wt: float) -> float:
+        if wt <= 0.0:
+            return 0.0
+        try:
+            molar_mass_g_per_mol = self._molar_mass_g_per_mol(oxide)
+        except Exception as exc:
+            raise ValueError(
+                f'ThermoEngine cannot prove molar mass for oxide {oxide!r}; '
+                f'refusing measured-looking 0.0 mol for positive wt%'
+            ) from exc
+        return wt / molar_mass_g_per_mol if molar_mass_g_per_mol > 0.0 else 0.0
