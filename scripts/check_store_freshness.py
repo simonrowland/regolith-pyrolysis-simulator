@@ -60,6 +60,7 @@ INPUT_EXACT = {
 # (STANDARD_ATMOSPHERE_PA), the JANAF formula parser validate.py uses, and the
 # State/StateTag owner that battery records and enums re-export.
 CODE_INPUTS = (
+    "openvapour/physical_constants.py",
     "simulator/accounting/exceptions.py",
     "simulator/accounting/formulas.py",
     "simulator/physical_constants.py",

@@ -1,8 +1,9 @@
-"""Shrink-only ratchet for physical-constant literals in simulator/.
+"""Shrink-only ratchet for simulator constants and shared gas-law literals.
 
 Counts NUMBER tokens, and STRING tokens whose whole value is a numeric
-literal, outside simulator/physical_constants.py. Comments and prose
-that merely mention the digits are not counted. A named exclusion is a
+literal, outside their owners. Package consumers share the gas and bar guards.
+Comments and prose that merely mention the digits are not counted.
+A named exclusion is a
 source-era gas constant or a 100_000 that is not a pressure conversion;
 its token must still be present. The counted total must equal the
 ceiling. Removing a literal lowers the ceiling in the same commit, so
@@ -22,6 +23,7 @@ import tokenize
 
 ROOT = Path(__file__).resolve().parents[1]
 OWNER = "simulator/physical_constants.py"
+GAS_OWNER = "openvapour/physical_constants.py"
 GAS_TEXT = re.compile(r"^8\.314(?:\d+)?(?:[eE][+-]?\d+)?$")
 CELSIUS_TEXT = re.compile(r"^273\.150*$")
 NUMERIC_TEXT = re.compile(r"^[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$")
@@ -155,15 +157,15 @@ def _families(bare: str) -> set[str]:
     return found
 
 
-def _tracked_simulator_python() -> list[str]:
+def _tracked_python() -> list[str]:
     listed = subprocess.check_output(
-        ["git", "ls-files", "-z", "simulator"],
+        ["git", "ls-files", "-z", "simulator", "openvapour"],
         cwd=ROOT,
     )
     return [
         path
         for path in listed.decode().split("\0")
-        if path.endswith(".py") and path != OWNER
+        if path.endswith(".py")
     ]
 
 
@@ -172,7 +174,8 @@ def scan_literals(root: Path | None = None) -> dict[str, list[LiteralHit]]:
 
     root = ROOT if root is None else root
     hits: dict[str, list[LiteralHit]] = {family: [] for family in CEILINGS}
-    for rel in _tracked_simulator_python():
+    for rel in _tracked_python():
+        owner_literals = Counter()
         text = (root / rel).read_text(encoding="utf-8")
         try:
             tokens = tokenize.generate_tokens(io.StringIO(text).readline)
@@ -184,9 +187,18 @@ def scan_literals(root: Path | None = None) -> dict[str, list[LiteralHit]]:
             if bare is None:
                 continue
             for family in _families(bare):
+                if (rel == OWNER or rel.startswith("openvapour/")) and family not in {"gas", "bar"}:
+                    continue
+                if rel in (OWNER, GAS_OWNER):
+                    owner_literals[family] += 1
+                    continue
                 hits[family].append(
                     LiteralHit(rel, tok.start[0], family, bare, tok.string)
                 )
+        if rel in (OWNER, GAS_OWNER):
+            # Simulator retains the six-digit and fitted R and Decimal bar.
+            # Openvapour owns CODATA and ten-digit R and the float bar.
+            assert owner_literals == {"gas": 2, "bar": 1}, rel
     return hits
 
 

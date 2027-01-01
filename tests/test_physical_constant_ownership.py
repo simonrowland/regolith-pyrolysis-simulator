@@ -42,6 +42,15 @@ def test_codata_leaf_bits() -> None:
     assert STANDARD_ATMOSPHERE_PA == 101325.0
 
 
+def test_gas_constants_are_reexported_from_openvapour() -> None:
+    from openvapour import physical_constants as owner
+    from simulator import physical_constants
+
+    for name in ("GAS_CONSTANT", "GAS_CONSTANT_DECIMAL", "GAS_CONSTANT_10SIG", "J_PER_KJ",
+                 "PA_PER_BAR", "MELT_DISSOCIATION_PO2_MIN_BAR", "MELT_DISSOCIATION_PO2_MAX_BAR"):
+        assert getattr(physical_constants, name) is getattr(owner, name)
+
+
 def test_gas_conversion_and_oxygen_bound_bits() -> None:
     from simulator.physical_constants import (
         J_PER_KJ, MELT_DISSOCIATION_PO2_MAX_BAR, MELT_DISSOCIATION_PO2_MIN_BAR,
