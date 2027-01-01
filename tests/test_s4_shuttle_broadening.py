@@ -159,7 +159,8 @@ def test_c3_step_refreshes_equilibrium_after_shuttle_before_evaporation(
         "check_endpoint",
         lambda *args, **kwargs: False,
     )
-    monkeypatch.setattr(sim, "_make_snapshot", lambda: SimpleNamespace())
+    monkeypatch.setattr(sim, "_make_snapshot",
+                        lambda: SimpleNamespace(campaign=sim.melt.campaign))
     monkeypatch.setattr(sim, "_oxygen_total_kg", lambda: 0.0)
     monkeypatch.setattr(sim, "is_complete", lambda: False)
 

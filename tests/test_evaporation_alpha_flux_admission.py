@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
+from simulator.accounting.formulas import load_species_formulas
 from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.evaporation import (
@@ -67,7 +68,9 @@ def _alpha_witness(species, alpha, **extra_controls):
         intent=ChemistryIntent.EVAPORATION_FLUX,
         account_view=ProviderAccountView(
             accounts={"process.cleaned_melt": {"Cr2O3": 10.0}},
-            species_formula_registry={},
+            species_formula_registry=load_species_formulas(
+                Path(__file__).resolve().parents[1] / "data" / "species_catalog.yaml"
+            ),
         ),
         temperature_C=1500.0,
         pressure_bar=0.01,

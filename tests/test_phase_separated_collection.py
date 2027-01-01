@@ -34,6 +34,22 @@ def _model(route="divert", *, hard_gate=True):
     return model
 
 
+def _hold_oxygen(model, mol, pressure_Pa=10.0):
+    """Commit O2 to a headspace sized so that it stands at ``pressure_Pa``."""
+    from simulator.physical_constants import GAS_CONSTANT
+
+    # V = n R T / p, in m3. The wall then reads p back from the stock.
+    host = object.__new__(PyrolysisSimulator)
+    host.melt = MeltState(temperature_C=1650)
+    host._overhead_headspace_config = {
+        "enabled": True,
+        "temperature_offset_K": 0.0,
+        "volume_m3": mol * GAS_CONSTANT * (1650 + 273.15) / pressure_Pa if mol else 1.0,
+    }
+    model._wall_oxygen_host = host
+    model.retained_vapor_mol = {"O2": mol}
+
+
 def _sim(setpoints=None):
     bundle = load_config_bundle()
     backend = InternalAnalyticalBackend()
@@ -54,8 +70,10 @@ def _assert_stage3_single_stream_oxygen_basis(model, result, committed_o2_mol):
         assert partial_pressures.get("O2", 0.0) == 0.0
         stream_po2_bar = 0.0
     else:
-        assert "O2" in partial_pressures
-        stream_po2_bar = partial_pressures["O2"] / PA_PER_BAR
+        # The wall reads the hour's committed headspace O2, n R T / V, and
+        # stage 3 must use the same stored pressure.
+        stream_po2_bar = model.operating_history[-1]["stream_po2_pa"] / PA_PER_BAR
+        assert stream_po2_bar > 0.0
     for reaction in result.stage3_reactive_alkali_by_species.values():
         available_o2_mol = reaction["available_oxygen_mol"]
         assert 0.0 <= available_o2_mol <= committed_o2_mol + 1e-15
@@ -185,10 +203,13 @@ def test_diverted_alkali_sio_numeric_pin():
 
 
 def test_evaporation_overhead_source_numeric_pin():
-    """Pin the existing shared source projection before consolidating it."""
+    """Pin the shared source projection, O2 of SiO, Na and K together.
+
+    0.5/0.044084 + 0.25 (0.0007/0.02298977 + 0.0001/0.0390983) = 11.350235.
+    """
     source = _sim()._project_evaporation_overhead_source_mol_hr(
         {"SiO": 1.0, "Na": 0.0007, "K": 0.0001}, {})
-    assert {sp: mol.hex() for sp, mol in source.items()} == {'SiO': '0x1.6af1875a0e72ap+4', 'O2': '0x1.6af1875a0e72bp+3', 'Na': '0x1.f2dd8993f4497p-6', 'K': '0x1.4f3cb1669146ep-9'}
+    assert {sp: mol.hex() for sp, mol in source.items()} == {'SiO': '0x1.6af1875a0e72ap+4', 'O2': '0x1.6b351ffe068b8p+3', 'Na': '0x1.f2dd8993f4497p-6', 'K': '0x1.4f3cb1669146ep-9'}
 
 
 @pytest.mark.parametrize("sio_kg,retained", [
@@ -198,7 +219,7 @@ def test_evaporation_overhead_source_numeric_pin():
 ])
 def test_stage3_same_hour_forecast_oxygen_does_not_enter_committed_budget(sio_kg, retained):
     model = _model("through", hard_gate=False)
-    model.retained_vapor_mol = {"O2": retained}
+    _hold_oxygen(model, retained)
     melt = MeltState(temperature_C=1750)
     melt.oxygen_reservoir.headspace_ledger_pO2_bar = 1e-8
     result = model.route(EvaporationFlux({"SiO": sio_kg, "Na": 0.0007, "K": 0.0001}), melt)
@@ -227,7 +248,7 @@ def test_stage3_coproduct_pressure_uses_measured_vapor_carrier_dilution():
         overhead_pressure_mbar=10.0,
         species_partial_pressures_mbar={sp: 0.4 * n / mol["SiO"] for sp, n in mol.items()},
     )
-    model.retained_vapor_mol = {"O2": 1e-7}
+    _hold_oxygen(model, 1e-7)
     melt = MeltState(temperature_C=1650)
     melt.oxygen_reservoir.headspace_ledger_pO2_bar = 1e-8
     result = model.route(EvaporationFlux(rates), melt)
@@ -250,13 +271,17 @@ def test_stage3_committed_overhead_o2_drives_favourability_from_stream_once():
     model = _model("through", hard_gate=False)
     committed_overhead = sim.atom_ledger.physical_mol_by_account("process.overhead_gas")
     assert committed_overhead["O2"] == pytest.approx(0.5)
+    model._wall_oxygen_host = sim
     model.retained_vapor_mol = dict(committed_overhead)
     result = model.route(
         EvaporationFlux({"SiO": 1.0, "Na": 0.0007, "K": 0.0001}), sim.melt,
     )
 
     reaction = result.stage3_reactive_alkali_by_species["Na"]
-    stream_po2_bar = model.wall_species_partial_pressures_pa["O2"] / PA_PER_BAR
+    stream_po2_bar = model.operating_history[-1]["stream_po2_pa"] / PA_PER_BAR
+    assert stream_po2_bar == pytest.approx(
+        sim._headspace_ledger_pO2_bar_from_o2_mol(0.5)
+    )
     assert model.retained_vapor_mol["O2"] == pytest.approx(0.5)
     assert stream_po2_bar > 0.0
     _assert_stage3_single_stream_oxygen_basis(model, result, 0.5)
@@ -280,7 +305,7 @@ def test_stage3_shared_oxygen_split_is_order_independent(monkeypatch):
         # transport demand; both species therefore receive material uptake
         # from a binding shared budget. At or above demand, uptake equals the
         # transport extent; here the common budget factor is below one.
-        model.retained_vapor_mol = {"O2": oxygen_mol}
+        _hold_oxygen(model, oxygen_mol)
         model.pipe_segments = []
         melt = MeltState(temperature_C=1650)
         melt.oxygen_reservoir.headspace_ledger_pO2_bar = 1e-8
@@ -354,7 +379,7 @@ def test_stage3_na_gate_matches_liquid_activity_reference(
     monkeypatch.setattr(source_owner, "_project_evaporation_overhead_source_mol_hr",
                         lambda *args, **kwargs: {})
     model = _model("through", hard_gate=False)
-    model.retained_vapor_mol = {"O2": 1.0}
+    _hold_oxygen(model, 1.0, pressure_Pa=po2_bar * 1e5)
     po2_mbar = po2_bar * 1000.0
     model.configure_operating_conditions(
         overhead_pressure_mbar=1.0,
@@ -380,6 +405,7 @@ def test_stage3_na_gate_matches_liquid_activity_reference(
 
 def test_stage3_k_evaluation_flags_missing_liquid_reference():
     model = _model("through", hard_gate=False)
+    _hold_oxygen(model, 1.0)
     result = model.route(EvaporationFlux({"SiO": 1.0, "Na": 0.0007, "K": 0.0001}), MeltState())
     notice = result.stage3_reactive_alkali_by_species["K"]["reference_state_notice"]
     assert notice["status"] == "authority_extrapolated"
@@ -423,8 +449,11 @@ def test_same_hour_zero_retained_oxygen_kernel_capture_closes(order, monkeypatch
     oxide_mol = sum(stage3.get(sp, 0) / resolve_species_formula(sp).molar_mass_kg_per_mol()
                     for sp in ("Na2O", "K2O"))
     assert oxide_mol == 0.0
-    # SiO2 -> SiO + 1/2 O2 is the sole gas-side oxygen source here.
-    expected_source = 0.5 / resolve_species_formula("SiO").molar_mass_kg_per_mol()
+    # SiO2 -> SiO + 1/2 O2 and M2O -> 2 M + 1/2 O2, all booked into the gas.
+    expected_source = sum(
+        rates[sp] * per_mol / resolve_species_formula(sp).molar_mass_kg_per_mol()
+        for sp, per_mol in (("SiO", 0.5), ("Na", 0.25), ("K", 0.25))
+    )
     oxygen_left = sim.atom_ledger.physical_mol_by_account("process.overhead_gas").get("O2", 0)
     assert oxygen_left + 0.5 * oxide_mol == pytest.approx(expected_source, rel=1e-12)
 
@@ -436,7 +465,7 @@ def test_admitted_alkali_parcel_requires_reactive_stage3_uptake(oxygen_mol, monk
                         lambda *args, **kwargs: {})
 
     model = _model("through", hard_gate=False)
-    model.retained_vapor_mol = {"O2": oxygen_mol}
+    _hold_oxygen(model, oxygen_mol)
     # Isolate the Stage-3 reactive sink from earlier wall reactions spending
     # the same committed oxygen parcel.
     model.pipe_segments = []
@@ -508,6 +537,7 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
     # Keep this atom-closure case focused on Stage 3's committed O2 debit.
     model.pipe_segments = []
     sim._condensation_model = model
+    model._wall_oxygen_host = sim
     sim.melt.pO2_mbar = 0.0
     sim.melt.oxygen_reservoir.headspace_ledger_pO2_bar = (
         1e-8 if oxygen_mol else 1e-203

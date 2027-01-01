@@ -48,6 +48,9 @@ _WRITER_EXEMPT_CALLS = (
     # _move_ledger_species: atom-balanced reagent shuttle between accounts.
     ("simulator/extraction.py", "shuttle-reagent-move"),
     ("simulator/extraction.py", "c7-al-credit-funding"),
+    # Crown exchange: one species moves gas -> crown, crown -> gas, gas ->
+    # space or gas -> reagent inventory. Atoms and mass are those of the move.
+    ("simulator/evaporation.py", "crown-exchange-move"),
 )
 
 _ATOM_LEDGER_WRITER_METHODS = (

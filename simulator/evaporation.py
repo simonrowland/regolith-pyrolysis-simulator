@@ -8510,6 +8510,8 @@ class EvaporationMixin:
         )
 
         destination = "process.reagent_inventory"
+        # WRITER-EXEMPT: crown-exchange-move. The same species changes
+        # account; no reaction. Any reduction below goes through the kernel.
         self.atom_ledger.move(
             "crown_return", "process.overhead_gas", destination, {species: returned_kg}
         )
@@ -8599,11 +8601,15 @@ class EvaporationMixin:
         if capture > 0:
             capture = committed_kg * (capture / (capture + vent))
             if capture:
-                ledger.move("crown_capture", gas, CROWN_ACCOUNT, {species: capture})
+                # WRITER-EXEMPT: crown-exchange-move (vapour lands on the crown)
+                self.atom_ledger.move(
+                    "crown_capture", gas, CROWN_ACCOUNT, {species: capture})
         elif capture < 0:
             released = min(-capture, ledger.kg_by_account(CROWN_ACCOUNT).get(species, 0.0))
             if released:
-                ledger.move("crown_reevaporation", CROWN_ACCOUNT, gas, {species: released})
+                # WRITER-EXEMPT: crown-exchange-move (the deposit leaves again)
+                self.atom_ledger.move(
+                    "crown_reevaporation", CROWN_ACCOUNT, gas, {species: released})
             returned = max(0.0, released - vent - committed_kg)
             if returned:
                 self._reduce_crown_return(species, returned)
@@ -8612,7 +8618,9 @@ class EvaporationMixin:
         if row["capture_mol"] >= 0:
             row["capture_mol"] = capture / mass
         if vent:
-            ledger.move("crown_vent", gas, TERMINAL_OFFGAS_ACCOUNT, {species: vent})
+            # WRITER-EXEMPT: crown-exchange-move (uncaught vapour goes to space)
+            self.atom_ledger.move(
+                "crown_vent", gas, TERMINAL_OFFGAS_ACCOUNT, {species: vent})
         row["mol"] = vent / mass
 
     def _route_to_condensation(

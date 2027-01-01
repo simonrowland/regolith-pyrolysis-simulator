@@ -229,12 +229,14 @@ def _campaign_post_onset_steady_window(
 
 
 def _tick_slope_window_ready(tick_payloads: list[dict]) -> bool:
-    # Twelve ticks keep the per_hour_summary slope's first-twelve slice.
-    # Three post-onset steady hours are the tick slope's own sample floor.
+    # Content follows temperature: new vapours and flags arrive while a
+    # campaign ramps (C0 425 to 825 C, C2A 1250 to 1750 C). Eight steady
+    # hours after onset are first reached in the C4 hold, where only a payload
+    # that accumulates hours could still grow.
     window = _campaign_post_onset_steady_window(tick_payloads)
     return (
         window is not None
-        and len(window[1]) >= 3
+        and len(window[1]) >= 8
         and len(tick_payloads) >= 12
     )
 
@@ -580,14 +582,6 @@ def test_simulation_tick_payload_does_not_grow_with_hour_count(monkeypatch):
         assert len(tick_payloads) >= 12, tick_payloads
         for event, hour, size, _serialized in wire_samples:
             assert size < 120_000, (event, hour, size)
-        summary_hourly = [
-            (hour, size)
-            for name, hour, size, _serialized in wire_samples
-            if name == "per_hour_summary" and hour is not None
-        ][:12]
-        _assert_hourly_payload_slope_is_bounded(
-            "per_hour_summary", summary_hourly[4:12]
-        )
         # A d-252 campaign transition changes per-hour content by design.
         # Each campaign's first and last ticks carry entry/exit content.
         # Evaporation onset is also one real step: the first hour any new
@@ -609,6 +603,18 @@ def test_simulation_tick_payload_does_not_grow_with_hour_count(monkeypatch):
         _assert_hourly_payload_slope_is_bounded(
             f"simulation_tick[{stable_campaign}]",
             post_onset_samples,
+        )
+        # The same hours for the summary event. Since b-1338 every
+        # evaporating hour carries the same fields, so entering a campaign is
+        # one step (12.7 to 13.5 KB) and a window across it reads as growth.
+        post_onset_hours = {hour for hour, _size in post_onset_samples}
+        _assert_hourly_payload_slope_is_bounded(
+            f"per_hour_summary[{stable_campaign}]",
+            [
+                (hour, size)
+                for name, hour, size, _serialized in wire_samples
+                if name == "per_hour_summary" and hour in post_onset_hours
+            ],
         )
         steady_sizes = [size for _hour, size in steady_samples]
         assert max(steady_sizes) - min(steady_sizes) <= 1024, (
