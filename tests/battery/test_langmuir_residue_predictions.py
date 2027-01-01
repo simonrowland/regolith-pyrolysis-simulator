@@ -1872,3 +1872,134 @@ def test_opening_notice_for_a_gas_without_parent_oxide_claims_no_bound():
     notice, = notices
     assert "no opening pressure for O2; no parent oxide, so no bound" in notice.reason
     assert "None" not in notice.reason
+
+
+def test_sc15_missing_iron_requires_exhausted_parent(monkeypatch):
+    from simulator.battery import residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    source = "wang-2001-solar-melt-evaporation-residues"
+    context = load_score_context(sources=(source,))
+    row = context.observations[
+        f"{source}::wang_2001_table1_electron_microprobe_residue_compositions::"
+        "T=2073.15:row=sc15:h=3052fbeb1530"
+    ]
+    weights, _, _ = _starting_oxide_weights(row)
+    inventory = residue._mass_loss_initial_inventory_mol(
+        {key: float(value) for key, value in weights.items()}, 176.1e-6
+    )
+    response = SimpleNamespace(
+        vapor_pressures_Pa={"Mg": 2.0}, activity_coefficients={}, diagnostics={}
+    )
+    monkeypatch.setattr(battery, "_new_internal_analytical_core", object)
+    monkeypatch.setattr(battery, "internal_analytical_residue_vapor_pressure", lambda **kw: response)
+    flags = set()
+    pressure = residue._make_residue_pressure_model(
+        "internal-analytical", (("Fe", ("FeO", 1, -0.5)), ("Mg", ("MgO", 1, -0.5))),
+        None, temperature_K=2073.15, total_pressure_Pa=0.00013332236842105,
+        engine_metadata={}, engine_flags=flags,
+        missing_channels_reason="residue_pressure_channels_missing", caller="SC15",
+    )
+    with pytest.raises(residue.ResidueInventoryRefusal) as absent:
+        pressure(inventory, -8)
+    assert absent.value.reason == "residue_pressure_channels_missing"
+    response.vapor_pressures_Pa["Fe"] = 1.0
+    assert pressure(inventory, -8)["Fe"] == 1.0
+    del response.vapor_pressures_Pa["Fe"]
+    with pytest.raises(residue.ResidueInventoryRefusal) as lost:
+        pressure(inventory, -8)
+    assert lost.value.detail == "Fe"
+
+
+@pytest.mark.parametrize("transition", ["step", "segment", "retry"])
+def test_hashimoto_active_arm_after_iron_exhaustion(monkeypatch, transition):
+    from simulator.battery import residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    calls = []
+
+    def evaluate(**kw):
+        calls.append(kw["composition_mol"])
+        if transition == "retry" and len(calls) == 1:
+            raise residue.ResidueEngineNonconvergence("internal-analytical", "coarse interval")
+        pressures = {"Mg": 0.01}
+        if "FeO" in calls[-1]:
+            pressures["Fe"] = 1e5
+        return SimpleNamespace(vapor_pressures_Pa=pressures, activity_coefficients={}, diagnostics={})
+
+    monkeypatch.setattr(battery, "_new_internal_analytical_core", object)
+    monkeypatch.setattr(battery, "internal_analytical_residue_vapor_pressure", evaluate)
+    # FeO(g) is a reporting row only. Fe(g) must still debit FeO(l).
+    catalog = (("Fe", ("FeO", 1, -0.5)), ("FeO", ("FeO", 1, 0)), ("Mg", ("MgO", 1, -0.5)))
+    flags = set()
+    pressure = residue._make_residue_pressure_model(
+        "internal-analytical", catalog, None, temperature_K=2073.15, total_pressure_Pa=0.1,
+        engine_metadata={}, engine_flags=flags,
+        missing_channels_reason="hashimoto_internal_analytical_channels_missing", caller="Hashimoto",
+    )
+    channels = tuple(
+        residue.ResidueChannel(gas, gas, parent, 1.0, "unit sticking")
+        for gas, parent in (("Fe", "FeO"), ("Mg", "MgO"))
+    )
+    charge = {"FeO": 1e-4, "MgO": 1e-3}
+
+    def integrate(inventory, seconds, steps):
+        return residue._hashimoto_integrate_geometry(
+            inventory, channels, pressure, temperature_K=2073.15, charge_mol=charge,
+            duration_s=seconds, steps=steps, initial_area_m2=1e-4,
+            geometry_policy_id="sphere_constant", buffered_fO2_log=-8,
+        )
+
+    if transition == "segment":
+        first = integrate(charge, 1.0, 1)
+        assert first.inventory_mol["FeO"] == 0.0
+        assert first.exhaustion_notices[0]["component"] == "FeO"
+        result = integrate(first.inventory_mol, 1.0, 1)
+        assert not result.exhaustion_notices
+    elif transition == "retry":
+        result = integrate(charge, 2.0, 1)
+        assert result.exhaustion_notices[0]["substep"] == 2
+        assert calls[0] == calls[1]
+    else:
+        result = integrate(charge, 2.0, 2)
+        assert result.exhaustion_notices[0]["step"] == 2
+    assert result.refusal is None
+    assert "FeO" in calls[0] and "FeO" not in calls[-1]
+    assert "component_exhausted: FeO; retired Fe" in flags
+    assert "FeO" not in result.evaporated_mol
+
+
+@pytest.mark.parametrize("silica", [0.0, 1e-12])
+def test_mixed_gas_requires_secondary_parent_at_first_evaluation(monkeypatch, silica):
+    from simulator.battery import residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    monkeypatch.setattr(battery, "_new_internal_analytical_core", object)
+    monkeypatch.setattr(
+        battery, "internal_analytical_residue_vapor_pressure",
+        lambda **kw: SimpleNamespace(vapor_pressures_Pa={"Mg": 0.01}, diagnostics={}),
+    )
+    flags = set()
+    pressure = residue._make_residue_pressure_model(
+        "internal-analytical", (("AlSiO", ("Al2O3", 0.5, -1.25)), ("Mg", ("MgO", 1, -0.5))),
+        None, temperature_K=2073.15, total_pressure_Pa=0.1,
+        engine_metadata={}, engine_flags=flags,
+        missing_channels_reason="residue_pressure_channels_missing", caller="mixed gas",
+    )
+    channels = tuple(
+        residue.ResidueChannel(gas, gas, parent, 1.0, "unit sticking")
+        for gas, parent in (("AlSiO", "Al2O3"), ("Mg", "MgO"))
+    )
+    result = residue._hashimoto_integrate_geometry(
+        {"Al2O3": 1.0, "SiO2": silica, "MgO": 1.0}, channels, pressure,
+        temperature_K=2073.15, duration_s=1.0, steps=1, initial_area_m2=1e-4,
+        geometry_policy_id="sphere_constant", buffered_fO2_log=-8,
+    )
+    assert result.inventory_mol["Al2O3"] == 1.0
+    assert "AlSiO" not in result.evaporated_mol
+    if silica:
+        assert flags == {"component_exhausted: SiO2; retired AlSiO"}
+        assert result.exhaustion_notices[0]["component"] == "SiO2"
+    else:
+        assert flags == {"mass_loss_not_modelled: AlSiO has no initial SiO2"}
+        assert not result.exhaustion_notices

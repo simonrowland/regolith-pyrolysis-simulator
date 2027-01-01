@@ -2047,6 +2047,8 @@ def _make_residue_pressure_model(
         omission_records: dict[str, dict[str, Any]] = {}
         noticed_omissions: set[str] = set()
         opened = False
+        # Geometry supplies only the current alpha arm. None means active.
+        channel_status: dict[str, str | None] = {}
 
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
@@ -2069,7 +2071,15 @@ def _make_residue_pressure_model(
             except _InternalAnalyticalInputRefusal as exc:
                 raise ResidueInventoryRefusal(exc.code, str(exc)) from exc
             pressures = _residue_pressures_by_formula(response.vapor_pressures_Pa)
-            required = {str(species) for species, _reaction in gas_channels}
+            for species, reason in channel_status.items():
+                if reason is not None and (
+                    species not in pressures or reason.startswith("mass_loss_not_modelled:")
+                ):
+                    engine_flags.add(reason)
+            required = (
+                {species for species, reason in channel_status.items() if reason is None}
+                if channel_status else {str(species) for species, _reaction in gas_channels}
+            )
             returned_required = not required.isdisjoint(pressures)
             pO2_bar = 10.0**float(log10_pO2_bar)
             if "O2" in required and "O2" not in pressures:
@@ -2125,7 +2135,7 @@ def _make_residue_pressure_model(
             missing = [
                 str(species)
                 for species, _reaction in gas_channels
-                if str(species) not in pressures
+                if str(species) in required and str(species) not in pressures
             ]
             if missing:
                 # Only an engine that never answered for this run refuses the cohort.
@@ -2152,6 +2162,7 @@ def _make_residue_pressure_model(
             selected = _ResiduePressures(
                 (str(species), float(pressures[str(species)]))
                 for species, _reaction in gas_channels
+                if str(species) in required
             )
             # The adapter's historical field holds activities by gas key,
             # including the actual ferrous FeO activity used for Fe(g).
@@ -2161,6 +2172,9 @@ def _make_residue_pressure_model(
 
         if floor_inversion_diagnostics is not None:
             pressure_model._on_accepted_evaluation = accept_pressure_diagnostics
+        # Geometry owns retirement. A missing key in an engine request
+        # alone cannot establish that a parent was ever charged.
+        pressure_model.channel_status = channel_status
         pressure_model.below_threshold_omission_notices = omission_notices
         pressure_model.below_threshold_omission_records = omission_records
         return pressure_model
@@ -4899,6 +4913,7 @@ def _predict_mass_loss_fraction_after_duration(
         try:
             result = _hashimoto_integrate_geometry(
                 inventory, channels, pressure_model, temperature_K=at_K,
+                charge_mol=initial_inventory_mol,
                 duration_s=seconds,
                 steps=min(
                     _HASHIMOTO_N_CAP,
@@ -5389,6 +5404,7 @@ def _hashimoto_integrate_geometry(
     geometry_policy_id: str,
     initial_area_m2: float,
     initial_sample_mass_kg: float | None = None,
+    charge_mol: Mapping[str, float] | None = None,
     background_pressure_Pa: float = 0.0,
     carrier_pressure_Pa: float | None = None,
     carrier_gas: str = "N2",
@@ -5413,6 +5429,17 @@ def _hashimoto_integrate_geometry(
     # Each integrator call starts its reservoir exchange at zero. The running
     # total is this geometry run's exchange, same sign as _residue_atom_closure.
     buffer_oxygen_exchange_mol = 0.0
+    # Segment endpoints come from the previous geometry integration. A
+    # zero carried across that boundary counts only for a positive charge.
+    charge = initial_inventory_mol if charge_mol is None else charge_mol
+    retired = {
+        oxide for oxide, amount in charge.items()
+        if amount > 0 and initial_inventory_mol.get(oxide) == 0.0
+    }
+    terms = _channel_terms(channels, require_oxygen_channels=False) if channels else ()
+    channel_status = getattr(pressure_model, "channel_status", None)
+    if channel_status is not None:
+        channel_status.clear()
     exhausted_mol: dict[str, float] = {}
     exhaustion_notices: list[dict[str, float | int | str]] = []
     refusal: ResidueEngineNonconvergence | None = None
@@ -5430,6 +5457,7 @@ def _hashimoto_integrate_geometry(
                 and amount < exhaustion_floor_mol
             ):
                 exhausted_mol[oxide] = amount
+                retired.add(oxide)
                 exhaustion_notices.append(
                     {
                         "reason": "component_exhausted",
@@ -5466,12 +5494,22 @@ def _hashimoto_integrate_geometry(
             time_s=elapsed_s,
             substep=substep,
         )
-        active_channels = tuple(
-            channel
-            for channel in channels
-            if channel.parent_oxide is None
-            or channel.parent_oxide not in exhausted_mol
-        )
+        # Use the same complete parent set as oxygen balance and debit.
+        active_channels = []
+        for term in terms:
+            parents = term.parent_moles_per_product
+            absent = next((p for p in parents if charge.get(p, 0.0) <= 0.0), None)
+            spent = next((p for p in parents if p in retired), None)
+            if spent is None and (absent is None or channel_status is None):
+                active_channels.append(term.source)
+                if channel_status is not None:
+                    channel_status[term.source.species] = None
+            elif channel_status is not None:
+                species = term.source.species
+                channel_status[species] = (
+                    f"mass_loss_not_modelled: {species} has no initial {absent}"
+                    if absent is not None else f"component_exhausted: {spent}; retired {species}"
+                )
         area_m2 = area_for_current_inventory()
         film_length = gas_film_length_m
         if sphere_film and film_length is not None:
@@ -5571,6 +5609,9 @@ def _hashimoto_integrate_geometry(
                     reason=exc.reason,
                 )
                 break
+        finally:
+            if channel_status is not None:
+                channel_status.clear()
 
     remove_exhausted(
         step_number=step_number if steps else 0,
