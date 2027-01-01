@@ -986,6 +986,7 @@ def _finite_step_fluxes(
     carrier_gas: str = "N2",
     gas_film_length_m: float | None = None,
     include_below_threshold: bool = False,
+    missing_transport: set[str] | None = None,
 ) -> dict[str, float]:
     """Run the authoritative HKL provider at the solved channel pressures."""
     parent_channels = [term for term in terms if term.parent_moles_per_product]
@@ -1056,6 +1057,9 @@ def _finite_step_fluxes(
     )
     result = provider.dispatch(request)
     diagnostic = dict(result.diagnostic or {})
+    missing = diagnostic.get("missing_transport_parameters") or {}
+    if str(result.status) == "unavailable" and missing:
+        raise ResidueInventoryRefusal("missing_transport_parameters", ", ".join(sorted(missing)))
     if str(result.status) != "ok":
         raise ResidueInventoryRefusal(
             "residue_flux_refused",
@@ -1066,6 +1070,8 @@ def _finite_step_fluxes(
             "missing_evaporation_alpha",
             f"catalog channels have no executable alpha: {sorted(diagnostic['missing_alpha'])}",
         )
+    if missing_transport is not None:
+        missing_transport.update(missing)
     rates = dict(diagnostic.get("evaporation_flux_kg_hr") or {})
     if include_below_threshold:
         rates.update((diagnostic.get("below_threshold_evaporation_flux") or {}).get("fluxes_kg_hr") or {})
@@ -1182,8 +1188,11 @@ def integrate_residue_inventory(
     if not inventory or any(not math.isfinite(value) or value < 0.0 for value in inventory.values()):
         raise ResidueInventoryRefusal("residue_inventory_invalid")
     buffered_logp = None if buffered_fO2_log is None else float(buffered_fO2_log)
+    # A prescribed pure O2 atmosphere reaches 1 atm = 1.01325 bar.
+    # The 1 bar root bracket applies only to unbuffered oxygen balance.
     if buffered_logp is not None and (
-        not math.isfinite(buffered_logp) or buffered_logp > 0.0
+        not math.isfinite(buffered_logp)
+        or buffered_logp > math.log10(float(ATM_PA_DECIMAL) / PA_PER_BAR)
     ):
         raise ResidueInventoryRefusal("oxygen_condition_invalid")
     terms = _channel_terms(
@@ -1302,6 +1311,7 @@ def integrate_residue_inventory(
             carrier_pressure_Pa=carrier_pressure_Pa,
             carrier_gas=carrier_gas,
             gas_film_length_m=gas_film_length_m,
+            missing_transport=getattr(pressure_model, "missing_transport_parameters", None),
         )
         requested_product_mol_s = {
             species: rate_kg_s / term_by_species[species].molar_mass_kg_mol
@@ -1512,7 +1522,9 @@ def integrate_knudsen_residue_inventory(
     previous_endpoint, previous_temperature = 0.0, path[0][1]
     absolute_tolerance = 1e-12 * math.fsum(inventory.values())
     for (endpoint, temperature), logp in zip(path, source_fO2_log_by_interval):
-        if logp is not None and (not math.isfinite(logp) or logp > 0.0):
+        if logp is not None and (
+            not math.isfinite(logp) or logp > math.log10(float(ATM_PA_DECIMAL) / PA_PER_BAR)
+        ):
             raise ResidueInventoryRefusal("oxygen_condition_invalid")
         stop = min(target, endpoint)
 
@@ -2703,6 +2715,10 @@ def _initial_oxide_wt_percent(
     no new notice is emitted.
     """
 
+    point = _point_start_oxide_wt_percent(observation)
+    if point is not None:
+        weights, field = point
+        return _tag_oxide_weights(weights, field)
     initial = getattr(sample, "initial_composition", None)
     state = None if initial is None else getattr(initial, "state", None)
     if state is not None and getattr(state, "is_value", False):
@@ -2720,10 +2736,6 @@ def _initial_oxide_wt_percent(
                 "initial_composition_basis_not_supported", amount_basis
             )
         return _tag_oxide_weights(weights, "sample.initial_composition")
-    point = _point_start_oxide_wt_percent(observation)
-    if point is not None:
-        weights, field = point
-        return _tag_oxide_weights(weights, field)
     raise ResidueInventoryRefusal(
         "initial_composition_not_stated", "sample.initial_composition"
     )
@@ -3118,20 +3130,24 @@ def _mass_loss_area_inputs(
     source: Mapping[str, Any],
     *,
     sample_mass_kg: float,
-) -> tuple[float, float, float | None, Mapping[str, object] | None]:
+) -> tuple[float, float | None, float | None, Mapping[str, object] | None]:
     """Use located initial area, validating printed endpoints when available."""
+    forward = (getattr(observation, "provenance", None) or {}).get("forward_yield")
     source_id = source.get("source_id")
     observation_id = getattr(observation, "observation_id", "")
     source_matches = bool(
-        source_id and str(observation_id).startswith(f"{source_id}::")
+        not forward and source_id and str(observation_id).startswith(f"{source_id}::")
     )
     # Raw table row locators migrate to the observation paragraph; Experiment
     # Locator has no row field (its raw row is retained only as a note).
     row_name = getattr(getattr(observation, "locator", None), "paragraph", None)
-    point = getattr(getattr(observation, "value", None), "point", None)
-    if point is None or not 0.0 <= float(point) < 1.0:
-        raise ResidueInventoryRefusal("observed_mass_loss_not_stated")
-    observed_loss = float(point)
+    # A(t) = A0 (m(t)/m0)^(2/3) uses the integrated inventory. Even a
+    # measured mass gain must not determine the geometry or gate a run.
+    if not forward:
+        point = getattr(getattr(observation, "value", None), "point", None)
+        if point is None or not 0.0 <= float(point) < 1.0:
+            raise ResidueInventoryRefusal("observed_mass_loss_not_stated")
+        observed_loss = float(point)
     matches = set()
     for block in (source.get("species") or {}).values() if source_matches else ():
         for row in block.get("observations") or ():
@@ -3185,7 +3201,7 @@ def _mass_loss_area_inputs(
             area_default = None
         return (
             initial,
-            _self_similar_area_m2(initial, 1.0 - observed_loss, 1.0),
+            None if forward else _self_similar_area_m2(initial, 1.0 - observed_loss, 1.0),
             None,
             area_default,
         )
@@ -3221,6 +3237,17 @@ def _mass_loss_thermal_segments(
         None if schedule is None else getattr(schedule, "total_duration_s", None)
     )
     if _located_point(total_duration) is None:
+        ramps = getattr(schedule, "ramps", None)
+        if ramps and len(ramps) == 1 and ramps[0].end_temperature_K is None:
+            # The printed hold clock excludes heating. Integrate from the
+            # located start to each run's setpoint, even for zero dwell.
+            start = _located_point(ramps[0].start_temperature_K)
+            rate = _located_point(ramps[0].rate_K_s)
+            if start is None or rate is None or rate <= 0 or start >= temperature_K:
+                raise ResidueInventoryRefusal("thermal_schedule_invalid")
+            heating = _ramp_segments(start, temperature_K, rate)
+            hold = ((temperature_K, duration_s),) if duration_s > 0 else ()
+            return start, 0.0, heating + hold
         # Tachibana Table 3 and Zhang Table 1 report independent isothermal
         # runs: hold = printed Time; h × _SECONDS_PER_HOUR gives seconds
         # (Tachibana row 1: 8 h = 28800 s). Their shared ramp/preheat notes
@@ -3388,13 +3415,18 @@ def _mass_loss_corner_bounds(
         if term.source.species in selected_pressures else 0.0,
         alpha_source="worst-corner envelope; sourced alphas retained",
     )) for term in terms)
+    missing: set[str] = set()
     rates = _finite_step_fluxes(
         bound_terms, inventory, temperature_K=temperature_K, area_m2=area_m2,
         pressures_Pa=selected_pressures, include_below_threshold=True,
         carrier_pressure_Pa=carrier_pressure_Pa,
         carrier_gas=carrier_gas,
-        gas_film_length_m=gas_film_length_m,
+        gas_film_length_m=gas_film_length_m, missing_transport=missing,
     )
+    # An omitted corner flux is unknown. Assigning zero would narrow the
+    # envelope even when the hold itself has complete transport coverage.
+    if missing:
+        raise ResidueInventoryRefusal("missing_transport_parameters", ", ".join(sorted(missing)))
     bounds = {
         term.source.species: rates.get(term.source.species, 0.0)
         * duration_s * term.oxide_per_product_kg
@@ -3443,7 +3475,12 @@ def predict_knudsen_residue_composition(
     )
     if (regime.regime_class.is_value and regime.regime_class.value is not RegimeClass.MOLECULAR) or contradicted:
         raise ResidueInventoryRefusal("knudsen_near_saturation_invalid", "non-molecular orifice regime")
-    wt_pct = _initial_oxide_wt_percent(experiment.sample, reference)
+    # Knudsen extent uses its typed, mole-normalized charge when available.
+    # Only bulk yield prefers the point over that prepared sample.
+    charge = experiment.sample.initial_composition
+    wt_pct = _initial_oxide_wt_percent(
+        experiment.sample, None if charge is not None and charge.state.is_value else reference
+    )
     # A unit reference mass fixes only the mol normalization; no sample mass
     # or apparatus scale is inferred from it. xi is invariant to this scale.
     initial = {oxide: weight / 100.0 / _formula_terms(oxide)[1] for oxide, weight in wt_pct.items()}
@@ -3731,9 +3768,25 @@ def _mass_loss_method_for_prediction(
         if len(component_species) == 1:
             gas_text = component_species.pop()
     row_gas = _mass_loss_row_carrier_gas(observation)
-    row_gas_used = gas_text is None and row_gas is not None
+    forward = (getattr(observation, "provenance", None) or {}).get("forward_yield")
+    row_gas_used = row_gas is not None and (forward or gas_text is None)
+    pure_oxygen = forward and (row_gas or "").casefold() == "pure o2"
     if row_gas_used:
-        gas_text = row_gas
+        gas_text = "O2" if pure_oxygen else row_gas
+    levitated = method_value == MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value
+    argon_basis = None
+    if levitated:
+        control = (getattr(observation, "point_conditions", None) or {}).get("fO2_control")
+        if row_gas and "95 vol% Ar" in row_gas:
+            argon_basis = "located 95 vol% Ar mixture"
+        elif (
+            not row_gas and control is not None and control.locator is not None
+            and control.state.is_value and str(control.state.value).startswith("IW")
+            and str(gas_text).startswith("Ar with CO2/CO")
+        ):
+            argon_basis = "located IW control and experiment Ar-CO2-CO sweep"
+        if argon_basis:
+            gas_text = "Ar"
     assumption = None
     hydrogen_ambient = False
     if method is None:
@@ -3765,6 +3818,7 @@ def _mass_loss_method_for_prediction(
     regimes = {
         MethodToken.LANGMUIR_FREE_EVAPORATION.value: "legacy_free_molecular",
         MethodToken.TGA.value: "gas_film",
+        MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value: "gas_film",
         MethodToken.SOLAR_FURNACE_PYROLYSIS.value: "gas_film",
         MethodToken.VACUUM_CHAMBER_PYROLYSIS.value: "free_molecular",
     }
@@ -3877,6 +3931,8 @@ def _mass_loss_method_for_prediction(
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
+    if argon_basis:
+        flags.append(f"mass_loss_carrier_mixture_assumption: carrier=Ar; basis={argon_basis}")
     if unsupported_carrier_flag is not None:
         flags.append(unsupported_carrier_flag)
     if row_gas_used:
@@ -3904,9 +3960,12 @@ def _mass_loss_method_for_prediction(
 
     buffered_fO2_log = None
     point_conditions = getattr(observation, "point_conditions", None)
-    if isinstance(point_conditions, Mapping):
+    # Pure oxygen uses P_total below, even if the nominal log is rounded to zero.
+    if not pure_oxygen and isinstance(point_conditions, Mapping):
         printed = _printed_oxygen_input(observation)
         fO2_log = float(printed[0]) if printed else _located_point(point_conditions.get("fO2_log"))
+        if forward and fO2_log is None:
+            fO2_log = _located_row_condition_point(observation, (("log_fO2", 1.0),))
         if fO2_log is not None:
             buffered_fO2_log = fO2_log
         else:
@@ -3916,14 +3975,18 @@ def _mass_loss_method_for_prediction(
             )
             if fO2_Pa is not None and fO2_Pa > 0.0:
                 buffered_fO2_log = math.log10(fO2_Pa / PA_PER_BAR)
-    if buffered_fO2_log is None:
-        explicit_fO2_Pa = _located_point(
-            getattr(getattr(observation, "identity", None), "fO2_Pa", None)
-        )
-        control = getattr(experiment, "fO2_control", None)
-        if explicit_fO2_Pa is None and control is not None:
+    if not pure_oxygen and buffered_fO2_log is None:
+        # A calibrated buffer is a State[Decimal] in Pa on the identity,
+        # not a Located[Value]. Printed row logs above still take priority.
+        oxygen = getattr(getattr(observation, "identity", None), "fO2_Pa", None)
+        explicit_fO2_Pa = _located_point(oxygen)
+        if levitated and getattr(oxygen, "is_value", False) and isinstance(oxygen.value, Decimal):
+            explicit_fO2_Pa = float(oxygen.value)
+            flags.append(f"mass_loss_buffer_from_identity: fO2_Pa={oxygen.value}")
+        experiment_control = getattr(experiment, "fO2_control", None)
+        if explicit_fO2_Pa is None and experiment_control is not None:
             explicit_fO2_Pa = _located_point(
-                getattr(control, "oxygen_partial_pressure_Pa", None)
+                getattr(experiment_control, "oxygen_partial_pressure_Pa", None)
             )
         if explicit_fO2_Pa is not None and explicit_fO2_Pa > 0.0:
             buffered_fO2_log = math.log10(explicit_fO2_Pa / PA_PER_BAR)
@@ -4027,11 +4090,25 @@ def _mass_loss_method_for_prediction(
             ),
         )
 
-    bridge_flag = (
-        "method_bridge_tga_gas_film"
-        if method_value == MethodToken.TGA.value
-        else "method_bridge_solar_furnace"
-    )
+    # A levitated sphere transfers vapour across the carrier gas. With
+    # d=sqrt(A0/pi) from the starting mass, k=Sh*D/d [m/s]. Stagnant
+    # diffusion gives Sh=2 without the supporting jet. As
+    # P -> 0, D scales as 1/P and the film resistance vanishes.
+    if levitated:
+        flags.append("mass_loss_levitation_jet: Sh=2 stagnant-sphere estimate; jet convection omitted")
+        if pure_oxygen or (
+            control is not None and control.locator is not None
+            and control.state.is_value and control.state.value == "IW+3"
+        ):
+            flags.append(
+                "mass_loss_film_without_gas_reaction: possible oxidation of vapour "
+                "near the droplet is not modelled"
+            )
+    bridge_flag = {
+        MethodToken.TGA.value: "method_bridge_tga_gas_film",
+        MethodToken.SOLAR_FURNACE_PYROLYSIS.value: "method_bridge_solar_furnace",
+        MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value: "method_bridge_levitation_gas_film",
+    }[method_value]
     assumption = (
         "mass_loss_method_assumption: "
         f"{bridge_flag}; source_method={method_value}; "
@@ -4339,7 +4416,9 @@ def predict_mass_loss_fraction(
         raise
 
     sample = getattr(experiment, "sample", None)
-    wt_pct = _initial_oxide_wt_percent(sample, observation)
+    # Residue projection already resolved the point first and converted its
+    # oxide subset into the scoring sample. Do not reintroduce trace ppm keys.
+    wt_pct = _initial_oxide_wt_percent(sample, None if project_composition else observation)
     if temperature_K is None or not math.isfinite(float(temperature_K)):
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
     duration_s, duration_source, duration_provenance = (
@@ -4352,11 +4431,11 @@ def predict_mass_loss_fraction(
         and composition_field != "sample.initial_composition"
     ):
         duration_provenance["composition_field"] = composition_field
-    richter_ramp = (
+    ramp_clock = bool(getattr(getattr(experiment, "thermal_schedule", None), "ramps", None)) and (
         getattr(observation, "source_id", None) == RICHTER_CAI_SOURCE_ID
-        and bool(getattr(getattr(experiment, "thermal_schedule", None), "ramps", None))
+        or (getattr(observation, "provenance", None) or {}).get("forward_yield")
     )
-    if duration_s is None or duration_s < 0.0 or (duration_s == 0.0 and not richter_ramp):
+    if duration_s is None or duration_s < 0.0 or (duration_s == 0.0 and not ramp_clock):
         # Name the field the duration owner read. A printed zero on the row
         # is not experiment.thermal_schedule.total_duration_s. A Richter ramp
         # with a zero hold is a real clock, so it is not this refusal.
@@ -4614,12 +4693,35 @@ def _predict_mass_loss_fraction_after_duration(
     if method_assumption is not None:
         flags.add(method_assumption)
     flags.update(method_decision.flags)
+    forward = (getattr(observation, "provenance", None) or {}).get("forward_yield")
+    if forward:
+        method = experiment.thermal_schedule.method
+        flags.add(
+            f"mass_loss_schedule_assumption: p.{method.locator.page} {method.state.value} "
+            f"integrated_s={math.fsum(t for _, t in segments)}; dwell_s={duration_s}"
+        )
+        if method_decision.buffered_fO2_log is not None:
+            flags.add(
+                "mass_loss_fixed_oxide_stoichiometry: oxygen exchanged by redox "
+                "of the retained melt is excluded from predicted weight"
+            )
     if gas_film_length_assumption is not None:
         flags.add(gas_film_length_assumption)
+    if gas_film_length_m is not None:
+        from engines.builtin.evaporation_flux import (
+            _EVAPORATION_LJ_PROXY_MOLAR_MASSES, _SAMPLE_LJ_PROXY_MOLAR_MASSES,
+        )
+
+        for species, _ in gas_channels:
+            if species in _SAMPLE_LJ_PROXY_MOLAR_MASSES or species in _EVAPORATION_LJ_PROXY_MOLAR_MASSES:
+                flags.add(
+                    f"mass_loss_transport_proxy: {species}; SiO collision parameters "
+                    "with species formula mass"
+                )
         flags.add(
-            "mass_loss_gas_film_sh2_stagnant_lower_bound: Sh=2; "
+            "mass_loss_gas_film_sh2_stagnant_estimate: Sh=2; "
             f"gas_film_length_m={gas_film_length_m:.17g}; "
-            "basis=stagnant sphere; convection can only increase Sh and loss"
+            "basis=stagnant-sphere estimate; convection omitted"
         )
     markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
     if markova_schedule is not None:
@@ -4710,10 +4812,13 @@ def _predict_mass_loss_fraction_after_duration(
         setattr(exc, "notices", tuple(omission_notices))
         setattr(exc, "below_threshold_omissions", payload)
 
+    missing_transport: set[str] = set()
+
     def run_segment(
         inventory: Mapping[str, float], at_K: float, seconds: float, *,
         rectangle: bool = False, zero_background: bool = False,
         capture_assumed_alpha_loss: bool = False,
+        free_losses: dict[str, float] | None = None,
     ) -> tuple[Mapping[str, float], float]:
         at_fits = _mass_loss_sourced_alphas(experiment, source_document or {}, at_K)
         assumed_alpha_species: set[str] = set()
@@ -4752,10 +4857,9 @@ def _predict_mass_loss_fraction_after_duration(
                 }
             else:
                 # Hertz-Knudsen flux is J_i = alpha_i * (P_i,eq - P_i) /
-                # sqrt(2*pi*m_i*R*T). alpha=1 is its kinetic upper bound;
-                # alpha<1 scales flux proportionally in the kinetic limit. The
-                # point trajectory below records this channel's alpha=1 loss so
-                # its one-sided range is disclosed separately from preheat B.
+                # sqrt(2*pi*m_i*R*T). Unity maximizes conductance at fixed
+                # state. Changing alpha can change the oxygen root, so L-C
+                # only subtracts the contribution on the calculated trajectory.
                 # Hashimoto's 2026-11-25 probe found strong FeO-residual
                 # sensitivity, so disclose and flag this default on every row.
                 channel, record = _assumed_unity_alpha_channel(
@@ -4769,6 +4873,9 @@ def _predict_mass_loss_fraction_after_duration(
             channels.append(channel)
             alpha_records[(species, at_K)] = record
         pressure_model = segment_pressure_model(at_K)
+        if capture_assumed_alpha_loss and gas_film_length_m is not None:
+            pressure_model.missing_transport_parameters = missing_transport
+
         def measure(incoming, active_channels, area, duration):
             segment_unsourced = tuple(
                 channel.species for channel in active_channels
@@ -4809,8 +4916,9 @@ def _predict_mass_loss_fraction_after_duration(
                         "carrier_pressure_Pa": method_decision.carrier_pressure_Pa,
                         "carrier_gas": method_decision.carrier_gas or "N2",
                         "gas_film_length_m": gas_film_length_m,
+                        "sphere_film": bool(forward) and gas_film_length_assumption is not None,
                     }
-                    if method_decision.carrier_pressure_Pa is not None
+                    if method_decision.carrier_pressure_Pa is not None and free_losses is None
                     else {}
                 ),
                 **(
@@ -4828,6 +4936,9 @@ def _predict_mass_loss_fraction_after_duration(
                 * math.fsum(n * _formula_terms(p)[1] for p, n in term.parent_moles_per_product.items())
                 for term in terms if term.source.parent_oxide is not None
             }
+            if free_losses is not None:
+                for species, mass in parent_loss.items():
+                    free_losses[species] += mass
             if capture_assumed_alpha_loss:
                 for species in assumed_alpha_species:
                     assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
@@ -4849,6 +4960,8 @@ def _predict_mass_loss_fraction_after_duration(
                 if not use_bounds:
                     raise
                 preheat_unavailable = exc.reason
+                if exc.reason == "missing_transport_parameters":
+                    flags.add(f"mass_loss_preheat_missing_transport_parameters: {exc.detail}")
                 flags.add(f"mass_loss_preheat_bound_unavailable:{exc.reason}; retention envelope spans the full remaining mass")
         inventory = initial_inventory_mol
         joint_inventory = initial_inventory_mol
@@ -4900,6 +5013,28 @@ def _predict_mass_loss_fraction_after_duration(
                     "residue_wt_pct": composition,
                     "residue_wt_pct_intervals": intervals,
                 })
+        if missing_transport:
+            # Replay the same schedule and oxygen buffer without the film.
+            # Divide each integrated parent debit [kg] by the total free
+            # debit [kg]. This diagnostic never replenishes the filmed loss.
+            free_losses = defaultdict(float)
+            free_inventory = initial_inventory_mol
+            try:
+                for at_K, seconds in segments:
+                    free_inventory, _ = run_segment(
+                        free_inventory, at_K, seconds, free_losses=free_losses
+                    )
+                free_total = math.fsum(free_losses.values())
+                unavailable = "no_free_loss"
+            except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+                free_total = None
+                unavailable = exc.reason
+            for species in sorted(missing_transport):
+                share = free_losses[species] / free_total if free_total else unavailable
+                flags.add(
+                    f"mass_loss_missing_transport_parameters: {species}; "
+                    f"omitted from film; free_loss_share={share}"
+                )
         channel_parents = {str(species): parent for species, (parent, *_rest) in gas_channels if parent}
         inventory_bounds_by_parent = {}
         # A divergent preheat channel can remove at most its initial parent mass.
@@ -4937,6 +5072,7 @@ def _predict_mass_loss_fraction_after_duration(
             },
             "total_contribution_kg": assumed_alpha_total_kg,
             "fraction_of_point": assumed_alpha_fraction,
+            # Historical field name. Both endpoints use the same trajectory.
             "one_sided_range_kg": [point_loss_kg - assumed_alpha_total_kg, point_loss_kg],
         }
         uncertainty = getattr(observation, "uncertainty", None)
@@ -5056,6 +5192,18 @@ def _predict_mass_loss_fraction_after_duration(
                 default_record, sort_keys=True
             )
             provenance["area_assumption"] = area_flag
+        if forward:
+            # Same parent before and after, so molar mass cancels.
+            metadata["fraction_left"] = json.dumps({
+                oxide: inventory[oxide] / amount
+                for oxide, amount in initial_inventory_mol.items()
+                if amount > 0 and oxide in inventory and oxide not in unmodelled
+            })
+        if (getattr(observation, "provenance", None) or {}).get("forward_bead"):
+            metadata["pressure_Pa"] = str(total_pressure_Pa)
+            metadata["mass_kg"] = str(sample_mass_kg)
+            if method_decision.buffered_fO2_log is not None:
+                metadata["fo2_pa"] = str(PA_PER_BAR * 10 ** method_decision.buffered_fO2_log)
         metadata["duration_s"] = str(duration_s)
         metadata["duration_source"] = duration_source
         if use_bounds:
@@ -5078,7 +5226,9 @@ def _predict_mass_loss_fraction_after_duration(
         _stamp_law_disclosure_metadata(metadata)
         composition_wt_pct = None
         final_inventory_mol = None
-        if project_composition:
+        # Project only after the forward integral. project_composition at
+        # entry would select residue geometry and skip the located charge.
+        if project_composition or (getattr(observation, "provenance", None) or {}).get("forward_bead"):
             composition_wt_pct = _hashimoto_project_oxide_wt_pct(inventory)
             final_inventory_mol = {
                 str(oxide): float(amount) for oxide, amount in inventory.items()
@@ -5244,6 +5394,7 @@ def _hashimoto_integrate_geometry(
     carrier_gas: str = "N2",
     gas_film_length_m: float | None = None,
     buffered_fO2_log: float | None = None,
+    sphere_film: bool = False,
     on_step: Callable[[Mapping[str, float], Sequence[ResidueChannel], float, float], None] | None = None,
 ) -> _HashimotoGeometryIntegration:
     inventory = {str(oxide): float(amount) for oxide, amount in initial_inventory_mol.items()}
@@ -5322,6 +5473,12 @@ def _hashimoto_integrate_geometry(
             or channel.parent_oxide not in exhausted_mol
         )
         area_m2 = area_for_current_inventory()
+        film_length = gas_film_length_m
+        if sphere_film and film_length is not None:
+            # Constant density gives A/A0=(m/m0)^(2/3). Since A=pi*d^2,
+            # d=d0*sqrt(A/A0)=d0*(m/m0)^(1/3) in metres. A printed cell
+            # diameter belongs to the apparatus and remains fixed.
+            film_length *= math.sqrt(area_m2 / initial_area_m2)
         step = integrate_residue_inventory(
             inventory,
             active_channels,
@@ -5337,7 +5494,7 @@ def _hashimoto_integrate_geometry(
                 {
                     "carrier_pressure_Pa": carrier_pressure_Pa,
                     "carrier_gas": carrier_gas,
-                    "gas_film_length_m": gas_film_length_m,
+                    "gas_film_length_m": film_length,
                 }
                 if carrier_pressure_Pa is not None
                 else {}
@@ -6706,7 +6863,10 @@ def _predict_sossi_residue_cohort(
                 buffered_logp = float(buffered_fO2_log_by_experiment[experiment_id])
             except (KeyError, TypeError, ValueError, OverflowError) as exc:
                 raise ResidueInventoryRefusal("oxygen_condition_missing", experiment_id) from exc
-            if not math.isfinite(buffered_logp) or buffered_logp > 0.0:
+            if (
+                not math.isfinite(buffered_logp)
+                or buffered_logp > math.log10(float(ATM_PA_DECIMAL) / PA_PER_BAR)
+            ):
                 raise ResidueInventoryRefusal("oxygen_condition_invalid", experiment_id)
 
             flux_omissions: list[dict[str, str]] = []

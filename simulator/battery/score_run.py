@@ -360,6 +360,11 @@ def _score_store_with_decisions(
         _group_token,
         _has_duplicate_observation_link,
         _has_intrinsic_redox_activity,
+        _forward_beads,
+        _omission_notice,
+        _forward_bead_prediction,
+        _residue_sample_token,
+        _yield_sample_token,
         _hashimoto_residue_prediction,
         _knudsen_residue_prediction,
         _langmuir_residue_prediction,
@@ -449,6 +454,10 @@ def _score_store_with_decisions(
         )
         last_progress = now
 
+    forward_beads = {}
+    if predict is None:
+        for experiment_id, siblings in context._observations_by_experiment.items():
+            forward_beads.update(_forward_beads(context.experiments.get(experiment_id), siblings))
     residue_prediction_cache: dict[
         tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
     ] = {}
@@ -676,8 +685,24 @@ def _score_store_with_decisions(
                             prediction = _richter_residue_prediction(
                                 context, point, engine, residue_prediction_cache
                             )
+                        run = join_reason = None
                         if (
-                            _shard_failure_reason is None
+                            forward_beads and prediction is None
+                            and _shard_failure_reason is None and duplicate_detail is None
+                            and quantity in {Quantity.MASS_LOSS_FRACTION, Quantity.RESIDUE_COMPONENT_COMPOSITION}
+                            and engine in {Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL}
+                        ):
+                            token = _residue_sample_token(point) or _yield_sample_token(point)
+                            run, join_reason = forward_beads.get(
+                                (point.source_id, point.experiment_id, token), (None, None)
+                            )
+                            if run is not None:
+                                prediction = _forward_bead_prediction(
+                                    context, point, run, engine, residue_prediction_cache,
+                                )
+                        if (
+                            run is None
+                            and _shard_failure_reason is None
                             and duplicate_detail is None
                             and predict is None
                             and isinstance(point.identity, Identity)
@@ -732,6 +757,11 @@ def _score_store_with_decisions(
                                 point,
                                 engine,
                                 residue_prediction_cache,
+                            )
+                        if join_reason and prediction is not None:
+                            prediction = replace(
+                                prediction,
+                                notices=prediction.notices + (_omission_notice(quantity, join_reason),),
                             )
                         intrinsic_redox_activity = _has_intrinsic_redox_activity(
                             engine, point

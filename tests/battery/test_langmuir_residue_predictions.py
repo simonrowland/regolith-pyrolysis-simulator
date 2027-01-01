@@ -317,8 +317,36 @@ def test_printed_method_produces_flagged_ia_residue_with_partial_channels():
     assert FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in flagged_strata(omissions)
 
 
+@pytest.fixture(scope="module")
+def unclaimed_cao():
+    """Lu M07 supplies a real unclaimed CaO assay and duration.
+
+    Give the synthetic default-method probe a mass and a printed method
+    without a transport adapter. Levitation now has its own film adapter.
+    """
+    from dataclasses import replace
+
+    from simulator.battery.enums import MethodToken
+    from simulator.battery.records import Located, State, Value
+    from simulator.battery.source_declarations import declared_residue_predictor
+
+    source = "lu-2024-mgsio3-levitation"
+    assert declared_residue_predictor(source) is None
+    context = load_score_context(sources=(source,))
+    row = next(r for r in _residue_rows(context, source).values()
+               if r.identity.species.formula == "CaO" and r.locator.note == "row=M07")
+    experiment = context.experiments[row.experiment_id]
+    experiment = replace(experiment, method=State.of(MethodToken.TRANSPIRATION))
+    conditions = dict(row.point_conditions)
+    conditions["sample_mass_kg"] = Located(State.of(Value.point_of(Decimal("0.0001"))), row.locator)
+    row = replace(row, point_conditions=conditions)
+    return replace(context, experiments={row.experiment_id: experiment},
+                   observations={row.observation_id: row}), row
+
+
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_unclaimed_residue_uses_defaulted_free_evaporation_route(
+    unclaimed_cao,
     engine: Engine, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import simulator.battery.residue as residue
@@ -331,9 +359,8 @@ def test_unclaimed_residue_uses_defaulted_free_evaporation_route(
         "predict_mass_loss_fraction",
         _stub(12.5, calls, engine_flags=("mass_loss_alpha_assumed_unity:Ca",)),
     )
-    neuman = load_score_context(sources=(NEUMAN_SOURCE,))
-    cao = neuman.observations[NEUMAN_CAO]
-    residual = _score_single(neuman, cao, engine)
+    context, cao = unclaimed_cao
+    residual = _score_single(context, cao, engine)
     assert residual.numeric is not None
     assert calls
     assert any(
@@ -345,6 +372,7 @@ def test_unclaimed_residue_uses_defaulted_free_evaporation_route(
 
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_unclaimed_residue_route_removal_is_mutation_killed(
+    unclaimed_cao,
     engine: Engine, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import simulator.battery.residue as residue
@@ -354,18 +382,17 @@ def test_unclaimed_residue_route_removal_is_mutation_killed(
     calls: list[tuple[object, object, dict[str, object]]] = []
     monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
     monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(12.5, calls))
-    neuman = load_score_context(sources=(NEUMAN_SOURCE,))
-    cao = neuman.observations[NEUMAN_CAO]
+    context, cao = unclaimed_cao
 
     def assert_routed() -> None:
-        residual = _score_single(neuman, cao, engine)
+        residual = _score_single(context, cao, engine)
         assert residual.numeric is not None
 
     assert_routed()
     monkeypatch.setattr(
         score_module,
         "_langmuir_residue_prediction",
-        lambda context, reference, engine, cache, *, congruent_vacuum_preset=False: None,
+        lambda context, reference, engine, cache, *, forward=None, congruent_vacuum_preset=False: None,
     )
     with pytest.raises(AssertionError):
         assert_routed()
@@ -382,11 +409,12 @@ def _state_amount(state) -> float:
 
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_unclaimed_row_keeps_printed_method_and_owner_fo2(
+    unclaimed_cao,
     engine: Engine, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An unclaimed row is not rewritten to Langmuir and not left without fO2.
 
-    DP-010 is pO2 = 0.21 * P_total. Neuman prints no chamber pressure and no
+    DP-010 is pO2 = 0.21 * P_total. The probe has no chamber pressure and no
     numeric fO2, so P_total is the flagged 101325 Pa and pO2 is 0.21 of that.
     """
 
@@ -396,8 +424,7 @@ def test_unclaimed_row_keeps_printed_method_and_owner_fo2(
     import simulator.battery.score as score_module
     import simulator.battery.score_run as score_run
 
-    neuman = load_score_context(sources=(NEUMAN_SOURCE,))
-    cao = neuman.observations[NEUMAN_CAO]
+    context, cao = unclaimed_cao
     monkeypatch.setattr(score_run, "declared_residue_predictor", lambda _source_id: None)
 
     def assert_printed_conditions() -> None:
@@ -407,11 +434,11 @@ def test_unclaimed_row_keeps_printed_method_and_owner_fo2(
             "predict_mass_loss_fraction",
             _stub(12.5, calls, engine_flags=("mass_loss_alpha_assumed_unity:Ca",)),
         )
-        residual = _score_single(neuman, cao, engine)
+        residual = _score_single(context, cao, engine)
         assert calls
         method = calls[-1][1].method
         assert method.is_value
-        assert method.value.value == "aerodynamic_levitation_laser_heating"
+        assert method.value.value == "transpiration"
         reasons = "\n".join(notice.reason for notice in residual.notices)
         assert "mass_loss_ambient_air_redox_default" in reasons
         assert "101325" in reasons
@@ -419,7 +446,7 @@ def test_unclaimed_row_keeps_printed_method_and_owner_fo2(
         assert "scoring preset uses langmuir_free_evaporation" not in reasons
         assert "1e-06" not in reasons
         prediction = score_module._langmuir_residue_prediction(
-            neuman, cao, engine, {}
+            context, cao, engine, {}
         )
         assert prediction.value is not None
         identity = prediction.identity
@@ -457,6 +484,7 @@ def test_unclaimed_row_keeps_printed_method_and_owner_fo2(
 @pytest.mark.parametrize("shape", ("explicit_langmuir", "vacuum_classified"))
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_unclaimed_congruent_retention_uses_integral_fo2_and_schedule(
+    unclaimed_cao,
     engine: Engine,
     shape: str,
     monkeypatch: pytest.MonkeyPatch,
@@ -483,8 +511,7 @@ def test_unclaimed_congruent_retention_uses_integral_fo2_and_schedule(
         Value,
     )
 
-    context = load_score_context(sources=(NEUMAN_SOURCE,))
-    source_row = context.observations[NEUMAN_CAO]
+    context, source_row = unclaimed_cao
     experiment = context.experiments[source_row.experiment_id]
     schedule_s = Decimal("1234")
     printed_pressure = (
@@ -583,14 +610,14 @@ def test_unclaimed_congruent_retention_uses_integral_fo2_and_schedule(
         amount = None if located is None else residue._located_point(located)
         return amount, "point_conditions.duration_s"
 
-    monkeypatch.setattr(
-        residue, "_mass_loss_method_for_prediction", drop_congruent_oxygen
-    )
-    monkeypatch.setattr(
-        residue, "_duration_seconds_with_source", observation_duration_only
-    )
-    with pytest.raises(AssertionError):
-        assert_retention()
+    for name, mutation in (
+        ("_mass_loss_method_for_prediction", drop_congruent_oxygen),
+        ("_duration_seconds_with_source", observation_duration_only),
+    ):
+        with monkeypatch.context() as patch:
+            patch.setattr(residue, name, mutation)
+            with pytest.raises(AssertionError):
+                assert_retention()
 
 
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
@@ -762,6 +789,7 @@ def test_no_channel_oxide_in_the_charge_is_refused(
 
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_computed_zero_is_metric_domain_not_unsupported_species(
+    unclaimed_cao,
     engine: Engine, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from dataclasses import replace
@@ -771,8 +799,7 @@ def test_computed_zero_is_metric_domain_not_unsupported_species(
     from simulator.battery.enums import ExecutionState, Phase, Quantity, RefusalReason
     from simulator.battery.records import Located, Locator, Species, State
 
-    context = load_score_context(sources=(NEUMAN_SOURCE,))
-    source_row = context.observations[NEUMAN_CAO]
+    context, source_row = unclaimed_cao
 
     def predict_zero(_engine, _experiment, **_kwargs):
         return SimpleNamespace(
@@ -895,7 +922,7 @@ def test_generic_retention_route_preserves_typed_species_refusal(
     monkeypatch.setattr(
         score_module,
         "_langmuir_residue_prediction",
-        lambda context, reference, engine, cache, *, congruent_vacuum_preset=False: None,
+        lambda context, reference, engine, cache, *, forward=None, congruent_vacuum_preset=False: None,
     )
     with pytest.raises(AssertionError):
         assert_typed_refusal()
@@ -910,6 +937,7 @@ def test_generic_retention_route_preserves_typed_species_refusal(
 )
 @pytest.mark.parametrize("engine", (Engine.OPENIMCC, Engine.INTERNAL_ANALYTICAL))
 def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
+    unclaimed_cao,
     engine: Engine,
     definition: str,
     concentration_basis: str | None,
@@ -923,8 +951,7 @@ def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
     from simulator.battery.enums import Phase, Quantity
     from simulator.battery.records import Located, Locator, Species, State, Value
 
-    context = load_score_context(sources=(NEUMAN_SOURCE,))
-    source_row = _residue_rows(context, NEUMAN_SOURCE)[NEUMAN_CAO]
+    context, source_row = unclaimed_cao
     reference = replace(
         source_row,
         identity=replace(
@@ -954,6 +981,7 @@ def test_retention_mapping_uses_printed_basis_and_mutation_kills_flip(
         observations={**context.observations, source_row.observation_id: reference},
     )
     weights, _locator, _field = score_module._starting_oxide_weights(reference)
+    weights, _ = score_module._oxide_charge_omitting_printed_ppm(weights)
     sample_token = score_module._residue_sample_token(reference)
     assert sample_token is not None
     mass_kg, _mass_locator, _mass_field = score_module._resolved_mass_kg(
