@@ -1,11 +1,11 @@
 # Battery v2.1 migration report
 
-rows in: 96882
-records out (observations): 196945
+rows in: 96885
+records out (observations): 196978
 works: 876
 experiments: 8224
-queue size: 124211
-queue backlog: 99937
+queue size: 124217
+queue backlog: 99943
 reference inputs: 24274
 identical-payload dedupe aliases: 342
 metadata files: 51
@@ -213,11 +213,11 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | gibbs_reference_101325 | 594 | 659 (mismatch) |
 | formulas | 1625 | 23570 (mismatch) |
 | equipment_payloads | 670 | 1134 (mismatch) |
-| absent_admissions | 3511 | 20198 (mismatch) |
+| absent_admissions | 3511 | 20201 (mismatch) |
 | absent_classes | 2174 | 2136 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
 | system_like_phases | 1065 | 3117 (mismatch) |
-| missing_phases | 237 | 1544 (mismatch) |
+| missing_phases | 237 | 1547 (mismatch) |
 | tabulated_lists | — | 6 |
 
 ## Evidence-class fall-throughs
@@ -19473,7 +19473,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/lpsc-2017-2171.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/lpsc-2019-2641.yaml` | 4 | 4 | 19 | 0 |
 | `data/literature/extracts/lpsc-2024-bennu-pyrolysis-vandam.yaml` | 1 | 1 | 4 | 0 |
-| `data/literature/extracts/lu-2024-mgsio3-levitation.yaml` | 1 | 27 | 1 | 0 |
+| `data/literature/extracts/lu-2024-mgsio3-levitation.yaml` | 2 | 36 | 3 | 0 |
 | `data/literature/extracts/lu-2026-mercury-sulfur-liquidus.yaml` | 77 | 77 | 93 | 0 |
 | `data/literature/extracts/lunarsurface-2020-5029.yaml` | 2 | 2 | 8 | 0 |
 | `data/literature/extracts/ma-wang-wu-zhu-zhao-2015-cmas-liquidus-13.yaml` | 216 | 0 | 216 | 0 |
@@ -19490,7 +19490,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/mavrogenes-oneill-1999-sulfide-solubility-mafic-magmas.yaml` | 28 | 28 | 0 | 0 |
 | `data/literature/extracts/mccready-1948-sodium-silicate.yaml` | 17 | 17 | 53 | 0 |
 | `data/literature/extracts/mcgill-na-fe-o-critical-assessment.yaml` | 7 | 7 | 12 | 0 |
-| `data/literature/extracts/mendybaev-2013-fun-cai-evaporation.yaml` | 2 | 96 | 4 | 0 |
+| `data/literature/extracts/mendybaev-2013-fun-cai-evaporation.yaml` | 4 | 120 | 8 | 0 |
 | `data/literature/extracts/mendybaev-2017-fun-cai-lab-evaporation.yaml` | 12 | 12 | 18 | 0 |
 | `data/literature/extracts/mendybaev-2018-cmas-evaporation.yaml` | 1 | 4 | 5 | 0 |
 | `data/literature/extracts/mendybaev-2019-cai-evaporation-kinetics.yaml` | 0 | 0 | 1 | 0 |
@@ -20006,11 +20006,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 312251
+advisory issues: 312482
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 312251 |
+| `identity_incomplete` | 312482 |
 
 ## Notices
 

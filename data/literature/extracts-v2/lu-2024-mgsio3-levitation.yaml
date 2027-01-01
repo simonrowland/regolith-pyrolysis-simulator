@@ -2,6 +2,1446 @@ schema_version: battery_observations.v2.1
 sources:
 - data/literature/extracts/lu-2024-mgsio3-levitation.yaml
 observations:
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2423:row=m07:h=46cefa999b3d
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2423'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.125'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M07; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M07; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2423'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M07; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '300'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '12.5'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M07; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M07; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2423:row=m08:h=53c6c818fde2
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2423'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.291'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M08; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M08; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2423'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M08; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '420'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '29.1'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M08; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M08; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2423:row=m09:h=f56ca3bdfe5a
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2423'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.201'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M09; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M09; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2423'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M09; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '540'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '20.1'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M09; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M09; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2523:row=m04:h=ed0149c805e8
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2523'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.146'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M04; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M04; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2523'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M04; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '120'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '14.6'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M04; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M04; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2523:row=m05:h=74a289398ff4
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2523'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.24'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M05; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M05; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2523'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M05; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '300'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '24'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M05; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M05; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2523:row=m06:h=5dface8a9308
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2523'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.327'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M06; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M06; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2523'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M06; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '540'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '32.7'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M06; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M06; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2623:row=m01:h=438075a7b8b7
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2623'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.216'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M01; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M01; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2623'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M01; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '120'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '21.6'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M01; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M01; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2623:row=m02:h=d80a4c22ae59
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2623'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.367'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M02; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M02; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2623'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M02; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '300'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '36.7'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M02; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M02; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
+- observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2623:row=m03:h=4def534ee7b4
+  experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2623'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.399'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: printed numeric mass-loss cell with page locator
+    decided_by:
+      worker: codex-resume-89762-1792373109
+      date: '2026-10-18'
+      evidence:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M03; column=Sample mass-loss fraction (%)
+  notices:
+  - kind: input_omitted
+    affected_quantities:
+    - mass_loss_fraction
+    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    origin: lu_2024_table1_mass_loss
+  source_id: lu-2024-mgsio3-levitation
+  locator:
+    page: 3
+    published_page: 1195
+    pdf_page_index: 2
+    table: '1'
+    note: row=M03; column=Sample mass-loss fraction (%)
+  read_from: pdf:lu-2024-mgsio3-levitation
+  point_conditions:
+    starting_composition:
+      state:
+        tag: value
+        value:
+          SiO2: '63.26'
+          MgO: '35.19'
+          CaO: '1.27'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+        note: Oxides only. Nb and Ta are reported in ppm.
+    temperature_K:
+      state:
+        tag: value
+        value: '2623'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+        note: row=M03; column=Sample mass-loss fraction (%)
+    duration_s:
+      state:
+        tag: value
+        value: '420'
+      locator:
+        page: 3
+        published_page: 1195
+        pdf_page_index: 2
+        table: '1'
+  derivation:
+    relation: percent_to_fraction
+    inputs:
+    - pdf:lu-2024-mgsio3-levitation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '39.9'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M03; column=Sample mass-loss fraction (%)
+    - - factor
+      - state:
+          tag: value
+          value: '100'
+        locator:
+          page: 3
+          published_page: 1195
+          pdf_page_index: 2
+          table: '1'
+          note: row=M03; column=Sample mass-loss fraction (%)
+    output_unit: dimensionless
+    references: []
 - observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_residue_composition::T=2423:row=m07:h=3ccab491f8d3
   experiment_id: 10.2138/am-2023-9111::experiment::lu-2024-enstatite-levitation-series
   identity:
@@ -226,7 +1666,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -469,7 +1909,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -712,7 +2152,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -955,7 +2395,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -1198,7 +2638,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -1441,7 +2881,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -1684,7 +3124,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -1927,7 +3367,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -2170,7 +3610,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -2413,7 +3853,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -2656,7 +4096,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -2899,7 +4339,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -3142,7 +4582,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -3385,7 +4825,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -3628,7 +5068,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -3871,7 +5311,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -4114,7 +5554,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -4357,7 +5797,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -4600,7 +6040,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -4843,7 +6283,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -5086,7 +6526,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -5329,7 +6769,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -5572,7 +7012,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -5815,7 +7255,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -6058,7 +7498,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -6301,7 +7741,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value
@@ -6544,7 +7984,7 @@ observations:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     duration_s:
       state:
         tag: value

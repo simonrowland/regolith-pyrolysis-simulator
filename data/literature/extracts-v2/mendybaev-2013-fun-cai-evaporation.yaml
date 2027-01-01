@@ -2,6 +2,2386 @@ schema_version: battery_observations.v2.1
 sources:
 - data/literature/extracts/mendybaev-2013-fun-cai-evaporation.yaml
 observations:
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-10:h=8673e55e555a
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.635514018692'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-10; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-10; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-10; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-10; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-11:h=5ca3be98d962
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.85'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-11; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-11; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-11; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-11; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '25'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-12:h=bb94656e9fcc
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.177570093458'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-12; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-12; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-12; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-12; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '0'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-13:h=95ad66f03dbe
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.265734265734'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-13; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-13; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-13; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-13; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '10'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-14:h=3e7454d29e7f
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.675862068966'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-14; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-14; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-14; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-14; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-15:h=88481077a672
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.193798449612'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-15; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-15; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-15; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-15; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '5'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-16:h=706aae63ffd9
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.579831932773'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-16; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-16; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-16; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-16; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '25'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-17:h=a3ea1a6f9459
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.787769784173'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-17; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-17; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-17; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-17; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '35'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-18:h=607e365f9a43
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.807692307692'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-18; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-18; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-18; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-18; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '40'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-1:h=7499000fccbc
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.52427184466'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-1; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-1; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-1; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-1; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-3:h=8ea8cc8ab971
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.080745341615'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-3; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-3; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-3; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-3; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '0'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-4:h=5e697e4282d2
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.86690647482'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-4; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-4; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-4; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-4; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-5:h=9186d3ff36ff
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.683333333333'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-5; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-5; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-5; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-5; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '20'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-9:h=73737dadd2a9
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.665782493369'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN1-9; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '53.14'
+          Al2O3: '2.97'
+          SiO2: '41.27'
+          CaO: '2.36'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN1-9; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-9; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN1-9; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '35'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
 - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_residue_composition_series::T=2173.15:row=fun1-10:h=1ddae5ddefd5
   experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun1-vacuum-evaporation
   identity:
@@ -10641,6 +13021,1706 @@ observations:
     - pdf:mendybaev-2013-fun-cai-evaporation
     parameters: []
     output_unit: wt%
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-10:h=2ef48bbad322
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.657587548638'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-10; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-10; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-10; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-10; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '55'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-1:h=70edc77d4a59
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.303715670436'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-1; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-1; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-1; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-1; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '20'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-2:h=44a9615603c2
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.345054945055'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-2; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-2; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-2; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-2; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '20'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-3:h=7d08cd9002b5
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.44623655914'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-3; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-3; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-3; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-3; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '25'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-4:h=70745565dc62
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.044910179641'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-4; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-4; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-4; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-4; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '0'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-5:h=1c05a359a3d1
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.228571428571'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-5; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-5; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-5; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-5; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '10'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-6:h=f7056847fe57
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.618138424821'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-6; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-6; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-6; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-6; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '40'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-7:h=72e3cf145bed
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.535885167464'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-7; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-7; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-7; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-7; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '35'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-8:h=1a174642c497
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.556634304207'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-8; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-8; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-8; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-8; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '30'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
+    references: []
+- observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-9:h=eff024ca9a1f
+  experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation
+  identity:
+    quantity:
+      tag: value
+      value: mass_loss_fraction
+    species:
+      formula: unknown
+      phase:
+        tag: unknown
+        reason: source does not state phase
+      polymorph:
+        tag: unknown
+        reason: phase unknown; polymorph unresolved
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use subtype
+    per:
+      tag: value
+      value: initial_mass
+    temperature_K:
+      tag: value
+      value: '2173.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use formation_elements
+    reference_state:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use reference_state
+    reservoir:
+      tag: unknown
+      reason: no reservoir mapped from source
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: unknown
+      reason: no sweep_gas mapped from source
+    exposure:
+      tag: unknown
+      reason: no exposure mapped from source
+    sample_mass_kg:
+      tag: unknown
+      reason: no sample_mass_kg mapped from source
+    wall:
+      tag: not_applicable
+      reason: profile mass_loss_fraction does not use wall
+  value:
+    kind: point
+    point: '0.615384615385'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: pending
+    reason: no observation admission_status mapped from source
+  notices: []
+  source_id: mendybaev-2013-fun-cai-evaporation
+  locator:
+    page: 5
+    published_page: 372
+    pdf_page_index: 4
+    table: '1'
+    note: row=FUN2-9; column=Starting and final weights (g)
+  read_from: pdf:mendybaev-2013-fun-cai-evaporation
+  point_conditions:
+    total_pressure_Pa:
+      state:
+        tag: value
+        value:
+          kind: bound
+          bound_operator: <
+          bound_value: '0.0001'
+          approximate: false
+      locator:
+        page: 4
+        published_page: 371
+        pdf_page_index: 3
+        section: Experimental
+        note: Pressure fell below 10^-9 bar before the temperature was raised to 1900 °C.
+    starting_composition:
+      state:
+        tag: value
+        value:
+          MgO: '33.03'
+          Al2O3: '15.18'
+          SiO2: '38.39'
+          CaO: '13.4'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+    temperature_K:
+      state:
+        tag: value
+        value: '2173.15'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+        note: row=FUN2-9; column=Starting and final weights (g)
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-9; column=Starting and final weights (g)
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 5
+              published_page: 372
+              pdf_page_index: 4
+              table: '1'
+              note: row=FUN2-9; column=Starting and final weights (g)
+        output_unit: K
+        references: []
+    hold_time_min:
+      state:
+        tag: value
+        value: '50'
+      locator:
+        page: 5
+        published_page: 372
+        pdf_page_index: 4
+        table: '1'
+  derived_from:
+  - pdf:mendybaev-2013-fun-cai-evaporation
+  derivation:
+    relation: F = 1 - m_final/m_initial from Table 1 weights in grams.
+    inputs:
+    - pdf:mendybaev-2013-fun-cai-evaporation
+    parameters: []
+    output_unit: as_published
     references: []
 - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_residue_composition_series::T=2173.15:row=fun2-10:h=315e49379c34
   experiment_id: 10.1016/j.gca.2013.06.044::experiment::mendybaev-fun2-vacuum-evaporation

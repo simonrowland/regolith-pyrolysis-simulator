@@ -53,6 +53,15 @@ experiments:
         section: Methods
         note: Random pieces of synthetic starting silicate; major oxides ± values and trace-element uncertainty are reported
           in the source.
+    form:
+      state:
+        tag: value
+        value: Beads approximately 3 mm in diameter
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        note: Printed nominal size before levitation.
   conditions:
     temperature_K:
       state:
@@ -84,7 +93,7 @@ experiments:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
     regime:
       regime_class:
         tag: unknown
@@ -339,6 +348,35 @@ context:
   work_id: 10.2138/am-2023-9111
   source_id: lu-2024-mgsio3-levitation
   species: SiO2
+- observation_id: lu_2024_table1_laser_schedule
+  type: printed_data_context
+  locator:
+    page: 2
+    published_page: 1194
+    pdf_page_index: 1
+    section: Methods
+  units: K, s
+  values:
+    quantity: temperature_time_schedule
+    method_class: measured_tabulated
+    candidate_tokens:
+    - mass_loss_fraction
+    table: '1'
+    thermal_schedule:
+      method:
+        state:
+          tag: value
+          value: Use the run temperature over the laser-on interval. Heat-up loss is unresolved. Levitated bead without support.
+            No separate drop or condensate correction established.
+        locator:
+          page: 2
+          published_page: 1194
+          pdf_page_index: 1
+          section: Methods
+  context_id: lu-2024-mgsio3-levitation::context::lu_2024_table1_laser_schedule
+  work_id: 10.2138/am-2023-9111
+  source_id: lu-2024-mgsio3-levitation
+  species: unknown
 - observation_id: lu_2024_table1_unscored_results
   type: printed_data_context
   locator:

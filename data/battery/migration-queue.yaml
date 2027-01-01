@@ -153307,7 +153307,19 @@ entries:
   axes:
   - phase
   observations:
+  - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-10:h=8673e55e555a
+    locator:
+      page: 5
+      published_page: 372
+      pdf_page_index: 4
+      table: '1'
   - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_residue_composition_series::T=2173.15:row=fun1-10:h=1ddae5ddefd5
+    locator:
+      page: 5
+      published_page: 372
+      pdf_page_index: 4
+      table: '1'
+  - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-10:h=2ef48bbad322
     locator:
       page: 5
       published_page: 372
@@ -153325,7 +153337,19 @@ entries:
   axes:
   - method
   observations:
+  - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_mass_loss::T=2173.15:row=fun1-10:h=8673e55e555a
+    locator:
+      page: 5
+      published_page: 372
+      pdf_page_index: 4
+      table: '1'
   - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun1_residue_composition_series::T=2173.15:row=fun1-10:h=1ddae5ddefd5
+    locator:
+      page: 5
+      published_page: 372
+      pdf_page_index: 4
+      table: '1'
+  - observation_id: mendybaev-2013-fun-cai-evaporation::mendybaev_2013_table1_fun2_mass_loss::T=2173.15:row=fun2-10:h=2ef48bbad322
     locator:
       page: 5
       published_page: 372
@@ -251936,10 +251960,28 @@ entries:
       table: 2
 - work_id: 10.2138/am-2023-9111
   source: data/literature/extracts/lu-2024-mgsio3-levitation.yaml
+  why: missing phase
+  axes:
+  - phase
+  observations:
+  - observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2423:row=m07:h=46cefa999b3d
+    locator:
+      page: 3
+      published_page: 1195
+      pdf_page_index: 2
+      table: '1'
+- work_id: 10.2138/am-2023-9111
+  source: data/literature/extracts/lu-2024-mgsio3-levitation.yaml
   why: source does not state method
   axes:
   - method
   observations:
+  - observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_mass_loss::T=2423:row=m07:h=46cefa999b3d
+    locator:
+      page: 3
+      published_page: 1195
+      pdf_page_index: 2
+      table: '1'
   - observation_id: lu-2024-mgsio3-levitation::lu_2024_table1_residue_composition::T=2423:row=m07:h=3ccab491f8d3
     locator:
       page: 3
