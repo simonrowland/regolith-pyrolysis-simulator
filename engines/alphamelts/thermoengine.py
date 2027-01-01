@@ -731,6 +731,7 @@ class ThermoEngineTransport:
                     # Only a positive weight requires proof of its formula.
                     continue
             if not smoke:
+                self.registration = getattr(runner, "registration", None)
                 self.engine_version = self._cache_version()
             return runner
 

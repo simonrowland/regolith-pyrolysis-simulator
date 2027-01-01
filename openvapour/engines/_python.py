@@ -42,5 +42,7 @@ def start_python(engine, label, args, *, registry, diagnostic_log_path, watchdog
             # ThermoEngine's sources warn whenever they are compiled, here at every start.
             exe, "-IB", "-W", "ignore::SyntaxWarning", "-c", code,
             Path(__file__).resolve().parents[2], *args, diagnostic_log_path or ""]
-    return Runner(argv, engine_version=entry.version, datafile_fingerprint=entry.datafile_fingerprint,
-                  watchdog_grace_s=watchdog_grace_s if diagnostic_log_path else 0., **options)
+    runner = Runner(argv, engine_version=entry.version, datafile_fingerprint=entry.datafile_fingerprint,
+                    watchdog_grace_s=watchdog_grace_s if diagnostic_log_path else 0., **options)
+    runner.registration = entry
+    return runner
