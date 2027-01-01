@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any, Callable
 
 import pytest
+from tests.petthermotools_double import preload
 
 from simulator.battery.enums import Engine
 from simulator.diagnostic_helpers.binary_pot_battery import (
@@ -522,8 +523,7 @@ def test_normalized_engine_defaults_match_backend_defaults(
         initialize=lambda _config: None,
         is_available=lambda: True,
     )
-    alpha._import_petthermotools = lambda: SimpleNamespace()
-    alpha._preload_petthermotools_payload = lambda _module: None
+    alpha._preload_petthermotools_payload = preload
     assert alpha.initialize({})
     assert normalized["alphamelts"]["transport"] == alpha._mode == "python_api"
     assert normalized["alphamelts"]["raw_model_name"] == alpha._raw_model_name

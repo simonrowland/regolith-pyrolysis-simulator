@@ -30,18 +30,15 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
-import importlib
 import importlib.metadata
 import logging
 import math
-import multiprocessing
 import os
 import re
 import selectors
 import subprocess
 import tempfile
 import time
-import traceback
 import warnings
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -127,6 +124,10 @@ from simulator.physical_constants import (
     CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     PA_PER_BAR,
+)
+from openvapour.engines import petthermotools as pet
+from openvapour.runner.failures import (
+    NativeError, RunnerError, RunnerTimeout,
 )
 from openvapour.engines.alphamelts import (
     ALPHAMELTS_DESCENDANT_CONTAINMENT,
@@ -696,79 +697,11 @@ def _normalize_subprocess_run_mode(
         ) from exc
 
 
-def _run_petthermotools_worker(
-    connection,
-    operation: str,
-    model_code: int,
-    args: tuple,
-    kwargs: dict,
-) -> None:
-    """Run one PetThermoTools native call in a killable child process."""
-    try:
-        try:
-            module = importlib.import_module('petthermotools')
-        except ImportError:
-            module = _petthermotools_external_call(
-                lambda: importlib.import_module('PetThermoTools')
-            )
-        except Exception as exc:
-            raise _PetThermoToolsExternalCallFailure(
-                type(exc).__name__, str(exc)
-            ) from exc
-        call_kwargs = dict(kwargs)
-        if operation in {'equilibrate_MELTS', 'findLiq_MELTS'}:
-            loader = _petthermotools_external_call(
-                lambda: getattr(module, 'MELTSdynamic', None)
-            )
-            if loader is None:
-                meltsdynamic = _petthermotools_external_call(
-                    lambda: importlib.import_module('meltsdynamic')
-                )
-                loader = _petthermotools_external_call(
-                    lambda: getattr(meltsdynamic, 'MELTSdynamic', None)
-                )
-            if loader is None:
-                raise _PetThermoToolsUnavailable(
-                    'MELTSdynamic loader not found'
-                )
-            call_kwargs['melts'] = _petthermotools_external_call(
-                lambda: loader(model_code)
-            )
-        function = _petthermotools_external_call(
-            lambda: getattr(module, operation)
-        )
-        result = _petthermotools_external_call(
-            lambda: function(*args, **call_kwargs)
-        )
-        connection.send(('ok', result))
-    except BaseException as exc:  # pragma: no cover - child/native boundary
-        connection.send((
-            'error', type(exc).__name__, str(exc), traceback.format_exc(),
-        ))
-    finally:
-        connection.close()
-
-
-def _petthermotools_external_call(call):
-    try:
-        return call()
-    except Exception as exc:
-        raise _PetThermoToolsExternalCallFailure(
-            type(exc).__name__, str(exc)
-        ) from exc
-
-
-def _decode_petthermotools_remote_failure(
-    exception_name: str,
-    detail: str,
-) -> _PetThermoToolsExternalCallFailure | None:
-    if exception_name != _PetThermoToolsExternalCallFailure.__name__:
-        return None
-    exception_class, _, message = detail.partition(': ')
-    return _PetThermoToolsExternalCallFailure(
-        exception_class or 'Exception',
-        message or detail,
-    )
+_PET_UNAVAILABLE = (
+    'PetThermoTools Python path unavailable: '
+    'petthermotools and meltsdynamic must both import'
+)
+_PET_UNREGISTERED = f'{_PET_UNAVAILABLE}; run python -m openvapour install petthermotools'
 
 
 PETTHERMOTOOLS_NON_PHASE_KEYS = {
@@ -835,11 +768,8 @@ class _MELTSBackendSupport(MeltBackend):
         self._mode: Optional[str] = None  # 'python_api' or 'subprocess'
         self._engine_path: Optional[Path] = None
         self._binary_path: Optional[Path] = None
-        self._pet_available = False
-        self._pet_module = None
-        self._pet_melts = None
+        self._pet_runtime: pet.Runtime | None = None
         self._pet_import_error: tuple[str, str] | None = None
-        self._pet_payload_preloaded = False
         self._engine_version: Optional[str] = None
         self._vaporock_available = False
         self._vaporock_helper: Optional[VapoRockBackend] = None
@@ -950,14 +880,9 @@ class _MELTSBackendSupport(MeltBackend):
         self._engine_path = None
         self._binary_path = None
         self._engine_version = None
-        self._pet_available = False
-        self._pet_module = None
-        self._pet_melts = None
-        self._pet_payload_preloaded = False
+        self._pet_runtime = None
+        self._pet_import_error = None
         self._python_api_model = None
-        # PetThermoTools remains opt-in until its compiled MELTSdynamic
-        # runtime is installed and passes the native byte-identity gate.
-        # Each native operation runs in a fresh child process.
         self._redox_buffer = self._normalize_redox_buffer(
             config.get('fO2_buffer', config.get('redox_buffer')))
         self._fo2_offset = self._optional_float(config.get('fO2_offset'))
@@ -1077,24 +1002,19 @@ class _MELTSBackendSupport(MeltBackend):
         except ValueError as exc:
             raise AlphaMELTSConfigurationError(str(exc)) from exc
         try:
-            self._pet_module = self._import_petthermotools()
+            self._pet_runtime = self._preload_petthermotools_payload()
             self._engine_version = None
-            self._preload_petthermotools_payload(self._pet_module)
-            self._pet_available = True
             self._mode = 'python_api'
-        except ImportError:
-            self._pet_available = False
-            self._pet_module = None
-            self._pet_melts = None
-            self._pet_payload_preloaded = False
-            self._pet_import_error = (
-                'ImportError',
-                'PetThermoTools Python path unavailable: '
-                'petthermotools and meltsdynamic must both import',
-            )
+        except Exception as exc:
+            self._pet_runtime = None
+            if isinstance(exc, _PetThermoToolsUnavailable):
+                message = str(exc)
+            else:
+                cause = str(exc).partition('\n')[0][:240] or type(exc).__name__
+                message = f'{_PET_UNAVAILABLE}: {cause}'
+            self._pet_import_error = ('ImportError', message)
             if require_petthermotools:
-                _, error_message = self._pet_import_error
-                raise ImportError(error_message)
+                raise ImportError(message) from exc
 
     def _alphamelts_config(self, config: dict) -> dict:
         if not isinstance(config, Mapping):
@@ -1153,33 +1073,15 @@ class _MELTSBackendSupport(MeltBackend):
             raise ValueError('Fe3Fet ratio must be in [0, 1]')
         return ratio
 
-    def _import_petthermotools(self):
-        try:
-            return importlib.import_module('petthermotools')
-        except ImportError:
-            return importlib.import_module('PetThermoTools')
-
-    def _preload_petthermotools_payload(self, module) -> None:
-        loader = getattr(module, 'MELTSdynamic', None)
-        if loader is None:
-            try:
-                meltsdynamic = importlib.import_module('meltsdynamic')
-                loader = getattr(meltsdynamic, 'MELTSdynamic', None)
-            except ImportError as exc:
-                raise ImportError(
-                    'PetThermoTools compiled MELTS payload missing: '
-                    'cannot import meltsdynamic.MELTSdynamic'
-                ) from exc
-        if loader is None:
-            raise ImportError(
-                'PetThermoTools compiled MELTS payload missing: '
-                'MELTSdynamic loader not found'
-            )
-        # Keep only the loader capability marker in the simulator process.
-        # Constructing MELTSdynamic invokes native code, so the actual payload
-        # is created by _run_petthermotools_worker behind its hard deadline.
-        self._pet_melts = loader
-        self._pet_payload_preloaded = True
+    def _preload_petthermotools_payload(self) -> pet.Runtime:
+        deadline = time.monotonic() + self._timeout_s
+        selected = pet.runtime()
+        if selected is None:
+            raise _PetThermoToolsUnavailable(_PET_UNREGISTERED)
+        probe = pet.start(selected.registration, self._timeout_s, deadline)
+        if not probe.close():
+            raise RunnerError('PetThermoTools probe cleanup failed')
+        return selected
 
     def _melts_model_code(self) -> int:
         return self._resolved_python_api_model()[1]
@@ -1238,11 +1140,11 @@ class _MELTSBackendSupport(MeltBackend):
             if binary_version:
                 self._engine_version = binary_version
                 return self._engine_version
-        if self._pet_module is not None:
-            version = getattr(self._pet_module, '__version__', None)
-            if version:
-                self._engine_version = f'petthermotools {version}'
-                return self._engine_version
+        if self._pet_runtime is not None:
+            self._engine_version = f'petthermotools {self._pet_runtime.version}'
+            return self._engine_version
+        if self._pet_import_error:
+            return 'unavailable'
         for package_name in ('petthermotools', 'PetThermoTools'):
             try:
                 version = importlib.metadata.version(package_name)
@@ -3130,7 +3032,7 @@ class _MELTSBackendSupport(MeltBackend):
         phase assemblage, liquid composition, and activity data.
         """
         try:
-            ptt = self._require_petthermotools_runtime()
+            self._require_petthermotools_runtime()
             ptt_comp = self._to_petthermotools_liq_comp(comp_wt)
             solved_pressure_bar, _pressure_policy = (
                 alphamelts_effective_pressure_policy(
@@ -3275,16 +3177,12 @@ class _MELTSBackendSupport(MeltBackend):
             raise
 
     def _require_petthermotools_runtime(self):
-        if not self._pet_payload_preloaded or self._pet_melts is None:
+        if self._pet_runtime is None:
             raise _PetThermoToolsUnavailable(
                 'PetThermoTools runtime not preloaded; call initialize() '
                 'so meltsdynamic loads outside the request hot path'
             )
-        if self._pet_module is None:
-            raise _PetThermoToolsUnavailable(
-                'PetThermoTools module not initialized'
-            )
-        return self._pet_module
+        return self._pet_runtime.operations
 
     def _run_petthermotools_isolated(
         self,
@@ -3293,92 +3191,55 @@ class _MELTSBackendSupport(MeltBackend):
         args: tuple = (),
         kwargs: Optional[Mapping[str, object]] = None,
     ):
-        """Execute a native PetThermoTools operation in a fresh process."""
-        return self._run_petthermotools_cold(
-            operation,
-            args=args,
-            kwargs=kwargs,
-            timeout_s=_validated_timeout_s(self._timeout_s),
-        )
-
-    def _run_petthermotools_cold(
-        self,
-        operation: str,
-        *,
-        args: tuple,
-        kwargs: Optional[Mapping[str, object]],
-        timeout_s: float,
-    ):
-        """Retain per-call isolation until native reset earns byte parity."""
-        model_code = self._melts_model_code()
-        context = multiprocessing.get_context('spawn')
-        parent, child = context.Pipe(duplex=True)
-        process = context.Process(
-            target=_run_petthermotools_worker,
-            args=(
-                child,
-                operation,
-                model_code,
-                tuple(args),
-                dict(kwargs or {}),
-            ),
-            daemon=True,
-        )
+        timeout_s = _validated_timeout_s(self._timeout_s)
+        request = dict(operation=operation, model_code=self._melts_model_code(),
+                       args=args, kwargs=dict(kwargs or {}))
+        deadline = time.monotonic() + timeout_s
+        runner = None
         try:
-            # A reused process returned wrong numbers: 1350 °C after 1200 °C
-            # differed in 163/216 values (h -1.363e6 vs -1.185e6 J;
-            # log fO2 -11.90 vs -8.23).
-            process.start()
-        except Exception as exc:
-            child.close()
-            parent.close()
-            raise _alphamelts_backend_failure_error(
-                ALPHAMELTS_REASON_SUBPROCESS_DIED,
-                f'PetThermoTools {operation} worker failed to start: {exc}',
-            ) from exc
-        child.close()
-        try:
-            if not parent.poll(timeout_s):
-                raise _alphamelts_backend_failure_error(
-                    ALPHAMELTS_REASON_TIMEOUT,
-                    f'PetThermoTools {operation} exceeded hard timeout of '
-                    f'{timeout_s:g}s',
-                )
+            runner = pet.start(self._pet_runtime.registration, timeout_s, deadline)
             try:
-                message = parent.recv()
-            except (EOFError, OSError) as exc:
+                reply = runner.call(request, deadline=deadline)
+            finally:
+                runner.close()
+        except RunnerTimeout:
+            raise _alphamelts_backend_failure_error(
+                ALPHAMELTS_REASON_TIMEOUT,
+                f'PetThermoTools {operation} exceeded hard timeout of {timeout_s:g}s',
+            ) from None
+        except Exception as exc:
+            if getattr(exc, 'stage', None) == 'startup' or runner is None:
+                cause = exc.__cause__
+                if isinstance(exc, ImportError) or (
+                    isinstance(cause, NativeError)
+                    and cause.disposition == 'unavailable'
+                ):
+                    raise _PetThermoToolsUnavailable(
+                        f'PetThermoTools {operation} failed: {exc}'
+                    ) from exc
+                detail = str(exc) or type(exc).__name__
+                raise _alphamelts_backend_failure_error(
+                    ALPHAMELTS_REASON_SUBPROCESS_DIED,
+                    f'PetThermoTools {operation} worker failed to start: {detail}',
+                ) from exc
+            if isinstance(exc, (RunnerError, OSError)):
                 raise _alphamelts_backend_failure_error(
                     ALPHAMELTS_REASON_SUBPROCESS_DIED,
                     f'PetThermoTools {operation} worker exited without a result',
                 ) from exc
-        finally:
-            parent.close()
-            process.join(timeout=0.25)
-            if process.is_alive():
-                process.terminate()
-                process.join(timeout=0.25)
-            if process.is_alive():
-                process.kill()
-                process.join(timeout=1.0)
-        if message[0] == 'ok':
-            return message[1]
-        _tag, exc_name, detail, child_traceback = message
-        if exc_name in {'ImportError', '_PetThermoToolsUnavailable'}:
-            raise _PetThermoToolsUnavailable(
-                f'PetThermoTools {operation} failed: {detail}\n'
-                f'{child_traceback}'
-            )
-        external_failure = _decode_petthermotools_remote_failure(
-            exc_name,
-            detail,
-        )
-        if external_failure is not None:
-            raise external_failure
-        raise EngineWorkerRemoteError(
-            exc_name,
-            detail,
-            child_traceback,
-        )
+            if not isinstance(exc, NativeError):
+                raise
+            failure = exc
+            if failure.native_type == pet.ExternalCallFailure.__name__:
+                name, _, message = failure.message.partition(': ')
+                raise _PetThermoToolsExternalCallFailure(name, message or failure.message) from None
+            if failure.native_type == 'KeyError' and failure.details is not None:
+                raise KeyError(*pet.unpack(failure.details)) from None
+            name = failure.code if failure.native_type == pet.RemoteInterrupt.__name__ else failure.native_type
+            raise EngineWorkerRemoteError(
+                name, failure.message, failure.traceback,
+            ) from None
+        return pet.unpack(reply['result'])
 
     def _to_petthermotools_liq_comp(self, comp_wt: Mapping[str, float]) -> dict:
         feo, _ = iron_oxide_values(comp_wt)
@@ -3531,8 +3392,6 @@ class _MELTSBackendSupport(MeltBackend):
         except ImportError as exc:
             return None, (f'PetThermoTools runtime unavailable: {exc}',)
         ptt_comp = self._to_petthermotools_liq_comp(comp_wt)
-        find_liq_melts = getattr(ptt, 'findLiq_MELTS', None)
-        find_liq = getattr(ptt, 'findLiq', None)
         self._melts_model_code()
         evaluation_pressure_bar, _pressure_policy = (
             alphamelts_effective_pressure_policy(
@@ -3540,7 +3399,7 @@ class _MELTSBackendSupport(MeltBackend):
                 transport='python_api',
             )
         )
-        if callable(find_liq_melts):
+        if 'findLiq_MELTS' in ptt:
             operation = 'findLiq_MELTS'
             args = ()
             kwargs = {
@@ -3552,7 +3411,7 @@ class _MELTSBackendSupport(MeltBackend):
                 'fO2_offset': self._fo2_offset,
                 'Step': 50.0,
             }
-        elif callable(find_liq):
+        elif 'findLiq' in ptt:
             operation = 'findLiq'
             args = (None, 0)
             kwargs = {
@@ -5468,27 +5327,9 @@ class _MELTSBackendSupport(MeltBackend):
         return results
 
     def _first_row_mapping(self, table) -> dict:
-        if table is None:
-            return {}
-        if isinstance(table, Mapping):
-            return dict(table)
-        if hasattr(table, 'empty') and bool(table.empty):
-            return {}
-        if hasattr(table, 'iloc'):
-            row = table.iloc[0]
-            if hasattr(row, 'to_dict'):
-                return dict(row.to_dict())
-        if hasattr(table, 'to_dict'):
-            value = table.to_dict()
-            if isinstance(value, Mapping):
-                if all(isinstance(v, Mapping) for v in value.values()):
-                    return {
-                        key: next(iter(v.values()))
-                        for key, v in value.items()
-                        if v
-                    }
-                return dict(value)
-        return {}
+        if isinstance(table, pet.Table):
+            return table.record(0) if table.rows else {}
+        return dict(table) if isinstance(table, Mapping) else {}
 
     def _first_number(self, values: Mapping[str, object],
                       keys: tuple[str, ...]) -> Optional[float]:
@@ -5509,8 +5350,8 @@ class _MELTSBackendSupport(MeltBackend):
             return False
         if name.endswith('_prop') or name.endswith('_keys'):
             return False
-        if hasattr(value, 'empty'):
-            return not bool(value.empty)
+        if isinstance(value, pet.Table):
+            return bool(value.columns and value.rows)
         if isinstance(value, Mapping):
             return bool(value)
         return False
@@ -5842,6 +5683,8 @@ class _MELTSBackendSupport(MeltBackend):
         return {}
 
     def _activity_row_mappings(self, table) -> list[dict]:
+        if isinstance(table, pet.Table):
+            return [table.record(i) for i in range(len(table.rows))] if table.columns else []
         if table is None:
             return []
         if isinstance(table, Mapping):
@@ -5860,26 +5703,6 @@ class _MELTSBackendSupport(MeltBackend):
             return [dict(table)]
         if isinstance(table, (list, tuple)):
             return [dict(row) for row in table if isinstance(row, Mapping)]
-        try:
-            if hasattr(table, 'empty') and bool(table.empty):
-                return []
-            if hasattr(table, 'to_dict'):
-                try:
-                    records = table.to_dict('records')
-                except TypeError:
-                    records = None
-                if isinstance(records, list):
-                    return [
-                        dict(row) for row in records
-                        if isinstance(row, Mapping)
-                    ]
-            if hasattr(table, 'iterrows'):
-                return [
-                    dict(row.to_dict() if hasattr(row, 'to_dict') else row)
-                    for _, row in table.iterrows()
-                ]
-        except (TypeError, ValueError):
-            return []
         return []
 
     def _activity_row_phase(self, row: Mapping[str, object]) -> Optional[str]:
@@ -6040,7 +5863,7 @@ class _MELTSBackendSupport(MeltBackend):
         ptt = self._require_petthermotools_runtime()
         ptt_comp = self._to_petthermotools_liq_comp(comp_wt)
         self._melts_model_code()
-        if not hasattr(ptt, 'isothermal_decompression'):
+        if 'isothermal_decompression' not in ptt:
             raise AttributeError(
                 'PetThermoTools isothermal_decompression API not found'
             )

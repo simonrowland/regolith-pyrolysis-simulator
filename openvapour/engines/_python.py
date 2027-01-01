@@ -1,18 +1,26 @@
 """Launch a registered engine in its own Python with the pinned native libraries."""
 
 
+def registered_python(engine, lock, registry):
+    from openvapour.install.find import find_registered
+
+    entry = find_registered(engine, lock.engines[engine].pin, registry=registry)
+    return entry if entry is not None and entry.kind == "python" else None
+
+
 def start_python(engine, label, args, *, registry, diagnostic_log_path, watchdog_grace_s,
-                 **options):
+                 entry=None, **options):
     from openvapour.runner.failures import MissingProgram, StartupError
     from pathlib import Path
-    from openvapour.install.find import engine_install_path, find_registered
+    from openvapour.install.find import engine_install_path
     from openvapour.install.verify import selected_lock
     from openvapour.runner.process import Runner
 
     lock = selected_lock(engine)
     try:
-        entry = find_registered(engine, lock.engines[engine].pin, registry=registry)
-        if entry is None or entry.kind != "python":
+        if entry is None:
+            entry = registered_python(engine, lock, registry)
+        if entry is None:
             raise FileNotFoundError(f"{label} private Python is not registered")
     except ValueError as exc:
         error = StartupError(str(exc))
@@ -23,11 +31,14 @@ def start_python(engine, label, args, *, registry, diagnostic_log_path, watchdog
         error.stage = "startup"
         raise error from exc
     exe = entry.executable
-    lib = engine_install_path(lock, exe.parents[2], "thermoengine") / "lib"
+    prefix = []
+    if "thermoengine" in lock.engines:
+        lib = engine_install_path(lock, exe.parents[2], "thermoengine") / "lib"
+        prefix = ["/usr/bin/env", f"DYLD_LIBRARY_PATH={lib}", f"DYLD_FALLBACK_LIBRARY_PATH={lib}"]
     # As in installer verification, run the invoking package even with an older venv.
     code = ("import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); "
             f"runpy.run_module('openvapour.engines.{engine}',run_name='__main__',alter_sys=True)")
-    argv = ["/usr/bin/env", f"DYLD_LIBRARY_PATH={lib}", f"DYLD_FALLBACK_LIBRARY_PATH={lib}",
+    argv = [*prefix,
             # ThermoEngine's sources warn whenever they are compiled, here at every start.
             exe, "-IB", "-W", "ignore::SyntaxWarning", "-c", code,
             Path(__file__).resolve().parents[2], *args, diagnostic_log_path or ""]

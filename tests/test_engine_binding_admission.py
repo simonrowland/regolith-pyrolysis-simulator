@@ -165,7 +165,7 @@ def test_install_provenance_detects_engine_file_changes(
         ),
         (
             BindingIdentity("alphamelts", "MELTSv1.0.2", "alphamelts-r1", "python_api"),
-            "_pet_module",
+            "_pet_runtime",
             "alphamelts_python_api_module",
         ),
         (
@@ -199,11 +199,11 @@ def test_install_provenance_records_selected_producer_artifact(
     artifact_path = tmp_path / artifact_name
     artifact_bytes = b"selected producer artifact"
     artifact_path.write_bytes(artifact_bytes)
-    selected = (
-        SimpleNamespace(__file__=str(artifact_path))
-        if backend_attribute in {"_pet_module", "_thermoengine"}
-        else artifact_path
-    )
+    selected = artifact_path
+    if backend_attribute == "_thermoengine":
+        selected = SimpleNamespace(__file__=str(artifact_path))
+    elif backend_attribute == "_pet_runtime":
+        selected = SimpleNamespace(package=artifact_path, loader=None)
     backend = SimpleNamespace(**{backend_attribute: selected})
 
     provenance = install_provenance(identity, runtime_backend=backend)
@@ -236,7 +236,7 @@ def test_install_provenance_distinguishes_selected_digest_from_optional_metadata
     selected_bytes = b"selected Python API module"
     selected_path.write_bytes(selected_bytes)
     backend = SimpleNamespace(
-        _pet_module=SimpleNamespace(__file__=str(selected_path))
+        _pet_runtime=SimpleNamespace(package=selected_path, loader=None)
     )
     species_catalog = (
         Path(admission.__file__).resolve().parent.parent
@@ -264,8 +264,8 @@ def test_install_provenance_distinguishes_selected_digest_from_optional_metadata
         hashlib.sha256(selected_bytes).hexdigest()
     )
 
-    backend._pet_module = SimpleNamespace(
-        __file__=str(tmp_path / "missing-petthermotools.py")
+    backend._pet_runtime = SimpleNamespace(
+        package=tmp_path / "missing-petthermotools.py", loader=None
     )
     unavailable = install_provenance(identity, runtime_backend=backend)
     assert unavailable["runtime_artifacts"]["alphamelts_python_api_module"][
@@ -1949,7 +1949,7 @@ def test_alphamelts_failed_initialization_does_not_keep_provider_alive(
             raise ImportError("synthetic AlphaMELTS import failure")
 
         with monkeypatch.context() as patch:
-            patch.setattr(backend, "_import_petthermotools", fail_import)
+            patch.setattr(backend, "_preload_petthermotools_payload", fail_import)
             try:
                 backend._initialize_petthermotools(
                     require_petthermotools=True
@@ -1958,7 +1958,7 @@ def test_alphamelts_failed_initialization_does_not_keep_provider_alive(
                 assert type(error) is ImportError
                 assert str(error) == (
                     "PetThermoTools Python path unavailable: "
-                    "petthermotools and meltsdynamic must both import"
+                    "petthermotools and meltsdynamic must both import: synthetic AlphaMELTS import failure"
                 )
         return backend, provider_ref
 
@@ -1967,7 +1967,7 @@ def test_alphamelts_failed_initialization_does_not_keep_provider_alive(
     assert backend._pet_import_error == (
         "ImportError",
         "PetThermoTools Python path unavailable: "
-        "petthermotools and meltsdynamic must both import",
+        "petthermotools and meltsdynamic must both import: synthetic AlphaMELTS import failure",
     )
     gc.collect()
     assert provider_ref() is None

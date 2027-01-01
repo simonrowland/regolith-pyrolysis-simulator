@@ -236,18 +236,25 @@ def assert_alphamelts(data):
         assert returned(data[case], "owner") == [owner] * data[case]["native_starts"]
     shutdown = data["pet.shutdown"]
     assert returned(shutdown, "sent") == returned(shutdown, "native_reply") != []
-    assert returned(shutdown, "lifecycle") == ["join", "terminate", "join"]
-    assert returned(shutdown, "child_exit") == [None, -signal.SIGTERM]
+    assert returned(shutdown, "lifecycle") == ["close"]
+    assert returned(shutdown, "child_exit") == [-signal.SIGKILL]
     assert shutdown["result"] == data["pet.base"]["result"][:1]
     assert returned(data["pet.liquidus"], "child") == ["findLiq_MELTS"]
     assert returned(data["pet.fallback_liquidus"], "child") == ["findLiq"]
     assert returned(data["pet.decompression"], "child") == ["isothermal_decompression"]
+    for case in ("pet.fallback_liquidus", "pet.decompression"):
+        assert returned(data[case], "imported") == ["petthermotools", "meltsdynamic"] * 2
+    assert returned(data["pet.missing"], "imported") == ["petthermotools", "meltsdynamic"]
+    assert returned(data["pet.missing"], "in_child") == [True, True]
+    assert returned(data["pet.missing"], "chained") == ["StartupError"]
     refusal = dict(data["pet.decompression"]["result"]["map"])
     assert refusal["error"] == "_PetThermoToolsExternalCallFailure"
     assert refusal["external"] == "Warning"
     assert refusal["detail"] == alpha.DECOMPRESSION_WARNING
     assert refusal["available"] is False
-    assert returned(data["pet.timeout"], "lifecycle") == ["join", "terminate", "join", "kill", "join"]
+    assert returned(data["pet.timeout"], "lifecycle") == ["close"]
+    assert returned(data["pet.timeout"], "child_exit") == [-signal.SIGKILL]
+    assert returned(shutdown, "reaped") == returned(data["pet.timeout"], "reaped") == [True]
     assert returned(data["pet.timeout"], "ready") == [False]
     assert dict(data["pet.exception"]["result"]["map"])["external"] == "TypeError"
     assert dict(data["pet.missing"]["result"]["map"])["error"] == "ImportError"

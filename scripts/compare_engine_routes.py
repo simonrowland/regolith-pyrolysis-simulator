@@ -364,6 +364,9 @@ def compare(before, after):
                     if case in ("backend.missing", "backend.missing_artifact"):
                         normalize_library_failure(case, record)
             b[case].pop("runner_frames", None)
+        if case.startswith("pet.") and case in a and case in b:
+            from scripts.compare_alphamelts import comparable_events
+            a[case]["events"] = list(comparable_events(case, a[case]))
         diff = difference(a.get(case, "<missing>"), b.get(case, "<missing>"), case)
         if diff:
             print(diff)

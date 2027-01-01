@@ -4,6 +4,7 @@ import subprocess
 import threading
 
 import pytest
+from tests.petthermotools_double import install_child, preload
 
 from engines.domain_reason import OutOfDomainReason, STABLE_OUT_OF_DOMAIN_REASONS
 from simulator import engine_cache
@@ -2319,8 +2320,7 @@ def test_alphamelts_worker_death_is_not_stored(tmp_path, monkeypatch):
 
     _enable_disk_cache(tmp_path, monkeypatch)
     backend = AlphaMELTSBackend()
-    backend._import_petthermotools = lambda: object()
-    backend._preload_petthermotools_payload = lambda _module: None
+    backend._preload_petthermotools_payload = preload
 
     class _VaporHelper:
         def initialize(self, _config):
@@ -2332,51 +2332,7 @@ def test_alphamelts_worker_death_is_not_stored(tmp_path, monkeypatch):
     backend._vaporock_helper = _VaporHelper()
     assert backend.initialize({"mode": "python_api"}) is True
 
-    class _Parent:
-        def close(self):
-            pass
-
-        def poll(self, timeout=0.0):
-            return True
-
-        def recv(self):
-            raise EOFError("worker exited")
-
-    class _Child:
-        def close(self):
-            pass
-
-    class _Process:
-        def __init__(
-            self, group=None, target=None, name=None, args=(),
-            kwargs=None, daemon=None,
-        ):
-            pass
-
-        def start(self):
-            pass
-
-        def join(self, timeout=None):
-            pass
-
-        def is_alive(self):
-            return False
-
-    class _Context:
-        def Pipe(self, duplex=True):
-            assert duplex
-            return _Parent(), _Child()
-
-        def Process(
-            self, group=None, target=None, name=None, args=(),
-            kwargs=None, daemon=None,
-        ):
-            return _Process(target=target, args=args, daemon=daemon)
-
-    monkeypatch.setattr(
-        "simulator.melt_backend.alphamelts.multiprocessing.get_context",
-        lambda method=None: _Context(),
-    )
+    install_child(monkeypatch, "death")
 
     def solve():
         return backend._run_petthermotools_isolated("equilibrate_MELTS")

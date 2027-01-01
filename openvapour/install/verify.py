@@ -189,10 +189,15 @@ def _load_thermoengine(src, pin):
     return thermoengine
 
 
+PETTHERMOTOOLS_OPERATIONS = ("equilibrate_MELTS", "findLiq_MELTS", "findLiq", "isothermal_decompression")
+
+
 def petthermotools_api(module):
-    return ",".join(name for name in ("equilibrate_MELTS", "findLiq_MELTS", "findLiq",
-                                       "isothermal_decompression")
-                    if callable(getattr(module, name, None)))
+    return ",".join(name for name in PETTHERMOTOOLS_OPERATIONS if callable(getattr(module, name, None)))
+
+
+def alphamelts_py_directory(target):
+    return target / Path(private_pin("alphamelts_py")["url"]).stem
 
 
 def identity(key, target, exe, *, solve=False):
@@ -207,6 +212,12 @@ def identity(key, target, exe, *, solve=False):
             path = src / name
             if not path.is_file() and not path.is_symlink():
                 raise ImportError(f"ThermoEngine dylibs missing: {path}")
+    if key == "petthermotools":
+        library = alphamelts_py_directory(target)
+        for name in outputs:
+            path = target / name
+            if path.is_relative_to(library) and not path.is_file() and not path.is_symlink():
+                raise ImportError(f"alphaMELTS Python payload missing: {path}")
     digests = list(_digests(target, [target / name for name in outputs]))
     if exe.relative_to(target).as_posix() not in outputs or dict(digests) != outputs:
         raise ValueError("engine files differ from the build record")
@@ -228,7 +239,6 @@ def identity(key, target, exe, *, solve=False):
                 module = _load_thermoengine(src, pin)
                 model = "MELTSv1.0.2/Berman"
             elif name == "petthermotools":
-                library = target / Path(private_pin("alphamelts_py")["url"]).stem
                 sys.path.insert(0, str(library))
                 import meltsdynamic
                 if real_path(Path(meltsdynamic.__file__)) != library / "meltsdynamic.py":

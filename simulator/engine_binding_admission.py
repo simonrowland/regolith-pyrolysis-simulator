@@ -2135,18 +2135,18 @@ def install_provenance(
                 launcher_path
             )
         else:
-            module = getattr(runtime_backend, "_pet_module", None)
-            if module is not None:
-                module_artifact = module_object_record(module)
-            else:
-                module_artifact = module_record("petthermotools")
-                if module_artifact.get("sha256") is None:
-                    module_artifact = module_record("PetThermoTools")
+            from openvapour.engines.petthermotools import runtime
+
+            selected = getattr(runtime_backend, "_pet_runtime", None)
+            if selected is None:
+                try:
+                    selected = runtime()
+                except (OSError, ValueError):
+                    pass
+            module_artifact = file_record(selected.package if selected else None)
             runtime_artifacts["alphamelts_python_api_module"] = module_artifact
-            runtime_artifacts["meltsdynamic_module"] = module_record("meltsdynamic")
-            resolved_paths["alphamelts_python_api_module"] = module_artifact.get(
-                "path"
-            )
+            runtime_artifacts["meltsdynamic_module"] = file_record(selected.loader if selected else None)
+            resolved_paths["alphamelts_python_api_module"] = module_artifact["path"]
     elif identity.engine_id == "thermoengine":
         runtime_artifacts["thermoengine_adapter"] = module_record(
             "simulator.melt_backend.thermoengine"

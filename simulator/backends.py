@@ -1409,7 +1409,7 @@ def _resolve_web_autodetect(
     forced_subprocess_probe = _backend_config_requests_subprocess(backend_config)
     probe_error: Exception | None = None
     try:
-        backend = _try_alphamelts(alphamelts_backend_cls, backend_config)
+        backend = _try_backend(alphamelts_backend_cls, backend_config)
     except (OSError, subprocess.TimeoutExpired) as exc:
         if not forced_subprocess_probe:
             raise
@@ -1484,7 +1484,8 @@ def _resolve_requested_melts(
     name, backend_config, alphamelts_backend_cls, thermoengine_backend_cls, unavailable_error_cls,
 ):
     if name == "alphamelts" and not _backend_config_requests_thermoengine(backend_config):
-        return _try_alphamelts(alphamelts_backend_cls, backend_config)
+        return _try_backend(alphamelts_backend_cls, backend_config,
+                            required_alphamelts=unavailable_error_cls)
     backend = _try_backend(
         thermoengine_backend_cls, backend_config, required_thermoengine=unavailable_error_cls
     )
@@ -1493,28 +1494,24 @@ def _resolve_requested_melts(
     return backend
 
 
-def _try_alphamelts(
-    alphamelts_backend_cls: type,
-    backend_config: Mapping[str, Any] | None = None,
-):
-    return _try_backend(alphamelts_backend_cls, backend_config)
-
-
 def _try_backend(
     backend_cls: type,
     backend_config: Mapping[str, Any] | None = None,
     *,
     required_thermoengine: type[_E] | None = None,
+    required_alphamelts: type[_E] | None = None,
 ):
     from simulator.engine_pool import EngineWorkerUnavailable
 
     backend = backend_cls()
+    failure = None
     try:
         available = backend.initialize(dict(backend_config or {}))
     except (ImportError, EngineWorkerUnavailable) as exc:
         if required_thermoengine is not None:
             raise required_thermoengine(f"ThermoEngine unavailable: {exc}") from exc
-        return None
+        failure = exc
+        available = False
     if available and backend.is_available():
         from simulator.engine_binding_admission import (
             publish_live_backend_admission,
@@ -1522,6 +1519,8 @@ def _try_backend(
 
         publish_live_backend_admission(backend)
         return backend
+    if required_alphamelts and getattr(backend, "_pet_import_error", None):
+        raise required_alphamelts(f"AlphaMELTS unavailable: {backend._pet_import_error[1]}") from failure
     if required_thermoengine is not None:
         raise required_thermoengine("ThermoEngine unavailable")
     return None
@@ -1569,6 +1568,7 @@ def _cached_real_backend(
         )
         live_backend = _try_backend(
             live_backend_cls, backend_config,
+            required_alphamelts=unavailable_error_cls if live_backend_cls is alphamelts_backend_cls else None,
             required_thermoengine=(
                 unavailable_error_cls
                 if explicit_thermoengine_identity or legacy_thermoengine_identity else None

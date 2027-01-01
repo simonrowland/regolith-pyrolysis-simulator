@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from tests.petthermotools_double import preload
 
 from engines.alphamelts import AlphaMELTSProvider
 from engines.alphamelts.domain import (
@@ -829,12 +830,7 @@ def _install_python_api_transport_spy(monkeypatch, backend):
     )
     backend._engine_version = 'test'
     backend._vaporock_available = False
-    backend._pet_payload_preloaded = True
-    backend._pet_melts = object()
-    backend._pet_module = SimpleNamespace(
-        findLiq_MELTS=lambda **_kwargs: 1600.0,
-        isothermal_decompression=object(),
-    )
+    backend._pet_runtime = preload()
     backend._redox_buffer = 'QFM'
     backend._fo2_offset = 0.0
 
@@ -952,7 +948,6 @@ def test_python_api_in_band_liquidus_omits_structured_commissioning(
     """In-band composition and in-band evaluated T: liquidus carries no notice."""
     backend = AlphaMELTSBackend()
     calls = _install_python_api_transport_spy(monkeypatch, backend)
-    backend._pet_module.findLiq_MELTS = lambda **_kwargs: 1300.0
 
     def fake_isolated(operation, *, args=(), kwargs=None):
         kwargs = dict(kwargs or {})
@@ -997,7 +992,6 @@ def test_python_api_native_finder_hot_result_is_assessed(monkeypatch) -> None:
     """E01 / Codex R1: exposed findLiq=1600 C is assessed even if the scan stays in band."""
     backend = AlphaMELTSBackend()
     calls = _install_python_api_transport_spy(monkeypatch, backend)
-    backend._pet_module.findLiq_MELTS = lambda **_kwargs: 1600.0
 
     def fake_isolated(operation, *, args=(), kwargs=None):
         kwargs = dict(kwargs or {})

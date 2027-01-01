@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.petthermotools_double import preload
 
 from engines.alphamelts.thermoengine import ThermoEnginePayload
 from simulator.config import resolve_alphamelts_python_api_model
@@ -127,9 +128,7 @@ def test_fe_bearing_alphamelts_python_imposed_fo2_keeps_echo_and_activities():
     backend._python_api_model = resolve_alphamelts_python_api_model(
         backend._raw_model_name
     )
-    backend._pet_melts = object()
-    backend._pet_payload_preloaded = True
-    backend._pet_module = object()
+    backend._pet_runtime = preload()
     backend._vaporock_available = True
     seen: dict[str, object] = {}
 
@@ -388,9 +387,7 @@ def test_alphamelts_python_fe_free_absolute_fo2_matches_unconstrained_melt():
     backend._python_api_model = resolve_alphamelts_python_api_model(
         backend._raw_model_name
     )
-    backend._pet_melts = object()
-    backend._pet_payload_preloaded = True
-    backend._pet_module = object()
+    backend._pet_runtime = preload()
     backend._vaporock_available = False
     buffers: list[object] = []
 
