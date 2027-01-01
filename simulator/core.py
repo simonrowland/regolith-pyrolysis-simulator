@@ -8540,7 +8540,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # When the melt takes up the whole O2 release, no O2 flows and the
         # solved mixture has no O2 key. That wall pO2 is a known zero, not
         # an unknown one: 4 CrO2 -> 2 Cr2O3 + O2 then deposits completely.
-        exchange = self._outflow_exchange
+        exchange = getattr(self, '_outflow_exchange', None)
         all_taken_up = bool(exchange) and exchange.wall_mol == 0.0
         if ((OXYGEN_SPECIES in partials_Pa or all_taken_up)
                 and diagnostic.get('balance_flux_kg_hr', {}).get(OXYGEN_SPECIES, 0.0) > 0.0):

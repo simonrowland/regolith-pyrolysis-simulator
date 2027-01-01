@@ -9,6 +9,7 @@ from simulator.accounting.exceptions import (
     AccountCreditPolicyError,
     AccountingError,
     OverdraftError,
+    OriginUnresolvedError,
     UnbalancedTransitionError,
 )
 from simulator.accounting.formulas import resolve_species_formula
@@ -1050,7 +1051,7 @@ def test_mass_tolerance_boundary_on_apply() -> None:
             credits=(
                 MaterialLot(
                     "process.overhead_gas",
-                    {"H2O": 1.0 + DEFAULT_MASS_TOLERANCE_KG * 0.5},
+                    {"H2O": 1.0 - DEFAULT_MASS_TOLERANCE_KG * 0.5},
                 ),
             ),
         )
@@ -1066,12 +1067,29 @@ def test_mass_tolerance_boundary_on_apply() -> None:
                 credits=(
                     MaterialLot(
                         "process.overhead_gas",
-                        {"H2O": 1.0 + DEFAULT_MASS_TOLERANCE_KG * 2.0},
+                        {"H2O": 1.0 - DEFAULT_MASS_TOLERANCE_KG * 2.0},
                     ),
                 ),
             )
         )
 
+    # The same small excess is refused: its atoms have no source, so the
+    # origin book cannot attribute them, whatever the mass tolerance says.
+    ledger = AtomLedger(atom_tolerance_mol=1e9)
+    ledger.load_external("process.cleaned_melt", {"H2O": 2.0}, material_origin="feedstock")
+    with pytest.raises(OriginUnresolvedError, match="exceeds same-species debits"):
+        ledger.apply(
+            LedgerTransition(
+                "excess_within_mass_tolerance",
+                debits=(MaterialLot("process.cleaned_melt", {"H2O": 1.0}),),
+                credits=(
+                    MaterialLot(
+                        "process.overhead_gas",
+                        {"H2O": 1.0 + DEFAULT_MASS_TOLERANCE_KG * 0.5},
+                    ),
+                ),
+            )
+        )
 
 def test_element_atom_drift_reports_accepted_sub_tolerance_residual() -> None:
     ledger = AtomLedger()

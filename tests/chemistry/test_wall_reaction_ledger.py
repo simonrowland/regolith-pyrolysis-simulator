@@ -1006,3 +1006,28 @@ def test_zero_flow_route_counts_na_closure_without_deposit() -> None:
             "relative_error": None,
         }
     assert history["no_advective_parcel_count"] == len(walls) + len(stages)
+
+
+@pytest.mark.parametrize(
+    ("flows", "total_Pa"),
+    [
+        # A trace of CrO2 in O2: the sum was more than 2 ulp high.
+        ({"CrO2": 3.651835897994705e-08, "O2": 0.008328372055879055}, 1000.0),
+        # One gas alone came back from mbar 1 ulp above the total.
+        ({"O2": 2.8384172630923097e-09}, 250.3208640906079),
+    ],
+)
+def test_wall_partials_absorb_rounding_but_not_an_excess(flows, total_Pa):
+    from simulator import condensation
+
+    partials = condensation._molar_flow_partials_pa(flows, total_Pa)
+    assert sum(partials.values()) <= total_Pa
+    assert sum(partials.values()) == pytest.approx(total_Pa, rel=1e-14)
+    excess = {name: value * (1 + 1e-12) for name, value in partials.items()}
+    with pytest.raises(ValueError, match="invariant violated"):
+        condensation._flowing_species_partial_pressures_pa(
+            {}, total_Pa,
+            reported_partial_pressures_mbar={
+                name: value / 100.0 for name, value in excess.items()
+            },
+        )

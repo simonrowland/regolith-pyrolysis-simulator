@@ -9547,8 +9547,17 @@ def _record_wall_surface_antoine_telemetry(
 
 
 def _partial_pressure_roundoff_pa(partials: Mapping[str, float], total_pa: float) -> float:
-    """Float64 summation bound, in Pa; not a physical carrier allowance."""
-    return max(math.ulp(total_pa), math.ulp(sum(partials.values()))) * max(1, len(partials))
+    """Float64 rounding bound, in Pa; not a physical carrier allowance.
+
+    Premise: n partials of one mixture, each built as P (v / t) and passed
+    once through mbar (/ 100, then x 100). Each rounding is at most u = 2^-53
+    of its value. Algebra: the sum t, the division and the product give 3 u,
+    the two unit conversions 2 u, and adding n partials (n - 1) u, together
+    (n + 4) u P. Units: Pa. ulp(P) is at least u P, so (n + 4) ulp(P) bounds
+    it. Check: 3.7e-8 CrO2 in 0.0083 O2 at 1000 Pa sums more than 2 ulp high,
+    and one gas alone can return from mbar 1 ulp high.
+    """
+    return max(math.ulp(total_pa), math.ulp(sum(partials.values()))) * (len(partials) + 4)
 
 
 def _wall_gas_partials(partials, crown):
@@ -9640,8 +9649,10 @@ def _flowing_species_partial_pressures_pa(
             )
     boundary = partial_pressures_pa
     partial_pressures_pa = _wall_gas_partials(boundary, crown)
+    roundoff_pa = _partial_pressure_roundoff_pa(partial_pressures_pa, pressure_pa)
     for species, partial_pressure_pa in partial_pressures_pa.items():
-        if partial_pressure_pa > pressure_pa:
+        # A rounding excess falls through to the normalization below.
+        if partial_pressure_pa > pressure_pa + (roundoff_pa if pressure_pa > 0.0 else 0.0):
             raise ValueError(
                 'wall partial pressure invariant violated: '
                 f'p_{species}={partial_pressure_pa:.12g} Pa exceeds '
@@ -9649,7 +9660,6 @@ def _flowing_species_partial_pressures_pa(
             )
     partial_pressure_sum_pa = sum(partial_pressures_pa.values())
     if partial_pressure_sum_pa > pressure_pa:
-        roundoff_pa = _partial_pressure_roundoff_pa(partial_pressures_pa, pressure_pa)
         if (
             pressure_pa > 0.0
             and partial_pressure_sum_pa - pressure_pa <= roundoff_pa

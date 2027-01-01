@@ -720,6 +720,9 @@ def test_zero_source_keeps_downstream_boundary(monkeypatch, fugacity):
     sim._surface_backpressure_vector_for_flux(EvaporationFlux(
         species_kg_hr={"O2": .1 * OXYGEN_MOLAR_MASS_KG_PER_MOL},
     ))
+    # An hour books the released O2 before it settles the melt's uptake.
+    sim.atom_ledger.load_external_mol("process.overhead_gas", {"O2": .1},
+                                      source="test", material_origin="feedstock")
     sim._settle_outflow_oxygen(0.)
     split = sim._redox_source_breakdown_diagnostic()["fe_redox_respeciation"]
     assert split["melt_o2_uptake_mol"] == pytest.approx((1 - math.exp(-1)) * math.log(10 / fugacity))
