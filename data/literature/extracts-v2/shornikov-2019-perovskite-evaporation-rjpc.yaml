@@ -2903,9 +2903,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -3013,9 +3014,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=5
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -3027,6 +3028,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=5
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000129'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=5
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=5
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -3038,7 +3067,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=5
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=1941:h=2b4abbfa1165
@@ -3121,9 +3170,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -3231,9 +3281,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=6
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -3245,6 +3295,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=6
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000212'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=6
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=6
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -3256,7 +3334,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=6
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=1956:h=80f39bc4f318
@@ -3339,9 +3437,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -3449,9 +3548,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=7
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -3463,6 +3562,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=7
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000261'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=7
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=7
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -3474,7 +3601,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=7
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=1976:h=610155955992
@@ -3557,9 +3704,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -3667,9 +3815,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=8
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -3681,6 +3829,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=8
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000358'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=8
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=8
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -3692,7 +3868,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=8
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=1992:h=38ee5efae319
@@ -3775,9 +3971,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -3885,9 +4082,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=9
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -3899,6 +4096,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=9
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000387'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=9
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=9
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -3910,7 +4135,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=9
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=2027:h=ae101cc52694
@@ -3993,9 +4238,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -4103,9 +4349,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=10
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -4117,6 +4363,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=10
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000671'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=10
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=10
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -4128,7 +4402,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=10
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=2037:h=4890045dfa07
@@ -4211,9 +4505,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -4321,9 +4616,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=11
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -4335,6 +4630,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=11
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000967'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=11
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=11
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -4346,7 +4669,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=11
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=2051:h=6a8fee15f319
@@ -4429,9 +4772,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -4539,9 +4883,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=12
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -4553,6 +4897,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=12
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000112'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=12
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=12
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -4564,7 +4936,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=12
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=2100:h=5e03101c06ca
@@ -4647,9 +5039,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -4757,9 +5150,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=13
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -4771,6 +5164,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=13
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000245'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=13
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=13
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -4782,7 +5203,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=13
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure::T=2182:h=8feef4a5d1eb
@@ -4865,9 +5306,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (24)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -4975,9 +5417,9 @@ observations:
         table: '3'
         note: table_column_number=3; table_row_number=14
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -4989,6 +5431,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=3; table_row_number=14
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000074'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=14
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=3; table_row_number=14
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -5000,7 +5470,27 @@ observations:
           table: '3'
           note: table_column_number=3; table_row_number=14
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (24) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '24'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=1875:h=b228553eb86d
@@ -5083,9 +5573,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -5193,9 +5684,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=4
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -5207,6 +5698,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=4
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000602'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=4
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=4
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -5218,7 +5737,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=4
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=1920:h=b1d0027f187b
@@ -5301,9 +5840,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -5411,9 +5951,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=5
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -5425,6 +5965,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=5
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000124'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=5
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=5
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -5436,7 +6004,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=5
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=1941:h=4adc90d4fbcd
@@ -5519,9 +6107,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -5629,9 +6218,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=6
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -5643,6 +6232,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=6
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000018'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=6
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=6
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -5654,7 +6271,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=6
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=1956:h=ba0f71798ed9
@@ -5737,9 +6374,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -5847,9 +6485,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=7
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -5861,6 +6499,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=7
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000234'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=7
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=7
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -5872,7 +6538,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=7
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=1976:h=f045dd6c98fb
@@ -5955,9 +6641,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -6065,9 +6752,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=8
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -6079,6 +6766,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=8
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000331'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=8
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=8
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -6090,7 +6805,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=8
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=1992:h=b1c66525f02f
@@ -6173,9 +6908,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -6283,9 +7019,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=9
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -6297,6 +7033,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=9
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000433'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=9
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=9
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -6308,7 +7072,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=9
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=2027:h=336126de4333
@@ -6391,9 +7175,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -6501,9 +7286,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=10
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -6515,6 +7300,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=10
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000773'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=10
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=10
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -6526,7 +7339,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=10
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=2037:h=ad7162c9ed76
@@ -6609,9 +7442,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -6719,9 +7553,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=11
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -6733,6 +7567,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=11
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000908'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=11
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=11
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -6744,7 +7606,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=11
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=2051:h=030d95a1aecc
@@ -6827,9 +7709,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -6937,9 +7820,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=12
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -6951,6 +7834,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=12
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000114'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=12
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=12
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -6962,7 +7873,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=12
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=2100:h=75f4cd9d3d1c
@@ -7045,9 +7976,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -7155,9 +8087,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=13
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -7169,6 +8101,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=13
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000243'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=13
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=13
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -7180,7 +8140,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=13
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure::T=2182:h=7a2f799db6b8
@@ -7263,9 +8243,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (25)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -7373,9 +8354,9 @@ observations:
         table: '3'
         note: table_column_number=4; table_row_number=14
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -7387,6 +8368,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=4; table_row_number=14
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000008'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=14
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=4; table_row_number=14
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -7398,7 +8407,27 @@ observations:
           table: '3'
           note: table_column_number=4; table_row_number=14
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (25) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '25'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1791:h=674b4da32e57
@@ -7481,9 +8510,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -7591,9 +8621,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=2
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -7605,6 +8635,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=2
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000125'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=2
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=2
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -7616,7 +8674,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=2
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1845:h=0d6642631de6
@@ -7699,9 +8777,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -7809,9 +8888,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=3
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -7823,6 +8902,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000361'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=3
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -7834,7 +8941,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=3
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1875:h=565be55109af
@@ -7917,9 +9044,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -8027,9 +9155,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=4
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -8041,6 +9169,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=4
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000596'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=4
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=4
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -8052,7 +9208,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=4
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1920:h=d58773c8cf61
@@ -8135,9 +9311,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -8245,9 +9422,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=5
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -8259,6 +9436,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=5
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000136'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=5
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=5
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -8270,7 +9475,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=5
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1941:h=5673f419f1fc
@@ -8353,9 +9578,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -8463,9 +9689,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=6
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -8477,6 +9703,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=6
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000204'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=6
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=6
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -8488,7 +9742,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=6
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1956:h=2190d28e6d53
@@ -8571,9 +9845,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -8681,9 +9956,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=7
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -8695,6 +9970,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=7
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000243'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=7
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=7
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -8706,7 +10009,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=7
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1976:h=7b025640439b
@@ -8789,9 +10112,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -8899,9 +10223,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=8
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -8913,6 +10237,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=8
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000352'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=8
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=8
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -8924,7 +10276,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=8
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=1992:h=844a90e6a1bb
@@ -9007,9 +10379,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9117,9 +10490,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=9
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -9131,6 +10504,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=9
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000446'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=9
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=9
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -9142,7 +10543,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=9
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=2027:h=41f51cd2dece
@@ -9225,9 +10646,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9335,9 +10757,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=10
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -9349,6 +10771,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=10
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000796'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=10
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=10
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -9360,7 +10810,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=10
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=2037:h=1c5f3a5a0857
@@ -9443,9 +10913,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9553,9 +11024,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=11
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -9567,6 +11038,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=11
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000093'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=11
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=11
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -9578,7 +11077,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=11
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=2051:h=61d5e9651bfe
@@ -9661,9 +11180,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9771,9 +11291,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=12
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -9785,6 +11305,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=12
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000113'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=12
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=12
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -9796,7 +11344,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=12
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=2100:h=f3453dd0ca76
@@ -9879,9 +11447,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9989,9 +11558,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=13
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -10003,6 +11572,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=13
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000025'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=13
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=13
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -10014,7 +11611,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=13
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure::T=2182:h=0f402e45df23
@@ -10097,9 +11714,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (26)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -10207,9 +11825,9 @@ observations:
         table: '3'
         note: table_column_number=5; table_row_number=14
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -10221,6 +11839,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=5; table_row_number=14
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000688'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=14
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=5; table_row_number=14
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -10232,7 +11878,27 @@ observations:
           table: '3'
           note: table_column_number=5; table_row_number=14
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (26) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '26'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=1956:h=92b16d723154
@@ -10315,9 +11981,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -10425,9 +12092,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=7
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -10439,6 +12106,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=7
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000253'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=7
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=7
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -10450,7 +12145,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=7
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=1976:h=993a01f43720
@@ -10533,9 +12248,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -10643,9 +12359,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=8
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -10657,6 +12373,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=8
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000353'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=8
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=8
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -10668,7 +12412,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=8
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=1992:h=e3c1b82d884a
@@ -10751,9 +12515,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -10861,9 +12626,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=9
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -10875,6 +12640,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=9
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000437'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=9
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=9
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -10886,7 +12679,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=9
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=2027:h=5532a8468008
@@ -10969,9 +12782,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -11079,9 +12893,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=10
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -11093,6 +12907,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=10
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000775'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=10
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=10
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -11104,7 +12946,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=10
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=2037:h=cf8c018a4379
@@ -11187,9 +13049,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -11297,9 +13160,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=11
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -11311,6 +13174,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=11
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000943'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=11
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=11
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -11322,7 +13213,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=11
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=2051:h=6b5ccbea29b4
@@ -11405,9 +13316,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -11515,9 +13427,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=12
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -11529,6 +13441,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=12
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000119'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=12
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=12
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -11540,7 +13480,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=12
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=2100:h=7164d97c70e3
@@ -11623,9 +13583,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -11733,9 +13694,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=13
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -11747,6 +13708,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=13
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000234'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=13
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=13
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -11758,7 +13747,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=13
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure::T=2182:h=c756b13a6887
@@ -11841,9 +13850,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (27)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -11951,9 +13961,9 @@ observations:
         table: '3'
         note: table_column_number=6; table_row_number=14
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -11965,6 +13975,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=6; table_row_number=14
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000756'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=14
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=6; table_row_number=14
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -11976,7 +14014,27 @@ observations:
           table: '3'
           note: table_column_number=6; table_row_number=14
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (27) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '27'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1791:h=325b1f5bae23
@@ -12059,9 +14117,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -12169,9 +14228,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=2
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -12183,6 +14242,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=2
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000131'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=2
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=2
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -12194,7 +14281,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=2
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1845:h=eb6bb32a2748
@@ -12277,9 +14384,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -12387,9 +14495,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=3
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -12401,6 +14509,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=3
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000369'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=3
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=3
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -12412,7 +14548,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=3
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1875:h=14842e09b5c2
@@ -12495,9 +14651,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -12605,9 +14762,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=4
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -12619,6 +14776,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=4
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000601'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=4
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=4
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -12630,7 +14815,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=4
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1920:h=d905bf33ff50
@@ -12713,9 +14918,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -12823,9 +15029,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=5
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -12837,6 +15043,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=5
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000143'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=5
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=5
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -12848,7 +15082,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=5
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1941:h=8b6edaace986
@@ -12931,9 +15185,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -13041,9 +15296,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=6
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -13055,6 +15310,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=6
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000188'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=6
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=6
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -13066,7 +15349,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=6
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1956:h=f48905585057
@@ -13149,9 +15452,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -13259,9 +15563,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=7
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -13273,6 +15577,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=7
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000249'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=7
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=7
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -13284,7 +15616,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=7
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1976:h=6ded152a86b6
@@ -13367,9 +15719,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -13477,9 +15830,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=8
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -13491,6 +15844,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=8
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000345'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=8
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=8
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -13502,7 +15883,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=8
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=1992:h=c0e741501f99
@@ -13585,9 +15986,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -13695,9 +16097,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=9
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -13709,6 +16111,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=9
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000456'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=9
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=9
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -13720,7 +16150,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=9
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=2027:h=2f7657ea977e
@@ -13803,9 +16253,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -13913,9 +16364,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=10
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -13927,6 +16378,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=10
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000794'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=10
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=10
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -13938,7 +16417,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=10
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=2037:h=086a6119f8be
@@ -14021,9 +16520,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -14131,9 +16631,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=11
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -14145,6 +16645,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=11
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000091'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=11
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=11
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -14156,7 +16684,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=11
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=2051:h=20c531d23466
@@ -14239,9 +16787,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -14349,9 +16898,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=12
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -14363,6 +16912,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=12
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000118'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=12
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=12
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -14374,7 +16951,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=12
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=2100:h=7db6f79ffd8c
@@ -14457,9 +17054,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -14567,9 +17165,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=13
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -14581,6 +17179,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=13
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000231'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=13
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=13
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -14592,7 +17218,27 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=13
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas
 - observation_id: shornikov-2019-perovskite-evaporation-rjpc::shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure::T=2182:h=3e8c4303b3e3
@@ -14675,9 +17321,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: calculated in the present study from the thermochemical data of [9], equation (28)
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -14785,9 +17432,9 @@ observations:
         table: '3'
         note: table_column_number=7; table_row_number=14
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:shornikov-2019-perovskite-evaporation-rjpc
+    relation: pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20)
+      using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).
+    inputs: []
     parameters:
     - - original
       - state:
@@ -14799,6 +17446,34 @@ observations:
           pdf_page_index: 5
           table: '3'
           note: table_column_number=7; table_row_number=14
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000778'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=14
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 1029
+                pdf_page_index: 5
+                table: '3'
+                note: table_column_number=7; table_row_number=14
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -14810,6 +17485,26 @@ observations:
           table: '3'
           note: table_column_number=7; table_row_number=14
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 1029
+        pdf_page_index: 5
+        table: '3'
+        note: Thermochemical K values from [9] are not printed.
+    method:
+      state:
+        tag: value
+        value: Calculated by Eq. (28) from thermochemical data of [9]
+      locator:
+        page: 5
+        published_page: 1028
+        pdf_page_index: 4
+        equation: '28'
+    references:
+    - Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)
   provenance:
     printed_phase: gas

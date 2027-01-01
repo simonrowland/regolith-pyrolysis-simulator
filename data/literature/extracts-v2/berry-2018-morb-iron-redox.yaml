@@ -6222,9 +6222,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -6480,12 +6481,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -6586,9 +6616,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -6844,12 +6875,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -6950,9 +7010,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -7208,12 +7269,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -7314,9 +7404,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -7572,12 +7663,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -7678,9 +7798,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -7936,12 +8057,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -8042,9 +8192,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -8300,12 +8451,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -8406,9 +8586,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -8664,12 +8845,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -8770,9 +8980,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9028,12 +9239,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -9134,9 +9374,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9392,12 +9633,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -9498,9 +9768,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -9756,12 +10027,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -9862,9 +10162,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -10120,12 +10421,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -10226,9 +10556,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -10484,12 +10815,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass
@@ -10590,9 +10950,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Table 2 model^a; results of fitting all data simultaneously.
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -10848,12 +11209,41 @@ observations:
         published_page: 119
         pdf_page_index: 5
         table: '2'
+  derived_from:
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+  - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
   derivation:
-    relation: as_published
+    relation: 'Table 2 model^a values: simultaneous weighted fit of the Mossbauer mixing coefficient x (295 K series; shared
+      Mossbauer ancestry only), the XANES centroid and edge (berry_2018_table2_xanes_centroid_and_edge, Table 2, published
+      p. 119, PDF p. 6) and log fO2 (Table 2 condition column), described published p. 118 (PDF p. 5); printed in the Table
+      2 model^a column, published p. 119 (PDF p. 6).'
     inputs:
-    - pdf:berry-2018-morb-iron-redox
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=3d0af842a396
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9567e5bdab5c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=18323a619a0e
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=9cb2cc5253d8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=d9e12124cbe2
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=ddb96f0927a1
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=c8e525266d6c
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=24998699e051
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=cc6f61c7b6b8
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=f30c91fa4ced
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=7782d96f153b
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=bd484c38a326
+    - berry-2018-morb-iron-redox::berry_2018_table2_mossbauer_295K_fe3_sumfe::T=1673.15:h=a1bb493eeabb
     parameters: []
-    output_unit: fraction of total Fe (Fe3+/SumFe)
+    output_unit: fraction of total Fe
     references: []
   provenance:
     printed_phase: glass

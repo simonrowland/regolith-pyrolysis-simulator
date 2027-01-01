@@ -61514,9 +61514,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -61572,9 +61573,8 @@ observations:
         note: Printed axes xA/xC=0.17, xS=0.10; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -61586,6 +61586,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.17, xS=0.10; P_O cell=0.35; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000035'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.17, xS=0.10; P_O cell=0.35; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.17, xS=0.10; P_O cell=0.35; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -61597,7 +61625,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.17, xS=0.10; P_O cell=0.35; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=056be4c8a899
@@ -61710,9 +61760,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -61768,9 +61819,8 @@ observations:
         note: Printed axes xA/xC=0.64, xS=0.48; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -61782,6 +61832,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.64, xS=0.48; P_O cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.64, xS=0.48; P_O cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.64, xS=0.48; P_O cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -61793,7 +61871,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.64, xS=0.48; P_O cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=0c064aef43d8
@@ -61906,9 +62006,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -61964,9 +62065,8 @@ observations:
         note: Printed axes xA/xC=0.33, xS=0.10; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -61978,6 +62078,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.33, xS=0.10; P_O cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.33, xS=0.10; P_O cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.33, xS=0.10; P_O cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -61989,7 +62117,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.33, xS=0.10; P_O cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=0e3c09f17b7b
@@ -62102,9 +62252,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -62160,9 +62311,8 @@ observations:
         note: Printed axes xA/xC=0.15, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -62174,6 +62324,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.15, xS=0.40; P_O cell=0.35; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000035'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.15, xS=0.40; P_O cell=0.35; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.15, xS=0.40; P_O cell=0.35; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -62185,7 +62363,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.15, xS=0.40; P_O cell=0.35; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=16807c60aa38
@@ -62298,9 +62498,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -62356,9 +62557,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.25; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -62370,6 +62570,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.25; P_O cell=0.27; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000027'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.25; P_O cell=0.27; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.25; P_O cell=0.27; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -62381,7 +62609,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.25; P_O cell=0.27; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=2ecca14e6792
@@ -62494,9 +62744,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -62552,9 +62803,8 @@ observations:
         note: Printed axes xA/xC=0.34, xS=0.25; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -62566,6 +62816,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.34, xS=0.25; P_O cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.34, xS=0.25; P_O cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.34, xS=0.25; P_O cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -62577,7 +62855,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.34, xS=0.25; P_O cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=36cf70a6cfa4
@@ -62690,9 +62990,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -62748,9 +63049,8 @@ observations:
         note: Printed axes xA/xC=0.60, xS=0.33; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -62762,6 +63062,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.60, xS=0.33; P_O cell=0.30; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000003'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.60, xS=0.33; P_O cell=0.30; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.60, xS=0.33; P_O cell=0.30; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -62773,7 +63101,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.60, xS=0.33; P_O cell=0.30; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=38bcccc0802c
@@ -62886,9 +63236,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -62944,9 +63295,8 @@ observations:
         note: Printed axes xA/xC=0.15, xS=0.25; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -62958,6 +63308,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.15, xS=0.25; P_O cell=0.35; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000035'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.15, xS=0.25; P_O cell=0.35; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.15, xS=0.25; P_O cell=0.35; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -62969,7 +63347,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.15, xS=0.25; P_O cell=0.35; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=44eed28e963d
@@ -63082,9 +63482,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -63140,9 +63541,8 @@ observations:
         note: Printed axes xA/xC=0.67, xS=0.38; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -63154,6 +63554,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.67, xS=0.38; P_O cell=0.30; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000003'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.67, xS=0.38; P_O cell=0.30; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.67, xS=0.38; P_O cell=0.30; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -63165,7 +63593,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.67, xS=0.38; P_O cell=0.30; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=46f15c74cf1d
@@ -63278,9 +63728,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -63336,9 +63787,8 @@ observations:
         note: Printed axes xA/xC=0.29, xS=0.44; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -63350,6 +63800,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.29, xS=0.44; P_O cell=0.34; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000034'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.29, xS=0.44; P_O cell=0.34; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.29, xS=0.44; P_O cell=0.34; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -63361,7 +63839,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.29, xS=0.44; P_O cell=0.34; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=53fe9fbd5657
@@ -63474,9 +63974,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -63532,9 +64033,8 @@ observations:
         note: Printed axes xA/xC=0.34, xS=0.33; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -63546,6 +64046,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.34, xS=0.33; P_O cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.34, xS=0.33; P_O cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.34, xS=0.33; P_O cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -63557,7 +64085,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.34, xS=0.33; P_O cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=5d2803e8a6e6
@@ -63670,9 +64220,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -63728,9 +64279,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -63742,6 +64292,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.40; P_O cell=0.28; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000028'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.40; P_O cell=0.28; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.40; P_O cell=0.28; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -63753,7 +64331,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.40; P_O cell=0.28; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=5f752abd7698
@@ -63866,9 +64466,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -63924,9 +64525,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.33; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -63938,6 +64538,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.33; P_O cell=0.27; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000027'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.33; P_O cell=0.27; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.33; P_O cell=0.27; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -63949,7 +64577,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.33; P_O cell=0.27; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=603825ec440f
@@ -64062,9 +64712,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -64120,9 +64771,8 @@ observations:
         note: Printed axes xA/xC=0.61, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -64134,6 +64784,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.50; P_O cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.50; P_O cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.50; P_O cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -64145,7 +64823,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.50; P_O cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=71dc9e5d6e12
@@ -64258,9 +64958,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -64316,9 +65017,8 @@ observations:
         note: Printed axes xA/xC=0.30, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -64330,6 +65030,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.30, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000034'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.30, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.30, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -64341,7 +65069,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.30, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=7cf563e8445d
@@ -64454,9 +65204,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -64512,9 +65263,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.10; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -64526,6 +65276,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.10; P_O cell=0.27; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000027'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.10; P_O cell=0.27; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.10; P_O cell=0.27; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -64537,7 +65315,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.10; P_O cell=0.27; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=7d73dab357b0
@@ -64650,9 +65450,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -64708,9 +65509,8 @@ observations:
         note: Printed axes xA/xC=0.58, xS=0.32; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -64722,6 +65522,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.58, xS=0.32; P_O cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.58, xS=0.32; P_O cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.58, xS=0.32; P_O cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -64733,7 +65561,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.58, xS=0.32; P_O cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=84b7817cdb06
@@ -64846,9 +65696,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -64904,9 +65755,8 @@ observations:
         note: Printed axes xA/xC=0.39, xS=0.35; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -64918,6 +65768,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.39, xS=0.35; P_O cell=0.31; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000031'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.39, xS=0.35; P_O cell=0.31; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.39, xS=0.35; P_O cell=0.31; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -64929,7 +65807,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.39, xS=0.35; P_O cell=0.31; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=9da142f77409
@@ -65042,9 +65942,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -65100,9 +66001,8 @@ observations:
         note: Printed axes xA/xC=0.61, xS=0.10; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -65114,6 +66014,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.10; P_O cell=0.29; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000029'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.10; P_O cell=0.29; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.10; P_O cell=0.29; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -65125,7 +66053,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.10; P_O cell=0.29; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=b64dddddc96a
@@ -65238,9 +66188,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -65296,9 +66247,8 @@ observations:
         note: Printed axes xA/xC=0.50, xS=0.25; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -65310,6 +66260,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.50, xS=0.25; P_O cell=0.30; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000003'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.50, xS=0.25; P_O cell=0.30; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.50, xS=0.25; P_O cell=0.30; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -65321,7 +66299,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.50, xS=0.25; P_O cell=0.30; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=bde3adf52ca2
@@ -65434,9 +66434,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -65492,9 +66493,8 @@ observations:
         note: Printed axes xA/xC=0.35, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -65506,6 +66506,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.35, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000034'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.35, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.35, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -65517,7 +66545,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.35, xS=0.50; P_O cell=0.34; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=c757f6ac623c
@@ -65630,9 +66680,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -65688,9 +66739,8 @@ observations:
         note: Printed axes xA/xC=0.11, xS=0.44; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -65702,6 +66752,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.11, xS=0.44; P_O cell=0.36; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000036'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.11, xS=0.44; P_O cell=0.36; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.11, xS=0.44; P_O cell=0.36; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -65713,7 +66791,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.11, xS=0.44; P_O cell=0.36; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=c7fed995b614
@@ -65826,9 +66926,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -65884,9 +66985,8 @@ observations:
         note: Printed axes xA/xC=0.78, xS=0.43; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -65898,6 +66998,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.78, xS=0.43; P_O cell=0.29; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000029'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.78, xS=0.43; P_O cell=0.29; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.78, xS=0.43; P_O cell=0.29; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -65909,7 +67037,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.78, xS=0.43; P_O cell=0.29; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=cc3221845991
@@ -66022,9 +67172,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -66080,9 +67231,8 @@ observations:
         note: Printed axes xA/xC=0.16, xS=0.33; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -66094,6 +67244,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.33; P_O cell=0.35; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000035'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.33; P_O cell=0.35; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.33; P_O cell=0.35; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -66105,7 +67283,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.33; P_O cell=0.35; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=cd8ed3f07694
@@ -66218,9 +67418,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -66276,9 +67477,8 @@ observations:
         note: Printed axes xA/xC=0.63, xS=0.25; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -66290,6 +67490,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.63, xS=0.25; P_O cell=0.29; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000029'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.63, xS=0.25; P_O cell=0.29; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.63, xS=0.25; P_O cell=0.29; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -66301,7 +67529,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.63, xS=0.25; P_O cell=0.29; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=d2b2e8f37ee6
@@ -66414,9 +67664,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -66472,9 +67723,8 @@ observations:
         note: Printed axes xA/xC=0.16, xS=0.42; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -66486,6 +67736,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.42; P_O cell=0.35; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000035'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.42; P_O cell=0.35; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.42; P_O cell=0.35; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -66497,7 +67775,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.42; P_O cell=0.35; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=d7730788b01a
@@ -66610,9 +67910,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -66668,9 +67969,8 @@ observations:
         note: Printed axes xA/xC=0.16, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -66682,6 +67982,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.50; P_O cell=0.36; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000036'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.50; P_O cell=0.36; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.50; P_O cell=0.36; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -66693,7 +68021,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.50; P_O cell=0.36; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=e6b5305fb038
@@ -66806,9 +68156,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -66864,9 +68215,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -66878,6 +68228,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.50; P_O cell=0.28; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000028'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.50; P_O cell=0.28; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.50; P_O cell=0.28; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -66889,7 +68267,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.50; P_O cell=0.28; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=ec56af217753
@@ -67002,9 +68402,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -67060,9 +68461,8 @@ observations:
         note: Printed axes xA/xC=0.33, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -67074,6 +68474,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.33, xS=0.40; P_O cell=0.33; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000033'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.33, xS=0.40; P_O cell=0.33; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.33, xS=0.40; P_O cell=0.33; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -67085,7 +68513,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.33, xS=0.40; P_O cell=0.33; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_1933k::T=1933.00:h=f6765edce9c8
@@ -67198,9 +68648,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (7), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -67256,9 +68707,8 @@ observations:
         note: Printed axes xA/xC=0.62, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p_O from Eq. (7)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -67270,6 +68720,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.62, xS=0.40; P_O cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.62, xS=0.40; P_O cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.62, xS=0.40; P_O cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -67281,7 +68759,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.62, xS=0.40; P_O cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=108732448af8
@@ -67394,9 +68894,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -67452,9 +68953,8 @@ observations:
         note: Printed axes xA/xC=0.16, xS=0.42; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -67466,6 +68966,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.42; P_O_double_prime cell=0.15; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000015'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.42; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.42; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -67477,7 +69005,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.42; P_O_double_prime cell=0.15; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=20817ceaed46
@@ -67590,9 +69140,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -67648,9 +69199,8 @@ observations:
         note: Printed axes xA/xC=0.16, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -67662,6 +69212,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.50; P_O_double_prime cell=0.16; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000016'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.50; P_O_double_prime cell=0.16; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.16, xS=0.50; P_O_double_prime cell=0.16; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -67673,7 +69251,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.16, xS=0.50; P_O_double_prime cell=0.16; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=219567a55884
@@ -67786,9 +69386,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -67844,9 +69445,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.33; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -67858,6 +69458,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.33; P_O_double_prime cell=0.13; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000013'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.33; P_O_double_prime cell=0.13; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.33; P_O_double_prime cell=0.13; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -67869,7 +69497,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.33; P_O_double_prime cell=0.13; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=545542729de7
@@ -67982,9 +69632,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -68040,9 +69691,8 @@ observations:
         note: Printed axes xA/xC=0.35, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -68054,6 +69704,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.35, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000015'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.35, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.35, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -68065,7 +69743,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.35, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=558f60fcc619
@@ -68178,9 +69878,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -68236,9 +69937,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -68250,6 +69950,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.50; P_O_double_prime cell=0.12; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000012'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.50; P_O_double_prime cell=0.12; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.50; P_O_double_prime cell=0.12; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -68261,7 +69989,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.50; P_O_double_prime cell=0.12; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=60d7147a2c34
@@ -68374,9 +70124,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -68432,9 +70183,8 @@ observations:
         note: Printed axes xA/xC=0.62, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -68446,6 +70196,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.62, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000015'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.62, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.62, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -68457,7 +70235,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.62, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=62a5c182c517
@@ -68570,9 +70370,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -68628,9 +70429,8 @@ observations:
         note: Printed axes xA/xC=0.67, xS=0.38; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -68642,6 +70442,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.67, xS=0.38; P_O_double_prime cell=0.13; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000013'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.67, xS=0.38; P_O_double_prime cell=0.13; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.67, xS=0.38; P_O_double_prime cell=0.13; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -68653,7 +70481,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.67, xS=0.38; P_O_double_prime cell=0.13; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=64bcdf22a17c
@@ -68766,9 +70616,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -68824,9 +70675,8 @@ observations:
         note: Printed axes xA/xC=0.33, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -68838,6 +70688,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.33, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000015'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.33, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.33, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -68849,7 +70727,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.33, xS=0.40; P_O_double_prime cell=0.15; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=8271c1970e8c
@@ -68962,9 +70862,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -69020,9 +70921,8 @@ observations:
         note: Printed axes xA/xC=0.78, xS=0.43; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -69034,6 +70934,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.78, xS=0.43; P_O_double_prime cell=0.12; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000012'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.78, xS=0.43; P_O_double_prime cell=0.12; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.78, xS=0.43; P_O_double_prime cell=0.12; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -69045,7 +70973,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.78, xS=0.43; P_O_double_prime cell=0.12; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=aac65e829c96
@@ -69158,9 +71108,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -69216,9 +71167,8 @@ observations:
         note: Printed axes xA/xC=0.30, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -69230,6 +71180,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.30, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000015'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.30, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.30, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -69241,7 +71219,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.30, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=ac5d270d9799
@@ -69354,9 +71354,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -69412,9 +71413,8 @@ observations:
         note: Printed axes xA/xC=0.64, xS=0.48; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -69426,6 +71426,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.64, xS=0.48; P_O_double_prime cell=0.14; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000014'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.64, xS=0.48; P_O_double_prime cell=0.14; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.64, xS=0.48; P_O_double_prime cell=0.14; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -69437,7 +71465,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.64, xS=0.48; P_O_double_prime cell=0.14; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=c03bf8d72928
@@ -69550,9 +71600,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -69608,9 +71659,8 @@ observations:
         note: Printed axes xA/xC=0.11, xS=0.44; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -69622,6 +71672,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.11, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000016'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.11, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.11, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -69633,7 +71711,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.11, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=ceedc855465e
@@ -69746,9 +71846,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -69804,9 +71905,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -69818,6 +71918,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.40; P_O_double_prime cell=0.12; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000012'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.40; P_O_double_prime cell=0.12; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.40; P_O_double_prime cell=0.12; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -69829,7 +71957,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.40; P_O_double_prime cell=0.12; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=ed2ed226c033
@@ -69942,9 +72092,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -70000,9 +72151,8 @@ observations:
         note: Printed axes xA/xC=0.29, xS=0.44; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -70014,6 +72164,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.29, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000016'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.29, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.29, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -70025,7 +72203,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.29, xS=0.44; P_O_double_prime cell=0.16; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_double_prime_1933k::T=1933.00:h=fc0acecac8c8
@@ -70138,9 +72338,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (9), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -70196,9 +72397,8 @@ observations:
         note: Printed axes xA/xC=0.61, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p''_O from Eq. (9)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -70210,6 +72410,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000015'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -70221,7 +72449,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.50; P_O_double_prime cell=0.15; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=26be1f3b8d99
@@ -70334,9 +72584,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -70392,9 +72643,8 @@ observations:
         note: Printed axes xA/xC=0.78, xS=0.43; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -70406,6 +72656,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.78, xS=0.43; P_O_prime cell=0.33; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000033'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.78, xS=0.43; P_O_prime cell=0.33; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.78, xS=0.43; P_O_prime cell=0.33; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -70417,7 +72695,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.78, xS=0.43; P_O_prime cell=0.33; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=2ba69ecd5df6
@@ -70530,9 +72830,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -70588,9 +72889,8 @@ observations:
         note: Printed axes xA/xC=0.67, xS=0.38; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -70602,6 +72902,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.67, xS=0.38; P_O_prime cell=0.35; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000035'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.67, xS=0.38; P_O_prime cell=0.35; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.67, xS=0.38; P_O_prime cell=0.35; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -70613,7 +72941,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.67, xS=0.38; P_O_prime cell=0.35; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=3c875392e4f5
@@ -70726,9 +73076,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -70784,9 +73135,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -70798,6 +73148,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.50; P_O_prime cell=0.33; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000033'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.50; P_O_prime cell=0.33; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.50; P_O_prime cell=0.33; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -70809,7 +73187,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.50; P_O_prime cell=0.33; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=48f6bd189a66
@@ -70922,9 +73322,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -70980,9 +73381,8 @@ observations:
         note: Printed axes xA/xC=0.35, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -70994,6 +73394,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.35, xS=0.50; P_O_prime cell=0.40; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000004'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.35, xS=0.50; P_O_prime cell=0.40; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.35, xS=0.50; P_O_prime cell=0.40; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -71005,7 +73433,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.35, xS=0.50; P_O_prime cell=0.40; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=556b7b1c576f
@@ -71118,9 +73568,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -71176,9 +73627,8 @@ observations:
         note: Printed axes xA/xC=0.61, xS=0.50; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -71190,6 +73640,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.50; P_O_prime cell=0.38; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000038'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.50; P_O_prime cell=0.38; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.61, xS=0.50; P_O_prime cell=0.38; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -71201,7 +73679,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.61, xS=0.50; P_O_prime cell=0.38; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=5a59b1717c84
@@ -71314,9 +73814,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -71372,9 +73873,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.25; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -71386,6 +73886,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.25; P_O_prime cell=0.30; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000003'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.25; P_O_prime cell=0.30; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.25; P_O_prime cell=0.30; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -71397,7 +73925,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.25; P_O_prime cell=0.30; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=87338628f0c3
@@ -71510,9 +74060,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -71568,9 +74119,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.33; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -71582,6 +74132,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.33; P_O_prime cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.33; P_O_prime cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.33; P_O_prime cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -71593,7 +74171,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.33; P_O_prime cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=be0336e087b0
@@ -71706,9 +74306,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -71764,9 +74365,8 @@ observations:
         note: Printed axes xA/xC=0.64, xS=0.48; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -71778,6 +74378,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=0.64, xS=0.48; P_O_prime cell=0.36; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000036'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.64, xS=0.48; P_O_prime cell=0.36; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=0.64, xS=0.48; P_O_prime cell=0.36; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -71789,7 +74417,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=0.64, xS=0.48; P_O_prime cell=0.36; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=cd0b250fe465
@@ -71902,9 +74552,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -71960,9 +74611,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.10; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -71974,6 +74624,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.10; P_O_prime cell=0.30; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000003'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.10; P_O_prime cell=0.30; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.10; P_O_prime cell=0.30; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -71985,7 +74663,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.10; P_O_prime cell=0.30; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pO_prime_1933k::T=1933.00:h=ed5dd4f422c4
@@ -72098,9 +74798,10 @@ observations:
   evidence:
     class:
       tag: value
-      value: quoted_attributed
-    original_method_class: quoted_attributed
+      value: model_derived
+    original_method_class: model_derived
     attribution: Stolyarova et al. (1996), Table 2 footnote a and Eq. (8), pp. 19–20
+    model: model_derived
   admission:
     status: admitted
     reason: source admission_status=admitted
@@ -72156,9 +74857,8 @@ observations:
         note: Printed axes xA/xC=1.00, xS=0.40; xA=Al2O3, xC=CaO, xS=SiO2. Normalized mole fractions use xCaO=(1-xS)/(1+xA/xC),
           xAl2O3=(xA/xC)*xCaO; raw axes retained on point.
   derivation:
-    relation: atm_to_Pa
-    inputs:
-    - pdf:stolyarova-1996-cao-alumina-silica-kems
+    relation: p'_O from Eq. (8)
+    inputs: []
     parameters:
     - - original
       - state:
@@ -72170,6 +74870,34 @@ observations:
           pdf_page_index: 5
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.40; P_O_prime cell=0.32; printed scale 10^8 atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000032'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.40; P_O_prime cell=0.32; printed scale 10^8 atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 6
+                published_page: 20
+                pdf_page_index: 5
+                table: '2'
+                note: Table 2 row xA/xC=1.00, xS=0.40; P_O_prime cell=0.32; printed scale 10^8 atm
+          output_unit: Pa
+          references: []
     - - factor
       - state:
           tag: value
@@ -72181,7 +74909,29 @@ observations:
           table: '2'
           note: Table 2 row xA/xC=1.00, xS=0.40; P_O_prime cell=0.32; printed scale 10^8 atm
     output_unit: Pa
-    references: []
+    raw_inputs:
+      state:
+        tag: value
+        value: not_printed
+      locator:
+        page: 6
+        published_page: 20
+        pdf_page_index: 5
+        table: '2'
+        note: Row ion currents and numerical equilibrium constants are not printed; Table 2 footnote a reports the calculated
+          values.
+    method:
+      state:
+        tag: value
+        value: K_ref = Gurvich K°(T) × ion-current ratio × Mann cross-section ratio
+      locator:
+        page: 5
+        published_page: 19
+        pdf_page_index: 4
+        equation: 7–9
+    references:
+    - Gurvich K°(T)
+    - Mann cross-sections
   provenance:
     printed_phase: gas
 - observation_id: stolyarova-1996-cao-alumina-silica-kems::stolyarova_1996_table2_pSiO2_1933k::T=1933.00:h=42c58fd3545e
