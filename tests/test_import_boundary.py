@@ -362,7 +362,10 @@ def test_import_boundary_baseline_is_shrink_only() -> None:
 
 
 def test_only_simulator_catalog_imports_unregistered_pressure_evaluator() -> None:
-    constructors = {"CompiledPressureEvaluator", "_compile_evaluator"}
+    constructors = {
+        "openvapour.catalog": {"CompiledPressureEvaluator", "_compile_evaluator"},
+        "openvapour._pressure_data": {"compile_models"},
+    }
     violations = []
     for path in _tracked_python_files(ROOT):
         if not path.startswith(("simulator/", "engines/", "web/", "scripts/", "tools/")):
@@ -376,24 +379,31 @@ def test_only_simulator_catalog_imports_unregistered_pressure_evaluator() -> Non
             continue
         tree = ast.parse(source, filename=path)
         packages = {"openvapour"}
-        catalogs = set()
+        modules = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name == "openvapour":
                         packages.add(alias.asname or alias.name)
-                    if alias.name == "openvapour.catalog" and alias.asname:
-                        catalogs.add(alias.asname)
+                    if alias.name in constructors and alias.asname:
+                        modules.add((alias.asname, alias.name))
             elif isinstance(node, ast.ImportFrom):
                 for alias in node.names:
-                    if node.module == "openvapour" and alias.name == "catalog":
-                        catalogs.add(alias.asname or alias.name)
-                    if node.module == "openvapour.catalog" and (alias.name in constructors or alias.name == "*"):
+                    module = f"{node.module}.{alias.name}"
+                    if module in constructors:
+                        modules.add((alias.asname or alias.name, module))
+                    if node.module in constructors and (
+                        alias.name == "*" or alias.name in constructors[node.module]
+                    ):
                         violations.append(f"{path}:{node.lineno}")
-        catalogs.update(f"{name}.catalog" for name in packages)
+        for package in packages:
+            for module in constructors:
+                modules.add((package + module.removeprefix("openvapour"), module))
+        forbidden = {(alias, name) for alias, module in modules for name in constructors[module]}
+        names = {name for _, name in forbidden}
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and node.attr in constructors:
-                if ast.unparse(node.value) in catalogs:
+            if isinstance(node, ast.Attribute) and node.attr in names:
+                if (ast.unparse(node.value), node.attr) in forbidden:
                     violations.append(f"{path}:{node.lineno}")
     assert not violations, f"Use simulator.vapour_rail.catalog for law registration: {violations}"
 
