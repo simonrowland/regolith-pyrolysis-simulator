@@ -362,6 +362,7 @@ def test_import_boundary_baseline_is_shrink_only() -> None:
 
 
 def test_only_simulator_catalog_imports_unregistered_pressure_evaluator() -> None:
+    constructors = {"CompiledPressureEvaluator", "_compile_evaluator"}
     violations = []
     for path in _tracked_python_files(ROOT):
         if not path.startswith(("simulator/", "engines/", "web/", "scripts/", "tools/")):
@@ -387,11 +388,11 @@ def test_only_simulator_catalog_imports_unregistered_pressure_evaluator() -> Non
                 for alias in node.names:
                     if node.module == "openvapour" and alias.name == "catalog":
                         catalogs.add(alias.asname or alias.name)
-                    if node.module == "openvapour.catalog" and alias.name in ("CompiledPressureEvaluator", "*"):
+                    if node.module == "openvapour.catalog" and (alias.name in constructors or alias.name == "*"):
                         violations.append(f"{path}:{node.lineno}")
         catalogs.update(f"{name}.catalog" for name in packages)
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and node.attr == "CompiledPressureEvaluator":
+            if isinstance(node, ast.Attribute) and node.attr in constructors:
                 if ast.unparse(node.value) in catalogs:
                     violations.append(f"{path}:{node.lineno}")
     assert not violations, f"Use simulator.vapour_rail.catalog for law registration: {violations}"

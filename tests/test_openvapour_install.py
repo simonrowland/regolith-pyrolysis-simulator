@@ -224,6 +224,7 @@ from openvapour import antoine, nasa_cea, numeric, physical_constants, shomate, 
 from openvapour import catalog, channels, gas_row, notices, vapor_pressure_common
 """ + fixture.read_text() + """
 assert pressures(catalog) == EXPECTED
+assert compiled_pressures(catalog) == COMPILED_EXPECTED
 from openvapour.install.find import engine_install_root, registry_path, find_registered
 from openvapour.install.pins import load_engine_lock
 assert engine_install_root() == Path.cwd() / "repos" / "engine-bin"

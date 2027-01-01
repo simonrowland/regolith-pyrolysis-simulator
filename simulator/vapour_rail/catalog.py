@@ -1,9 +1,8 @@
 """Typed compiler for the schema-v2 hot-vapour catalog.
 
 The checked-in YAML is owner-facing and grouped into four readable strata.
-This module is the sole place that validates those strata, compiles pressure
-evaluators, and projects the temporary schema-v1 view used by legacy consumers
-during the U1--U5 shadow period.
+This module validates those strata, binds physical models to the simulator,
+and projects the temporary schema-v1 view used by legacy consumers.
 """
 
 from __future__ import annotations
@@ -34,25 +33,30 @@ from openvapour.catalog import (
     PressureObservable,
     ValidationStatus,
     _ReferencePressureModel,
-    _THERMO_FAMILY_ALIASES,
+    _collect_phase_thermo_records,
     _compile_reference_model,
+    _declared_pO2_exponent,
+    _declared_pO2_reference_bar,
     _domain_temperature_bounds,
+    _evaluation_pO2_bar_used,
+    _finite_positive,
     _finite_real,
     _formula_atoms,
+    _interpolate_log_pressure,
     _mapping,
+    _model_surface,
     _normalize_thermo_family,
+    _oxygen_channel_for_exponent,
     _polynomial_from_thermo_record,
+    _pressure_model_availability,
+    _primary_temperature_notice,
     _require_poly_covers_domain,
     _required_string,
+    _resolve_model_evaluator_family,
     _source_reaction_components,
     _strip_phase_suffix,
     _validate_balanced_reaction,
     source_reaction_terms,
-    _collect_phase_thermo_records,
-    _evaluation_pO2_bar_used,
-    _finite_positive,
-    _interpolate_log_pressure,
-    _primary_temperature_notice,
     realize_log10_pressure_pa,
 )
 from simulator.yaml_cache import load_cached_safe_yaml
@@ -71,11 +75,9 @@ from simulator.vapour_rail.batch import FluxActivationContext
 from simulator.vapour_rail.channels import (
     LEGACY_FO2_PLANE,
     REACTION_PLANE_TRANSPORT_HEADSPACE,
-    CompiledReactionTerm,
     ReactionThermoInputs,
     _log_oxygen_ratio,
     validate_physical_pO2_bar,
-    compile_o2_channel_term,
     o2_potential_from_pO2_bar,
 )
 from engines.antoine import _antoine_log10_pressure
@@ -1682,7 +1684,7 @@ def compile_vapour_rail_catalog(
             # evidence, and an activity-dependent model may not read
             # provenance at all. Neither path may skip a malformed entry.
             _normalised_provenance(str(species_id), model)
-            observable, valid_temperature_K = _model_surface(species_id, model)
+            observable, valid_temperature_K = _physical._model_surface(species_id, model)
             evaluator = None
             availability = _pressure_model_availability(model, str(species_id))
             if availability is PressureModelAvailability.AVAILABLE:
@@ -1943,22 +1945,6 @@ def validate_species_catalog(payload: Mapping[str, Any]) -> None:
                 )
 
 
-def _resolve_model_evaluator_family(
-    model: Mapping[str, Any], species_id: str
-) -> str:
-    """Read ``evaluator_family`` or short ``evaluator`` key from a model row."""
-    raw = model.get("evaluator_family", model.get("evaluator"))
-    if raw is None:
-        raise CatalogCompileError(
-            f"{species_id}: pressure model requires evaluator_family (or evaluator)"
-        )
-    if not isinstance(raw, str) or not raw.strip():
-        raise CatalogCompileError(
-            f"{species_id}.evaluator_family must be a non-empty string"
-        )
-    return raw.strip()
-
-
 def _compile_thermo_reference_model(
     *,
     species_id: str,
@@ -1989,143 +1975,15 @@ def _compile_evaluator(
     validation_status: ValidationStatus,
     kinetics: Mapping[str, Any],
 ) -> CompiledPressureEvaluator:
-    raw_family = _resolve_model_evaluator_family(model, species_id)
-    # Thermo families normalize to canonical names; others pass through.
-    if raw_family in _THERMO_FAMILY_ALIASES or raw_family.lower() in _THERMO_FAMILY_ALIASES:
-        evaluator_family = _normalize_thermo_family(
-            raw_family, field=f"{species_id}.evaluator_family"
-        )
-    else:
-        evaluator_family = raw_family
-
-    observable, (low, high) = _model_surface(species_id, model)
-    species_basis = _required_string(
-        model.get("species_basis"), f"{species_id}.species_basis"
-    )
-    _activity_raw = model.get("activity_exponent", 0.0)
-    if _activity_raw is None or _activity_raw == "":
-        activity_exponent = 0.0
-    else:
-        activity_exponent = _finite_real(
-            _activity_raw, f"{species_id}.activity_exponent"
-        )
-    # Same parser historic reuse compares. Omitted exponent is 0.
-    pO2_exponent, pO2_exponent_declared = _declared_pO2_exponent(
-        species_id, model
-    )
-    pO2_reference = _declared_pO2_reference_bar(species_id, model)
-    if evaluator_family in RUNTIME_THERMO_EVALUATOR_FAMILIES:
-        reference_model, derived_pO2_exponent = _compile_thermo_reference_model(
-            species_id=species_id,
-            row=row,
-            model=model,
-            evaluator_family=evaluator_family,
-            pressure_kind=observable.value,
-            domain_low=low,
-            domain_high=high,
-            pO2_exponent=pO2_exponent,
-            pO2_exponent_declared=pO2_exponent_declared,
-            pO2_reference_bar=pO2_reference,
-        )
-        # Outer activity correction uses −ν_O2/ν_v. Prefer stoichiometry when
-        # the declaration was omitted; when declared, require agreement.
-        if abs(derived_pO2_exponent) > 0.0:
-            if not pO2_exponent_declared:
-                pO2_exponent = derived_pO2_exponent
-            elif not math.isclose(
-                pO2_exponent, derived_pO2_exponent, rel_tol=0.0, abs_tol=1.0e-9
-            ):
-                raise CatalogCompileError(
-                    f"{species_id}: pO2_exponent {pO2_exponent} disagrees with "
-                    f"stoichiometry-derived {derived_pO2_exponent} "
-                    f"(−ν_O2/ν_vapor)"
-                )
-    elif evaluator_family == "standard_reaction_term":
-        reaction_id = _required_string(
-            model.get("source_reaction_id"), f"{species_id}.source_reaction_id"
-        )
-        reactions = row.get("source_reactions")
-        if not isinstance(reactions, list):
-            raise CatalogCompileError(
-                f"{species_id}: standard_reaction_term requires source_reactions"
-            )
-        matched = [
-            _mapping(item, f"{species_id}.source_reactions")
-            for item in reactions
-            if isinstance(item, Mapping) and item.get("id") == reaction_id
-        ]
-        if len(matched) != 1:
-            raise CatalogCompileError(
-                f"{species_id}: source reaction {reaction_id!r} must resolve once"
-            )
-        _validate_balanced_reaction(species_id, matched[0])
-        reference = _mapping(
-            model.get("reference_pressure_model"),
-            f"{species_id}.reference_pressure_model",
-        )
-        reference_model = _compile_reference_model(species_id, reference)
-    elif evaluator_family in {"antoine", "tabulated_equilibrium"}:
-        reference_model = _compile_reference_model(species_id, model)
-    else:
-        raise CatalogCompileError(
-            f"{species_id}: evaluator family {evaluator_family!r} belongs to a later chunk"
-        )
-
-    oxygen_fugacity_channel = _oxygen_channel_for_exponent(
-        species_id, model, pO2_exponent
-    )
-
-    # t-571 Phase 1: emit the O2 channel term from the scalar exponent.
-    # e_O2 = -nu_O2 / nu_g  ⇒  with nu_g = 1, nu_O2 = -e_O2.
-    # When a balanced source reaction is later available with multi-channel
-    # bindings, the compiler will replace this with the full term set. The
-    # declared scalar pO2_exponent must then agree with the derived exponent
-    # under math.isclose(rel_tol=0, abs_tol=1e-9). That is an absolute
-    # tolerance, not bit identity; this module does not derive 1e-9 from a
-    # pressure-error policy.
-    reaction_terms: tuple[CompiledReactionTerm, ...] = ()
-    if pO2_exponent != 0.0:
-        plane = LEGACY_FO2_PLANE.get(
-            oxygen_fugacity_channel or "", REACTION_PLANE_TRANSPORT_HEADSPACE
-        )
-        o2_term = compile_o2_channel_term(
-            signed_nu_o2=-float(pO2_exponent),
-            target_nu=1.0,
-            reaction_plane=plane,
-            pO2_reference_bar=pO2_reference,
-        )
-        # Guard: derived exponent must match the scalar compatibility view.
-        if not math.isclose(
-            o2_term.derived_exponent,
-            float(pO2_exponent),
-            rel_tol=0.0,
-            abs_tol=1.0e-9,
-        ):
-            raise CatalogCompileError(
-                f"{species_id}: O2 channel term exponent "
-                f"{o2_term.derived_exponent} disagrees with pO2_exponent "
-                f"{pO2_exponent}"
-            )
-        reaction_terms = (o2_term,)
-
-    return CompiledPressureEvaluator(
+    return _physical._compile_evaluator(
+        family_id=family_id,
         species_id=species_id,
-        evaluator_family=evaluator_family,
-        pressure_observable=observable,
-        species_basis=species_basis,
-        valid_temperature_K=(low, high),
+        row=row,
+        model=model,
         validation_status=validation_status,
-        reference_model=reference_model,
-        extrapolation_policy=str(kinetics["extrapolation_policy"]),
-        out_of_range_status=str(kinetics["out_of_range_status"]),
-        acquisition_flag=_required_string(
-            kinetics.get("acquisition_flag"), f"{family_id}.acquisition_flag"
-        ),
-        activity_exponent=activity_exponent,
-        pO2_exponent=pO2_exponent,
-        pO2_reference_bar=pO2_reference,
-        oxygen_fugacity_channel=oxygen_fugacity_channel,
-        reaction_terms=reaction_terms,
+        kinetics=kinetics,
+        evaluator_class=CompiledPressureEvaluator,
+        extract_lookup=_thermo_extract_observation,
     )
 
 
@@ -2483,53 +2341,6 @@ def _has_effective_pressure_reference_fit_evidence(
     )
 
 
-_OXYGEN_FUGACITY_CHANNELS = frozenset(
-    {"intrinsic_melt", "transport_headspace"}
-)
-
-
-def _declared_pO2_exponent(
-    species_id: str, model: Mapping[str, Any]
-) -> tuple[float, bool]:
-    """Return ``(exponent, was_declared)``. Omitted exponent is 0."""
-
-    raw = model.get("pO2_exponent", None)
-    declared = raw is not None and raw != ""
-    if not declared:
-        return 0.0, False
-    return _finite_real(raw, f"{species_id}.pO2_exponent"), True
-
-
-def _declared_pO2_reference_bar(
-    species_id: str, model: Mapping[str, Any]
-) -> float:
-    """Return the stored reference. Omitted reference is 1 bar."""
-
-    return _finite_positive(
-        model.get("pO2_reference_bar", 1.0),
-        f"{species_id}.pO2_reference_bar",
-    )
-
-
-def _oxygen_channel_for_exponent(
-    species_id: str, model: Mapping[str, Any], exponent: float
-) -> str | None:
-    """Channel stored for ``exponent``. Exponent 0 stores no channel."""
-
-    if exponent == 0.0:
-        return None
-    channel = _required_string(
-        model.get("oxygen_fugacity_channel"),
-        f"{species_id}.oxygen_fugacity_channel",
-    )
-    if channel not in _OXYGEN_FUGACITY_CHANNELS:
-        raise CatalogCompileError(
-            f"{species_id}.oxygen_fugacity_channel must be "
-            "'intrinsic_melt' or 'transport_headspace'"
-        )
-    return channel
-
-
 def _stored_oxygen_executable_law(
     species_id: str, model: Mapping[str, Any]
 ) -> tuple[float, float, str | None]:
@@ -2660,7 +2471,7 @@ def _diagnostic_identity_law(species_id: str, model: Mapping[str, Any]) -> bool:
     if model.get("activity_exponent", 0.0) not in (0, 0.0, None, ""):
         return False
     try:
-        observable, _bounds = _model_surface(species_id, model)
+        observable, _bounds = _physical._model_surface(species_id, model)
         oxygen = _stored_oxygen_executable_law(species_id, model)
     except CatalogCompileError:
         return False
@@ -2717,7 +2528,7 @@ def _evidenced_antoine_contexts(
             if not isinstance(validation, Mapping):
                 continue
             try:
-                observable, bounds = _model_surface(str(species_id), model)
+                observable, bounds = _physical._model_surface(str(species_id), model)
                 anchor_refs = _anchor_refs_from_validation(
                     validation, str(species_id)
                 )
@@ -2938,7 +2749,7 @@ def _effective_pressure_reference_fit_is_evidenced(
     if exponent not in (0, 0.0, None, ""):
         return False
     try:
-        observable, bounds = _model_surface(species_id, model)
+        observable, bounds = _physical._model_surface(species_id, model)
         reference = _compile_reference_model(species_id, model)
     except CatalogCompileError:
         return False
@@ -3016,7 +2827,7 @@ def _uses_cited_fe_pure_component_base(
     try:
         support_low = _finite_positive(support[0], f"{species_id}.Fe_support_low")
         support_high = _finite_positive(support[1], f"{species_id}.Fe_support_high")
-        _observable, association_domain = _model_surface(species_id, model)
+        _observable, association_domain = _physical._model_surface(species_id, model)
         captured_oxygen = _stored_oxygen_executable_law(
             f"{species_id}.base_reference_pressure_model",
             captured_raw,
@@ -3234,7 +3045,7 @@ def _association_executed_law_notice(
         )
         return notice is not None, notice
     try:
-        observable, bounds = _model_surface(base_species_id, base_model)
+        observable, bounds = _physical._model_surface(base_species_id, base_model)
     except CatalogCompileError:
         return True, None
     record = _matching_bound_record(
@@ -3801,44 +3612,6 @@ def _legacy_species_row(
         for key in (*field_order, *result)
         if key in result
     }
-
-
-def _model_surface(
-    species_id: str, model: Mapping[str, Any]
-) -> tuple[PressureObservable, tuple[float, float]]:
-    try:
-        observable = PressureObservable(
-            _required_string(
-                model.get("pressure_kind"), f"{species_id}.pressure_kind"
-            )
-        )
-    except ValueError as exc:
-        raise CatalogCompileError(
-            f"{species_id}: unknown pressure observable {model.get('pressure_kind')!r}"
-        ) from exc
-    domain = _mapping(model.get("valid_domain"), f"{species_id}.valid_domain")
-    low, high = _domain_temperature_bounds(
-        domain, field=f"{species_id}.valid_domain"
-    )
-    return observable, (low, high)
-
-
-def _pressure_model_availability(
-    model: Mapping[str, Any],
-    species_id: str,
-) -> PressureModelAvailability:
-    raw = model.get("availability", PressureModelAvailability.AVAILABLE.value)
-    if not isinstance(raw, str):
-        raise CatalogCompileError(
-            f"{species_id}.pressure_models[0].availability must be a scalar enum"
-        )
-    try:
-        return PressureModelAvailability(raw)
-    except ValueError as exc:
-        allowed = ", ".join(item.value for item in PressureModelAvailability)
-        raise CatalogCompileError(
-            f"{species_id}.pressure_models[0].availability must be one of {allowed}"
-        ) from exc
 
 
 def _compile_fiat_routing(
