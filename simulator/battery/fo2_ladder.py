@@ -65,7 +65,6 @@ from simulator.battery.redox_fields import (
 from simulator.battery.oxygen_balance import _cell_oxygen_class
 from simulator.battery.oxygen_identity import (
     _atmosphere_kind,
-    resolve_printed_redox_atmospheres,
     valence_printed_atmosphere_labels,
 )
 from simulator.battery.records import (
@@ -486,8 +485,9 @@ def valence_pressure_defaults(
         for text in evidence
     ):
         return False, None
-    atmosphere = resolve_printed_redox_atmospheres(labels)
-    if oxygen or atmosphere.kind != "air" or derived_fo2_condition(observation):
+    if oxygen or derived_fo2_condition(observation) or not all(
+        (kind := _atmosphere_kind(label)) and kind[0] == "air" for label in labels
+    ):
         return True, None
     return True, _ambient_air_default()
 
@@ -526,7 +526,12 @@ def resolve_row_fo2(
         temperature = _temperature_K(None, float(temperature_K))
     else:
         temperature = None
-    if oxygen is None and experiment is not None and bench is not None:
+    redox_label = (
+        quantity in (Quantity.FE3_FE2_RATIO, Quantity.VALENCE_RATIO)
+        and observation is not None
+        and bool(valence_printed_atmosphere_labels(observation.point_conditions))
+    )
+    if oxygen is None and experiment is not None and (bench is not None or redox_label):
         oxygen = oxygen_condition(experiment, bench, observation)
     routes = _oxygen_routes(experiment, bench, observation, oxygen)
     static_co_pressure = _declared_static_co_pressure(
@@ -690,7 +695,9 @@ def resolve_row_fo2(
     weights = _weight_percent(composition, composition_moles, composition_wt, identity)
     # On a Knudsen vapour row, an unprinted ferric ratio or melt redox estimate
     # does not replace the cell's explicit oxygen control or effusion balance.
-    if not knudsen_vapour:
+    # A measured iron split cannot supply oxygen for its own prediction
+    # or mask an independent buffer on a printed gas-ratio run.
+    if not knudsen_vapour and not redox_label:
         tier2 = _tier2(observation, weights, temperature, experiment, bench, identity)
         if tier2 is not None:
             return tier2
@@ -716,7 +723,7 @@ def resolve_row_fo2(
                     physics_rung=1 if knudsen_vapour else None,
                     notice=route_notice,
                 )
-    atmosphere = _gas_ratio_fo2(experiment, temperature)
+    atmosphere = _gas_ratio_fo2(experiment, temperature, quantity)
     if atmosphere is not None:
         if knudsen_vapour:
             return ResolvedFo2(
@@ -1376,8 +1383,36 @@ def _pascal_point_to_bar(value: object) -> float | None:
     return bar
 
 
+def _gas_couple_log_fo2(
+    species: dict[str, float], temperature_K: float, quantity: Quantity | None,
+) -> tuple[float, str] | None:
+    """Shared numeric owner for experiment controls and printed run ratios."""
+    from simulator.chemistry.offgas_fo2 import OffgasFO2Unavailable, _couple_log10_fO2, imposed_fo2
+
+    try:
+        if quantity in (Quantity.FE3_FE2_RATIO, Quantity.VALENCE_RATIO) and species.keys() == {"H2", "H2O"}:
+            from simulator.battery.identity import log10K_from_delta_fG_kJ_mol
+            from simulator.reference_data.janaf import _formation_gibbs_energy_kj_per_mol_at
+
+            # H2 + 1/2 O2 = H2O(g) at ideal gas equilibrium. Total pressure
+            # cancels in dimensionless r = pH2O/pH2. K = r/sqrt(pO2/p°),
+            # so pO2/bar = (r/K)^2 for p° = 1 bar. JANAF ΔfG°(water)
+            # in kJ/mol references H2 and O2. At 1873 K r=1 gives
+            # -7.970 dex vs Holzheid IW -8.214.
+            gibbs = _formation_gibbs_energy_kj_per_mol_at("H-064", temperature_K)
+            log_k = log10K_from_delta_fG_kJ_mol(gibbs, temperature_K)
+            log = _couple_log10_fO2(species["H2O"] / species["H2"], float(log_k))
+            owner = "_couple_log10_fO2; JANAF H-064"
+        else:
+            log = imposed_fo2(species, temperature_K).log10_fO2
+            owner = "imposed_fo2"
+    except (OffgasFO2Unavailable, ValueError, ArithmeticError):
+        return None
+    return (log, owner) if log is not None and math.isfinite(log) else None
+
+
 def _gas_ratio_fo2(
-    experiment: Experiment | None, temperature_K: float | None
+    experiment: Experiment | None, temperature_K: float | None, quantity: Quantity | None,
 ) -> ResolvedFo2 | None:
     if experiment is None or temperature_K is None or experiment.fO2_control is None:
         return None
@@ -1395,21 +1430,16 @@ def _gas_ratio_fo2(
         return None
     if not math.isfinite(number) or number <= 0.0:
         return None
-    from simulator.chemistry.offgas_fo2 import OffgasFO2Unavailable, imposed_fo2
-
-    try:
-        computed = imposed_fo2(
-            {ratio.numerator_species: number, ratio.denominator_species: 1.0},
-            temperature_K,
-        )
-    except OffgasFO2Unavailable:
+    result = _gas_couple_log_fo2(
+        {ratio.numerator_species: number, ratio.denominator_species: 1.0}, temperature_K, quantity,
+    )
+    if result is None:
         return None
-    if computed.log10_fO2 is None:
-        return None
-    log = float(computed.log10_fO2)
-    if not math.isfinite(log):
-        return None
-    return ResolvedFo2(log, 3, "experiment_gas_ratio", False)
+    log, owner = result
+    return ResolvedFo2(
+        log, 3, "experiment_gas_ratio", False,
+        notice=owner if owner != "imposed_fo2" else None,
+    )
 
 
 def _is_knudsen(experiment: Experiment | None) -> bool:
