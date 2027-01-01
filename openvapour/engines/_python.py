@@ -8,11 +8,21 @@ def registered_python(engine, lock, registry):
     return entry if entry is not None and entry.kind == "python" else None
 
 
+def _python_command(lock, entry):
+    from openvapour.install.find import engine_install_path
+
+    exe = entry.executable
+    prefix = []
+    if "thermoengine" in lock.engines:
+        lib = engine_install_path(lock, exe.parents[2], "thermoengine") / "lib"
+        prefix = ["/usr/bin/env", f"DYLD_LIBRARY_PATH={lib}", f"DYLD_FALLBACK_LIBRARY_PATH={lib}"]
+    return [*prefix, exe]
+
+
 def start_python(engine, label, args, *, registry, diagnostic_log_path, watchdog_grace_s,
                  entry=None, **options):
     from openvapour.runner.failures import MissingProgram, StartupError
     from pathlib import Path
-    from openvapour.install.find import engine_install_path
     from openvapour.install.verify import selected_lock
     from openvapour.runner.process import Runner
 
@@ -30,17 +40,12 @@ def start_python(engine, label, args, *, registry, diagnostic_log_path, watchdog
         error = MissingProgram(str(exc))
         error.stage = "startup"
         raise error from exc
-    exe = entry.executable
-    prefix = []
-    if "thermoengine" in lock.engines:
-        lib = engine_install_path(lock, exe.parents[2], "thermoengine") / "lib"
-        prefix = ["/usr/bin/env", f"DYLD_LIBRARY_PATH={lib}", f"DYLD_FALLBACK_LIBRARY_PATH={lib}"]
     # As in installer verification, run the invoking package even with an older venv.
     code = ("import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); "
             f"runpy.run_module('openvapour.engines.{engine}',run_name='__main__',alter_sys=True)")
-    argv = [*prefix,
+    argv = [*_python_command(lock, entry),
             # ThermoEngine's sources warn whenever they are compiled, here at every start.
-            exe, "-IB", "-W", "ignore::SyntaxWarning", "-c", code,
+            "-IB", "-W", "ignore::SyntaxWarning", "-c", code,
             Path(__file__).resolve().parents[2], *args, diagnostic_log_path or ""]
     runner = Runner(argv, engine_version=entry.version, datafile_fingerprint=entry.datafile_fingerprint,
                     watchdog_grace_s=watchdog_grace_s if diagnostic_log_path else 0., **options)

@@ -88,7 +88,7 @@ from simulator.chemistry.ellingham_thermo import (
 from tests.battery import factories as F
 from tests.engine_availability import (
     magemin_binary_available,
-    thermoengine_package_available,
+    thermoengine_registration,
 )
 
 _PRINTED_DFG = Decimal("-3.886")
@@ -10080,8 +10080,8 @@ def test_thermoengine_lunar_rutile_entropy_matches_janaf_o043() -> None:
     assert held.value is None
     assert held.refusal_detail["reason"] == "pure-phase-call-required"
     assert held.refusal_detail["symbol"] == "Rt"
-    if not thermoengine_package_available():
-        pytest.skip("ThermoEngine package unavailable")
+    if thermoengine_registration() is None:
+        pytest.skip("ThermoEngine private Python is not registered")
     try:
         attempt = predict_thermo_attempt(Engine.THERMOENGINE, observation)
         from simulator.battery.score import score_store
