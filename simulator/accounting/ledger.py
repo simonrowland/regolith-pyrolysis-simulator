@@ -1287,7 +1287,7 @@ class AtomLedger:
                     origin: (
                         float(credit_stock) if origin == typed_origin else 0.0
                     )
-                    for origin in MATERIAL_ORIGINS
+                    for origin in sorted(MATERIAL_ORIGINS)
                 }
                 # External loads are explicitly typed as feedstock or reagent,
                 # so their unresolved share is zero.
@@ -1354,7 +1354,7 @@ class AtomLedger:
                     origin: (
                         credit_stock if origin == typed_origin else 0.0
                     )
-                    for origin in MATERIAL_ORIGINS
+                    for origin in sorted(MATERIAL_ORIGINS)
                 }
                 credit["unresolved"] = 0.0
                 prior_stock = max(
@@ -1506,7 +1506,7 @@ class AtomLedger:
                         )
                     )
         debit_origin_totals: dict[str, defaultdict[str, float]] = {
-            origin: defaultdict(float) for origin in MATERIAL_ORIGINS
+            origin: defaultdict(float) for origin in sorted(MATERIAL_ORIGINS)
         }
         debit_unresolved_totals: defaultdict[str, float] = defaultdict(float)
         debit_species_origin_atoms: dict[
@@ -1568,7 +1568,7 @@ class AtomLedger:
                         ] = atom_amount
 
             origin_allocation: dict[str, dict[str, float]] = {
-                origin: {} for origin in MATERIAL_ORIGINS
+                origin: {} for origin in sorted(MATERIAL_ORIGINS)
             }
             unresolved_allocation: dict[str, float] = {}
             methods: dict[str, str] = {}
@@ -1682,7 +1682,7 @@ class AtomLedger:
                             f"account={account!r}, element={element!r}"
                         )
                     if lot.origin_atom_moles or lot.material_origin is not None:
-                        for origin in MATERIAL_ORIGINS:
+                        for origin in sorted(MATERIAL_ORIGINS):
                             origin_allocation[origin][element] = float(
                                 lot.origin_atom_moles.get(origin, {}).get(element, 0.0)
                             )
@@ -1692,7 +1692,7 @@ class AtomLedger:
                             )
                         allocated = math.fsum(
                             origin_allocation[origin].get(element, 0.0)
-                            for origin in MATERIAL_ORIGINS
+                            for origin in sorted(MATERIAL_ORIGINS)
                         )
                         if not _origin_close_enough(allocated, float(amount)):
                             raise OriginUnresolvedError(
@@ -1796,7 +1796,7 @@ class AtomLedger:
             }
             for element in physical_atoms:
                 element = str(element)
-                for origin in MATERIAL_ORIGINS:
+                for origin in sorted(MATERIAL_ORIGINS):
                     debit_origin_totals[origin][element] += float(
                         origin_allocation[origin].get(element, 0.0)
                     ) if account in _ACCOUNT_ORIGIN_SHARE_BOOK_ACCOUNTS else 0.0
@@ -1825,7 +1825,7 @@ class AtomLedger:
             account = str(lot.account)
             physical_atoms = lot.atom_moles_for(self.registry)
             allocation: dict[str, dict[str, float]] = {
-                origin: {} for origin in MATERIAL_ORIGINS
+                origin: {} for origin in sorted(MATERIAL_ORIGINS)
             }
             unresolved_allocation: dict[str, float] = {}
             target_species_origins: dict[str, dict[str, dict[str, float]]] = {}
@@ -2121,7 +2121,7 @@ class AtomLedger:
                                 float(values.get(element, 0.0))
                                 for values in debit_origin_totals.values()
                             )
-                            for origin in MATERIAL_ORIGINS
+                            for origin in sorted(MATERIAL_ORIGINS)
                         }
                         live = {origin: value for origin, value in live.items() if value > 0.0}
                         unresolved_source = float(debit_unresolved_totals.get(element, 0.0))
@@ -2191,7 +2191,7 @@ class AtomLedger:
                 element = str(element)
                 allocated = math.fsum(
                     float(allocation[origin].get(element, 0.0))
-                    for origin in MATERIAL_ORIGINS
+                    for origin in sorted(MATERIAL_ORIGINS)
                 ) + float(unresolved_allocation.get(element, 0.0))
                 if not _origin_close_enough(allocated, float(amount)):
                     raise OriginUnresolvedError(
@@ -2220,7 +2220,7 @@ class AtomLedger:
                     element = str(element)
                     credit_vector = {
                         origin: float(allocation[origin].get(element, 0.0))
-                        for origin in MATERIAL_ORIGINS
+                        for origin in sorted(MATERIAL_ORIGINS)
                     }
                     credit_vector["unresolved"] = float(
                         unresolved_allocation.get(element, 0.0)

@@ -4135,13 +4135,15 @@ def test_parallel_composition_target_stub_study_completes(
 
             # d-431 keeps the unlocated alternative out of booked wall mass
             # and adds positive unlocated bounds once to the aggregate
-            # re-sinter load. The below-resolution SiO zero is not in U.
+            # re-sinter load. SiO is above the ledger resolution, so it is in U.
             unlocated = summary["unlocated_supply_bound_worst_segment"]
             unlocated_run_kg = sum(
                 unlocated["supply_kg_by_species"].values()
             )
             aggregate_run_kg = located_total_run_kg + unlocated_run_kg
-            assert "SiO" not in unlocated["supply_kg_by_species"]
+            assert unlocated["supply_kg_by_species"]["SiO"] == pytest.approx(
+                sio_booking["supply_upper_bound_kg"]
+            )
             assert unlocated["aggregate_potential_load_kg"] == pytest.approx(
                 aggregate_run_kg
             )
