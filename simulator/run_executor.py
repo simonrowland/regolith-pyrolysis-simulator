@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import functools
+import gc
 import math
 import time
 from collections.abc import Mapping
@@ -485,6 +486,7 @@ class RunExecutor:
             diagnostic_start_hour = 0
             diagnostic_start_error = exc
 
+        hours_frozen = False
         try:
             if initial_refusal is not None:
                 raise initial_refusal
@@ -532,6 +534,23 @@ class RunExecutor:
                         pending.replace(marker)
                     except OSError:
                         pass
+                # Finished hours stay referenced until the run ends, yet every
+                # full collection walks them again, so each finished hour leaves
+                # the collector's reach. From the second hour its own dead cycles
+                # go first, or they would wait for the unfreeze below and raise
+                # peak memory; that collection skips all frozen hours, and a dead
+                # cycle that includes a frozen object waits for the unfreeze. In
+                # the first hour it would walk every unfrozen object tracked
+                # since startup, which short runs would pay for. The freeze takes
+                # everything tracked at this moment, other threads' objects
+                # included; reference counts still free them. Both calls act on
+                # the whole interpreter: should two runs ever overlap in one, the
+                # end of one lets the other's next full collection revisit its
+                # history. Web sessions, which do overlap, use drive_session.
+                if hours_frozen:
+                    gc.collect()
+                hours_frozen = True
+                gc.freeze()
                 o2_bubbler_refusal = getattr(
                     result.snapshot,
                     "o2_bubbler_diagnostic",
@@ -691,6 +710,9 @@ class RunExecutor:
             failure_exc = exc
             status = "failed"
             error_message = _safe_exception_text(exc)
+        finally:
+            if hours_frozen:
+                gc.unfreeze()
 
         driver_return_is_hour_limit = guard_run_diagnostic(
             lambda: (
