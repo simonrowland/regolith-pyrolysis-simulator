@@ -221,7 +221,7 @@ def test_quantity_presence_tests_inspect_status_not_truthiness() -> None:
     """
 
     violations: list[str] = []
-    for root_name in ("simulator", "web", "scripts"):
+    for root_name in ("simulator", "openvapour", "web", "scripts"):
         root = ROOT / root_name
         if not root.exists():
             continue

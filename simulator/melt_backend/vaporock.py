@@ -126,6 +126,7 @@ from engines.engine_commissioning import (
     assess_engine_commissioning,
     vaporock_temperature_notice,
 )
+from openvapour.engines.vaporock import oxide_activities
 from simulator.engine_local_config import _load_thermoengine_phaseobjc_library
 from simulator.engine_pool import (
     EngineWorkerDied,
@@ -803,6 +804,12 @@ def _serialize_log10_bar_pressures(
         return {}, _serialize_cause_payload(
             EmptySpeciationCause.TABLE_UNREADABLE
         )
+    return _serialize_log10_bar_items(items)
+
+
+def _serialize_log10_bar_items(
+    items: Sequence[tuple[Any, Any]],
+) -> tuple[Dict[str, float], Dict[str, Any]]:
     stats = _speciation_value_stats(items)
     out: Dict[str, float] = {}
     proven_empty: List[str] = []
@@ -930,11 +937,17 @@ def _call_system_eval_gas_abundances(
                     'return (logP, lnK, ln_activity)',
                 )
             logP, _lnK, ln_activity = full_output
-            oxide_activity = _oxide_activities_from_full_output(
-                system,
-                ln_activity,
-                composition_wt_pct=composition,
-            )
+            try:
+                oxide_activity = oxide_activities(
+                    system.vapor.rxn_coefs.columns, ln_activity, composition,
+                )
+            except VapoRockCallError:
+                raise
+            except Exception as exc:
+                raise VapoRockCallError(
+                    'VapoRockIncompatibleAPI',
+                    f'could not map VapoRock full-output oxide activities: {exc}',
+                ) from exc
             return logP, oxide_activity
         logP = eval_gas_abundances(temperature, log_fO2)
     except Exception as exc:
@@ -944,53 +957,57 @@ def _call_system_eval_gas_abundances(
     return logP
 
 
-def _oxide_activities_from_full_output(
-    system: Any,
-    ln_activity: Any,
+def _vaporock_worker_payload(
+    reply: Mapping[str, Any],
     *,
     composition_wt_pct: Mapping[str, float],
-) -> Dict[str, float]:
-    """Project VapoRock's full-output activity vector onto present oxides.
+) -> dict[str, Any]:
+    """Project a runner reply (or EmptySpeciation evidence) like the warm worker."""
+    def number(value):
+        if isinstance(value, list):
+            return [number(item) for item in value]
+        if isinstance(value, dict) and 'unparseable' in value:
+            return value
+        if isinstance(value, dict):
+            return float(value['nonfinite'])
+        if type(value) not in (int, float):
+            raise ValueError('expected numeric VapoRock evidence')
+        return float(value)
 
-    Upstream orders ``ln_activity`` like ``system.vapor.rxn_coefs.columns``:
-    O2 fugacity first, then liquid oxide activities.  The first entry is not
-    an oxide activity.  Zero-inventory oxides are omitted because VapoRock's
-    liquid model can return a fabricated chemical potential for them.
-    """
-    try:
-        columns = list(system.vapor.rxn_coefs.columns)
-        if not columns or str(columns[0]) != 'O2':
-            raise ValueError('reaction-coefficient axis does not start with O2')
-        if len(ln_activity) != len(columns):
-            raise ValueError(
-                f'ln_activity axis has {len(ln_activity)} values for '
-                f'{len(columns)} reaction-coefficient columns'
+    cause = reply.get('empty_speciation_cause')
+    if cause in (EmptySpeciationCause.PAYLOAD_ABSENT.value,
+                 EmptySpeciationCause.TABLE_UNREADABLE.value):
+        log_p = {}
+        stats = _serialize_cause_payload(EmptySpeciationCause(cause))
+        for key in ('engine_exception', 'engine_exception_message'):
+            if key in reply:
+                stats[key] = reply[key]
+    else:
+        log_p, stats = _serialize_log10_bar_items([
+            (name, number(value)) for name, value in reply['rows']
+        ])
+    payload = {
+        'log10_bar': log_p,
+        **stats,
+        'path': reply['path'],
+        'system_construct_count': reply['system_construct_count'],
+        'reuse_mode': reply['reuse_mode'],
+        'reuse_latched_fresh': reply['reuse_latched_fresh'],
+    }
+    if 'activity' in reply:
+        try:
+            payload['oxide_activity'] = oxide_activities(
+                reply['axis'], number(reply['activity']), composition_wt_pct,
             )
-        oxide_activity: Dict[str, float] = {}
-        for index, raw_oxide in enumerate(columns[1:], start=1):
-            oxide = str(raw_oxide)
-            if float(composition_wt_pct.get(oxide, 0.0) or 0.0) <= 0.0:
-                continue
-            row = ln_activity[index]
-            try:
-                log_activity = float(row[0])
-            except (TypeError, IndexError):
-                log_activity = float(row)
-            activity = math.exp(log_activity)
-            if not math.isfinite(activity) or activity <= 0.0:
-                raise ValueError(
-                    f'VapoRock returned invalid {oxide} activity '
-                    f'{activity!r}'
-                )
-            oxide_activity[oxide] = activity
-    except Exception as exc:
-        if isinstance(exc, VapoRockCallError):
-            raise
-        raise VapoRockCallError(
-            'VapoRockIncompatibleAPI',
-            f'could not map VapoRock full-output oxide activities: {exc}',
-        ) from exc
-    return oxide_activity
+        except Exception as exc:
+            raise VapoRockCallError(
+                'VapoRockIncompatibleAPI',
+                f'could not map VapoRock full-output oxide activities: {exc}',
+            ) from exc
+        payload['oxide_activity_standard_state'] = reply['oxide_activity_standard_state']
+    if 'reuse_mismatch' in reply:
+        payload['reuse_mismatch'] = reply['reuse_mismatch']
+    return payload
 
 
 def _construct_system(

@@ -1,0 +1,213 @@
+"""Offline checks for package pins and per-machine engine discovery."""
+
+from dataclasses import replace
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from openvapour.install import command
+from openvapour.install.find import (
+    Registration,
+    engine_install_path,
+    find_registered,
+    locked_binary_version,
+    real_path,
+    register,
+    sha256_file,
+)
+from openvapour.install.pins import engine_lock_path, load_engine_lock
+
+
+class InstallationTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        self.registry = self.root / "config" / "engines.toml"
+
+    def test_install_root_symlink(self):
+        link = self.root / "alias"
+        link.symlink_to(self.root, target_is_directory=True)
+        self.assertEqual(real_path(link), self.root)
+
+    def test_install_root_case(self):
+        directory = self.root / "Repos"
+        directory.mkdir()
+        alias = self.root / "repos"
+        if not alias.exists():
+            self.skipTest("case-sensitive volume")
+        self.assertEqual(real_path(alias), directory)
+
+    def test_failed_verification_retries_without_build(self):
+        key = "alphamelts"
+        lock = command.selected_lock(key)
+        target = engine_install_path(lock, self.root, key)
+        asset = command.artifact_for_platform(lock.engines[key])
+        exe = target / asset.runtime_artifact
+
+        def extract(lock, root, io):
+            exe.parent.mkdir()
+            exe.touch(mode=0o755)
+            (target / asset.archive_filename).write_bytes(b"archive")
+            return target, exe.parent, exe.name
+
+        with patch.object(command.build, "extract_alphamelts", autospec=True, side_effect=extract) as build, \
+             patch.object(command, "_verify", autospec=True, side_effect=[
+                 subprocess.CalledProcessError(-11, ["python"]), ("version", "digest")
+             ]) as verify:
+            with self.assertRaisesRegex(SystemExit, "^alphamelts verify: SIGSEGV$"):
+                command.install(key, self.root, self.registry)
+            self.assertFalse(self.registry.exists())
+            command.install(key, self.root, self.registry)
+            entry = find_registered(key, asset.pin, registry=self.registry)
+            self.assertEqual(entry.executable, exe)
+            before = self.registry.read_bytes()
+            archive = target / asset.archive_filename
+            archive.unlink()
+            with self.assertRaisesRegex(SystemExit, "not a finished openvapour build"):
+                command.install(key, self.root, self.registry)
+            archive.write_bytes(b"archive")
+            exe.write_bytes(b"replaced")
+            with self.assertRaisesRegex(SystemExit, "not a finished openvapour build"):
+                command.install(key, self.root, self.registry)
+            self.assertEqual(self.registry.read_bytes(), before)
+            self.assertEqual(exe.read_bytes(), b"replaced")
+            build.assert_called_once()
+            self.assertEqual(verify.call_count, 2)
+
+    def test_reserved_destinations_fail_before_build(self):
+        legacy = self.root / "engine-bin"
+        with patch.object(command, "engine_install_root", autospec=True, return_value=legacy):
+            with self.assertRaisesRegex(SystemExit, "reserved regolith"):
+                command.install("magemin", legacy, self.registry)
+        self.assertFalse(legacy.exists())
+        target = engine_install_path(load_engine_lock(), self.root, "magemin")
+        alias = self.root / "alias"
+        alias.symlink_to(self.root, target_is_directory=True)
+        nested = target / "config" / "engines.toml"
+        other_case = self.root / str(nested.relative_to(self.root)).swapcase()
+        for registry in (target, self.root, nested, alias / nested.relative_to(self.root), other_case):
+            with self.assertRaisesRegex(SystemExit, "--registry"):
+                command.install("magemin", self.root, registry)
+            self.assertFalse(target.parent.exists())
+
+    def test_interrupted_directory_transitions_are_recovered(self):
+        target = engine_install_path(load_engine_lock(), self.root, "magemin")
+        target.mkdir(parents=True)
+        (target / command.UNFINISHED).write_bytes(target.name.encode())
+        siblings = [command._staging_dir(target, phase) for phase in ("new", "old")]
+        backups = [target.with_name(f".{target.name}.{suffix}")
+                   for suffix in ("new", "old", "new.backup", "old.backup")]
+        for path in backups:
+            path.mkdir()
+            (path / "keep").write_bytes(b"mine")
+        (backups[-1] / command.UNFINISHED).write_bytes(b"wrong pin")
+        with patch.object(command, "_preflight", autospec=True, side_effect=RuntimeError("stop")):
+            with self.assertRaisesRegex(SystemExit, "platform and tools: stop"):
+                command.install("magemin", self.root, self.registry)
+        self.assertFalse(any(path.exists() for path in [target, *siblings]))
+        for path in backups:
+            self.assertEqual((path / "keep").read_bytes(), b"mine")
+
+    def test_unowned_target_and_link_are_preserved(self):
+        target = engine_install_path(load_engine_lock(), self.root, "magemin")
+        target.mkdir(parents=True)
+        sentinel = target / "MAGEMin"
+        sentinel.write_bytes(b"keep")
+        alias = self.root / "alias"
+        alias.mkdir()
+        (alias / target.parent.name).symlink_to(target.parent, target_is_directory=True)
+        for root in (self.root, alias):
+            with self.assertRaisesRegex(SystemExit, "not a finished openvapour build"):
+                command.install("magemin", root, self.registry)
+            self.assertEqual(list(target.iterdir()), [sentinel])
+            self.assertEqual(sentinel.read_bytes(), b"keep")
+            self.assertFalse(self.registry.exists())
+
+    def test_package_alone_and_read_only_defaults(self):
+        package = Path(__file__).parents[1] / "openvapour"
+        shutil.copytree(package, self.root / "openvapour")
+        subprocess.run(
+            [sys.executable, "-I", "-S", "-B", "-c", """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd()))
+from openvapour.install.find import engine_install_root, registry_path, find_registered
+from openvapour.install.pins import load_engine_lock
+assert engine_install_root() == Path.cwd() / "repos" / "engine-bin"
+assert registry_path() == Path.cwd() / ".config" / "openvapour" / "engines.toml"
+assert find_registered("magemin", load_engine_lock().engines["magemin"].pin) is None
+assert "simulator" not in sys.modules
+"""],
+            cwd=self.root, env={"HOME": str(self.root), "USERPROFILE": str(self.root)}, check=True,
+        )
+        self.assertEqual(list(self.root.iterdir()), [self.root / "openvapour"])
+
+    def test_lock_rejects_invalid_entries(self):
+        text = engine_lock_path().read_text(encoding="utf-8")
+        path = self.root / "bad.toml"
+        for invalid, reason in (
+            (text + "\n[engines.unknown]\n", "unknown"),
+            (text.replace('name = "MAGEMin"', ''), "magemin.name"),
+            (text.replace('sha256 = "', 'sha256 = "z', 1), "sha256"),
+        ):
+            path.write_text(invalid, encoding="utf-8")
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                load_engine_lock(path)
+
+    def test_banner_requires_matching_digest(self):
+        binary = self.root / "MAGEMin"
+        binary.write_bytes(b"fixture")
+        pin = replace(load_engine_lock().engines["magemin"],
+                      reference_sha256=sha256_file(binary).removeprefix("sha256:"))
+        self.assertEqual(locked_binary_version(pin, binary), pin.reference_version_banner)
+        binary.write_bytes(b"changed")
+        self.assertIsNone(locked_binary_version(pin, binary))
+
+    def test_side_by_side_and_missing_interpreter(self):
+        lock = load_engine_lock()
+        pin = lock.engines["vaporock"]
+        python = engine_install_path(lock, self.root, pin.key) / "bin" / "python"
+        binary = self.root / "other installation" / "engine"
+        for path in (python, binary):
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"never run this")
+            path.chmod(0o555)
+        first = Registration(pin.key, pin.pin, "python", python, pin.version, ("b", "a"), "data1")
+        second = replace(first, pin="other", kind="binary", executable=binary,
+                         version="other version", datafile_fingerprint="data2")
+        for entry in (first, second):
+            register(entry, registry=self.registry)
+        for entry in (first, second):
+            self.assertEqual(find_registered(pin.key, entry.pin, registry=self.registry), entry)
+            self.assertEqual(entry.executable.read_bytes(), b"never run this")
+        python.unlink()
+        with self.assertRaisesRegex(FileNotFoundError, "python"):
+            find_registered(pin.key, first.pin, registry=self.registry)
+        self.assertEqual(find_registered(pin.key, second.pin, registry=self.registry), second)
+
+    def test_register_through_symlink_preserves_target_entries(self):
+        first = Registration("vaporock", "pin", "python", Path(sys.executable), "v", (), "data")
+        register(first, registry=self.registry)
+        link = self.root / "alias.toml"
+        link.symlink_to(self.registry)
+        second = replace(first, engine="thermoengine", version="v\x7f")
+        register(second, registry=link)
+        self.assertTrue(link.is_symlink())
+        for entry in (first, second):
+            self.assertEqual(find_registered(entry.engine, entry.pin, registry=self.registry), entry)
+
+    def test_broken_registry_is_never_ignored_or_overwritten(self):
+        entry = Registration("vaporock", "pin", "python", Path(sys.executable), "v", (), "data")
+        self.registry.parent.mkdir()
+        for text in ("[broken", "[[engines]]\npatches = []", "[other]"):
+            self.registry.write_text(text, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid engine registry"):
+                find_registered(entry.engine, entry.pin, registry=self.registry)
+            with self.assertRaisesRegex(ValueError, "invalid engine registry"):
+                register(entry, registry=self.registry)
+            self.assertEqual(self.registry.read_text(encoding="utf-8"), text)

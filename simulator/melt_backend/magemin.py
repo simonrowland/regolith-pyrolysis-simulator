@@ -106,7 +106,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -115,6 +114,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Mapping, NoReturn, Optional, Sequence, Tuple
 
+from openvapour.engines import magemin as native_magemin
 from engines.domain_reason import OutOfDomainReason
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from engines.magemin.domain import _validate_magemin_projection_with_reason
@@ -224,25 +224,6 @@ def _magemin_subprocess_slot_count() -> int:
     if value >= 1:
         return value
     return 2
-
-
-def _magemin_subprocess_env() -> Dict[str, str]:
-    """Single-rank CLI policy: no TCP BTL or GPU/GUI topology discovery."""
-    env = os.environ.copy()
-    loopback = 'lo0' if sys.platform == 'darwin' else 'lo'
-    env.update({
-        # Open MPI 5: self suffices for one rank; ob1 owns BTL selection.
-        'OMPI_MCA_btl': 'self',
-        'OMPI_MCA_pml': 'ob1',
-        # Runtime control traffic is separate from the MPI data BTL.
-        'PMIX_MCA_ptl_base_if_include': loopback,
-        'PRTE_MCA_prte_if_include': loopback,
-        # The installed hwloc 2.13 build offers opencl, but no other GPU plugin.
-        'HWLOC_COMPONENTS': '-opencl',
-        'MPLBACKEND': 'Agg',
-    })
-    env.pop('DISPLAY', None)
-    return env
 
 
 class MAGEMinSubprocessSlotWaitExceeded(_EngineSlotUnavailable):
@@ -3162,11 +3143,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             return None
 
         project_root = Path(__file__).resolve().parent.parent.parent
-        candidates = [
-            project_root / 'engines' / 'magemin' / 'MAGEMin',
-            project_root / 'engines' / 'magemin' / 'bin' / 'MAGEMin',
-            project_root.parent / 'MAGEMin' / 'MAGEMin',
-        ]
+        from openvapour.install.find import magemin_binary_candidates
+
+        candidates = magemin_binary_candidates(
+            project_root / 'engines' / 'magemin', sibling_root=project_root.parent,
+        )
         for candidate in candidates:
             if candidate.exists() and os.access(candidate, os.X_OK):
                 return candidate
@@ -3191,15 +3172,12 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
 
     @staticmethod
     def _locked_binary_version(binary: Path) -> Optional[str]:
+        from openvapour.install.find import locked_binary_version
         from simulator.engine_local_config import load_engine_lock, sha256_file
 
         try:
             pin = load_engine_lock().engines['magemin']
-            if (
-                pin.reference_version_banner is not None
-                and sha256_file(binary) == f'sha256:{pin.reference_sha256}'
-            ):
-                return pin.reference_version_banner
+            return locked_binary_version(pin, binary, sha256_file)
         except (OSError, ValueError):
             pass
         return None
@@ -3255,7 +3233,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                             capture_output=True,
                             text=True,
                             timeout=probe_timeout_s,
-                            env=_magemin_subprocess_env(),
+                            env=native_magemin.child_env(),
                         )
                     lines = (result.stdout or result.stderr).strip().splitlines()
                     if result.returncode == 0 and lines:
@@ -4076,24 +4054,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             temperature_C=temperature_C,
             fO2_log=fO2_log,
         )
-        args = [
-            str(binary_path),
-            '--Verb=0',
-            f'--db={self._effective_database()}',
-            f'--Temp={temperature_C:.6f}',
-            f'--Pres={pressure_kbar:.6f}',
-            '--sys_in=wt',
-            '--Bulk=' + ','.join(f'{value:.6f}' for value in bulk_projection.vector),
-            f'--buffer={buffer_name}',
-            f'--buffer_n={buffer_n:.6f}',
-        ]
-        if capture_native_activities:
-            args = [
-                '--Verb=1' if item == '--Verb=0' else item
-                for item in args
-            ]
-        # Native oxygen potential must be read back for every solve.
-        args.append('--out_matlab=1')
+        args = native_magemin.solve_args(
+            str(binary_path), self._effective_database(), temperature_C,
+            pressure_kbar, bulk_projection.vector, buffer_name, buffer_n,
+            verbosity=1 if capture_native_activities else 0,
+        )
         return args, buffer_name, buffer_n, tuple(buffer_warnings)
 
     def _call_magemin_subprocess(
@@ -4157,14 +4122,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         timeout_s, call_started,
                     )
                     try:
-                        completed = subprocess.run(  # noqa: S603 - adapter-built
-                            args,
-                            cwd=tmpdir,
-                            capture_output=True,
-                            text=True,
-                            timeout=remaining_timeout_s,
-                            check=False,
-                            env=_magemin_subprocess_env(),
+                        completed = native_magemin.attempt(
+                            args, remaining_timeout_s, tmpdir,
                         )
                     except subprocess.TimeoutExpired as exc:
                         raise _MAGEMinEngineCallError(
@@ -4184,8 +4143,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                             f'MAGEMin binary could not be executed: {exc}',
                             failure_disposition='environment',
                         ) from exc
-                    matlab_path = Path(tmpdir) / 'output' / '_matlab_output.txt'
-                    matlab_text = matlab_path.read_text() if matlab_path.exists() else ''
+                    matlab_text = native_magemin.read_dump(tmpdir)
                     native_log, buffer_present = self._read_subprocess_fo2(
                         completed.stdout or '', matlab_text, buffer_name,
                     )
@@ -4207,6 +4165,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         if item.startswith('--buffer_n=') else item for item in args
                     ]
                     # Never accept a stale first-attempt dump as a readback.
+                    matlab_path = Path(tmpdir) / native_magemin.MATLAB_OUTPUT
                     if matlab_path.exists():
                         matlab_path.unlink()
 
@@ -5068,21 +5027,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         try:
             with _magemin_subprocess_slot(timeout_s):
                 with tempfile.TemporaryDirectory() as tmpdir:
-                    completed = subprocess.run(  # noqa: S603 - adapter-built
-                        args,
-                        cwd=tmpdir,
-                        capture_output=True,
-                        text=True,
-                        timeout=timeout_s,
-                        check=False,
-                        env=_magemin_subprocess_env(),
-                    )
-                    matlab_path = (
-                        Path(tmpdir) / 'output' / '_matlab_output.txt'
-                    )
-                    matlab_text = (
-                        matlab_path.read_text() if matlab_path.exists() else ''
-                    )
+                    completed = native_magemin.attempt(args, timeout_s, tmpdir)
+                    matlab_text = native_magemin.read_dump(tmpdir)
         except subprocess.TimeoutExpired as exc:
             raise PurePhaseAccessError(
                 f'MAGEMin binary timed out after {timeout_s:g}s'

@@ -408,6 +408,7 @@ def test_finite_numeric_helpers_are_frozen() -> None:
         r"^[[:space:]]*def (_finite|_is_number)",
         "simulator",
         "engines",
+        "openvapour",
         "tools",
         "scripts",
         "web",

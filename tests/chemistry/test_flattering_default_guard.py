@@ -67,7 +67,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SWEPT_ROOTS = ("simulator", "web", "engines")
+SWEPT_ROOTS = ("simulator", "web", "engines", "openvapour")
 
 # ---------------------------------------------------------------------------
 # The axis, as data.

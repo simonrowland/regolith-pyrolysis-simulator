@@ -65,7 +65,7 @@ CRASH_POINT_OWNER = "simulator/optimize/backend_status.py"
 
 def _python_sources() -> list[pathlib.Path]:
     paths: list[pathlib.Path] = []
-    for root in ("simulator", "engines", "web"):
+    for root in ("simulator", "engines", "openvapour", "web"):
         base = REPO_ROOT / root
         if base.exists():
             paths.extend(sorted(base.rglob("*.py")))

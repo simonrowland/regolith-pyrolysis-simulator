@@ -5,6 +5,7 @@ import importlib
 import multiprocessing
 import os
 import subprocess
+import sys
 import tempfile
 import time
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from openvapour.engines.magemin import child_env
 import simulator.melt_backend.magemin as magemin
 from simulator.melt_backend.base import EquilibriumResult
 from simulator.melt_backend.magemin import MAGEMinBackend
@@ -64,7 +66,7 @@ def test_every_launch_uses_headless_env_and_slot(monkeypatch, tmp_path, launch):
         env = kwargs['env']
         assert env['OMPI_MCA_btl'] == 'self'
         assert env['OMPI_MCA_pml'] == 'ob1'
-        loopback = 'lo0' if magemin.sys.platform == 'darwin' else 'lo'
+        loopback = 'lo0' if sys.platform == 'darwin' else 'lo'
         assert env['PMIX_MCA_ptl_base_if_include'] == loopback
         assert env['PRTE_MCA_prte_if_include'] == loopback
         assert env['HWLOC_COMPONENTS'] == '-opencl'
@@ -358,7 +360,7 @@ def test_live_phase_and_melt_output_identical_with_headless_env():
             '--Bulk=49,14,11,9,10,0.8,2.5,1.5,0,0.2,0',
             '--buffer=qfm', '--buffer_n=0']
     outputs = []
-    for env in (os.environ.copy(), magemin._magemin_subprocess_env()):
+    for env in (os.environ.copy(), child_env()):
         with magemin._magemin_subprocess_slot(30):
             with tempfile.TemporaryDirectory() as cwd:
                 completed = _run_alphamelts_subprocess(

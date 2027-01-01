@@ -1489,7 +1489,6 @@ def test_opener_settings_reads_are_projected_or_declared_neutral(
             "Fe3Fet_Liq": "Fe3Fet_ratio",
             "fe3fet_ratio": "constructor:fe3fet_ratio_fallback",
             "warm_worker": "warm_worker",
-            "petthermotools_warm_call_timeout_s": "constructor:petthermotools_warm_call_timeout_s",
             "timeout_s": "constructor:timeout_s",
             "require_petthermotools": "constructor:require_petthermotools",
             "vapor_transport_pO2_bar": "configured_vapor_transport_pO2_bar",

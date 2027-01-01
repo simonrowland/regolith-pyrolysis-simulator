@@ -34,6 +34,7 @@ import pytest
 from tests._plugins.time_isolation import patch_module_time
 
 import simulator.engine_pool as engine_pool
+from openvapour.engines.magemin import child_env
 import simulator.melt_backend.magemin as magemin_module
 from simulator.engine_pool import (
     EngineWorkerDied,
@@ -66,7 +67,6 @@ from simulator.melt_backend.magemin import (
     MAGEMIN_MODE_VECTOR_MASS_DEFICIT,
     MAGEMIN_WARM_CALL_TIMEOUT_S,
     MAGEMinBackend,
-    _magemin_subprocess_env,
     _magemin_subprocess_slot,
 )
 
@@ -5508,7 +5508,7 @@ def test_magemin_live_native_activity_matches_direct_same_point_output(request):
                 capture_output=True,
                 text=True,
                 timeout=20.0,
-                env=_magemin_subprocess_env(),
+                env=child_env(),
             )
             assert completed.returncode == 0, completed.stderr
             matlab_text = (
@@ -5717,7 +5717,7 @@ def _run_magemin_gam_o(binary: Path, *, buffer_n: float) -> float:
                 capture_output=True,
                 text=True,
                 timeout=120,
-                env=_magemin_subprocess_env(),
+                env=child_env(),
             )
     assert completed.returncode == 0, completed.stderr
     match = re.search(r"GAM = \[([^\]]+)\]", completed.stdout)
@@ -5779,7 +5779,7 @@ def _run_magemin_adapter_buffer_probe(
                 capture_output=True,
                 text=True,
                 timeout=120,
-                env=_magemin_subprocess_env(),
+                env=child_env(),
             )
     assert completed.returncode == 0, completed.stderr
     gam_match = re.search(r"GAM = \[([^\]]+)\]", completed.stdout)

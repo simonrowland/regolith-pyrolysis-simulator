@@ -1160,32 +1160,12 @@ def test_provider_ec_sampling_projects_tagged_engine_failure():
     """EC sampling after successful bounds keeps a tagged library failure."""
     import simulator.config as simulator_config
     import simulator.melt_backend.alphamelts as alphamelts_module
-    from simulator.engine_pool import EngineWorkerRemoteError
     from simulator.melt_backend.alphamelts import AlphaMELTSBackend
 
-    def external(**_kwargs):
-        raise RuntimeError('review-real-engine-runtime')
-
-    resource = {
-        'module': SimpleNamespace(equilibrate_MELTS=external),
-        'loader': lambda _model_code: object(),
-        'model_code': 1,
-    }
-
-    class Wire:
-        def call(self, request, **_kwargs):
-            try:
-                return alphamelts_module._handle_petthermotools_request(
-                    resource,
-                    request,
-                    None,
-                )
-            except Exception as exc:
-                raise EngineWorkerRemoteError(
-                    type(exc).__name__,
-                    str(exc),
-                    'engine traceback',
-                ) from exc
+    def failed_call(operation, *, args=(), kwargs=None):
+        raise alphamelts_module._PetThermoToolsExternalCallFailure(
+            'RuntimeError', 'review-real-engine-runtime'
+        )
 
     backend = AlphaMELTSBackend()
     backend._mode = 'python_api'
@@ -1194,8 +1174,10 @@ def test_provider_ec_sampling_projects_tagged_engine_failure():
             backend._raw_model_name
         )
     )
-    backend._pet_worker = Wire()
-    backend._require_petthermotools_runtime = lambda: resource['module']
+    backend._require_petthermotools_runtime = lambda: SimpleNamespace(
+        equilibrate_MELTS=object()
+    )
+    backend._run_petthermotools_isolated = failed_call
     backend.find_liquidus_solidus = lambda **_kwargs: LiquidusSolidusResult(
         status='ok',
         solidus_T_C=1300.0,

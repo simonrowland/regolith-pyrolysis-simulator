@@ -13,7 +13,7 @@ requires-python = ">=3.12"
 #   - petthermotools: provides the AlphaMELTS / ThermoEngine path for
 #     melt equilibria; provisioned editable by install-engines.py.
 #   - MAGEMin: required as a compiled C/Fortran binary provisioned from the
-#     reviewed source pin in `engines/engines.lock.toml`. The
+#     reviewed source pin in `openvapour/install/engines.lock.toml`. The
 #     SILICATE_LIQUIDUS shadow + GATE_LIQUID_FRACTION authoritative-fallback.
 dependencies = [
     "flask>=3.0",
@@ -140,7 +140,11 @@ include = [
     "simulator.melt_backend*",
     "simulator.chemistry*",
     "simulator.chemistry.kernel*",
+    "openvapour*",
     "engines*",
     "web*",
 ]
 exclude = ["tests*", "docs*", "docs-private*", ".claude*"]
+
+[tool.setuptools.package-data]
+"openvapour.install" = ["engines.lock.toml", "patches/*/*.patch", "thermoengine.txt", "vaporock.txt"]

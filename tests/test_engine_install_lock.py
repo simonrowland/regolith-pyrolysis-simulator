@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import replace
 import importlib.util
 import os
 import subprocess
@@ -8,6 +9,9 @@ import sys
 from pathlib import Path
 
 import pytest
+
+from openvapour.engines.magemin import child_env
+from openvapour.install import build, find, patches
 
 from simulator.engine_local_config import (
     EngineLocalConfig,
@@ -26,7 +30,8 @@ from simulator.engine_local_config import (
 )
 
 
-LOCK_PATH = Path(__file__).resolve().parents[1] / "engines" / "engines.lock.toml"
+REPO = Path(__file__).resolve().parents[1]
+LOCK_PATH = REPO / "openvapour" / "install" / "engines.lock.toml"
 
 
 def _checked_extra_builds(
@@ -50,7 +55,7 @@ def _checked_extra_builds(
 
 
 def _load_install_engines_module():
-    installer_path = LOCK_PATH.parents[1] / "install-engines.py"
+    installer_path = REPO / "install-engines.py"
     spec = importlib.util.spec_from_file_location("install_engines_test", installer_path)
     assert spec is not None and spec.loader is not None
     installer = importlib.util.module_from_spec(spec)
@@ -124,6 +129,10 @@ def test_engine_lock_contains_the_reviewed_studio_source_pins(
         "MAGEMin    1.9.6 04/06/2026]"
     )
     assert lock.engines["thermoengine"].pin == "df7a5f4609116a83bf40a5a352a19e3826a822d9"
+    assert lock.engines["thermoengine"].patches == ("0001-comp-hashability",)
+    assert lock.engines["vaporock"].patches == (
+        "0001-mn-ni-co-carriers", "0002-janaf-multi-interval-closure",
+    )
     assert lock.engines["vaporock"].pin == "0159678a8eefb51dfe3f12bb646dc38507a07230"
     assert lock.engines["pysulfsat"].pin == "ed7c4a03e2e03b327e962d83f7f07ebf418c7bb7"
     assert lock.engines["petthermotools"].pin == "74a41ff5685d9c8280b90667bfa43efe97fca87c"
@@ -153,12 +162,10 @@ def test_build_magemin_applies_locked_patches_before_build_and_is_idempotent(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from dataclasses import replace
-
     installer = _load_install_engines_module()
     lock = load_engine_lock(LOCK_PATH)
     pin = lock.engines["magemin"]
-    patch_root = LOCK_PATH.parents[1] / "patches" / "magemin"
+    patch_root = patches.PATCH_DIR / "magemin"
     patch_hunks = tuple(
         _patch_hunks(patch_root / f"{patch_name}.patch")
         for patch_name in pin.patches
@@ -215,6 +222,7 @@ def test_build_magemin_applies_locked_patches_before_build_and_is_idempotent(
         target.write_bytes(b"".join(lines))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    (fixture_repo / "extra").write_bytes(b"before\n")
     git_env = os.environ.copy()
     git_env.update(
         {
@@ -248,7 +256,6 @@ def test_build_magemin_applies_locked_patches_before_build_and_is_idempotent(
         env=git_env,
     ).strip()
 
-    monkeypatch.setattr(installer, "ROOT", LOCK_PATH.parents[1])
     build_count = tmp_path / "build-invocations"
     build_check = "import hashlib; from pathlib import Path; " + "; ".join(
         f"assert hashlib.sha256(Path({str(path)!r}).read_bytes()).hexdigest() == {hashlib.sha256(data).hexdigest()!r}"
@@ -277,12 +284,12 @@ def test_build_magemin_applies_locked_patches_before_build_and_is_idempotent(
     outside_marker = root / "outside-magemin-source"
     outside_marker.write_bytes(b"must survive MAGEMin clean")
 
-    installer.build_magemin(lock, root)
+    build.build_magemin(lock, root, installer._build_io())
     first_build = {
         path: (source / path).read_bytes()
         for path in expected
     }
-    installer.build_magemin(lock, root)
+    build.build_magemin(lock, root, installer._build_io())
     second_build = {
         path: (source / path).read_bytes()
         for path in expected
@@ -294,6 +301,24 @@ def test_build_magemin_applies_locked_patches_before_build_and_is_idempotent(
     assert (source / "build.ok").is_file()
     assert outside_marker.read_bytes() == b"must survive MAGEMin clean"
 
+    # Upgrade a previously built tree when the lock gains another patch.
+    import shutil
+
+    patch_dir = tmp_path / "patches" / "magemin"
+    shutil.copytree(patch_root, patch_dir)
+    monkeypatch.setattr(patches, "PATCH_DIR", patch_dir.parent)
+    (patch_dir / "0005-extra.patch").write_bytes(
+        b"--- a/extra\n+++ b/extra\n@@ -1 +1 @@\n-before\n+after\n"
+    )
+    upgraded = replace(lock.engines["magemin"], patches=(*pin.patches, "0005-extra"))
+    installer._REPORT.clear()
+    build.build_magemin(EngineLock({"magemin": upgraded}), root, installer._build_io())
+    assert installer._REPORT[:5] == [
+        f"MAGEMin: applied {name}.patch" for name in upgraded.patches
+    ]
+    assert (source / "extra").read_bytes() == b"after\n"
+    assert build_count.read_text() == "3"
+
 
 @pytest.mark.parametrize("patch_name", ("../x", "/abs", "a/b"))
 def test_apply_magemin_patches_rejects_path_shaped_names(
@@ -302,10 +327,11 @@ def test_apply_magemin_patches_rejects_path_shaped_names(
     patch_name: str,
 ) -> None:
     installer = _load_install_engines_module()
-    monkeypatch.setattr(installer, "ROOT", tmp_path)
+    monkeypatch.setattr(patches, "PATCH_DIR", tmp_path / "patches")
 
     with pytest.raises(ValueError, match="invalid MAGEMin patch name"):
-        installer._apply_magemin_patches(tmp_path, (patch_name,))
+        pin = replace(load_engine_lock().engines["magemin"], patches=(patch_name,))
+        patches.apply_patches(pin, tmp_path, installer._record)
 
 
 def test_apply_magemin_patches_raises_for_missing_file(
@@ -315,10 +341,11 @@ def test_apply_magemin_patches_raises_for_missing_file(
     installer = _load_install_engines_module()
     source = tmp_path / "source"
     source.mkdir()
-    monkeypatch.setattr(installer, "ROOT", tmp_path)
+    monkeypatch.setattr(patches, "PATCH_DIR", tmp_path / "patches")
 
     with pytest.raises(FileNotFoundError, match="locked MAGEMin patch is missing"):
-        installer._apply_magemin_patches(source, ("missing",))
+        pin = replace(load_engine_lock().engines["magemin"], patches=("missing",))
+        patches.apply_patches(pin, source, installer._record)
 
 
 @pytest.mark.parametrize(
@@ -332,12 +359,12 @@ def test_apply_magemin_patches_raises_for_missing_file(
             "@@ -1 +1 @@\n-before\n+after\n",
         ),
         (
-            "partial",
-            "after-one\nmiddle\nbefore-two\n",
+            "0002-partial",
+            "after-one\nleft\nmiddle\nright\nbefore-two\n",
             "diff --git a/src/sample.c b/src/sample.c\n"
             "--- a/src/sample.c\n+++ b/src/sample.c\n"
-            "@@ -1 +1 @@\n-before-one\n+after-one\n"
-            "@@ -3 +3 @@\n-before-two\n+after-two\n",
+            "@@ -1,2 +1,2 @@\n-before-one\n+after-one\n left\n"
+            "@@ -4,2 +4,2 @@\n right\n-before-two\n+after-two\n",
         ),
     ),
 )
@@ -364,12 +391,48 @@ def test_apply_magemin_patches_raises_for_conflict_or_partial_apply(
     patch_dir = tmp_path / "patches" / "magemin"
     patch_dir.mkdir(parents=True)
     (patch_dir / f"{patch_name}.patch").write_text(patch_text, encoding="utf-8")
-    monkeypatch.setattr(installer, "ROOT", tmp_path)
+    monkeypatch.setattr(patches, "PATCH_DIR", tmp_path / "patches")
 
     with pytest.raises(RuntimeError, match="cannot apply locked MAGEMin patch"):
-        installer._apply_magemin_patches(source, (patch_name,))
+        pin = replace(load_engine_lock().engines["magemin"], patches=(patch_name,))
+        patches.apply_patches(pin, source, installer._record)
 
     assert target.read_text(encoding="utf-8") == source_text
+
+
+@pytest.mark.parametrize("key", ("vaporock", "thermoengine"))
+def test_locked_patch_set_is_idempotent_and_applies_missing_patches(
+    tmp_path: Path, key: str,
+) -> None:
+    pin = load_engine_lock().engines[key]
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True)
+    files = [patches.PATCH_DIR / key / f"{name}.patch" for name in pin.patches]
+    for patch in files:
+        for relative, _, before, _ in _patch_hunks(patch):
+            target = tmp_path / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("ab") as stream:
+                stream.write(b"padding\n" * 10 + before)
+
+    records = []
+    with patches.git_environment(os.environ):
+        assert patches.apply_patches(pin, tmp_path, records.append)
+        assert records == [f"{pin.name}: applied {f.name}" for f in files]
+        records.clear()
+        assert not patches.apply_patches(pin, tmp_path, records.append)
+        assert records == [f"{pin.name}: already applied {f.name}" for f in files]
+        if len(files) > 1:
+            subprocess.run(
+                ["git", "-C", str(tmp_path), "apply", "--reverse",
+                 "--whitespace=nowarn", str(files[-1])], check=True,
+            )
+            records.clear()
+            assert patches.apply_patches(pin, tmp_path, records.append)
+            assert records == [
+                f"{pin.name}: already applied {files[0].name}",
+                f"{pin.name}: applied {files[1].name}",
+            ]
+            assert _patch_hunks(files[1])[0][3] in target.read_bytes()
 
 
 def test_build_magemin_rejects_a_source_nested_in_another_repository(
@@ -388,11 +451,11 @@ def test_build_magemin_rejects_a_source_nested_in_another_repository(
         check=True,
         env=os.environ.copy(),
     )
-    monkeypatch.setattr(installer, "checkout_matches_pin", lambda _pin, _source: True)
-    monkeypatch.setattr(installer, "_run", lambda *_args, **_kwargs: pytest.fail("git/build ran"))
+    monkeypatch.setattr(build, "checkout_matches_pin", lambda pin, path, revision=None: True)
+    monkeypatch.setattr(installer, "_run", lambda command, cwd=None, extra_env=None: pytest.fail("git/build ran"))
 
     with pytest.raises(RuntimeError, match="not its own Git repository root") as exc_info:
-        installer.build_magemin(lock, root)
+        build.build_magemin(lock, root, installer._build_io())
 
     assert str(source.resolve()) in str(exc_info.value)
     assert str(tmp_path.resolve()) in str(exc_info.value)
@@ -402,8 +465,6 @@ def test_build_magemin_accepts_case_variant_of_source_root(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from dataclasses import replace
-
     installer = _load_install_engines_module()
     lock = load_engine_lock(LOCK_PATH)
     pin = lock.engines["magemin"]
@@ -471,9 +532,9 @@ def test_build_magemin_accepts_case_variant_of_source_root(
         "@@ -1 +1 @@\n-before\n+after\n",
         encoding="utf-8",
     )
-    monkeypatch.setattr(installer, "ROOT", tmp_path)
+    monkeypatch.setattr(patches, "PATCH_DIR", tmp_path / "patches")
 
-    installer.build_magemin(lock, case_variant_root)
+    build.build_magemin(lock, case_variant_root, installer._build_io())
 
     assert target.read_text(encoding="utf-8") == "after\n"
 
@@ -504,10 +565,11 @@ def test_apply_magemin_patches_rejects_nested_parent_repository(
         "@@ -1 +1 @@\n-before\n+after\n",
         encoding="utf-8",
     )
-    monkeypatch.setattr(installer, "ROOT", tmp_path)
+    monkeypatch.setattr(patches, "PATCH_DIR", tmp_path / "patches")
 
     with pytest.raises(RuntimeError, match="not its own Git repository root") as exc_info:
-        installer._apply_magemin_patches(source, (patch_name,))
+        pin = replace(load_engine_lock().engines["magemin"], patches=(patch_name,))
+        patches.apply_patches(pin, source, installer._record)
 
     assert str(source.resolve()) in str(exc_info.value)
     assert str(parent.resolve()) in str(exc_info.value)
@@ -569,13 +631,13 @@ def test_clone_locked_sources_refuses_a_wrong_commit(
     commands: list[list[str]] = []
     revisions[destination] = "0" * 40
     monkeypatch.setattr(
-        installer._engine_config,
+        find,
         "git_rev",
-        lambda path: revisions[Path(path)],
+        lambda clone_root: revisions[clone_root],
     )
-    monkeypatch.setattr(installer, "_run", lambda command, **_kwargs: commands.append(command))
+    monkeypatch.setattr(installer, "_run", lambda command, cwd=None, extra_env=None: commands.append(command))
 
-    installer.clone_locked_sources(lock, root)
+    build.clone_locked_sources(lock, root, installer._build_io())
 
     assert commands == []
     assert marker.read_bytes() == b"preserve wrong-pin checkout"
@@ -587,7 +649,7 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
 ) -> None:
     from contextlib import contextmanager
     from types import SimpleNamespace
-    from simulator.melt_backend import alphamelts as alphamelts_backend
+    from openvapour.engines import alphamelts as alphamelts_backend
     from simulator.melt_backend import magemin as magemin_backend
 
     installer = _load_install_engines_module()
@@ -649,7 +711,7 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
     assert launch_order == ["enter", "launch", "exit"]
     assert len(launch_envs) == 1 and launch_envs[0] is not None
     child = launch_envs[0]
-    expected = magemin_backend._magemin_subprocess_env()
+    expected = child_env()
     assert child["OMPI_MCA_btl"] == expected["OMPI_MCA_btl"] == "self"
     assert child["OMPI_MCA_pml"] == expected["OMPI_MCA_pml"] == "ob1"
     assert child["HWLOC_COMPONENTS"] == expected["HWLOC_COMPONENTS"] == "-opencl"
@@ -1270,6 +1332,10 @@ def test_stdlib_bootstrap_and_check_entrypoint_are_read_only(tmp_path: Path) -> 
     fixture_repo = tmp_path / "repo"
     (fixture_repo / "engines").mkdir(parents=True)
     (fixture_repo / "simulator").mkdir()
+    package = fixture_repo / "openvapour"
+    package.mkdir()
+    shutil.copyfile(repo / "openvapour" / "__init__.py", package / "__init__.py")
+    shutil.copytree(repo / "openvapour" / "install", package / "install")
     shutil.copyfile(
         repo / "simulator" / "engine_local_config.py",
         fixture_repo / "simulator" / "engine_local_config.py",
@@ -1279,7 +1345,7 @@ def test_stdlib_bootstrap_and_check_entrypoint_are_read_only(tmp_path: Path) -> 
         fixture_repo / "engine_local_config_loader.py",
     )
     shutil.copyfile(repo / "install-engines.py", fixture_repo / "install-engines.py")
-    lock_text = (repo / "engines" / "engines.lock.toml").read_text(encoding="utf-8")
+    lock_text = LOCK_PATH.read_text(encoding="utf-8")
     lock_text = "\n".join(
         line for line in lock_text.splitlines()
         if not line.startswith(("reference_sha256", "reference_version_banner"))
@@ -1289,10 +1355,9 @@ def test_stdlib_bootstrap_and_check_entrypoint_are_read_only(tmp_path: Path) -> 
         f'sha256 = "{archive_sha}"' if line.startswith("sha256 = ") else line
         for line in lock_text.splitlines()
     ) + "\n"
-    (fixture_repo / "engines" / "engines.lock.toml").write_text(
-        lock_text, encoding="utf-8"
-    )
-    fixture_lock = load_engine_lock(fixture_repo / "engines" / "engines.lock.toml")
+    fixture_lock_path = package / "install" / LOCK_PATH.name
+    fixture_lock_path.write_text(lock_text, encoding="utf-8")
+    fixture_lock = load_engine_lock(fixture_lock_path)
 
     home = tmp_path / "readonly-home"
     install_root = home / "repos" / "engine-bin"
@@ -1488,9 +1553,9 @@ def test_base_installer_writes_alpha_config_for_each_locked_platform(
     monkeypatch.setattr(engine_config, "config_path", lambda: config_path)
     assert installer._engine_config.config_path() == config_path
     monkeypatch.setattr(
-        installer,
+        build,
         "_download",
-        lambda _url, target: target.write_bytes(archive_bytes),
+        lambda url, target, io: target.write_bytes(archive_bytes),
     )
 
     installer._install_alphamelts()

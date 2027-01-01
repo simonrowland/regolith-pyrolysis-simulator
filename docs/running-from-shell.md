@@ -19,7 +19,7 @@ python3 install-engines.py
 python3 install-engines.py --check
 ```
 
-The reviewed pins and build commands live in `engines/engines.lock.toml`.
+The reviewed pins and build commands live in `openvapour/install/engines.lock.toml`.
 Engine sources and artifacts live at `~/repos/engine-bin/<engine>/<pin>/`,
 shared by checkouts and worktrees. `--check` compares the lock with that engine
 root and this checkout's `engines/engines.local.toml`, and scans `~/repos` for

@@ -310,19 +310,36 @@ PATCH_STATE=""
 
 patch_norm() { grep -E '^[+-]' "$1" | grep -Ev '^(\+\+\+|---)' | sort; }
 
+# STATUS describes the human checkout. A legacy link may be plain text
+# when Git checks out the project with core.symlinks=false.
+patch_file() {
+  local e="$1" p="$2" name="${2##*/}" packaged
+  [ -e "$p" ] || [ -L "$p" ] || return 0
+  if [ -f "$PATCHES/$e/STATUS" ] && \
+     awk -v f="$name" '$1==f && $2=="unapplied"{found=1} END{exit !found}' "$PATCHES/$e/STATUS"; then
+    return 0
+  fi
+  packaged="$REPO_ROOT/openvapour/install/patches/$e/$name"
+  if [ -e "$packaged" ]; then
+    p="$packaged"
+  fi
+  printf '%s\n' "$p"
+}
+
 compare_patchset() {
   local e="$1" live want p
   live="$(mktemp)"; want="$(mktemp)"
   git -C "$RESOLVED_PATH" diff HEAD > "$live"
   : > "$want"
   for p in "$PATCHES/$e"/*.patch; do
-    [ -e "$p" ] || continue
-    # skip patches explicitly declared unapplied in STATUS (documented, not in tree)
-    if [ -f "$PATCHES/$e/STATUS" ] && \
-       awk -v f="$(basename "$p")" '$1==f && $2=="unapplied"{found=1} END{exit !found}' "$PATCHES/$e/STATUS"; then
-      continue
+    p="$(patch_file "$e" "$p")"
+    [ -n "$p" ] || continue
+    # Text without a changed file (a link target left as text) is no patch.
+    if { [ -s "$p" ] && ! grep -q '^+++ ' "$p"; } || ! cat "$p" >> "$want"; then
+      echo "$e: cannot read patch $p" >&2
+      rm -f "$live" "$want"
+      return 1
     fi
-    cat "$p" >> "$want"
   done
   # compare the set of changed +/- lines, not byte-identical headers: patch
   # files are captured at different times and carry differing index/context lines.
@@ -414,7 +431,8 @@ cmd_apply() {
   prepare_action_target "$e" || return 1
   d="$RESOLVED_PATH"
   for p in "$PATCHES/$e"/*.patch; do
-    [ -e "$p" ] || continue
+    p="$(patch_file "$e" "$p")"
+    [ -n "$p" ] || continue
     echo "applying $(basename "$p")"
     git -C "$d" apply --check "$p" 2>/dev/null && git -C "$d" apply "$p" || {
       echo "  FAILED — resolve by hand, then: $0 refresh $e"; return 1; }

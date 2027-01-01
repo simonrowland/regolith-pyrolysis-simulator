@@ -42,7 +42,7 @@ DEFAULT_BACKEND_CAPABILITIES = {
 REDOX_MODE_NOT_AN_INPUT = 'not_an_input'
 
 ANTOINE_FALLBACK_SOURCE_PREFIX = 'antoine_fallback_from_vaporock'
-_EQUILIBRIUM_CACHE_CONSUMED_DIAGNOSTICS = frozenset({
+_EQUILIBRIUM_CACHE_CONSUMED_DIAGNOSTICS = (
     'authority',
     'authoritative_for_requested_vapor_pressure',
     'vapor_pressure_backend_status',
@@ -62,7 +62,7 @@ _EQUILIBRIUM_CACHE_CONSUMED_DIAGNOSTICS = frozenset({
     'subprocess_failure',
     'subprocess_input_guard',
     'vapor_pressure_diagnostic',
-})
+)
 
 # Append-only wire table for consumer-visible engine notices and warnings.
 # Numbers are scoped by engine and never reused. Retired entries remain here.
@@ -542,6 +542,19 @@ _BINARY_FAULT_SIGNALS = frozenset({'SIGABRT', 'SIGSEGV', 'SIGBUS'})
 
 def signal_is_binary_fault(signal_name: object) -> bool:
     return isinstance(signal_name, str) and signal_name in _BINARY_FAULT_SIGNALS
+
+
+def _signal_name(returncode: int) -> str:
+    import signal
+
+    try:
+        return signal.Signals(-int(returncode)).name
+    except ValueError:
+        return f'signal {-int(returncode)}'
+
+
+def _external_signal_exit(returncode: int) -> bool:
+    return returncode < 0 and not signal_is_binary_fault(_signal_name(returncode))
 
 
 def _equilibrium_refusal_status(

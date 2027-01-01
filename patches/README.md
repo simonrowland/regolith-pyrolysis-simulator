@@ -28,7 +28,17 @@ patches/
 package (site-packages of a named venv), pinned by released version rather than git SHA.
 Same rule applies — an edited site-packages with no patch here is invisible drift.
 
-Patches are ordered and cumulative: `0002` applies on top of `0001`.
+Patches are ordered and cumulative. Apply `0001` before `0002`.
+
+The lock in `openvapour/install/engines.lock.toml` lists the patches for each
+locked build. The relative links here are navigation aids. Shell `apply` and
+`verify` read each named patch from `openvapour/install/patches/<engine>/` when
+present, falling back to the local patch file. Edit locked patches in the package.
+Both shell commands use the checkout-specific STATUS here, so the sibling
+MAGEMin checkout gets only 0002. The installer uses all four locked patches.
+For a fresh editable VapoRock checkout, run `patches/scripts/enginepatch.sh apply vaporock`
+then `patches/scripts/enginepatch.sh verify vaporock`. The installer alone leaves
+VapoRock unpatched.
 
 ## Checkout resolution
 
@@ -139,7 +149,7 @@ that file is the upstream **contribution writeup**; this directory holds the app
 ### STATUS files
 
 Each engine dir carries a `STATUS` file mapping patch → `applied | unapplied | upstreamed`.
-`verify` skips anything marked `unapplied`, so a deliberately-parked patch does not cry wolf
+`apply` and `verify` skip anything marked `unapplied`, so a deliberately-parked patch does not cry wolf
 forever — but the state is explicit and reviewable rather than implied by absence.
 
 ### pysulfsat — package `PySulfSat` @ `ed7c4a0`
