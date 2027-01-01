@@ -426,7 +426,15 @@ def compile_lookups(take, payload):
             identities.append((evaluator.species_id, any(cell.cell_contents is base for cell in closure)))
         return base
 
-    for case in ("extract.valid", "extract.competing"):
+    resolve = c._thermo_extract_observation
+
+    def observation(ref, *, field):
+        record = resolve(ref, field=field)
+        if case == "extract.coefficients.first" and field == "TiO.species_thermo[Ti]":
+            record["segments"][0]["a_coefficients"] = [0.]
+        return record
+
+    for case in ("extract.valid", "extract.competing", "extract.coefficients.first"):
         if case == "extract.competing":
             row = payload["families"]["oxide_vapors_tio_family"]["physical_properties"]["species"]["TiO"]
             records = row["pressure_models"][0]["species_thermo"]
@@ -436,7 +444,7 @@ def compile_lookups(take, payload):
         with (
             patch.object(c, "_captured_association_base", autospec=True, side_effect=admission),
             patch.object(c, "_thermo_extract_observation", autospec=True,
-                         side_effect=c._thermo_extract_observation) as lookup,
+                         side_effect=observation) as lookup,
         ):
             take(case, lambda: tuple(c.compile_vapour_rail_catalog(payload, emit_u0_request_rules=False).species))
         take(case + ".lookups", lambda: [(call.args[0]["source_id"], call.args[0]["observation_id"],
