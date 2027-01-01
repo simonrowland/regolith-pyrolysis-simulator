@@ -286,6 +286,11 @@ def _surface_dilution_closure(captured):
     predicted_pO2_bar = bulk_pO2_bar + film_Pa / 1.0e5
     return {
         "predicted_pO2_bar": predicted_pO2_bar,
+        # p = bulk + film. With net uptake the film term is negative: at
+        # 1 mbar inlet the two nearly cancel, so rounding in the terms, not
+        # in p, sets the error. One part in 1e10 of the larger term.
+        "pO2_rounding_bar": 1.0e-10 * max(bulk_pO2_bar, abs(film_Pa) / 1.0e5),
+        "bulk_pO2_bar": bulk_pO2_bar,
         "inlet_o2_mol_hr": inlet_o2_mol_hr,
         "coproduct_o2_mol_hr": reported_o2_mol_hr,
         "native_fe_mol_hr": native_fe_mol_hr,
@@ -579,7 +584,7 @@ def test_sio_vapor_pressure_responds_to_requested_po2(smoke_payload):
             _surface_capture(float(row["requested_pO2_mbar"]))
         )
         assert row["SiO_provider_pO2_bar"] == pytest.approx(
-            closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
+            closure["predicted_pO2_bar"], rel=0.0, abs=closure["pO2_rounding_bar"]
         )
         assert closure["inlet_o2_mol_hr"] > closure["coproduct_o2_mol_hr"]
 
@@ -681,8 +686,8 @@ def test_native_fe0_vapor_adds_no_oxygen_when_other_sources_are_off(smoke_payloa
     live_probe = smoke_payload["live_owner_probe"]
     closure = _surface_dilution_closure(captured)
     assert live_probe["SiO_provider_pO2_bar"] == pytest.approx(
-        closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
-    )
+            closure["predicted_pO2_bar"], rel=0.0, abs=closure["pO2_rounding_bar"]
+        )
 
 
 def test_exact_full_dose_oxidizing_pn2_row_has_redox_neutral_feo_cleanup():
@@ -1266,8 +1271,8 @@ def test_owner_pn2_anchor_reports_current_certification_state(
         _surface_capture(sso_r_owner_surface.OWNER_RECIPE_PO2_MBAR)
     )
     assert owner["SiO_provider_pO2_bar"] == pytest.approx(
-        owner_closure["predicted_pO2_bar"], rel=1.0e-9, abs=0.0
-    )
+            owner_closure["predicted_pO2_bar"], rel=0.0, abs=owner_closure["pO2_rounding_bar"]
+        )
     # Premise: the nested carrier solve publishes its total outflow S and the
     # SiO term's K, P_eq, C, and q; see simulator/overhead.py:3016-3024,
     # :4385-4387, :4413-4470, and :4561-4567. Algebra: C=S/P and the
