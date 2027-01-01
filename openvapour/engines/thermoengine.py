@@ -331,6 +331,11 @@ def _melts_quartz_correction_used(phase: Any) -> Optional[bool]:
         return None
 
 
+_FO2_ECHO_TOLERANCE = 1.0e-3
+_FO2_MONOTONIC_EPSILON = 1.0e-7
+_FO2_FRACTION_WIDTH_TOLERANCE = 1.0e-10
+_FE_O_MOLAR_MASS = 71.8444
+_FE2_O3_MOLAR_MASS = 159.6882
 _FE2O3_ROUNDOFF_WT_TOLERANCE = 1.0e-12
 
 
@@ -878,3 +883,314 @@ class ThermoEngineSession:
                 f'refusing measured-looking 0.0 mol for positive wt%'
             ) from exc
         return wt / molar_mass_g_per_mol if molar_mass_g_per_mol > 0.0 else 0.0
+
+    def _solve_imposed_fO2(
+        self,
+        *,
+        temperature_C: float,
+        pressure_bar: float,
+        pressure_mpa: float,
+        bulk_wt: Mapping[str, float],
+        target_fO2_log: float,
+        repair_notices: list[str] | None = None,
+    ) -> tuple[Any, Any, float, int]:
+        _thermoengine_native_call = self._native_call
+        if not math.isfinite(target_fO2_log):
+            raise ThermoEngineOutOfDomainError(
+                ThermoEngineRefusalCause.FO2_TARGET_NOT_FINITE,
+            )
+        feo_moles = float(bulk_wt.get('FeO', 0.0) or 0.0) / _FE_O_MOLAR_MASS
+        fe2o3_moles = (
+            float(bulk_wt.get('Fe2O3', 0.0) or 0.0) / _FE2_O3_MOLAR_MASS
+        )
+        total_fe_moles = feo_moles + 2.0 * fe2o3_moles
+        if total_fe_moles <= 0.0:
+            raise ThermoEngineOutOfDomainError(
+                ThermoEngineRefusalCause.FO2_REQUIRES_IRON,
+            )
+        initial_fraction = self._kress_seed(
+            bulk_wt, target_fO2_log, temperature_C, pressure_bar,
+        )
+        if not math.isfinite(initial_fraction) or not 0.0 < initial_fraction < 1.0:
+            raise ThermoEngineOutOfDomainError(
+                ThermoEngineRefusalCause.FO2_SEED_NOT_INTERIOR,
+                requested=target_fO2_log,
+            )
+        solve_count = 0
+
+        def evaluate(ferric_fraction: float) -> tuple[Any, Any, float]:
+            nonlocal solve_count
+            candidate = dict(bulk_wt)
+            candidate['Fe2O3'] = (
+                total_fe_moles * ferric_fraction / 2.0 * _FE2_O3_MOLAR_MASS
+            )
+            candidate['FeO'] = (
+                total_fe_moles * (1.0 - ferric_fraction) * _FE_O_MOLAR_MASS
+            )
+            model = self._new_melts_model()
+            _thermoengine_native_call(
+                lambda: model.set_bulk_composition(candidate)
+            )
+            result = _thermoengine_native_call(
+                lambda: model.equilibrate_tp(
+                    temperature_C,
+                    pressure_mpa,
+                    initialize=True,
+                )
+            )
+            self._track_operation_root(model, result)
+            solve_count += 1
+            if not result:
+                raise ThermoEngineNotConvergedError(
+                    'ThermoEngine returned no equilibration result'
+                )
+            status, _T_C, _P_MPa, root = result[0]
+            if 'success' not in str(status).lower():
+                raise ThermoEngineNotConvergedError(
+                    f'ThermoEngine equilibrium status: {status}'
+                )
+            solved = self._echo_log_fO2(
+                model,
+                root,
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                repair_notices=repair_notices,
+            )
+            return model, result, solved
+
+        def require_unique(
+            point: tuple[float, float, Any, Any],
+            lower: tuple[float, float, Any, Any] | None,
+            upper: tuple[float, float, Any, Any] | None,
+        ) -> tuple[Any, Any, float, int]:
+            probes = [point]
+            for bound in (lower, upper):
+                if bound is None:
+                    continue
+                distance = abs(point[0] - bound[0])
+                direction = -1.0 if bound[0] < point[0] else 1.0
+                for scale in (0.5, 0.1, 0.01, 0.001):
+                    probe_fraction = point[0] + direction * distance * scale
+                    if abs(probe_fraction - point[0]) <= (
+                        _FO2_FRACTION_WIDTH_TOLERANCE
+                    ):
+                        continue
+                    probe_model, probe_result, probe_solved = evaluate(
+                        probe_fraction)
+                    probes.append((
+                        probe_fraction,
+                        probe_solved,
+                        probe_model,
+                        probe_result,
+                    ))
+            self._validate_fO2_order(probes)
+            return point[2], point[3], point[1], solve_count
+
+        initial_model, initial_result, initial_solved = evaluate(initial_fraction)
+        initial_point = (
+            initial_fraction,
+            initial_solved,
+            initial_model,
+            initial_result,
+        )
+        sampled = [initial_point]
+        local_fractions = (
+            max(1.0e-8, 0.5 * initial_fraction),
+            min(
+                0.99999999,
+                initial_fraction + 0.1 * (1.0 - initial_fraction),
+            ),
+        )
+        for sample_fraction in local_fractions:
+            if any(
+                abs(sample_fraction - point[0])
+                <= _FO2_FRACTION_WIDTH_TOLERANCE
+                for point in sampled
+            ):
+                continue
+            sample_model, sample_result, sample_solved = evaluate(sample_fraction)
+            sampled.append((
+                sample_fraction,
+                sample_solved,
+                sample_model,
+                sample_result,
+            ))
+        sampled.sort(key=lambda item: item[0])
+        self._validate_fO2_order(sampled)
+        if abs(initial_solved - target_fO2_log) < _FO2_ECHO_TOLERANCE:
+            initial_index = sampled.index(initial_point)
+            return require_unique(
+                initial_point,
+                sampled[initial_index - 1] if initial_index > 0 else None,
+                (
+                    sampled[initial_index + 1]
+                    if initial_index + 1 < len(sampled)
+                    else None
+                ),
+            )
+        expansion_fractions = (
+            (
+                0.1 * initial_fraction,
+                0.01 * initial_fraction,
+                1.0e-8,
+            )
+            if target_fO2_log < initial_solved
+            else (
+                initial_fraction + 0.5 * (1.0 - initial_fraction),
+                initial_fraction + 0.9 * (1.0 - initial_fraction),
+                initial_fraction + 0.99 * (1.0 - initial_fraction),
+                0.99999999,
+            )
+        )
+        for sample_fraction in expansion_fractions:
+            if sampled[0][1] <= target_fO2_log <= sampled[-1][1]:
+                break
+            if any(
+                abs(sample_fraction - point[0])
+                <= _FO2_FRACTION_WIDTH_TOLERANCE
+                for point in sampled
+            ):
+                continue
+            sample_model, sample_result, sample_solved = evaluate(sample_fraction)
+            sampled.append((
+                sample_fraction,
+                sample_solved,
+                sample_model,
+                sample_result,
+            ))
+            sampled.sort(key=lambda item: item[0])
+            self._validate_fO2_order(sampled)
+        if not sampled[0][1] <= target_fO2_log <= sampled[-1][1]:
+            raise ThermoEngineOutOfDomainError(
+                ThermoEngineRefusalCause.FO2_OUTSIDE_ATTAINABLE_BRACKET,
+                requested=target_fO2_log,
+            )
+        for index, point in enumerate(sampled):
+            if abs(point[1] - target_fO2_log) < _FO2_ECHO_TOLERANCE:
+                return require_unique(
+                    point,
+                    sampled[index - 1] if index > 0 else None,
+                    sampled[index + 1] if index + 1 < len(sampled) else None,
+                )
+        left, right = next(
+            (lower, upper)
+            for lower, upper in zip(sampled, sampled[1:])
+            if lower[1] <= target_fO2_log <= upper[1]
+        )
+
+        for _iteration in range(48):
+            echo_width = right[1] - left[1]
+            if echo_width <= 2.0 * _FO2_ECHO_TOLERANCE:
+                closest = min(
+                    (left, right),
+                    key=lambda item: abs(item[1] - target_fO2_log),
+                )
+                if abs(closest[1] - target_fO2_log) < _FO2_ECHO_TOLERANCE:
+                    return closest[2], closest[3], closest[1], solve_count
+                break
+            if right[0] - left[0] <= _FO2_FRACTION_WIDTH_TOLERANCE:
+                raise ThermoEngineOutOfDomainError(
+                    ThermoEngineRefusalCause.FO2_BRACKET_COLLAPSED,
+                    requested=target_fO2_log,
+                )
+            fraction = 0.5 * (left[0] + right[0])
+            model, result, solved = evaluate(fraction)
+            point = (fraction, solved, model, result)
+            self._validate_fO2_order((left, point, right))
+            if abs(solved - target_fO2_log) < _FO2_ECHO_TOLERANCE:
+                return require_unique(point, left, right)
+            if solved < target_fO2_log:
+                left = point
+            else:
+                right = point
+        nearest = min(
+            (left, right),
+            key=lambda item: abs(item[1] - target_fO2_log),
+        )
+        raise ThermoEngineOutOfDomainError(
+            ThermoEngineRefusalCause.FO2_IMPOSE_OUTSIDE_TOLERANCE,
+            requested=target_fO2_log,
+            solved=nearest[1],
+        )
+
+    @staticmethod
+    def _validate_fO2_order(points: Any) -> None:
+        ordered = sorted(points, key=lambda item: item[0])
+        for lower, upper in zip(ordered, ordered[1:]):
+            delta = float(upper[1]) - float(lower[1])
+            if delta <= _FO2_MONOTONIC_EPSILON:
+                raise ThermoEngineOutOfDomainError(
+                    ThermoEngineRefusalCause.FO2_NONMONOTONIC_BUFFERED,
+                    requested=float(lower[1]),
+                    solved=float(upper[1]),
+                )
+
+    def _echo_log_fO2(
+        self,
+        melts: Any,
+        root: Any,
+        *,
+        temperature_C: float,
+        pressure_bar: float,
+        repair_notices: list[str] | None = None,
+    ) -> float:
+        _thermoengine_native_call = self._native_call
+        if self._database is None or self._chem is None:
+            raise ImportError('ThermoEngine redox model not initialized')
+        phases = tuple(
+            str(name) for name in _thermoengine_native_call(
+                lambda: melts.get_list_of_phases_in_assemblage(root)
+            )
+        )
+        liquid_phase = self._select_liquid_phase(phases)
+        if liquid_phase is None:
+            raise ThermoEngineOutOfDomainError(
+                ThermoEngineRefusalCause.FO2_ECHO_REQUIRES_LIQUID,
+            )
+        liquid = self._finite_mapping(
+            _thermoengine_native_call(
+                lambda: melts.get_composition_of_phase(
+                    root, liquid_phase, 'oxide_wt'
+                )
+            ),
+            source=f'{liquid_phase}.oxide_wt',
+            repair_notices=repair_notices,
+        )
+        liquid_fe2o3 = _liquid_fe2o3(liquid)
+        if liquid_fe2o3 < 0.0:
+            # MELTS normalization can leave ~1e-14 wt% negative Fe2O3.  A
+            # 1e-12 wt% tolerance is two orders larger than that observed
+            # residue yet eleven orders below a 0.1 wt% reportable oxide.
+            # Clamp only to the physical zero-ferric boundary; never invent a
+            # positive ferric inventory to make Kress91 logarithms finite.
+            liquid['Fe2O3'] = 0.0
+            liquid_fe2o3 = 0.0
+        if liquid_fe2o3 == 0.0:
+            raise ThermoEngineFO2UndefinedError(
+                'ThermoEngine liquid Fe2O3 is at the zero-ferric limiting '
+                'state; finite Kress91 fO2 echo is undefined'
+            )
+        import numpy as np
+
+        wt = np.array([
+            float(liquid.get(str(oxide), 0.0) or 0.0)
+            for oxide in self._chem.OXIDE_ORDER
+        ])
+        mol = _thermoengine_native_call(
+            lambda: self._chem.wt_to_mol_oxide(wt)
+        )
+        redox = _thermoengine_native_call(
+            lambda: self._database.redox_state(
+                np.array([temperature_C + 273.15]),
+                np.array([pressure_bar]),
+                oxide_comp={'Liq': mol},
+                phase_of_interest='Liq',
+                method='Kress91',
+            )
+        )
+        solved = float(np.asarray(redox).reshape(-1)[0])
+        if not math.isfinite(solved):
+            raise ThermoEngineOutOfDomainError(
+                ThermoEngineRefusalCause.FO2_ECHO_NONFINITE,
+            )
+        return solved
