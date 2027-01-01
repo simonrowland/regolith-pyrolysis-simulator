@@ -888,6 +888,7 @@ class AtomLedger:
     ) -> LedgerTransition:
         original_transition = transition
         transition = self._canonicalize_full_stock_identity(transition)
+        transition = self._snap_rounded_full_stock_debits(transition)
         self._validate_terminal_debits(
             transition,
             terminal_debit_capability=_terminal_debit_capability,
@@ -955,6 +956,69 @@ class AtomLedger:
         if _terminal_debit_capability is _C7_TERMINAL_SLAG_REWORK_CAPABILITY:
             self._terminal_debit_authorized_transition_ids.add(id(transition))
         return transition
+
+    def _snap_rounded_full_stock_debits(
+        self,
+        transition: LedgerTransition,
+    ) -> LedgerTransition:
+        """Let a reaction use up a stock that rounding overdraws.
+
+        Premise: a full conversion such as 2 NaCl -> Na2Cl2 converts its
+        stock kg -> mol -> kg, and a few of these roundings can ask for more
+        than is stored: 26.287038277970645 of 26.287038277970638 mol, 2.7e-16
+        relative. Algebra: within 5e-14 of the stock the debit becomes the
+        stock itself; the credits stay. Units: mol. The atoms gained are at
+        most 5e-14 of this stock, the limit for pool withdrawals, far below
+        the 5e-12 % closure gate of a batch. Anything larger is an overdraft.
+        """
+        requested: dict[tuple[str, str], list[tuple[int, float]]] = {}
+        for index, lot in enumerate(transition.debits):
+            for species, mol in lot.species_moles_for(self.registry).items():
+                requested.setdefault((str(lot.account), str(species)), []).append(
+                    (index, float(mol))
+                )
+        snapped: dict[int, dict[str, float]] = {}
+        for (account, species), parts in requested.items():
+            stored = float(self._balances.get(account, {}).get(species, 0.0))
+            excess = math.fsum(mol for _index, mol in parts) - stored
+            if (
+                stored <= 0.0
+                or not 0.0 < excess <= POOL_WITHDRAWAL_RELATIVE_TOLERANCE * stored
+                or self.account_policy(account).allow_negative
+            ):
+                continue
+            amounts = scale_weighted_parts(stored, [mol for _index, mol in parts])
+            for (index, _mol), amount in zip(parts, amounts):
+                snapped.setdefault(index, {})[species] = amount
+        if not snapped:
+            return transition
+        debits = []
+        for index, lot in enumerate(transition.debits):
+            if index in snapped:
+                species_mol = {
+                    **lot.species_moles_for(self.registry), **snapped[index],
+                }
+                species_kg = dict(lot.species_kg)
+                for species, mol in snapped[index].items():
+                    species_kg[species] = mol * resolve_species_formula(
+                        species, self.registry
+                    ).molar_mass_kg_per_mol()
+                lot = MaterialLot(
+                    account=lot.account,
+                    species_kg=species_kg,
+                    source=lot.source,
+                    meta={**lot.meta, "amount_basis": "mol", "species_mol": species_mol},
+                    material_origin=lot.material_origin,
+                    origin_atom_moles=lot.origin_atom_moles,
+                    attribution_method_by_element=lot.attribution_method_by_element,
+                )
+            debits.append(lot)
+        return LedgerTransition(
+            name=transition.name,
+            debits=tuple(debits),
+            credits=transition.credits,
+            reason=transition.reason,
+        )
 
     def _canonicalize_full_stock_identity(
         self,

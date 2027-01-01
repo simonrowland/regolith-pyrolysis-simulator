@@ -1160,6 +1160,34 @@ def test_balanced_transition_retains_sub_tolerance_remainder_without_mass_loss()
     ]["Cr"] == 0.0
 
 
+def test_full_reaction_debit_absorbs_kg_mol_rounding_only() -> None:
+    def convert(excess: float) -> AtomLedger:
+        ledger = AtomLedger()
+        stored = 26.287038277970638
+        ledger.load_external_mol(
+            "process.stage0_foulant", {"NaCl": stored}, material_origin="feedstock",
+        )
+        drawn = stored * (1.0 + excess)
+        _commit(
+            ledger,
+            LedgerTransitionProposal(
+                debits={"process.stage0_foulant": {"NaCl": drawn}},
+                credits={"terminal.offgas": {"Na2Cl2": drawn / 2.0}},
+                reason="full_salt_evaporation",
+            ),
+        )
+        return ledger
+
+    for excess in (0.0, 2.7e-16, 4.0e-14):
+        ledger = convert(excess)
+        assert ledger.mol_by_account("process.stage0_foulant").get("NaCl", 0.0) == 0.0
+        assert ledger.mol_by_account("terminal.offgas")["Na2Cl2"] == pytest.approx(
+            26.287038277970638 / 2.0, rel=1e-13
+        )
+    with pytest.raises(ProposalRejected, match="insufficient available"):
+        convert(6.0e-13)
+
+
 def test_small_account_relative_overdraft_is_not_hidden_by_display_floor() -> None:
     ledger = AtomLedger()
     ledger.load_external("process.cleaned_melt", {"SiO2": 1.1e-12}, material_origin="feedstock")
