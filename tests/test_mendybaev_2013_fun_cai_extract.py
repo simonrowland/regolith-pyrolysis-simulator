@@ -106,6 +106,12 @@ def test_table_1_fun2_residues_migrate_to_the_fun2_experiment() -> None:
     fun2 = [o for o in observations if o.locator.note and o.locator.note.startswith("row=FUN2-")]
     assert len(fun1) == 56
     assert len(fun2) == 40
+    for row in fun1 + fun2:
+        scope = (row.provenance or {}).get("assay_scope")
+        if row.locator.note == "row=FUN2-7":
+            assert scope is None
+        else:
+            assert scope["scope"] == "bulk_sample"
     assert all(o.experiment_id.endswith("mendybaev-fun1-vacuum-evaporation") for o in fun1)
     assert all(o.experiment_id.endswith("mendybaev-fun2-vacuum-evaporation") for o in fun2)
     fun2_10_mgo = [

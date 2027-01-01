@@ -10942,6 +10942,7 @@ def _langmuir_prediction_identity(
     fo2_pa: Decimal | None = None,
     congruent_vacuum_preset: bool = False,
     bulk_start: Composition | None = None,
+    bulk_temperature_K: Decimal | None = None,
 ) -> Identity:
     """Identity of the coordinate the integrator actually ran.
 
@@ -10957,6 +10958,8 @@ def _langmuir_prediction_identity(
     # candidate must independently echo the run, so conflicts compare unequal.
     if bulk_start is not None:
         updates["composition"] = State.of(bulk_start)
+        if bulk_temperature_K is not None:
+            updates["temperature_K"] = State.of(bulk_temperature_K)
     if bulk_start is not None or not _axis_resolved(identity.sample_mass_kg):
         updates["sample_mass_kg"] = State.of(mass_kg)
     if bulk_start is not None or not _axis_resolved(identity.total_pressure_Pa):
@@ -15981,7 +15984,8 @@ def _predict_mass_loss_with_residue(
             "law_disclosures": list(law_disclosures),
             "not_modelled_oxides": tuple(_langmuir_not_modelled_oxides(result.engine_metadata)),
             **{key: result.engine_metadata.get(key)
-               for key in ("mass_kg", "pressure_Pa", "duration_s", "fo2_pa")},
+               for key in ("mass_kg", "pressure_Pa", "duration_s", "fo2_pa",
+                           "start_wt_pct", "temperature_K")},
         }
     if "thermochemistry_authority" in result.engine_metadata:
         diagnostics["thermochemistry_authority"] = result.engine_metadata["thermochemistry_authority"]
@@ -23717,13 +23721,27 @@ def _langmuir_residue_prediction(
             stored_fo2 = cached.get("fo2_pa")
             congruent = bool(cached.get("congruent_vacuum_preset"))
             mass = (reference.point_conditions or {}).get("sample_mass_kg")
-            if (
+            declared_bulk = (
                 quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
                 and subtype == "oxide_wt_percent"
+                and _residue_assay_scope(reference) is AssayScope.BULK_SAMPLE
+            )
+            bulk_temperature = None
+            if (
+                declared_bulk and forward is not None
+                and reference.identity.composition is not None
+                and reference.identity.composition.is_value
+            ):
+                # Only the shared endpoint records the integrator's own inputs.
+                bulk_start = wt_pct_to_mole_fraction(
+                    json.loads(cached["start_wt_pct"], parse_float=Decimal, parse_int=Decimal)
+                )
+                bulk_temperature = Decimal(str(cached["temperature_K"]))
+            elif (
+                declared_bulk
                 and forward is None
                 and composition_field == "point_conditions.starting_composition"
                 and not _axis_resolved(reference.identity.composition)
-                and _residue_assay_scope(reference) is AssayScope.BULK_SAMPLE
                 and not (
                     isinstance(mass, Located) and isinstance(mass.state.value, Value)
                     and mass.state.value.kind is not ValueKind.POINT
@@ -23741,6 +23759,7 @@ def _langmuir_residue_prediction(
                 congruent_vacuum_preset=congruent
                 or (forward is not None and stored_fo2 is None),
                 bulk_start=bulk_start,
+                bulk_temperature_K=bulk_temperature,
             )
         notices = input_notices
         if forward is None:
@@ -23782,7 +23801,7 @@ def _langmuir_residue_prediction(
                     + (f" Printed outside model closure: {', '.join(extra)}." if extra else "")
                 ),
             ),)
-        return _langmuir_cell_prediction(
+        prediction = _langmuir_cell_prediction(
             engine,
             channel,
             sources,
@@ -23795,6 +23814,9 @@ def _langmuir_residue_prediction(
             law_disclosures=tuple(law_disclosures),
             notices=notices,
         )
+        if forward is not None and bulk_start is not None:
+            return replace(prediction, refusal_detail={"forward_bead": True})
+        return prediction
     except ResidueInventoryRefusal as exc:
         return _langmuir_refusal_from_reason(
             engine,
@@ -25554,13 +25576,13 @@ def _compile_residual_with_lineage(
             source_identity.reference_state.value.endmember.polymorph
         )
     )
-    needs_assay_scope = (
+    langmuir_oxide = (
         quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
         and prediction.execution.call_evidence == f"{engine.value}:langmuir:{reference.observation_id}"
         and reference.identity.subtype is not None
         and reference.identity.subtype.value == "oxide_wt_percent"
-        and not _axis_resolved(reference.identity.composition)
     )
+    needs_assay_scope = langmuir_oxide and not _axis_resolved(reference.identity.composition)
     scope = _residue_assay_scope(reference) if needs_assay_scope else None
     bulk_residue = scope is AssayScope.BULK_SAMPLE and _axis_resolved(candidate.identity.composition)
     if bulk_residue:
@@ -25568,6 +25590,20 @@ def _compile_residual_with_lineage(
             _bulk_residue_coordinate(compared_reference),
             _bulk_residue_coordinate(compared_candidate),
             allow_unknown_species_phase=True,
+        )
+    elif (
+        langmuir_oxide
+        and prediction.refusal_detail.get("forward_bead") is True
+        and reference.identity.composition is not None
+        and reference.identity.composition.is_value
+        and reference.identity.species is not None
+        and isinstance(reference.identity.species.phase, State)
+        and reference.identity.species.phase.is_unknown
+        and _residue_assay_scope(reference) is AssayScope.BULK_SAMPLE
+    ):
+        # The start is already known. Only the unreported quench phase is immaterial.
+        equal = _identity_equal(
+            compared_reference, compared_candidate, allow_unknown_species_phase=True
         )
     elif knudsen_extent:
         equal = _same_row_knudsen_residue_identity_equal(

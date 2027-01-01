@@ -33123,6 +33123,8 @@ class Migrator:
                 ident_kwargs.pop("temperature_K", None)
         q_token_point = q_token
         if q_token_point is Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            if isinstance(raw_item, Mapping) and "assay_scope" in raw_item:
+                provenance = {**(provenance or {}), "assay_scope": raw_item["assay_scope"]}
             point_locator = (
                 _locator_carrying_sample_row(point_locator, raw_item) or point_locator
             )
