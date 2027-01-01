@@ -12089,7 +12089,7 @@ def _valence_pressure_input(
     use_atm, air = valence_pressure_defaults(identity, observation, experiment, bench)
     if use_atm:
         pressure = _phase_total_pressure_input(
-            identity, observation, experiment, bench, quantity=Quantity.VALENCE_RATIO
+            identity, observation, experiment, bench, quantity=quantity_token(identity)
         )
         if pressure is not None:
             _, identity, notice = pressure
@@ -12228,24 +12228,47 @@ def _predict_redox(
     oxygen = _printed_fe_redox_oxygen(observation, identity)
     fo2_log, fo2_pa = oxygen if oxygen is not None else (None, None)
     derived_bar = None
-    if quantity_token(identity) is Quantity.VALENCE_RATIO:
-        from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
+    from simulator.battery import oxygen_identity
+    from simulator.battery.fo2_ladder import _TIER3_ATMOSPHERE_ROUTES, fo2_tier_notice, resolve_row_fo2
+    from simulator.battery.source_declarations import GAS_RATIO_MISPRINT
 
-        if fo2_log is None and (observation.provenance or {}).get("derived_oxygen"):
-            resolved = resolve_row_fo2(experiment, bench, observation, quantity=Quantity.VALENCE_RATIO)
-            if resolved is not None and resolved.route == "source_derived_oxygen":
+    quantity = quantity_token(identity)
+    atmosphere = oxygen_identity.resolve_printed_redox_atmospheres(
+        oxygen_identity.valence_printed_atmosphere_labels(observation.point_conditions)
+    )
+    provenance = observation.provenance or {}
+    if fo2_log is None and (atmosphere.kind != "absent" or provenance.get("derived_oxygen")):
+        resolved = resolve_row_fo2(experiment, bench, observation, quantity=quantity)
+        if resolved and (
+            resolved.tier in (1, 5) or resolved.route in _TIER3_ATMOSPHERE_ROUTES
+            or resolved.route == "experiment_gas_ratio"
+        ):
+            fo2_log = Decimal(str(resolved.log10_fO2_bar))
+            if resolved.route == "source_derived_oxygen":
                 derived_bar = resolved.po2_bar
-                fo2_log = Decimal(str(resolved.log10_fO2_bar))
                 fo2_pa = Decimal(str(derived_bar)) * PA_PER_BAR_DEC
-                material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, resolved))
+            else:
+                fo2_pa = log10_fo2_to_pa(fo2_log)
+            material_notices.append(fo2_tier_notice(quantity, resolved))
 
+    if quantity is Quantity.VALENCE_RATIO or atmosphere.kind == "gas_couple":
         identity, air = _valence_pressure_input(
             identity, observation, experiment, bench, material_notices
         )
         if fo2_log is None and air is not None:
             fo2_log = Decimal(str(air.log10_fO2_bar))
             fo2_pa = log10_fo2_to_pa(fo2_log)
-            material_notices.append(fo2_tier_notice(Quantity.VALENCE_RATIO, air))
+            material_notices.append(fo2_tier_notice(quantity, air))
+    if fo2_log is None and atmosphere.kind == "gas_couple":
+        if provenance.get("oxygen_inferred_from_predicted_quantity"):
+            return refused(RefusalReason.UNSUPPORTED, {"reason": "oxygen_inferred_from_predicted_quantity"})
+        gas = _fo2_bar_from_printed_redox_atmosphere(atmosphere, material.temperature)
+        if gas is not None:
+            pressure_bar, notice = gas
+            fo2_log, fo2_pa = pressure_bar.log10(), pressure_bar * PA_PER_BAR_DEC
+            material_notices.append(replace(notice, affected_quantities=(quantity,)))
+    if observation.observation_id == GAS_RATIO_MISPRINT.origin:
+        material_notices.append(GAS_RATIO_MISPRINT)
     if (
         candidate_fields is not None
         and identity.species.formula == "Ti"
@@ -12256,12 +12279,7 @@ def _predict_redox(
         # The printed total is independent of the titrated numerator.
         total = dict(observation.derivation.parameters).get("printed_denominator_wt_pct")
         if total is not None and total.state.is_value:
-            if fo2_log is None:
-                from simulator.battery import oxygen_identity
-
-                atmosphere = oxygen_identity.resolve_printed_redox_atmospheres(
-                    oxygen_identity.valence_printed_atmosphere_labels(observation.point_conditions)
-                )
+            if fo2_log is None and atmosphere.kind == "graphite_co":
                 gas = _fo2_bar_from_printed_redox_atmosphere(atmosphere, material.temperature)
                 if gas is not None:
                     pressure_bar, notice = gas
@@ -12279,6 +12297,11 @@ def _predict_redox(
                     reason=f"Nominal total Ti {total.state.value} wt% as TiO2 equivalent, balance host.",
                     origin=observation.observation_id,
                 ))
+    if fo2_log is None and atmosphere.kind in {"unresolved", "gas_couple"}:
+        return refused(RefusalReason.IDENTITY_INCOMPLETE, {
+            "reason": "printed_atmosphere_unresolved", "input": "printed_fO2",
+            "detail": atmosphere.text,
+        })
     handle: object | None = None
     if fo2_log is None and melts:
         # Missing printed fO2 is a refusal unless this engine computes its own.
@@ -16231,7 +16254,7 @@ def _fo2_bar_from_printed_redox_atmosphere(
 ) -> tuple[Decimal, Notice] | None:
     """Pass a printed prose couple into the owner that already evaluates it.
 
-    CO/CO2 and CO2/CO use ``imposed_fo2`` (the gas-couple equilibrium).
+    Carbon uses ``imposed_fo2``, hydrogen uses the JANAF water equilibrium.
     The left-hand gas carries the printed ratio. CO–C uses
     ``log10_fo2_c_co_bar`` at the stated default p_CO = 1 bar. None means
     that owner refused; the caller must not substitute ambient air.
@@ -16243,24 +16266,14 @@ def _fo2_bar_from_printed_redox_atmosphere(
         return None
     temperature = float(temperature_K)
     if decision.kind == "gas_couple":
-        from simulator.chemistry.offgas_fo2 import (
-            OffgasFO2Unavailable,
-            imposed_fo2,
-        )
+        from simulator.battery.fo2_ladder import _gas_couple_log_fo2
 
-        species = {
-            name: float(amount) for name, amount in decision.species_mol
-        }
-        try:
-            computed = imposed_fo2(species, temperature)
-        except OffgasFO2Unavailable:
+        species = {name: float(amount) for name, amount in decision.species_mol}
+        result = _gas_couple_log_fo2(species, temperature, Quantity.VALENCE_RATIO)
+        if result is None:
             return None
-        if (
-            computed.log10_fO2 is None
-            or not math.isfinite(computed.log10_fO2)
-        ):
-            return None
-        po2_bar = Decimal(10) ** Decimal(str(computed.log10_fO2))
+        log_fo2, owner = result
+        po2_bar = Decimal(10) ** Decimal(str(log_fo2))
         mol_text = ",".join(
             f"{name}:{amount}" for name, amount in decision.species_mol
         )
@@ -16271,7 +16284,7 @@ def _fo2_bar_from_printed_redox_atmosphere(
                 "printed_atmosphere_gas_couple: "
                 "route=observation_gas_couple_equilibrium; "
                 f"printed={decision.text!r}; species_mol={mol_text}; "
-                "owner=simulator.chemistry.offgas_fo2.imposed_fo2; "
+                f"owner=simulator.chemistry.offgas_fo2.{owner}; "
                 "original_reason=point atmosphere is prose, not structured "
                 "gas_composition"
             ),

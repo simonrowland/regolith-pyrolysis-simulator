@@ -634,3 +634,113 @@ def test_non_fe_valence_census_on_the_twenty_eight_sources() -> None:
     # A warning is still printed in the receipt.
     warnings.warn(table, UserWarning, stacklevel=1)
     assert produced_ia > 0, table
+
+
+@pytest.mark.parametrize("label,ratio", [
+    ("H2-H2O gas mixture; P_H2O/P_H2 = 1", 1),
+    ("H2O/H2 mixed gas; P_H2O/P_H2 = 0.5", 0.5),
+    ("H2O/H2 = 0.5 (Table 1 ratio)", 0.5),
+    ("Ar; H2/H2O = 2", 0.5),
+])
+def test_printed_water_ratio_uses_janaf(label, ratio):
+    from simulator.battery.score import _fo2_bar_from_printed_redox_atmosphere
+
+    labels = valence_printed_atmosphere_labels({"gas_mix": label})
+    decision = resolve_printed_redox_atmospheres(labels)
+    pressure, notice = _fo2_bar_from_printed_redox_atmosphere(decision, Decimal(1800))
+    # JANAF H-064 prints log10 Kf = 4.269 at 1800 K, rounded to 0.001.
+    expected = 2 * (Decimal(str(ratio)).log10() - Decimal("4.269"))
+    assert abs(pressure.log10() - expected) < Decimal("0.001")
+    assert notice.kind is NoticeKind.FO2_FRAME_FROM_PRINTED_ATMOSPHERE
+    assert "JANAF H-064" in notice.reason
+
+
+@pytest.mark.parametrize("labels", [
+    ("H2/N2",), ("pure CO2 atmosphere; P_CO2 = 1 atm",),
+    ("H2O/H2 = 0",), ("CO/CO2 = infinity",), ("H2O/CO = 1",),
+    ("H2O/H2 = 1", "H2O/H2 = 2"),
+])
+def test_incomplete_or_conflicting_printed_couple_is_unresolved(labels):
+    assert resolve_printed_redox_atmospheres(labels).kind == "unresolved"
+
+
+def test_printed_carbon_ratio_with_carrier_keeps_direction():
+    decision = resolve_printed_redox_atmospheres(("P_CO2/P_CO = 3 in N2",))
+    assert dict(decision.species_mol) == {"CO2": Decimal(3), "CO": Decimal(1)}
+
+
+@pytest.mark.parametrize("labels", [
+    ("H2O/H2 = 0.5", "H2/H2O = 2"),
+    ("CO/CO2 = 4", "CO2/CO = 0.25"),
+])
+def test_reciprocal_printed_ratios_agree_exactly(labels):
+    assert resolve_printed_redox_atmospheres(labels).kind == "gas_couple"
+    assert resolve_printed_redox_atmospheres(
+        (labels[0], labels[1] + "00000000000000000000000000001")
+    ).kind == "unresolved"
+
+
+@pytest.fixture(scope="module")
+def chiba_context():
+    return load_score_context(REPO_ROOT, sources=("banya-chiba-hikosaka-1980",))
+
+
+def test_off_grid_gas_ratio_and_oxygen_precedence_without_bench(chiba_context):
+    from dataclasses import replace
+
+    from simulator.battery.enums import FO2Channel
+    from simulator.battery.records import FO2Control, GasRatio, Value
+    from tests.battery.factories import located
+
+    row = next(o for key, o in chiba_context.observations.items()
+               if key.endswith("bch80_t2_c_a_18_valence_ratio"))
+    experiment = chiba_context.experiments[row.experiment_id]
+
+    def log_pressure(observation, run):
+        result = predict_with_engine(Engine.INTERNAL_ANALYTICAL, observation, experiment=run)
+        assert result.value is not None, result.refusal_detail
+        return float((result.identity.fO2_Pa.value / Decimal(100000)).log10())
+
+    # JANAF H-064 interpolation at 1673.15 K gives -154.428486 kJ/mol.
+    assert log_pressure(row, experiment) == pytest.approx(-10.46670, abs=1e-5)
+    experiment = replace(experiment, fO2_control=None)
+    assert log_pressure(row, experiment) == pytest.approx(-10.46670, abs=1e-5)
+    ratio = FO2Control(
+        channel=State.of(FO2Channel.GAS_MIX),
+        gas_ratio=GasRatio("CO", "CO2", located(Value.point_of(Decimal(2))), "mole"),
+    )
+    run = replace(experiment, fO2_control=ratio)
+    from simulator.chemistry.offgas_fo2 import imposed_fo2
+
+    expected = imposed_fo2({"CO": 2, "CO2": 1}, 1673.15).log10_fO2
+    assert log_pressure(row, run) == pytest.approx(expected)
+    printed = replace(row, identity=replace(row.identity, fO2_Pa=State.of(Decimal("0.01"))))
+    assert log_pressure(printed, run) == pytest.approx(-7)
+
+    # Frost IW at 1200 K, 1 bar. Even conflicting labels cannot displace it.
+    conditions = dict(row.point_conditions, temperature_K=located(Decimal(1200)),
+                      total_pressure_Pa=located(Decimal(100000)))
+    row = replace(row, point_conditions=conditions, identity=replace(
+        row.identity, temperature_K=State.of(Decimal(1200)), total_pressure_Pa=State.of(Decimal(100000)),
+    ))
+    buffer = FO2Control(channel=State.of(FO2Channel.BUFFER), buffer=located("IW"))
+    run = replace(experiment, fO2_control=buffer)
+    assert log_pressure(row, run) == pytest.approx(-27489 / 1200 + 6.702)
+    for label in ("H2O/H2 = 1", "H2/N2"):
+        conflict = replace(row, point_conditions=dict(conditions, atmosphere=located(label)))
+        assert log_pressure(conflict, run) == pytest.approx(-27489 / 1200 + 6.702)
+        refused = predict_with_engine(Engine.ALPHAMELTS, conflict, experiment=experiment)
+        assert refused.refusal_detail["reason"] == "printed_atmosphere_unresolved"
+
+
+def test_chiba_suspected_misprint_retains_printed_gas_ratio(chiba_context):
+    row = next(o for key, o in chiba_context.observations.items()
+               if key.endswith("bch80_t1_c_b_6_valence_ratio"))
+    result = predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL, row, experiment=chiba_context.experiments[row.experiment_id],
+    )
+    assert result.value is not None
+    assert any(n.kind is NoticeKind.PROBABLE_SOURCE_MISPRINT and "2.216" in n.reason
+               for n in result.notices)
+    log_pressure = (result.identity.fO2_Pa.value / Decimal(100000)).log10()
+    assert float(log_pressure) == pytest.approx(2 * (float(Decimal("9.761").log10()) - 4.82106), abs=2e-5)

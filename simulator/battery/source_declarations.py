@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Callable
 
-from simulator.battery.enums import Phase, Quantity
-from simulator.battery.records import StatedDefault, as_decimal
+from simulator.battery.enums import NoticeKind, Phase, Quantity
+from simulator.battery.records import Notice, StatedDefault, as_decimal
 from simulator.reference_data.robie_hemingway_fisher_1978_usgs_b1452_loader import (
     SOURCE_ID as B1452_SOURCE_ID,
 )
@@ -181,6 +181,18 @@ def _beyer_1980_label_mapping(
             },
         }
     )
+
+
+GAS_RATIO_MISPRINT = Notice(
+    kind=NoticeKind.PROBABLE_SOURCE_MISPRINT,
+    affected_quantities=(Quantity.VALENCE_RATIO,),
+    origin="banya-chiba-hikosaka-1980-feto-binary-solid-iron::bch80_t1_c_b_6_valence_ratio",
+    reason=(
+        "Suspected misprint, p. 1485 Table 1 heat C B-6. Retained H2O/H2 = 9.761. "
+        "This gives log10(fO2/bar) 2.216 dex higher than 0.761 would give at "
+        "the reported FeO activity of 0.869."
+    ),
+)
 
 
 SOURCE_DECLARATIONS: dict[str, dict[str, SourceRule]] = {

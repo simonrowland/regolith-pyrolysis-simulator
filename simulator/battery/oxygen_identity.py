@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Mapping, Sequence
 
 from simulator.battery.decimal_tokens import decimal_token as _dec_str
@@ -178,7 +179,11 @@ def _atmosphere_kind(
 # would reclassify extracts, so this prose reader stays separate and is
 # the only parser of this print.
 _PROSE_GAS_RATIO = re.compile(
-    r"(co2|co)\s*/\s*(co2|co)\s*=\s*(\d+(?:\.\d+)?)",
+    r"(?:(?:ar|n2|he)(?: carrier)?[ ,;:+-]+)?"
+    r"(?:(?:h2o?|co2?)[/-](?:h2o?|co2?) (?:gas mixture|mixed gas);\s*)?"
+    r"(?:p_)?(h2o?|co2?)\s*/\s*(?:p_)?(h2o?|co2?)\s*=\s*"
+    r"(\d*\.\d+|\d+)(?: \(table \d+ ratio\))?"
+    r"(?:[ ,;]+(?:in )?(?:ar|n2|he)(?: carrier)?)?",
     re.IGNORECASE,
 )
 _PROSE_GRAPHITE_CO = re.compile(
@@ -192,7 +197,7 @@ class PrintedRedoxAtmosphere:
     """One decision for the printed atmosphere labels on a valence row.
 
     ``absent`` and ``air`` keep the DP-010 air default. ``gas_couple`` is a
-    printed CO/CO2 or CO2/CO ratio (left-hand gas carries ``species_mol``'s
+    printed hydrogen or carbon oxide ratio (left-hand gas carries ``species_mol``'s
     first amount). ``graphite_co`` is printed CO–C with no pressure.
     ``unresolved`` is any other controlled atmosphere, or two couples that
     disagree. Callers must not replace ``unresolved`` with ambient air.
@@ -216,7 +221,7 @@ def classify_printed_redox_atmosphere(text: str) -> PrintedRedoxAtmosphere:
     if ratio is not None:
         left, right, amount = ratio.groups()
         left, right = left.upper(), right.upper()
-        if left != right:
+        if {left, right} in ({"H2", "H2O"}, {"CO", "CO2"}):
             parsed_amount = Decimal(amount)
             if parsed_amount > 0:
                 return PrintedRedoxAtmosphere(
@@ -232,12 +237,12 @@ def classify_printed_redox_atmosphere(text: str) -> PrintedRedoxAtmosphere:
 def valence_printed_atmosphere_labels(
     point_conditions: Mapping[str, Any] | None,
 ) -> tuple[str, ...]:
-    """``atmosphere`` and ``atmosphere_as_printed`` strings, in that order."""
+    """Run atmosphere labels and the located run gas mixture."""
 
     if not point_conditions:
         return ()
     labels: list[str] = []
-    for key in ("atmosphere", "atmosphere_as_printed"):
+    for key in ("atmosphere", "atmosphere_as_printed", "gas_mix"):
         located = point_conditions.get(key)
         value = None
         if isinstance(located, Located):
@@ -259,7 +264,7 @@ def resolve_printed_redox_atmospheres(
     """Collapse every printed label to one atmosphere decision.
 
     A blank row is ``absent``. Every label that is air is ``air``. One
-    CO/CO2, CO2/CO, or CO–C label is that couple, even if another label
+    gas ratio or CO–C label is that couple, even if another label
     says air. Any other controlled text, or two couples that name
     different ratios, is ``unresolved``.
     """
@@ -276,11 +281,17 @@ def resolve_printed_redox_atmospheres(
     if not couples:
         return parsed[0]
     first = couples[0]
-    if any(
-        item.kind != first.kind or item.species_mol != first.species_mol
-        for item in couples
-    ):
-        return PrintedRedoxAtmosphere("unresolved", first.text)
+    for other in couples[1:]:
+        if first.kind != other.kind:
+            return PrintedRedoxAtmosphere("unresolved", first.text)
+        if first.kind == "gas_couple":
+            # Compare the same named gases exactly, including reciprocal labels.
+            (left, a), (right, b) = first.species_mol
+            amounts = dict(other.species_mol)
+            if left not in amounts or (
+                Fraction(a) * Fraction(amounts[right]) != Fraction(b) * Fraction(amounts[left])
+            ):
+                return PrintedRedoxAtmosphere("unresolved", first.text)
     return first
 
 
