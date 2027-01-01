@@ -18,7 +18,7 @@ from typing import Any, Iterable, Mapping
 from simulator.battery import migrate
 from simulator.battery.enums import Quantity
 from simulator.battery.identity import quantity_token
-from simulator.battery.score import parse_species_formula
+from simulator.battery.score import _declared_assay_scope, parse_species_formula
 
 
 _NUMBER = re.compile(
@@ -199,6 +199,11 @@ def _locator_issues(
     verification_issues: list[str] = []
     saw_locator = False
     for mapping, path in _mappings(doc):
+        if "assay_scope" in mapping and _declared_assay_scope(mapping["assay_scope"]) is None:
+            hard_issues.append(
+                f"{path}.assay_scope requires bulk_sample, single_phase or local_spot, "
+                "a basis and a locator with physical page and matching pdf_page_index"
+            )
         for key, locator in mapping.items():
             if key != "locator" and not (
                 isinstance(key, str) and key.endswith("_locator")

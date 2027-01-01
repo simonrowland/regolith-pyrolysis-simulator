@@ -80,9 +80,9 @@ def _score_single(context: ScoreContext, row, engine: Engine):
     return next(residual for residual in residuals if residual.reference == row.observation_id)
 
 
-def _zhang_context() -> ScoreContext:
+def _extract_context(path: Path) -> ScoreContext:
     migrator = Migrator(ROOT)
-    migrator._migrate_extract(ZHANG_EXTRACT)
+    migrator._migrate_extract(path)
     migrator.finalize()
     result = migrator.result
     return ScoreContext(
@@ -201,7 +201,7 @@ def test_declared_routes_predict_and_flag_out_of_domain_charges() -> None:
         and row.locator is not None
         and row.locator.note == "row=3\u201312"
     )
-    zhang = _zhang_context()
+    zhang = _extract_context(ZHANG_EXTRACT)
     zhang_rows = _residue_rows(zhang, ZHANG_SOURCE)
     assert len(zhang_rows) == 106
     zero_rows = {
@@ -1066,7 +1066,7 @@ def test_integrator_output_moves_the_production_residual(
         and row.identity.subtype.value == "oxide_wt_percent"
         and "loess" in row.experiment_id
     )
-    zhang = _zhang_context()
+    zhang = _extract_context(ZHANG_EXTRACT)
     silica = zhang.observations[ZHANG_SIO2]
     context = ScoreContext(
         works={**neuman.works, **zhang.works},
@@ -1465,7 +1465,7 @@ def test_zhang_table4_gamma_reaches_the_residue_experiment() -> None:
     import yaml
     from simulator.battery.residue import _mass_loss_sourced_alphas
 
-    zhang = _zhang_context()
+    zhang = _extract_context(ZHANG_EXTRACT)
     silica = zhang.observations[ZHANG_SIO2]
     experiment = zhang.experiments[silica.experiment_id]
     source = yaml.safe_load(ZHANG_EXTRACT.read_text())
@@ -1872,6 +1872,138 @@ def test_opening_notice_for_a_gas_without_parent_oxide_claims_no_bound():
     notice, = notices
     assert "no opening pressure for O2; no parent oxide, so no bound" in notice.reason
     assert "None" not in notice.reason
+
+
+WANG_SOURCE = "wang-2001-solar-melt-evaporation-residues"
+WANG_ELECTRON = (
+    f"{WANG_SOURCE}::wang_2001_table1_electron_microprobe_residue_compositions::T=2073.15:"
+)
+WANG_SC13 = WANG_ELECTRON + "row=sc13:h=7e7727d9e89f"
+
+
+@pytest.fixture(scope="module")
+def wang_context():
+    return _extract_context(ROOT / "data/literature/extracts" / f"{WANG_SOURCE}.yaml")
+
+
+def test_wang_assay_declarations_preserve_stored_residue_ids(wang_context):
+    stored = load_score_context(sources=(WANG_SOURCE,))
+    assert set(wang_context.observations) == set(stored.observations)
+    assert wang_context.observations[WANG_SC13].provenance["assay_scope"]["scope"] == "bulk_sample"
+
+
+def test_bulk_residue_uses_declared_scope_and_keeps_printed_conditions(monkeypatch, wang_context):
+    from dataclasses import replace
+
+    from simulator.battery import residue
+    from simulator.battery.records import State
+    from simulator.battery.score import refusal_census
+
+    context = wang_context
+    row = context.observations[WANG_SC13]
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(5.0, []))
+    result = _score_single(context, row, Engine.INTERNAL_ANALYTICAL)
+    assert result.numeric is not None, result.refusal
+    assert any("congruent_vacuum_oxygen_balance" in n.reason for n in result.notices)
+    assert "identity_equal" not in result.exclusions
+    assert "source_relation_independent_complete_ancestry" in result.exclusions
+    assert not result.score_eligible
+    assert row.identity.species.polymorph.is_unknown
+    assert row.identity.composition.is_unknown
+
+    reworded = replace(row, locator=replace(row.locator, note="mean of spot analyses; row=SC13"))
+    assert _score_single(context, reworded, Engine.INTERNAL_ANALYTICAL).numeric == result.numeric
+    conflict = replace(row, identity=replace(row.identity, total_pressure_Pa=State.of(Decimal(10))))
+    refused = _score_single(context, conflict, Engine.INTERNAL_ANALYTICAL)
+    assert refused.refusal.detail["fields"] == ["total_pressure_Pa"]
+
+    ion = next(
+        obs for key, obs in context.observations.items()
+        if "ion_microprobe" in key and "row=sc13:" in key and obs.identity.species.formula == "CaO"
+    )
+    assert "assay_scope" not in (ion.provenance or {})
+    refused = _score_single(context, ion, Engine.INTERNAL_ANALYTICAL)
+    assert refused.refusal.detail["reason"] == "assay_scope_not_stated"
+
+    for scope, reason in (
+        (None, "assay_scope_not_stated"),
+        ("unknown", "assay_scope_not_stated"),
+        ("single_phase", "assay_scope_single_phase"),
+        ("local_spot", "assay_scope_local_spot"),
+    ):
+        provenance = dict(row.provenance)
+        declared = provenance.pop("assay_scope")
+        if scope is not None:
+            provenance["assay_scope"] = {**declared, "scope": scope}
+        variant = replace(row, provenance=provenance)
+        refused = _score_single(context, variant, Engine.INTERNAL_ANALYTICAL)
+        assert refused.numeric is None
+        assert refused.refusal.detail["reason"] == reason
+        assert refusal_census([refused]) == {f"{refused.refusal.reason.value}:{reason}": 1}
+
+
+@pytest.mark.parametrize(("suffix", "reason"), [
+    ("row=sc15:h=a75578721169", "residue_metric_domain"),
+    ("row=sc5:h=2999a1295267", "duration_not_stated"),
+])
+def test_wang_openimcc_iron_stays_refused(wang_context, suffix, reason):
+    row = wang_context.observations[WANG_ELECTRON + suffix]
+    assert row.identity.species.formula == "FeO"
+    result = _score_single(wang_context, row, Engine.OPENIMCC)
+    assert result.numeric is None
+    assert result.refusal.detail["reason"] == reason
+
+
+def test_bulk_vacuum_cache_uses_identity_pressure_without_located_pressure(monkeypatch, wang_context):
+    from dataclasses import replace
+
+    from simulator.battery import residue
+    from simulator.battery.records import Located, State
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    row = wang_context.observations[WANG_SC13]
+    experiment = wang_context.experiments[row.experiment_id]
+    environment = replace(
+        experiment.pressure_environment, total_pressure_Pa=Located(State.unknown("unreported"))
+    )
+    context = replace(wang_context, experiments={
+        row.experiment_id: replace(experiment, pressure_environment=environment)
+    })
+    conditions = dict(row.point_conditions)
+    conditions.pop("total_pressure_Pa", None)
+    calls = []
+    cache = {}
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(5.0, calls))
+    for pressure in (Decimal("0.2"), Decimal("0.1"), Decimal("11.3"), Decimal("0.2")):
+        identity = replace(row.identity, total_pressure_Pa=State.of(pressure))
+        variant = replace(row, identity=identity, point_conditions=conditions)
+        prediction = _langmuir_residue_prediction(
+            context, variant, Engine.INTERNAL_ANALYTICAL, cache, congruent_vacuum_preset=True
+        )
+        assert prediction.identity.total_pressure_Pa.value == pressure
+    assert len(calls) == 3
+
+
+def test_bulk_unbuffered_argon_refuses_oxygen_only_on_identity(monkeypatch, wang_context):
+    from dataclasses import replace
+
+    from simulator.battery import residue
+    from simulator.battery.enums import MethodToken
+    from simulator.battery.records import Located, State, SweepGas
+
+    row = wang_context.observations[WANG_SC13]
+    experiment = wang_context.experiments[row.experiment_id]
+    argon = SweepGas("Ar", State.unknown("unreported"), State.unknown("unreported"))
+    environment = replace(
+        experiment.pressure_environment, sweep_gas=Located(State.of(argon), row.locator)
+    )
+    experiment = replace(experiment, method=State.of(MethodToken.TGA), pressure_environment=environment)
+    context = replace(wang_context, experiments={row.experiment_id: experiment})
+    identity = replace(row.identity, fO2_Pa=State.of(Decimal("0.00001")))
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(5.0, []))
+    refused = _score_single(context, replace(row, identity=identity), Engine.INTERNAL_ANALYTICAL)
+    assert refused.refusal.detail["fields"] == ["fO2_Pa"]
+    assert any("unbuffered oxygen balance" in n.reason for n in refused.notices)
 
 
 def test_sc15_missing_iron_requires_exhausted_parent(monkeypatch):

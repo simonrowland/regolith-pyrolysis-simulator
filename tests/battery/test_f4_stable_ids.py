@@ -113,6 +113,15 @@ def test_series_row_extra_ignores_derived_from() -> None:
     )
 
 
+def test_assay_scope_is_not_a_printed_row_coordinate() -> None:
+    from simulator.battery.stable_ids import series_row_extra
+
+    row = {"sample": "SC13", "T_C": "1800", "CaO_wt_pct": "2.5"}
+    scope = {"scope": "bulk_sample", "locator": {"page": 3, "pdf_page_index": 2},
+             "basis": "Average across sample"}
+    assert series_row_extra({**row, "assay_scope": scope}) == series_row_extra(row)
+
+
 def test_series_row_extra_preserves_species_annotation_identity() -> None:
     from simulator.battery.stable_ids import series_row_extra
 

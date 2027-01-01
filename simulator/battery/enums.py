@@ -443,6 +443,14 @@ class QuenchDirection(StrEnum):
     OXIDISING = "oxidising"
 
 
+class AssayScope(StrEnum):
+    """Material represented by a reported residue analysis."""
+
+    BULK_SAMPLE = "bulk_sample"
+    SINGLE_PHASE = "single_phase"
+    LOCAL_SPOT = "local_spot"
+
+
 class PhaseRole(StrEnum):
     """Printed phase role of the observed sample.
 

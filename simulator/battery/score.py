@@ -70,6 +70,7 @@ from simulator.battery.enums import (
     QUANTITY_UNITS,
     AdmissionStatus,
     AmountBasis,
+    AssayScope,
     Authority,
     CellMaterial,
     CONDENSED_PHASES,
@@ -10846,6 +10847,39 @@ def _axis_resolved(state: object) -> bool:
     )
 
 
+def _declared_assay_scope(declaration: object) -> AssayScope | None:
+    """Only a located declaration can establish what the assay represents."""
+    if not isinstance(declaration, Mapping):
+        return None
+    locator = declaration.get("locator")
+    basis = declaration.get("basis")
+    if not isinstance(locator, Mapping) or not isinstance(basis, str) or not basis.strip():
+        return None
+    page = locator.get("page")
+    index = locator.get("pdf_page_index")
+    if type(page) is not int or page < 1 or type(index) is not int or index != page - 1:
+        return None
+    try:
+        return AssayScope(declaration.get("scope"))
+    except ValueError:
+        return None
+
+
+def _residue_assay_scope(reference: Observation) -> AssayScope | None:
+    return _declared_assay_scope((reference.provenance or {}).get("assay_scope"))
+
+
+def _bulk_residue_coordinate(identity: Identity) -> Identity:
+    # Keep formula and charge. A quench description cannot identify the
+    # temperature, composition or gas of the evaporating sample.
+    return replace(
+        identity,
+        species=replace(
+            identity.species, phase=State.unknown("bulk residue"), polymorph=None
+        ),
+    )
+
+
 def _langmuir_comparison_identity(
     identity: Identity, prediction: EnginePrediction
 ) -> Identity:
@@ -10867,7 +10901,7 @@ def _langmuir_comparison_identity(
     if not isinstance(predicted, Identity):
         return identity
     updates: dict[str, State] = {}
-    for name in ("sample_mass_kg", "total_pressure_Pa", "fO2_Pa"):
+    for name in ("composition", "sample_mass_kg", "total_pressure_Pa", "fO2_Pa"):
         current = getattr(identity, name)
         used = getattr(predicted, name)
         if not _axis_resolved(current) and _axis_resolved(used):
@@ -10901,22 +10935,27 @@ def _langmuir_prediction_identity(
     duration_s: Decimal,
     fo2_pa: Decimal | None = None,
     congruent_vacuum_preset: bool = False,
+    bulk_start: Composition | None = None,
 ) -> Identity:
     """Identity of the coordinate the integrator actually ran.
 
-    The congruent vacuum preset does not consume a located fO2. Every other
-    row records the method owner's oxygen potential in pascals.
+    Bulk candidates record a numeric buffer in pascals or the oxygen
+    balance used by the run. Printed reference conditions stay separate.
     """
 
     identity = reference.identity
     if not isinstance(identity, Identity):
         raise TypeError("langmuir residue prediction requires an identity")
     updates: dict[str, State] = {}
-    if not _axis_resolved(identity.sample_mass_kg):
+    # The reference keeps all printed conditions. For a bulk assay the
+    # candidate must independently echo the run, so conflicts compare unequal.
+    if bulk_start is not None:
+        updates["composition"] = State.of(bulk_start)
+    if bulk_start is not None or not _axis_resolved(identity.sample_mass_kg):
         updates["sample_mass_kg"] = State.of(mass_kg)
-    if not _axis_resolved(identity.total_pressure_Pa):
+    if bulk_start is not None or not _axis_resolved(identity.total_pressure_Pa):
         updates["total_pressure_Pa"] = State.of(pressure_pa)
-    if not _axis_resolved(identity.fO2_Pa):
+    if bulk_start is not None or not _axis_resolved(identity.fO2_Pa):
         if congruent_vacuum_preset:
             updates["fO2_Pa"] = State.not_applicable(
                 "langmuir residue route does not take located fO2_Pa; "
@@ -10925,6 +10964,8 @@ def _langmuir_prediction_identity(
             )
         elif fo2_pa is not None:
             updates["fO2_Pa"] = State.of(fo2_pa)
+        elif bulk_start is not None:
+            updates["fO2_Pa"] = State.not_applicable("unbuffered oxygen balance")
     exposure_state = identity.exposure
     current = (
         exposure_state.value
@@ -10934,7 +10975,7 @@ def _langmuir_prediction_identity(
         else None
     )
     duration_state = None if current is None else current.duration_s
-    if not _axis_resolved(duration_state):
+    if bulk_start is not None or not _axis_resolved(duration_state):
         area_state = None if current is None else current.area_m2
         if not isinstance(area_state, State):
             area_state = State.unknown(
@@ -10968,25 +11009,23 @@ def _printed_total_pressure_pa(located: object) -> Decimal | None:
 def _langmuir_evaluated_pressure_pa(
     experiment: Experiment, observation: Observation
 ) -> Decimal:
-    """Vacuum-preset pressure: the printed value, else the 1e-6 bar default."""
+    """Use the same located, identity or assumed pressure as the integral."""
 
     printed = _printed_total_pressure_pa(
         experiment.pressure_environment.total_pressure_Pa
     )
     if printed is not None:
         return printed
-    from simulator.diagnostic_helpers.binary_pot_battery import (
-        _DEFAULT_PRESSURE_BAR,
-    )
-
-    _bar, _notice, invalid = total_pressure_bar_for_score(
+    bar, _notice, invalid = total_pressure_bar_for_score(
         observation.identity, Quantity.MASS_LOSS_FRACTION
     )
     if invalid is not None:
         from simulator.battery.residue import ResidueInventoryRefusal
 
         raise ResidueInventoryRefusal(invalid)
-    return Decimal(str(_DEFAULT_PRESSURE_BAR)) * PA_PER_BAR_DEC
+    # Keep the validated point exact. Only the default originates in bar.
+    point = nominal_pressure_pa(observation.identity.total_pressure_Pa)
+    return point if point is not None else Decimal(str(bar)) * PA_PER_BAR_DEC
 
 
 def _langmuir_route_pressure_pa(
@@ -11002,7 +11041,7 @@ def _langmuir_route_pressure_pa(
     species pressure is not this total; the method owner keeps that at
     0 Pa unless the row is a vacuum congruent preset.
     Relation: a printed point or upper bound wins. The congruent vacuum
-    preset otherwise uses the existing 1e-6 bar scorer default. Every
+    preset otherwise uses identity pressure or the 1e-6 bar default. Every
     other unprinted pressure uses the method owner's flagged 101325 Pa
     and does not call total_pressure_bar_for_score.
     Units: both owners return Pa. 101325 Pa = 1.01325 bar. 1e-6 bar = 0.1 Pa.
@@ -23289,6 +23328,7 @@ def _langmuir_residue_prediction(
                 reference.experiment_id, sample_token, composition_field,
                 tuple(sorted(weights.items())), omitted_ppm, mass_kg, mass_field,
                 temperature, congruent_vacuum_preset,
+                nominal_pressure_pa(reference.identity.total_pressure_Pa),
                 *(_condition_point_token(reference, name) for name in (
                     "duration_s", "duration_h", "time_min", "duration_min",
                 )),
@@ -23656,19 +23696,38 @@ def _langmuir_residue_prediction(
                 )
             value = Decimal(str(ppm))
         filled_identity = None
+        bulk_start = None
         if (
             cached.get("mass_kg") is not None
             and cached.get("pressure_Pa") is not None
             and cached.get("duration_s") is not None
         ):
             stored_fo2 = cached.get("fo2_pa")
+            congruent = bool(cached.get("congruent_vacuum_preset"))
+            mass = (reference.point_conditions or {}).get("sample_mass_kg")
+            if (
+                quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
+                and subtype == "oxide_wt_percent"
+                and forward is None
+                and composition_field == "point_conditions.starting_composition"
+                and not _axis_resolved(reference.identity.composition)
+                and _residue_assay_scope(reference) is AssayScope.BULK_SAMPLE
+                and not (
+                    isinstance(mass, Located) and isinstance(mass.state.value, Value)
+                    and mass.state.value.kind is not ValueKind.POINT
+                )
+            ):
+                # Reuse the integral's charge conversion even on cache hits.
+                bulk_start = wt_pct_to_mole_fraction(weights)
+                congruent = cached.get("fo2_transport") == "congruent_vacuum_oxygen_balance"
             filled_identity = _langmuir_prediction_identity(
                 reference,
                 mass_kg=Decimal(str(cached["mass_kg"])),
                 pressure_pa=Decimal(str(cached["pressure_Pa"])),
                 duration_s=Decimal(str(cached["duration_s"])),
                 fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
-                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
+                congruent_vacuum_preset=congruent,
+                bulk_start=bulk_start,
             )
         notices = ()
         if forward is None:
@@ -23687,6 +23746,29 @@ def _langmuir_residue_prediction(
                 geometry_default=bool(cached.get("geometry_default")),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             ) + _consumed_composition_notices(reference, selected)
+        if bulk_start is not None:
+            oxygen_treatment = cached.get("fo2_transport")
+            if stored_fo2 is not None:
+                oxygen_treatment = f"buffered at {stored_fo2} Pa"
+            elif oxygen_treatment is None:
+                oxygen_treatment = "unbuffered oxygen balance"
+            printed = (reference.point_conditions or {}).get("printed_composition")
+            assay = printed.state.value if isinstance(printed, Located) else None
+            extra = sorted(set(assay) - set(composition_wt)) if isinstance(assay, Mapping) else []
+            notices += (Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                origin=_LANGMUIR_PRESET_ORIGIN,
+                reason=(
+                    "bulk residue comparison uses point_conditions.starting_composition, "
+                    f"pressure {cached['pressure_Pa']} Pa, "
+                    f"oxygen treatment {oxygen_treatment}, "
+                    "and ignores quench phase. Predicted wt% closes over "
+                    f"{', '.join(sorted(composition_wt))}. Printed wt% is unchanged "
+                    "and may include other components."
+                    + (f" Printed outside model closure: {', '.join(extra)}." if extra else "")
+                ),
+            ),)
         return _langmuir_cell_prediction(
             engine,
             channel,
@@ -25458,7 +25540,22 @@ def _compile_residual_with_lineage(
             source_identity.reference_state.value.endmember.polymorph
         )
     )
-    if knudsen_extent:
+    needs_assay_scope = (
+        quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and prediction.execution.call_evidence == f"{engine.value}:langmuir:{reference.observation_id}"
+        and reference.identity.subtype is not None
+        and reference.identity.subtype.value == "oxide_wt_percent"
+        and not _axis_resolved(reference.identity.composition)
+    )
+    scope = _residue_assay_scope(reference) if needs_assay_scope else None
+    bulk_residue = scope is AssayScope.BULK_SAMPLE and _axis_resolved(candidate.identity.composition)
+    if bulk_residue:
+        equal = _identity_equal(
+            _bulk_residue_coordinate(compared_reference),
+            _bulk_residue_coordinate(compared_candidate),
+            allow_unknown_species_phase=True,
+        )
+    elif knudsen_extent:
         equal = _same_row_knudsen_residue_identity_equal(
             compared_reference, compared_candidate
         )
@@ -25504,9 +25601,14 @@ def _compile_residual_with_lineage(
             if equal.kind is IdentityEqualKind.IDENTITY_UNKNOWN
             else RefusalReason.INVALID_IDENTITY
         )
+        detail = {"fields": list(equal.fields), "detail": equal.detail}
+        if needs_assay_scope and scope is not AssayScope.BULK_SAMPLE:
+            detail["reason"] = (
+                "assay_scope_not_stated" if scope is None else f"assay_scope_{scope.value}"
+            )
         return _refused(
             reason,
-            {"fields": list(equal.fields), "detail": equal.detail},
+            detail,
             execution=prediction.execution,
             extra_notices=prediction.notices,
             candidate=candidate,
@@ -26117,7 +26219,7 @@ def _compile_residual_with_lineage(
         )
     if is_internal_consistency(origin) or compilation:
         conjuncts = replace(conjuncts, reference_measured_evidence=False)
-    if knudsen_extent:
+    if knudsen_extent or bulk_residue:
         # Carry the identity owner's validated comparison into eligibility.
         conjuncts = replace(conjuncts, identity_equal=equal.kind is IdentityEqualKind.EQUAL)
     if is_sf04_workbook(reference):

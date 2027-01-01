@@ -78,6 +78,10 @@ species:
         quantity: residue_composition_vs_time
         method_class: measured_direct
         analytical_method: electron microprobe
+        assay_scope:
+          scope: bulk_sample
+          locator: {page: 3, pdf_page_index: 2, published_page: 481, section: '2.3'}
+          basis: Table 1 averages many defocused 100 µm analyses per sample to measure bulk residue chemistry on a six-oxide basis.
         system_class: silicate_melt
         series:
         - sample: SC12
@@ -1218,6 +1222,9 @@ species:
         quantity: residue_composition_vs_time
         method_class: measured_direct
         analytical_method: ion microprobe
+        # No independent bulk comparison. The 2–4 ion rasters used the same
+        # polished halves and Si was tied to the electron result (pp. 481–484).
+        # Table 1 also includes WO3 and rare-earth oxides in the ion analysis.
         system_class: silicate_melt
         series:
         - sample: SC12

@@ -414,6 +414,9 @@ def series_row_extra(
 
     if not isinstance(raw_item, Mapping):
         return None
+    # Sampling scope describes the series, not the printed point.
+    if "assay_scope" in raw_item:
+        raw_item = {key: value for key, value in raw_item.items() if key != "assay_scope"}
     if parent_id in _LOCATED_POINT_CONTINUITY and raw_item.get("T_K") is not None:
         evidence = json.dumps(raw_item, sort_keys=True, default=str, separators=(",", ":"))
         key = (str(raw_item["T_K"]), hashlib.sha256(evidence.encode()).hexdigest())
