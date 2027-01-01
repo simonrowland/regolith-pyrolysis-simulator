@@ -152,6 +152,9 @@
         "P_total_bar": 0.001,
         "T_C": 225.0,
         "campaign": "C0",
+        "crown_saturation_unavailable": [],
+        "crown_uncaptured_vented": [],
+        "crown_wall_pO2_zero_limit": [],
         "energy_cumulative_breakdown_kWh": {},
         "energy_dissociation_kWh": 0.0,
         "energy_electrical_kWh": 0.0,
@@ -323,7 +326,7 @@
         "mre_voltage_V": 0.0,
         "oxygen_reservoir": {
           "exchange_clamped": false,
-          "exchange_direction": "none:no_melt_redox_capacity",
+          "exchange_direction": "none:initialized",
           "exchange_o2_mol": 0.0,
           "exchange_unbacked_o2_mol": 0.0,
           "liquid_fraction_gate": {
@@ -748,11 +751,15 @@
         "shuttle_metal_produced_kg_hr": 0.0,
         "shuttle_phase": "",
         "shuttle_reduced_kg_hr": 0.0,
+        "sink_peq_unavailable": [],
+        "sink_stage_differs_from_designated": [],
+        "sink_wall_pO2_unavailable": [],
         "stage_3_capture": {
           "Fe_kg": 0.0,
           "Fe_wt_pct": 0.0,
           "total_kg": 0.0
         },
+        "surface_backpressure_flags": [],
         "transport_formula_id": "not_applicable_until_p0",
         "wall_deposit_cumulative_kg": {},
         "wall_deposit_delta_kg": {}
@@ -1058,6 +1065,9 @@
       "P_total_bar": 0.001,
       "T_C": 225.0,
       "campaign": "C0",
+      "crown_saturation_unavailable": [],
+      "crown_uncaptured_vented": [],
+      "crown_wall_pO2_zero_limit": [],
       "energy_cumulative_breakdown_kWh": {},
       "energy_dissociation_kWh": 0.0,
       "energy_electrical_kWh": 0.0,
@@ -1229,7 +1239,7 @@
       "mre_voltage_V": 0.0,
       "oxygen_reservoir": {
         "exchange_clamped": false,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
         "liquid_fraction_gate": {
@@ -1654,11 +1664,15 @@
       "shuttle_metal_produced_kg_hr": 0.0,
       "shuttle_phase": "",
       "shuttle_reduced_kg_hr": 0.0,
+      "sink_peq_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "sink_wall_pO2_unavailable": [],
       "stage_3_capture": {
         "Fe_kg": 0.0,
         "Fe_wt_pct": 0.0,
         "total_kg": 0.0
       },
+      "surface_backpressure_flags": [],
       "transport_formula_id": "not_applicable_until_p0",
       "wall_deposit_cumulative_kg": {},
       "wall_deposit_delta_kg": {}
@@ -1909,6 +1923,9 @@
         "P_total_bar": 0.009000000000000001,
         "T_C": 255.0,
         "campaign": "C0B",
+        "crown_saturation_unavailable": [],
+        "crown_uncaptured_vented": [],
+        "crown_wall_pO2_zero_limit": [],
         "energy_cumulative_breakdown_kWh": {},
         "energy_dissociation_kWh": 0.0,
         "energy_electrical_kWh": 0.0,
@@ -1961,7 +1978,7 @@
         "mre_voltage_V": 0.0,
         "oxygen_reservoir": {
           "exchange_clamped": false,
-          "exchange_direction": "none:no_melt_redox_capacity",
+          "exchange_direction": "none:initialized",
           "exchange_o2_mol": 0.0,
           "exchange_unbacked_o2_mol": 0.0,
           "liquid_fraction_gate": {
@@ -2355,7 +2372,7 @@
             }
           }
         },
-        "pO2_bar": 0.009000000000000001,
+        "pO2_bar": 0.008999999999999998,
         "redox_source_breakdown": {
           "applied_terms_mol_o2_equiv_by_label": {},
           "delta_log10_fO2": 0.0,
@@ -2386,11 +2403,15 @@
         "shuttle_metal_produced_kg_hr": 0.0,
         "shuttle_phase": "",
         "shuttle_reduced_kg_hr": 0.0,
+        "sink_peq_unavailable": [],
+        "sink_stage_differs_from_designated": [],
+        "sink_wall_pO2_unavailable": [],
         "stage_3_capture": {
           "Fe_kg": 0.0,
           "Fe_wt_pct": 0.0,
           "total_kg": 0.0
         },
+        "surface_backpressure_flags": [],
         "transport_formula_id": "not_applicable_until_p0",
         "wall_deposit_cumulative_kg": {},
         "wall_deposit_delta_kg": {}
@@ -2696,6 +2717,9 @@
       "P_total_bar": 0.009000000000000001,
       "T_C": 255.0,
       "campaign": "C0B",
+      "crown_saturation_unavailable": [],
+      "crown_uncaptured_vented": [],
+      "crown_wall_pO2_zero_limit": [],
       "energy_cumulative_breakdown_kWh": {},
       "energy_dissociation_kWh": 0.0,
       "energy_electrical_kWh": 0.0,
@@ -2748,7 +2772,7 @@
       "mre_voltage_V": 0.0,
       "oxygen_reservoir": {
         "exchange_clamped": false,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
         "liquid_fraction_gate": {
@@ -3142,7 +3166,7 @@
           }
         }
       },
-      "pO2_bar": 0.009000000000000001,
+      "pO2_bar": 0.008999999999999998,
       "redox_source_breakdown": {
         "applied_terms_mol_o2_equiv_by_label": {},
         "delta_log10_fO2": 0.0,
@@ -3173,11 +3197,15 @@
       "shuttle_metal_produced_kg_hr": 0.0,
       "shuttle_phase": "",
       "shuttle_reduced_kg_hr": 0.0,
+      "sink_peq_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "sink_wall_pO2_unavailable": [],
       "stage_3_capture": {
         "Fe_kg": 0.0,
         "Fe_wt_pct": 0.0,
         "total_kg": 0.0
       },
+      "surface_backpressure_flags": [],
       "transport_formula_id": "not_applicable_until_p0",
       "wall_deposit_cumulative_kg": {},
       "wall_deposit_delta_kg": {}
