@@ -801,8 +801,11 @@ def test_computed_zero_is_metric_domain_not_unsupported_species(
 
     context, source_row = unclaimed_cao
 
+    metadata = {"law_disclosures": "[]"}
+
     def predict_zero(_engine, _experiment, **_kwargs):
         return SimpleNamespace(
+            engine_metadata=metadata,
             composition_wt_pct={"CaO": 0.0, "SiO2": 50.0},
             final_inventory_mol={"CaO": 0.0, "SiO2": 1.0},
             engine_flags=(),
@@ -832,6 +835,26 @@ def test_computed_zero_is_metric_domain_not_unsupported_species(
     assert missing.refusal_detail["reason"] == "oxide_not_in_integrator_inventory"
     assert missing.refusal_reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 
+    metadata["exhausted_at_s"] = '{"CaO": 12.5, "Ca": 12.5}'
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict_zero)
+    exhausted = score_module._langmuir_residue_prediction(context, source_row, engine, {})
+    assert exhausted.value == 0
+    assert any("component exhausted in the model at t = 12.5 s; predicted 0 wt%" in n.reason
+               for n in exhausted.notices)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(score_module, "_residual_metric_operation",
+                      lambda *_: score_module.MetricOperation.DEX)
+        log = score_module._langmuir_residue_prediction(context, source_row, engine, {})
+        assert log.refusal_detail["reason"] == "residue_metric_domain"
+
+    for amount in (-1.0, math.nan, math.inf):
+        endpoint = predict_zero(None, None)
+        endpoint.composition_wt_pct["CaO"] = amount
+        monkeypatch.setattr(residue, "predict_mass_loss_fraction", lambda *a, **kw: endpoint)
+        result = score_module._langmuir_residue_prediction(context, source_row, engine, {})
+        assert result.value is None
+
     ppm_row = replace(
         source_row,
         identity=replace(
@@ -846,6 +869,7 @@ def test_computed_zero_is_metric_domain_not_unsupported_species(
     )
     monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict_zero)
     ppm = score_module._langmuir_residue_prediction(context, ppm_row, engine, {})
+    assert ppm.value is None
     assert ppm.refusal_detail["reason"] == "residue_metric_domain"
     assert ppm.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 
@@ -1999,16 +2023,42 @@ def test_bulk_residue_uses_declared_scope_and_keeps_printed_conditions(monkeypat
         assert refusal_census([refused]) == {f"{refused.refusal.reason.value}:{reason}": 1}
 
 
-@pytest.mark.parametrize(("suffix", "reason"), [
-    ("row=sc15:h=a75578721169", "residue_metric_domain"),
-    ("row=sc5:h=2999a1295267", "duration_not_stated"),
-])
-def test_wang_openimcc_iron_stays_refused(wang_context, suffix, reason):
-    row = wang_context.observations[WANG_ELECTRON + suffix]
-    assert row.identity.species.formula == "FeO"
+def test_wang_openimcc_exhausted_iron_scores_absolute_difference(wang_context):
+    row = wang_context.observations[WANG_ELECTRON + "row=sc15:h=a75578721169"]
+    result = _score_single(wang_context, row, Engine.OPENIMCC)
+    assert result.numeric.value == -row.value.point
+    assert any("FeO component exhausted in the model at t =" in n.reason
+               and "predicted 0 wt%" in n.reason for n in result.notices)
+
+
+def test_retired_trace_without_opening_pressure_stays_refused(wang_context, monkeypatch):
+    from simulator.battery import residue
+
+    row = wang_context.observations[WANG_ELECTRON + "row=sc15:h=a75578721169"]
+    initial = residue._mass_loss_initial_inventory_mol
+    opening = residue._opening_residue_species
+
+    def trace_charge(wt_pct, sample_mass_kg):
+        charge = initial(wt_pct, sample_mass_kg)
+        charge["FeO"] = residue._component_exhaustion_floor_mol(sum(charge.values())) / 2
+        return charge
+
+    def without_iron(parents, pressures, notices, quantity):
+        pressures = {gas: p for gas, p in pressures.items() if parents.get(gas) != "FeO"}
+        return opening(parents, pressures, notices, quantity)
+
+    monkeypatch.setattr(residue, "_mass_loss_initial_inventory_mol", trace_charge)
+    monkeypatch.setattr(residue, "_opening_residue_species", without_iron)
     result = _score_single(wang_context, row, Engine.OPENIMCC)
     assert result.numeric is None
-    assert result.refusal.detail["reason"] == reason
+    assert result.refusal.detail["reason"] == "residue_metric_domain"
+
+
+def test_wang_openimcc_iron_without_duration_stays_refused(wang_context):
+    row = wang_context.observations[WANG_ELECTRON + "row=sc5:h=2999a1295267"]
+    result = _score_single(wang_context, row, Engine.OPENIMCC)
+    assert result.numeric is None
+    assert result.refusal.detail["reason"] == "duration_not_stated"
 
 
 def test_bulk_vacuum_cache_uses_identity_pressure_without_located_pressure(monkeypatch, wang_context):

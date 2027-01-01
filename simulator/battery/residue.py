@@ -5062,6 +5062,16 @@ def _predict_mass_loss_fraction_after_duration(
                 for species, mass in parent_loss.items():
                     free_losses[species] += mass
             if capture_assumed_alpha_loss:
+                for event in getattr(result, "exhaustion_notices", ()):
+                    # An opening-pressure omission can leave an untouched
+                    # trace below the retirement floor. Require an actual debit.
+                    oxide = event["component"]
+                    if any(
+                        oxide in term.parent_moles_per_product
+                        and parent_loss.get(term.source.species, 0.0) > 0.0
+                        for term in terms
+                    ):
+                        exhausted_at_s.setdefault(oxide, elapsed + event["time_reached_s"])
                 for species in assumed_alpha_species:
                     assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
             return result.inventory_mol, math.fsum(parent_loss.values())
@@ -5091,6 +5101,7 @@ def _predict_mass_loss_fraction_after_duration(
         joint_loss_kg = 0.0
         joint_refusal = None
         trajectory = []
+        exhausted_at_s = {}
         elapsed = 0.0
         for at_K, seconds in segments:
             inventory, loss = run_segment(
@@ -5353,6 +5364,8 @@ def _predict_mass_loss_fraction_after_duration(
         # Project only after the forward integral. project_composition at
         # entry would select residue geometry and skip the located charge.
         if project_composition or (getattr(observation, "provenance", None) or {}).get("forward_bead"):
+            if exhausted_at_s:
+                metadata["exhausted_at_s"] = json.dumps(exhausted_at_s)
             composition_wt_pct = _hashimoto_project_oxide_wt_pct(inventory)
             final_inventory_mol = {
                 str(oxide): float(amount) for oxide, amount in inventory.items()

@@ -15980,6 +15980,7 @@ def _predict_mass_loss_with_residue(
     if (observation.provenance or {}).get("forward_bead"):
         diagnostics["forward_residue"] = {
             "composition_wt_pct": result.composition_wt_pct,
+            "exhausted_at_s": json.loads(result.engine_metadata.get("exhausted_at_s", "{}")),
             "final_inventory_mol": result.final_inventory_mol,
             "law_disclosures": list(law_disclosures),
             "not_modelled_oxides": tuple(_langmuir_not_modelled_oxides(result.engine_metadata)),
@@ -23555,6 +23556,9 @@ def _langmuir_residue_prediction(
                             flag_list.append(ppm_token)
                     cached = {
                         "composition_wt_pct": dict(result.composition_wt_pct or {}),
+                        "exhausted_at_s": json.loads(
+                            (engine_metadata or {}).get("exhausted_at_s", "{}")
+                        ),
                         "final_inventory_mol": dict(result.final_inventory_mol or {}),
                         "initial_inventory_mol": initial_inventory_mol,
                         "flags": tuple(flag_list),
@@ -23622,6 +23626,7 @@ def _langmuir_residue_prediction(
         if not isinstance(composition_wt, Mapping) or not isinstance(inventory, Mapping):
             raise ResidueInventoryRefusal("residue_metric_domain", formula)
         initial_inventory = cached.get("initial_inventory_mol")
+        exhausted_at = None
         if is_retention:
             from simulator.battery.residue import (
                 _printed_fm_definition,
@@ -23688,7 +23693,13 @@ def _langmuir_residue_prediction(
                 raise ResidueInventoryRefusal(
                     "oxide_not_in_integrator_inventory", formula
                 )
-            if float(predicted) <= 0.0:
+            if (
+                predicted == 0
+                and quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION
+                and _residual_metric_operation(quantity, reference) is MetricOperation.ABSOLUTE
+            ):
+                exhausted_at = cached.get("exhausted_at_s", {}).get(formula)
+            if predicted < 0 or (predicted == 0 and exhausted_at is None):
                 raise ResidueInventoryRefusal(
                     "residue_metric_domain",
                     f"no positive {formula} residue",
@@ -23778,6 +23789,16 @@ def _langmuir_residue_prediction(
                 geometry_default=bool(cached.get("geometry_default")),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             ) + _consumed_composition_notices(reference, selected)
+        if exhausted_at is not None:
+            notices += (Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                origin=_LANGMUIR_PRESET_ORIGIN,
+                reason=(
+                    f"{formula} component exhausted in the model at t = {exhausted_at} s; "
+                    "predicted 0 wt%"
+                ),
+            ),)
         if bulk_start is not None:
             oxygen_treatment = cached.get("fo2_transport")
             if stored_fo2 is not None:
