@@ -22,6 +22,44 @@ fidelity_samples:
     pdf_page_index: 2
     table: '1'
     row: M01
+- path: species.unknown.observations[lu_2024_table1_mass_loss].values
+  locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1'}
+  value:
+    quantity: mass_loss_fraction
+    method_class: measured_direct
+    points:
+    - {sample: M01, T_K: '2623', duration_s: '120', mass_loss_pct: '21.6', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M01, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '120'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M01, column: Laser-on duration (s)}}}}
+    - {sample: M02, T_K: '2623', duration_s: '300', mass_loss_pct: '36.7', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M02, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '300'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M02, column: Laser-on duration (s)}}}}
+    - {sample: M03, T_K: '2623', duration_s: '420', mass_loss_pct: '39.9', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M03, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '420'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M03, column: Laser-on duration (s)}}}}
+    - {sample: M04, T_K: '2523', duration_s: '120', mass_loss_pct: '14.6', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M04, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '120'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M04, column: Laser-on duration (s)}}}}
+    - {sample: M05, T_K: '2523', duration_s: '300', mass_loss_pct: '24', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M05,
+        column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '300'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M05, column: Laser-on duration (s)}}}}
+    - {sample: M06, T_K: '2523', duration_s: '540', mass_loss_pct: '32.7', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M06, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '540'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M06, column: Laser-on duration (s)}}}}
+    - {sample: M07, T_K: '2423', duration_s: '300', mass_loss_pct: '12.5', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M07, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '300'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M07, column: Laser-on duration (s)}}}}
+    - {sample: M08, T_K: '2423', duration_s: '420', mass_loss_pct: '29.1', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M08, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '420'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M08, column: Laser-on duration (s)}}}}
+    - {sample: M09, T_K: '2423', duration_s: '540', mass_loss_pct: '20.1', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1',
+        row: M09, column: Sample mass-loss fraction (%)}, point_conditions: {duration_s: {state: {tag: value, value: '540'}, locator: {page: 3, published_page: 1195,
+            pdf_page_index: 2, table: '1', row: M09, column: Laser-on duration (s)}}}}
+- path: species.unknown.observations[lu_2024_table1_mass_loss].point_conditions
+  locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods, note: Oxides only. Nb and Ta are reported in ppm.}
+  value:
+    starting_composition: {state: {tag: value, value: {SiO2: '63.26', MgO: '35.19', CaO: '1.27'}}, locator: {page: 2, published_page: 1194, pdf_page_index: 1,
+        section: Methods, note: Oxides only. Nb and Ta are reported in ppm.}}
 experiments:
 - experiment_id: lu-2024-enstatite-levitation-series
   method: aerodynamic_levitation_laser_heating
@@ -31,6 +69,9 @@ experiments:
     pdf_page_index: 1
     section: Methods
   sample:
+    form:
+      state: {tag: value, value: "Beads approximately 3 mm in diameter"}
+      locator: {page: 2, published_page: 1194, pdf_page_index: 1, note: "Printed nominal size before levitation."}
     printed_composition:
       state:
         tag: value
@@ -73,7 +114,10 @@ experiments:
         published_page: 1194
         pdf_page_index: 1
         section: Methods
-        note: 99.999% Ar; gas contains approximately 1 ppm O2, 5 ppm N2 and 2 ppm H2O+CO+CO2.
+        note: 99.999% Ar; gas contains 5 ppm N2 and 2 ppm H2O+CO+CO2.
+    oxygen_impurity_ppm_as_printed:
+      state: {tag: value, value: '1'}
+      locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods, note: 'Flowing argon is reported to contain approximately 1 ppm O2.'}
     regime:
       regime_class:
         tag: unknown
@@ -117,6 +161,16 @@ species:
         note: Recovered silicate samples are homogeneous glasses. Major oxide values have ±2σ entries in Table 1;
           those uncertainties are retained in context because this series migrator does not map per-component uncertainty
           fields.
+        runs:
+        - {sample: M01, mass_before_mg: '57.3', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M01, column: Starting mass (mg)}}
+        - {sample: M02, mass_before_mg: '55.3', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M02, column: Starting mass (mg)}}
+        - {sample: M03, mass_before_mg: '60.2', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M03, column: Starting mass (mg)}}
+        - {sample: M04, mass_before_mg: '62.5', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M04, column: Starting mass (mg)}}
+        - {sample: M05, mass_before_mg: '62.8', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M05, column: Starting mass (mg)}}
+        - {sample: M06, mass_before_mg: '55.4', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M06, column: Starting mass (mg)}}
+        - {sample: M07, mass_before_mg: '59.9', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M07, column: Starting mass (mg)}}
+        - {sample: M08, mass_before_mg: '62.6', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M08, column: Starting mass (mg)}}
+        - {sample: M09, mass_before_mg: '52.7', locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M09, column: Starting mass (mg)}}
         series:
         - run_id: M01
           sample: M01
@@ -613,3 +667,101 @@ species:
           marker_count: 0
         digitisation: deferred to a figure pass
         attribution: Lu et al. (2024); prior-work attribution is retained in the printed caption.
+  unknown:
+    observations:
+    - observation_id: lu_2024_table1_mass_loss
+      experiment: lu-2024-enstatite-levitation-series
+      notices:
+        - kind: input_omitted
+          affected_quantities: [mass_loss_fraction]
+          origin: lu_2024_table1_mass_loss
+          reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+      type: mass_loss
+      units: "%"
+      per: initial_mass
+      locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1'}
+      point_conditions:
+        starting_composition:
+          state: {tag: value, value: {SiO2: '63.26', MgO: '35.19', CaO: '1.27'}}
+          locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods, note: 'Oxides only. Nb and Ta are reported in ppm.'}
+      values:
+        quantity: mass_loss_fraction
+        method_class: measured_direct
+        points:
+        - sample: M01
+          T_K: '2623'
+          duration_s: '120'
+          mass_loss_pct: '21.6'
+          locator: &loss_M01 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M01, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '120'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M01, column: Laser-on duration (s)}}
+        - sample: M02
+          T_K: '2623'
+          duration_s: '300'
+          mass_loss_pct: '36.7'
+          locator: &loss_M02 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M02, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '300'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M02, column: Laser-on duration (s)}}
+        - sample: M03
+          T_K: '2623'
+          duration_s: '420'
+          mass_loss_pct: '39.9'
+          locator: &loss_M03 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M03, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '420'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M03, column: Laser-on duration (s)}}
+        - sample: M04
+          T_K: '2523'
+          duration_s: '120'
+          mass_loss_pct: '14.6'
+          locator: &loss_M04 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M04, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '120'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M04, column: Laser-on duration (s)}}
+        - sample: M05
+          T_K: '2523'
+          duration_s: '300'
+          mass_loss_pct: '24'
+          locator: &loss_M05 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M05, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '300'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M05, column: Laser-on duration (s)}}
+        - sample: M06
+          T_K: '2523'
+          duration_s: '540'
+          mass_loss_pct: '32.7'
+          locator: &loss_M06 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M06, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '540'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M06, column: Laser-on duration (s)}}
+        - sample: M07
+          T_K: '2423'
+          duration_s: '300'
+          mass_loss_pct: '12.5'
+          locator: &loss_M07 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M07, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '300'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M07, column: Laser-on duration (s)}}
+        - sample: M08
+          T_K: '2423'
+          duration_s: '420'
+          mass_loss_pct: '29.1'
+          locator: &loss_M08 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M08, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '420'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M08, column: Laser-on duration (s)}}
+        - sample: M09
+          T_K: '2423'
+          duration_s: '540'
+          mass_loss_pct: '20.1'
+          locator: &loss_M09 {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M09, column: Sample mass-loss fraction (%)}
+          point_conditions:
+            duration_s: {state: {tag: value, value: '540'}, locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1', row: M09, column: Laser-on duration (s)}}
+    context:
+    - observation_id: lu_2024_table1_laser_schedule
+      type: printed_data_context
+      locator: &lu_method {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods}
+      units: K, s
+      values:
+        quantity: temperature_time_schedule
+        method_class: measured_tabulated
+        candidate_tokens: [mass_loss_fraction]
+        table: '1'
+        thermal_schedule:
+          method:
+            state: {tag: value, value: 'Use the run temperature over the laser-on interval. Heat-up loss is unresolved. Levitated bead without support. No separate drop or condensate correction established.'}
+            locator: *lu_method

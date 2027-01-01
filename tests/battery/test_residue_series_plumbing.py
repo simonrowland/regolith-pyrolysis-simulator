@@ -1172,31 +1172,38 @@ def test_printed_ppm_keys_stay_out_of_the_oxide_charge() -> None:
     assert Decimal("84") not in oxides.values()
 
 
-def test_lu_ppm_keys_refuse_on_mass_and_name_the_omission(monkeypatch) -> None:
-    monkeypatch.setattr(
-        "simulator.battery.residue.predict_mass_loss_fraction",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("ppm keys reached the integrator")
-        ),
-    )
+def test_lu_m01_uses_printed_mass_and_names_ppm_omission(monkeypatch) -> None:
+    from simulator.battery import residue
+
+    original = residue.predict_mass_loss_fraction
+    charges = []
+
+    def capture(*args, **kwargs):
+        charges.append(kwargs["observation"].point_conditions["sample_mass_kg"].state.value)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", capture)
     context = _lu_context()
     row = _lu_silica(context)
+    loss = next(
+        item for item in context.observations.values()
+        if item.identity.quantity.value is Quantity.MASS_LOSS_FRACTION
+        and "row=M01" in item.locator.note
+    )
     narrowed = ScoreContext(
         works=context.works,
         experiments=context.experiments,
-        observations={row.observation_id: row},
+        observations={item.observation_id: item for item in (row, loss)},
         root=context.root,
     )
     residuals, _candidates = score_store(
         narrowed, engines=(Engine.OPENIMCC,), rail=None
     )
+    assert charges == [Decimal("0.0000573")]
+    assert {item.reference for item in residuals if item.numeric is not None} == {
+        row.observation_id, loss.observation_id,
+    }
     scored = [item for item in residuals if item.reference == row.observation_id]
-    assert scored
-    assert any(
-        item.refusal is not None
-        and item.refusal.detail["reason"] == "sample_mass_not_stated"
-        for item in scored
-    )
     reasons = [
         notice.reason
         for item in scored

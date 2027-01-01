@@ -5970,7 +5970,9 @@ _UNCOVERED_EXTRACTS_CEILING = 646
 # t-2161 Norris Table 5.6 adds 160 unattested observation-value pins; all 160
 # new rows are covered, so the uncovered-observation ceiling stays unchanged.
 # 3881 + 559 (Sossi) + 160 (Norris) = 4600.
-_UNATTESTED_SAMPLES_CEILING = 4600
+# Lu Table 1 and the two FUN mixtures each add a values pin and a
+# point_conditions pin. All three new observations are covered.
+_UNATTESTED_SAMPLES_CEILING = 4606
 # These seven reservoir pins reference corpus text that is external to this
 # repository. They are source-blind with no corpus mount and must match when
 # the corpus is mounted. Each entry names the extract and observation/field.

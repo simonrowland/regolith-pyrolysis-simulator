@@ -23728,10 +23728,11 @@ def _langmuir_residue_prediction(
                 pressure_pa=Decimal(str(cached["pressure_Pa"])),
                 duration_s=Decimal(str(cached["duration_s"])),
                 fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
-                congruent_vacuum_preset=congruent,
+                congruent_vacuum_preset=congruent
+                or (forward is not None and stored_fo2 is None),
                 bulk_start=bulk_start,
             )
-        notices = ()
+        notices = input_notices
         if forward is None:
             flags = cached.get("flags")
             flag_tuple = tuple(flags) if isinstance(flags, tuple) else ()

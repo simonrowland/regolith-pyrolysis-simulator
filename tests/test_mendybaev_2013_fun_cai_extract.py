@@ -14,14 +14,15 @@ EXTRACT = ROOT / "data/literature/extracts/mendybaev-2013-fun-cai-evaporation.ya
 
 
 def test_table_1_fun1_3_residue_composition_and_conditions_migrate() -> None:
-    migrator = Migrator(root=ROOT, index={}, aliases={})
+    migrator = Migrator(root=ROOT)
     migrator._migrate_extract(EXTRACT)
     migrator.finalize()
 
     row = [
         observation
         for observation in migrator.result.observations.values()
-        if observation.locator.note == "row=FUN1-3"
+        if observation.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and observation.locator.note == "row=FUN1-3"
     ]
     assert len(row) == 4
     assert all(o.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION for o in row)
@@ -63,7 +64,7 @@ def test_bounded_identity_conditions_stay_on_mendybaev_points(tmp_path: Path) ->
     extract = tmp_path / EXTRACT.name
     extract.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
 
-    migrator = Migrator(root=ROOT, index={}, aliases={})
+    migrator = Migrator(root=ROOT)
     migrator._migrate_extract(extract)
     migrator.finalize()
 
@@ -71,9 +72,10 @@ def test_bounded_identity_conditions_stay_on_mendybaev_points(tmp_path: Path) ->
     row_points = [
         observation
         for observation in observations
-        if observation.locator.note == "row=FUN1-3"
+        if observation.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+        and observation.locator.note == "row=FUN1-3"
     ]
-    assert len(observations) == 96
+    assert len(observations) == 96 + 24
     assert len(row_points) == 4
     for observation in row_points:
         pressure = observation.point_conditions["total_pressure_Pa"]
@@ -89,11 +91,17 @@ def test_bounded_identity_conditions_stay_on_mendybaev_points(tmp_path: Path) ->
 
 
 def test_table_1_fun2_residues_migrate_to_the_fun2_experiment() -> None:
-    migrator = Migrator(root=ROOT, index={}, aliases={})
+    migrator = Migrator(root=ROOT)
     migrator._migrate_extract(EXTRACT)
     migrator.finalize()
 
     observations = tuple(migrator.result.observations.values())
+    losses = [o for o in observations if o.identity.quantity.value is Quantity.MASS_LOSS_FRACTION]
+    assert len(losses) == 24
+    first = next(o for o in losses if "row=FUN1-3" in o.locator.note)
+    assert first.value.point == Decimal("0.080745341615")
+    assert first.experiment_id.endswith("mendybaev-fun1-vacuum-evaporation")
+    observations = [o for o in observations if o.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION]
     fun1 = [o for o in observations if o.locator.note and o.locator.note.startswith("row=FUN1-")]
     fun2 = [o for o in observations if o.locator.note and o.locator.note.startswith("row=FUN2-")]
     assert len(fun1) == 56
@@ -136,14 +144,19 @@ def test_table_1_residue_uncertainties_migrate_from_each_printed_sigma(
     )
 
     def migrated(path: Path):
-        migrator = Migrator(root=ROOT, index={}, aliases={})
+        migrator = Migrator(root=ROOT)
         migrator._migrate_extract(path)
         migrator.finalize()
-        assert len(migrator.result.observations) == 96
+        assert len(migrator.result.observations) == 96 + 24
         assert not migrator.result.validation.hard_issues
         for observation in migrator.result.observations.values():
             assert observation.identity.temperature_K.value == Decimal("2173.15")
-            elapsed = observation.point_conditions["time_min"]
+            clock = (
+                "hold_time_min"
+                if observation.identity.quantity.value is Quantity.MASS_LOSS_FRACTION
+                else "time_min"
+            )
+            elapsed = observation.point_conditions[clock]
             assert elapsed.state.is_value
             assert elapsed.locator is not None
         return migrator
