@@ -267,7 +267,9 @@ def test_swing_partially_withdraws_mixed_origin_species_from_the_train(
             assert debit.origin_atom_moles[origin][element] == pytest.approx(
                 expected_each, rel=0.0, abs=1.0e-15
             )
-    assert ledger.mol_by_account(_TRAIN)[species] > 0.0
+    # Both loads supplied 1 mol. SiO leaves 2 - 0.5 = 1.5 mol in the train.
+    # Liquid potassium returns to the train after the swing.
+    assert ledger.mol_by_account(_TRAIN)[species] == (1.5 if species == "SiO" else 2.0)
 
 
 def test_cartridge_constructor_seeds_species_share_book_for_initial_stock():

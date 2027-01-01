@@ -636,7 +636,8 @@ def test_pressure_coating_pareto_diagnostic_uses_actual_kn_gate_and_length():
     assert set(diagnostic["by_species"]).issuperset({"Na", "K", "SiO", "Fe"})
 
 
-def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
+@pytest.mark.parametrize("command_mbar", [10., 1e-6])
+def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch, command_mbar):
     run = PyrolysisRun(
         feedstock_id="mars_basalt",
         campaign="C2A",
@@ -651,6 +652,11 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     session = run._start_session()
     sim = session.simulator
     sim.melt.temperature_C = 1700.0
+    if command_mbar == 1e-6:
+        # Simulate a stranded regulator. Normal C2A control raises the
+        # command to the 5 mbar N2 floor before the chamber is read.
+        monkeypatch.setattr(sim, "_apply_c2a_knudsen_pressure_adjustment", lambda: None)
+        sim.melt.p_total_mbar = command_mbar
     original_estimate = sim.overhead_model.estimate_transport_state
     transport_reader_pressures = []
 
@@ -685,17 +691,26 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
 
     assert document["status"] in {"ok", "partial"}
     # In an outflow hour P = max(command, sum of gas partials).
-    # The C2A command is 10 mbar and SiO contributes 1e-6 mbar, so
-    # the chamber stays viscous even as the trace tends to zero.
-    assert diagnostic["status"] == "ok"
+    # At 1e-6 mbar = 1e-4 Pa, lambda = kT/(sqrt(2) pi d² P)
+    # exceeds 100 m for T ~ 1900 K and d ~ 4e-10 m. Kn >> 10 on
+    # a decimetre pipe. At 10 mbar lambda falls by seven decades.
     assert transport_reader_pressures
     assert transport_reader_pressures[-1] == pytest.approx(1.0)
-    assert sim.melt.p_total_mbar == pytest.approx(10.0)
+    assert sim.melt.p_total_mbar == pytest.approx(command_mbar)
     assert diagnostic["overhead_pressure_mbar"] == pytest.approx(sim.melt.p_total_mbar)
     assert sim.condensation_model.species_partial_pressures_mbar["SiO"] == (
         pytest.approx(1.0e-6)
     )
     assert diagnostic["segments"]
+    if command_mbar == 1e-6:
+        assert diagnostic["status"] == "warning"
+        assert diagnostic["reason"] == "knudsen_outside_viscous_flow"
+        assert any(
+            segment["regime"] == KnudsenRegime.FREE_MOLECULAR.value
+            for segment in diagnostic["segments"]
+        )
+        return
+    assert diagnostic["status"] == "ok"
     assert all(
         segment["regime"] == KnudsenRegime.VISCOUS.value
         for segment in diagnostic["segments"]

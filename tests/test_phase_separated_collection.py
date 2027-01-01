@@ -70,10 +70,16 @@ def _assert_stage3_single_stream_oxygen_basis(model, result, committed_o2_mol):
         assert partial_pressures.get("O2", 0.0) == 0.0
         stream_po2_bar = 0.0
     else:
-        # The wall reads the hour's committed headspace O2, n R T / V, and
-        # stage 3 must use the same stored pressure.
-        stream_po2_bar = model.operating_history[-1]["stream_po2_pa"] / PA_PER_BAR
-        assert stream_po2_bar > 0.0
+        from simulator.physical_constants import GAS_CONSTANT
+
+        # With no imposed O2 floor, mol * (Pa m³/mol K) * K / m³ gives Pa.
+        host = model._wall_oxygen_host
+        pressure_pa = (
+            committed_o2_mol * GAS_CONSTANT * host._headspace_temperature_K()
+            / host._headspace_volume_m3()
+        )
+        assert model.operating_history[-1]["stream_po2_pa"] == pytest.approx(pressure_pa)
+        stream_po2_bar = pressure_pa / PA_PER_BAR
     for reaction in result.stage3_reactive_alkali_by_species.values():
         available_o2_mol = reaction["available_oxygen_mol"]
         assert 0.0 <= available_o2_mol <= committed_o2_mol + 1e-15

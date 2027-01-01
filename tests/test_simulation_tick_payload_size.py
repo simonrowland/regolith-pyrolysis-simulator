@@ -607,6 +607,13 @@ def test_simulation_tick_payload_does_not_grow_with_hour_count(monkeypatch):
         # The same hours for the summary event. Since b-1338 every
         # evaporating hour carries the same fields, so entering a campaign is
         # one step (12.7 to 13.5 KB) and a window across it reads as growth.
+        # Allow one 1 KiB step each for startup, onset and campaign
+        # fields. All three can appear outside the steady window.
+        summary_sizes = [
+            size for name, hour, size, _ in wire_samples
+            if name == "per_hour_summary" and hour is not None
+        ]
+        assert max(summary_sizes) - min(summary_sizes) <= 3 * 1024, summary_sizes
         post_onset_hours = {hour for hour, _size in post_onset_samples}
         _assert_hourly_payload_slope_is_bounded(
             f"per_hour_summary[{stable_campaign}]",

@@ -154,6 +154,12 @@ def test_yield_reads_live_pool_shares_not_historical_origin_snapshots(
     payload = build_yield_disposition(sim, snapshots)
     assert payload["schema_version"] == "5.0"
     assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
+    if corrupt_origin:
+        # The live vector owns attribution. Removing the campaign from
+        # the dimer's sole origin cell must invalidate that vector.
+        ledger._species_origin_shares[account][element][dimer] = {"feedstock": 1.0}
+        with pytest.raises(OriginUnresolvedError, match="missing its origin/campaign cell"):
+            build_yield_disposition(sim, snapshots)
 
 
 def test_near_full_mixed_origin_withdrawal_retains_proportional_residue() -> None:
@@ -1185,21 +1191,23 @@ def test_condensation_campaign_dust_is_pro_rata_without_commingling_refusal(
     )
     sim = _sim(ledger)
     iron_molar_kg = resolve_species_formula("Fe", {}).molar_mass_kg_per_mol()
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "cleanup_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Fe": dust_mol * iron_molar_kg},
+        {"Fe": dust_mol}, "C0",
     )
     capture_ledger_snapshot(
         sim,
         SimpleNamespace(hour=0, campaign="C0", campaign_hour=0),
     )
-    ledger.move(
+    _campaign_move_mol(
+        ledger,
         "main_capture",
         "process.raw_feedstock",
         "process.condensation_train",
-        {"Fe": main_mol * iron_molar_kg},
+        {"Fe": main_mol}, "C2A",
     )
     ledger.move(
         "main_withdrawal",
@@ -1215,6 +1223,12 @@ def test_condensation_campaign_dust_is_pro_rata_without_commingling_refusal(
     payload = build_yield_disposition(sim, ledger_snapshots_from_sim(sim))
     assert payload["closure"]["maximum_residual_fraction"] <= 5.0e-14
     assert _row(payload, "Fe")["attribution_method"] == "tracked"
+    # Removing 0.5 mol Fe from the mixed pool leaves the same fraction
+    # of both campaigns, including the cleanup share above the old band.
+    retained = 1 - 0.5 / (main_mol + dust_mol)
+    atoms = _row(payload, "Fe")["destination_mol_atoms"]
+    assert atoms["cleanup_volatile_product"] == pytest.approx(dust_mol * retained, rel=1e-12)
+    assert atoms["product_condensed"] == pytest.approx(main_mol * retained, rel=1e-12)
 
 
 def test_origin_unattributed_salami_sequence_refuses_cumulatively() -> None:
@@ -1417,6 +1431,16 @@ def test_hour_rollback_snapshot_owns_gross_and_cumulative_state() -> None:
         snapshot.cumulative_origin_unattributed_atom_moles()
     )
 
+    # Cumulative unresolved stock is derived from live shares. Reclassify
+    # the full kg in place to expose aliasing of the saved nested vector.
+    shares = ledger._species_origin_shares["process.raw_feedstock"]["Na"]["Na"]
+    shares.clear()
+    shares["unresolved"] = 1.0
+    assert ledger.cumulative_origin_unattributed_atom_moles() != snapshot_unattributed
+    assert snapshot.cumulative_origin_unattributed_atom_moles() == snapshot_unattributed
+    shares.clear()
+    shares["feedstock"] = 1.0
+
     # Premise: this test exercises the allowed full-pool roundoff boundary,
     # whose provenance gate is 5e-14 rather than the looser physical ledger
     # tolerance. Algebra: a 1 mol stock plus half that relative gate is
@@ -1434,7 +1458,6 @@ def test_hour_rollback_snapshot_owns_gross_and_cumulative_state() -> None:
         },
     )
 
-    assert ledger.cumulative_origin_unattributed_atom_moles() == snapshot_unattributed
     assert snapshot.gross_account_flows() == snapshot_flows
     assert snapshot.gross_account_flow_events() == snapshot_events
     assert (
@@ -1617,9 +1640,13 @@ def test_yield_disposition_state_persists_within_run_and_resets_between_runs() -
     )
     assert sim.atom_ledger.gross_account_flows() != first_gross
     assert sim.atom_ledger.gross_account_flow_events() != first_events
+    # The full 1 kg moved above now has unresolved provenance.
+    shares = sim.atom_ledger._species_origin_shares["terminal.offgas"]["Na"]["Na"]
+    shares.clear()
+    shares["unresolved"] = 1.0
     assert (
         sim.atom_ledger.cumulative_origin_unattributed_atom_moles()
-        == first_unattributed
+        != first_unattributed
     )
     capture_ledger_snapshot(
         sim,

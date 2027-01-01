@@ -1425,6 +1425,31 @@ def test_coupled_oxygen_booking_floor(species, mass, nu, oxygen_kg):
         assert gas["O2"] == pytest.approx(oxygen_kg, rel=1e-12, abs=0.)
 
 
+def test_c0_subfloor_alo_wall_leg_retains_whole_parcel():
+    from simulator.condensation import CondensationRouteResult
+    from simulator.state import PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    # 1e-8 kg AlO clears the evaporation floor, but its 5e-5 wall
+    # fraction gives 5e-13 kg < 1e-12 kg. The entire parcel waits.
+    kg = 1e-8
+    data = sim.vapor_pressures["oxide_vapors"]["AlO"]
+    sim._credit_evaporation_transition(
+        "AlO", kg, kg, data, apply_evaporative_redox_source_terms=False,
+    )
+    route = CondensationRouteResult(
+        wall_deposit_fraction_by_species={"AlO": 5e-5},
+        wall_deposit_account_fractions_by_species={
+            "AlO": {PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS[0]: 1.0},
+        },
+    )
+    sim._dispatch_condensation_route("AlO", kg, {}, route)
+    assert sim.atom_ledger.transitions[-1].reason == "retain_condensation_holdup_AlO"
+    held = sim.atom_ledger.kg_by_account("process.condensation_retained_holdup")
+    assert held["AlO"] == pytest.approx(kg, rel=1e-15)
+
+
 def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
@@ -1652,6 +1677,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         for lot in transition.debits if lot.account == "process.overhead_gas"
     )
     assert condensed_ca > 0.0
+    assert sim.atom_ledger.kg_by_account("terminal.offgas").get("Ca", 0.) > 0.
     assert snapshot.evap_flux.species_kg_hr["Ca"] == pytest.approx(
         condensed_ca
         + sim.atom_ledger.kg_by_account("process.overhead_gas").get("Ca", 0.0)
@@ -2046,6 +2072,15 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     committed_rate_kg_hr = snapshot.evap_flux.species_kg_hr["Al2O"]
     assert committed_rate_kg_hr > 0
     assert "condense_Al2O" not in reason_set
+    # Starting with a bare crown, each committed carrier (kg/h * 1 h)
+    # must land on the crown or escape around its uncovered edge.
+    for species in ceiling_flux_species | {"AlO"}:
+        emitted = snapshot.evap_flux.species_kg_hr[species]
+        assert offgas[species] > 0.
+        assert f"condense_{species}" not in reason_set
+        assert crown.get(species, 0.) + offgas[species] == pytest.approx(
+            emitted, rel=1e-12, abs=0.
+        )
     assert crown["Al2O"] + offgas["Al2O"] == pytest.approx(
         committed_rate_kg_hr, rel=1e-12, abs=0.
     )

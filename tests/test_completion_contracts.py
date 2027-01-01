@@ -751,14 +751,16 @@ def test_e1b_target_yield_denominator_keeps_native_oxide_when_credit_unspent(
     assert result.yield_fraction == pytest.approx(1.0)
 
 
-def test_e1b_target_yield_denominator_excludes_partially_spent_credit_line() -> None:
+@pytest.mark.parametrize("native_recovered", [1.0, 0.6])
+def test_e1b_target_yield_denominator_excludes_partially_spent_credit_line(native_recovered) -> None:
     native_oxide_kg = 0.5 * MOLAR_MASS["Na2O"] / 1000.0
     credit_line_kg = 2.0 * MOLAR_MASS["Na"] / 1000.0
     live_credit_kg = 0.75 * MOLAR_MASS["Na"] / 1000.0
     spent_credit_product_kg = 1.25 * MOLAR_MASS["Na"] / 1000.0
     # Atoms: 1 mol Na native plus 2 mol on credit, 0.75 mol of it unspent,
-    # so 2.25 mol reach the train and 1.25 mol of them are reagent.
-    gross_product_kg = 2.25 * MOLAR_MASS["Na"] / 1000.0
+    # so 2 - 0.75 = 1.25 mol reagent reach the train. With 0.6 mol
+    # native recovered, yield = (1.85 - 1.25) / 1 = 0.6.
+    gross_product_kg = (native_recovered + 1.25) * MOLAR_MASS["Na"] / 1000.0
 
     result = target_species_yield_by_initial_cleaned_melt(
         ("Na",),
@@ -783,8 +785,8 @@ def test_e1b_target_yield_denominator_excludes_partially_spent_credit_line() -> 
     assert result.excluded_non_feedstock_reagent_target_equiv_mol == pytest.approx(
         1.25
     )
-    assert result.product_target_equiv_mol == pytest.approx(1.0)
-    assert result.yield_fraction == pytest.approx(1.0)
+    assert result.product_target_equiv_mol == pytest.approx(native_recovered)
+    assert result.yield_fraction == pytest.approx(native_recovered)
 
 
 def test_e1b_target_yield_denominator_excludes_fully_spent_credit_line() -> None:

@@ -453,11 +453,30 @@ def test_predict_flag_invalid_wall_input_is_typed_and_terminal(monkeypatch, inva
     assert "pure_component_antoine.B" in execution.error_message
 
 
-def test_predict_flag_finite_below_band_wall_input_completes():
+def test_predict_flag_finite_below_band_wall_input_completes(monkeypatch):
     from simulator.runner import PyrolysisRun
     from simulator.run_executor import RunExecutor
     from tests.test_lab_geometry_runtime import dynamic_lab_schedule, dynamic_surface_geometry_fixture
 
+    candidates = condensation.CondensationModel._wall_deposit_candidates_by_segment_kg
+
+    def with_al2_probe(model, **kwargs):
+        # The solved Al2 stream is below the wall gate. Evaluate a separate
+        # 1e-8 kg/h candidate during the live wall pass, without adding mass
+        # to the solved stream. 1e-6 mbar * 100 = 1e-4 Pa at the cold holder.
+        if kwargs["species"] == "Mg":
+            with monkeypatch.context() as probe:
+                probe.setitem(model.wall_species_partial_pressures_pa, "Al2", 1e-4)
+                wall_deposit_candidate_for_surface_kg(
+                    model, species="Al2", rate_kg_hr=1e-8, T_cond_C=2729.79,
+                    melt_temperature_C=kwargs["melt_temperature_C"],
+                    wall_temperature_C=25.0, surface_area_m2=0.00024,
+                )
+        return candidates(model, **kwargs)
+
+    monkeypatch.setattr(
+        condensation.CondensationModel, "_wall_deposit_candidates_by_segment_kg", with_al2_probe,
+    )
     run = PyrolysisRun(
         feedstock_id="lunar_mare_low_ti", campaign="C2A", hours=1,
         mass_kg=1000.0, backend_name="internal-analytical",
@@ -470,6 +489,11 @@ def test_predict_flag_finite_below_band_wall_input_completes():
     assert len(execution.snapshots) == 1
     document = run._build_output(execution)
     authority = document["per_hour_summary"][0]["vapour_batch_summary"]["metadata"]["wall_deposit_sticking_authority"]
+    al2 = authority["wall_saturation_pressure_extrapolations_by_species"]["Al2"]
+    assert al2
+    for record in al2.values():
+        assert record["authority_level"] == "extrapolated"
+        assert "wall_condensation_thermo_extrapolated" in record["notices"]
     notices = authority["wall_saturation_pressure_extrapolations_by_species"]["Mg"]
     assert any(record["temperature_K"] < record["valid_range_K"][0]
                and record["authority_level"] == "extrapolated"

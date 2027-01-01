@@ -2295,23 +2295,22 @@ def test_condensation_residual_ignores_prior_holdup_drain_credit(monkeypatch):
         species_kg_hr={"Fe": evolved_kg},
     ))
 
-    # Premise: evolved minus condensed mass is the residual; binary subtraction
-    # and the mol-to-kg report can each round by one ULP. The share book stores
-    # composition and does not re-anchor physical mass. Units are kg/h; the
-    # 5e-14 relative assertion is the existing ledger gate, with no absolute
-    # floor.
+    # 3e-8 - 1e-8 = 2e-8 kg over one hour. Retain the new 1e-8 kg
+    # and drain the old 2e-8 kg. Allow two ulps at the input scale
+    # for subtraction and the ledger mol/kg round trip.
+    rounding_kg = 2 * math.ulp(evolved_kg)
     assert residual_flux.species_kg_hr["Fe"] == pytest.approx(
-        residual_kg, rel=5.0e-14, abs=0.0
+        residual_kg, rel=0.0, abs=rounding_kg
     )
     assert sim.atom_ledger.kg_by_account(
         "process.condensation_retained_holdup"
     ).get("Fe", 0.0) == pytest.approx(
-        condensed_kg, rel=5.0e-14, abs=0.0
+        condensed_kg, rel=0.0, abs=rounding_kg
     )
     assert sim.atom_ledger.kg_by_account(
         "process.condensation_train"
     ).get("Fe", 0.0) == pytest.approx(
-        prior_holdup_kg, rel=5.0e-14, abs=0.0
+        prior_holdup_kg, rel=0.0, abs=rounding_kg
     )
 
 
