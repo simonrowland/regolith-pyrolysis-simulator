@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import os
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from copy import copy as shallow_copy
@@ -310,6 +309,9 @@ class LedgerTransition:
 
 class AtomLedger:
     """Mutable account ledger with atom-conserving transitions."""
+
+    # Tests switch this on to check every share vector after each commit.
+    _check_origin_invariant = False
 
     def __init__(
         self,
@@ -918,8 +920,7 @@ class AtomLedger:
             projected_species_origin_shares,
             self.registry,
         )
-        check_origin_invariant = os.environ.get("REGOLITH_ORIGIN_INVARIANT") == "1"
-        if check_origin_invariant:
+        if self._check_origin_invariant:
             _assert_origin_share_invariant(
                 transition.name,
                 projected,

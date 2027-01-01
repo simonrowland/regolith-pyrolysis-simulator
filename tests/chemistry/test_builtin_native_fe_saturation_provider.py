@@ -346,13 +346,11 @@ def test_kernel_native_fe_split_matches_pinned_migration_golden(
         partition["native_fe_pool_mol"],
         abs=1e-9,
     )
-    # 2026-07-02 re-speciation #82: vapor Fe retains its oxide O in fO2 buffer.
+    # b-1338: all O2 of FeO -> Fe + 1/2 O2 enters the gas, none the fO2 buffer.
     assert overhead_o2_credit_mol + retained_o2_mol == pytest.approx(
         0.5 * partition["native_fe_pool_mol"], abs=1e-9
     )
-    assert retained_o2_mol == pytest.approx(
-        0.5 * partition["native_fe_vapor_mol"], abs=1e-9
-    )
+    assert retained_o2_mol == 0.0
     if feedstock_id == "lunar_mare_low_ti":
         accounts = {
             account: sim.atom_ledger.kg_by_account(account)

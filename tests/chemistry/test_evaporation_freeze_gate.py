@@ -6864,9 +6864,10 @@ def test_full_tick_pins_failed_authority_and_poisoned_retry(
     failed_hour_authority = tick_sim._melt_redox_gate_authority_this_tick
     assert tick_curve_calls == 1
     # Opening temperature verdict, native Fe resolution and its liquid
-    # verdict, then evaporation's failed fraction read. The abort precedes
-    # the single post-batch settlement in an outflow hour.
-    assert len(resolved_authorities) == 4
+    # verdict, the opening of the joint oxygen balance (its gate, capacity
+    # and liquid share, all from the gate just read), then evaporation's
+    # failed fraction read. The abort precedes the settlement.
+    assert len(resolved_authorities) == 7
     assert all(
         authority is tick_sim._melt_redox_gate_authority_this_tick
         for authority in resolved_authorities

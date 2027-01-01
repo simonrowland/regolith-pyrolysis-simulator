@@ -1125,7 +1125,7 @@ def test_opt_in_origin_invariant_names_transition_account_element_and_sums(
         material_origin="feedstock",
     )
     ledger._origin_shares[account]["Ti"] = {"feedstock": 0.5}
-    monkeypatch.setenv("REGOLITH_ORIGIN_INVARIANT", "1")
+    monkeypatch.setattr(ledger, "_check_origin_invariant", True)
 
     # Premise: share vectors, rather than a second absolute stock, define
     # tracked composition. Algebra: this deliberately sums to 0.5, outside the
