@@ -17939,6 +17939,8 @@ def _openimcc_chromium_activity(
     return bulk_activity, Notice(
         kind=NoticeKind.FALLBACK,
         affected_quantities=(Quantity.ACTIVITY,),
+        source="OpenIMCC activity of the Cr(II)/Cr(III) split",
+        destination="OpenIMCC activity of chromium counted as Cr2O3",
         reason=(
             "stated_default_activity_model: "
             f"OpenIMCC bulk Cr2O3 without Cr(II)/Cr(III) split, {reason}"
