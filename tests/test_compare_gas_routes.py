@@ -161,11 +161,35 @@ def untranslated(fn, pO2_bar):
     return validate_physical_pO2_bar(pO2_bar)
 
 
+def test_channel_receipts_and_refusal_bases():
+    from simulator.vapour_rail.channels import CHANNEL_H2, CHANNEL_O2
+
+    cases = gas.observe(gas.channel_edges)
+    for path in ("direct", "factory"):
+        error = cases["warning." + path]["result"]
+        assert error["error"] == "builtins.UserWarning"
+        assert "pO2_outside_evaluator_band" in error["text"]
+    assert cases[CHANNEL_O2 + ".potential"]["events"][0]["module"] == "simulator.vapour_rail.channels"
+    for key in ("removed.binding", "removed.owner"):
+        assert cases[key]["result"]["text"] == f"unknown channel_id {CHANNEL_H2!r}"
+    for key in ("changed.potential", "changed.replace"):
+        assert cases[key]["result"]["error"] == "builtins.ValueError"
+        assert cases[key]["result"]["text"] == "gas_formula 'O2' disagrees with registry 'changed'"
+    assert cases[CHANNEL_O2 + ".certify"]["result"] is True
+    assert cases[CHANNEL_H2 + ".log"]["result"]["error"] == "simulator.vapour_rail.channels.ChannelEvaluationError"
+    assert "builtins.OverflowError" in cases["overflow_compatible"]["result"]["bases"]
+    assert "builtins.ZeroDivisionError" in cases["zero_division_compatible"]["result"]["bases"]
+    target, notices = cases["publication"]["result"]["tuple"]
+    assert list(dict(target["map"])) == ["extrapolation_notices", "floor_notice"]
+    assert [dict(n["map"])["reason"] for n in notices] == ["oxygen", "temperature"]
+
+
 def test_default_oxygen_repeat_summary():
     case = gas.observe(gas.compiler_edges)["oxygen.repeat"]
     assert case["result"] == gas.exact([1e-35, 1e-35])
     warning, summary = case["events"]
     assert warning["warning"] == "UserWarning"
+    assert warning["module"] == gas.__name__
     assert "pO2_outside_evaluator_band" in warning["message"]
     assert summary["message"] == (
         "simulator.vapour_rail.channels.validate_physical_pO2_bar:"

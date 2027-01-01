@@ -6,11 +6,13 @@ from dataclasses import fields, is_dataclass, replace
 from decimal import Decimal
 from enum import Enum
 from fractions import Fraction
+from functools import partial
 from itertools import count, islice
 import json
 import math
 from pathlib import Path
 import pickle
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,13 @@ sys.path.insert(0, str(ROOT))
 from scripts import compare_trace as trace
 from scripts import prove_t609_cross_revision_additivity as grid
 
+
+CHANNEL_CLASSES = ("ChannelRegistryEntry", "ReactionTermRole", "CompiledReactionTerm",
+                   "ChannelVerdictKind", "ChannelConstructionError", "ChannelEvaluationError",
+                   "_OwnerGrant", "GasChannelPotential", "ReactionThermoInputs")
+PRESSURE_CLASSES = ("VaporPressureComputationError", "_VaporPressureComputationOverflowError",
+                    "_VaporPressureComputationZeroDivisionError", "VaporPressureNumericalOverflowError",
+                    "EllinghamPressureRefusal")
 
 RELOCATIONS = (
     *grid.THERMO_RELOCATIONS,
@@ -45,11 +54,15 @@ def public_name(cls):
 
 def references(take):
     from engines import antoine
-    from simulator.chemistry import standard_state
-    from simulator.vapour_rail import nasa_cea, shomate
+    from simulator.chemistry import standard_state, vapor_pressure_common as pressure
+    from simulator.vapour_rail import channels, nasa_cea, shomate
 
-    modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate)}
-    for old, new, name in RELOCATIONS:
+    modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate, channels, pressure)}
+    for old, new, name in (
+        *RELOCATIONS,
+        *((channels.__name__, channels.__name__, name) for name in CHANNEL_CLASSES),
+        *((pressure.__name__, pressure.__name__, name) for name in PRESSURE_CLASSES),
+    ):
         cls = getattr(modules[old], name)
         public = public_name(cls)
         expected = new if (ROOT / (new.replace(".", "/") + ".py")).exists() else old
@@ -91,6 +104,8 @@ def exact(value):
     if cls is dict:
         return {"map": [[exact(k), exact(v)] for k, v in value.items()]}
     name = public_name(cls)
+    if name == "simulator.vapour_rail.channels._OwnerGrant":
+        return {name: {k: exact(getattr(value, k)) for k in cls.__slots__}}
     if isinstance(value, BaseException):
         attrs = dict(vars(value))
         if is_dataclass(value):
@@ -165,7 +180,7 @@ def observe(section, *args):
 
     with ExitStack() as stack:
         stack.enter_context(patch.object(trace, "emit", lambda log, **event: log.append(event)))
-        trace.observe_warnings(stack, events)
+        trace.observe_warnings(stack, events, include_module=True)
         section(take, *args)
     cases["trailing"] = events
     return cases
@@ -372,6 +387,7 @@ def catalogue(take):
         take("legacy", rail.legacy_view)
         pressure_grid(take, evaluators)
         competing_notices(take, evaluators["CrO"])
+    channel_edges(take)
     compiler_edges(take)
     small = batch._minimal_family("K", validation_status="pending_validation")
     k = c.compile_vapour_rail_catalog(small, u0_manifest=batch._u0_stub("K"))
@@ -448,6 +464,70 @@ def competing_notices(take, evaluator):
         for t in (900., 1500.):
             take(f"plural.{t}", tabulated.evaluate, t, source_activity=.25, pO2_bar=1.)
         take("plural.199.0", evaluator.evaluate, 199., source_activity=1., pO2_bar=1.)
+
+
+def channel_edges(take):
+    from types import MappingProxyType
+    from simulator.chemistry import vapor_pressure_common as pressure
+    from simulator.vapour_rail import channels as ch, instrumentation as notices
+
+    def publish():
+        nested = MappingProxyType({"band": (1., 2.)})
+        first = {"reason": "oxygen", "certified_band": nested}
+        carrier = {"extra": {"extrapolation_notices": [first, {"continuation": "only"}, first,
+                                                       {"reason": "temperature"}],
+                             "floor_notice": [{"reason": "floor"}]}}
+        target = {}
+        notices.apply_public_carrier_notices(target, carrier)
+        return target, notices.notice_attribute(target["extrapolation_notices"])
+
+    take("publication", publish)
+    owner = sys.modules[ch.GasChannelPotential.__module__]
+    take("registry", dict, owner.CHANNEL_REGISTRY)
+    for formula in (" O2 (g)", "O2", "O2+", "CO2"):
+        take("dioxygen." + formula, ch.is_dioxygen_formula, formula)
+    plane = ch.REACTION_PLANE_MELT_INTERFACE
+    for path, module, fn, kwargs in (
+        ("direct", __name__, ch.validate_physical_pO2_bar, {}),
+        ("factory", ch.__name__, ch.o2_potential_from_pO2_bar, dict(temperature_K=1800., reaction_plane=plane)),
+    ):
+        with warnings.catch_warnings():
+            warnings.filterwarnings("error", category=UserWarning, module=f"^{re.escape(module)}$")
+            take("warning." + path, fn, pO2_bar=1e-35, **kwargs)
+
+    original = ch.o2_potential_from_pO2_bar(pO2_bar=1., temperature_K=1800., reaction_plane=plane)
+    registry = dict(owner.CHANNEL_REGISTRY)
+    del registry[ch.CHANNEL_H2]
+    registry[ch.CHANNEL_O2] = replace(registry[ch.CHANNEL_O2], gas_formula="changed")
+    with patch.object(owner, "CHANNEL_REGISTRY", MappingProxyType(registry)):
+        take("changed.replace", replace, original, state_fingerprint="next")
+        take("removed.binding", ch.compile_channel_term_from_binding, participant_formula="H2",
+             channel_id=ch.CHANNEL_H2, signed_nu=-.25, target_nu=1., required_plane=plane)
+        take("removed.owner", ch.resolve_channel_potential, ch.CHANNEL_H2)
+        take("changed.potential", ch.resolve_channel_potential, ch.CHANNEL_O2,
+             temperature_K=1800., pO2_bar=1.)
+    for channel in (ch.CHANNEL_O2, ch.CHANNEL_H2):
+        term = take(channel + ".term", ch.compile_channel_term_from_binding,
+                    participant_formula=owner.CHANNEL_REGISTRY[channel].gas_formula + "(g)",
+                    channel_id=channel, signed_nu=-.25, target_nu=1., required_plane=plane)
+        potential = take(channel + ".potential", ch.resolve_channel_potential, channel,
+                         temperature_K=1800., pO2_bar=1e-35, authority=True)
+        take(channel + ".inputs", ch.ReactionThermoInputs, "r", "state", {}, {channel: potential})
+        take(channel + ".certify", potential.may_certify)
+        take(channel + ".ratio", potential.as_log10_fugacity_ratio)
+        take(channel + ".log", ch.channel_log10_contribution, term, potential)
+        take(channel + ".linear", ch.channel_linear_mass_action_factor, term, potential)
+    for oxygen, reference in ((1e-320, 1e100), (1e100, 1e-320)):
+        for base10 in (True, False):
+            take(f"ratio.{oxygen}.{base10}", ch._log_oxygen_ratio, oxygen, reference, base10=base10)
+    for i, value in enumerate((False, 0., math.inf, "0.1")):
+        take(f"physical.{i}", pressure._physical_pO2_bar, value)
+        take(f"finite.{i}", pressure._require_finite_vapor_value, value, species="Fe", field="P")
+    for flag in ("overflow_compatible", "zero_division_compatible"):
+        take(flag, pressure._nonfinite_error, math.inf, species="Fe", field="P", **{flag: True})
+    take("pow10", pressure._pow10_pressure_or_raise, 400., species="Fe", field="P")
+    for i, pair in enumerate((None, (1,), ("a", 2), ("1", 2))):
+        take(f"range.{i}", pressure._range_tuple, pair)
 
 
 def compiler_edges(take):
@@ -686,6 +766,7 @@ def replay(path, names):
     # The cache hashes the binary. Use the same fixture bytes on every host.
     fixture = alpha.FIXTURES / "base.json"
     with (patch.object(alpha.local, "find_alphamelts_binary", autospec=True, return_value=fixture),
+          patch.object(alpha, "observe_warnings", partial(trace.observe_warnings, include_module=True)),
           patch.object(routes, "exact", exact), patch.object(alpha, "exact", exact),
           patch.object(routes, "observe", capture), patch.object(alpha, "observe", capture)):
         for name in names:

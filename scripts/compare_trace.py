@@ -2,6 +2,7 @@
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from enum import Enum
+import inspect
 import json
 import logging
 import struct
@@ -41,7 +42,7 @@ def emit(log, **event):
         print(json.dumps(event, allow_nan=False), file=stream)
 
 
-def observe_warnings(stack, log):
+def observe_warnings(stack, log, *, include_module=False):
     handler = logging.Handler(logging.WARNING)
     handler.emit = lambda record: emit(log, logger=record.name, level=record.levelname,
                                        message=record.getMessage())
@@ -51,6 +52,10 @@ def observe_warnings(stack, log):
     warnings.simplefilter("always")
 
     def warning(message, category, filename, lineno, file=None, line=None):
-        emit(log, warning=category.__name__, message=str(message))
+        event = dict(warning=category.__name__, message=str(message))
+        if include_module:
+            module = inspect.getmodule(None, filename)
+            event["module"] = module.__name__ if module else filename.removesuffix(".py")
+        emit(log, **event)
 
     stack.enter_context(patch.object(warnings, "showwarning", warning))
