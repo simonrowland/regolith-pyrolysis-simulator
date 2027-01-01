@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+import os
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Mapping, Optional
@@ -269,8 +271,333 @@ class ThermoEnginePayload:
     warnings: tuple[str, ...] = ()
 
 
+_MODEL_TO_THERMOENGINE = {
+    'MELTSv1.0.2': ('1.0.2', 'v1.0'),
+    'MELTSv1.1.0': ('1.1.0', 'v1.1'),
+    'MELTSv1.2.0': ('1.2.0', 'v1.2'),
+    'pMELTS': ('5.6.1', 'pMELTS'),
+}
+
+
+def native_call(declared_failures, call):
+    """Run one bound ThermoEngine/ENKI call.
+
+    Arguments are evaluated by the caller. Only the call itself is
+    typed: a library exception is row-local nonconvergence, and a
+    declared failure keeps its type.
+    """
+
+    try:
+        return call()
+    except declared_failures:
+        raise
+    except Exception as exc:
+        raise ThermoEngineNotConvergedError(
+            f'{type(exc).__name__}: {exc}'
+        ) from exc
+
+
+def phase_formula(access_error, phase: Any, symbol: str) -> str:
+    """Formula of a Berman phase.  Missing formula is a typed refusal.
+
+    Falling back to the bare symbol (``Fo``) would label the molar basis
+    with something that is not a formula.
+    """
+    formula = getattr(phase, 'formula', None)
+    if callable(formula):
+        formula = formula()
+    if formula is None or str(formula).strip() == '':
+        raise access_error(
+            f'ThermoEngine phase {symbol!r} exposes no formula; refusing '
+            f'to label the molar basis with the bare symbol'
+        )
+    return str(formula)
+
+
+def _melts_quartz_correction_used(phase: Any) -> Optional[bool]:
+    """Read QuartzBerman's process-wide correction flag.
+
+    ``None`` means the flag could not be read.  Callers must not invent it.
+    The getter is a zero-argument ObjC method; bool() of the unbound method
+    object would be True even when the flag is off.
+    """
+    phase_cls = getattr(phase, '_phase_cls', None)
+    if phase_cls is None:
+        return None
+    try:
+        settings = phase_cls.quartzSettings()
+        return bool(settings.isQuartzCorrectionUsed())
+    except Exception:  # noqa: BLE001 - ObjC boundary; unread is not a value
+        return None
+
+
 class ThermoEngineSession:
     """Native state for one MELTS model."""
+
+    def __init__(self, model_name: str) -> None:
+        self._model_name = str(model_name)
+        if self._model_name not in _MODEL_TO_THERMOENGINE:
+            known = ', '.join(sorted(_MODEL_TO_THERMOENGINE))
+            raise ValueError(
+                f'unknown ThermoEngine MELTS model {self._model_name!r}; '
+                f'expected one of: {known}'
+            )
+        self._thermoengine = None
+        self._equilibrate = None
+        self._model = None
+        self._chem = None
+        self._database = None
+        self._liq_phase = None
+        self._melts_version = '1.0.2'
+        self._liq_model = 'v1.0'
+        self._operation_sequence = 0
+        self._operation_parent: str | None = None
+        self._operation_roots: list[tuple[Any, Any]] = []
+
+    def _initialize_native(self) -> None:
+        import thermoengine
+        from thermoengine import chem, equilibrate, model
+
+        melts_version, liq_model = _MODEL_TO_THERMOENGINE[self._model_name]
+        database = model.Database(
+            database='Berman',
+            liq_mod=liq_model,
+            calib=True,
+        )
+        liq_phase = database.get_phase('Liq')
+        # Construct once at initialization so missing Objective-C/C payloads
+        # fail before the adapter advertises thermoengine mode.
+        equilibrate.MELTSmodel(version=melts_version)
+
+        self._thermoengine = thermoengine
+        self._equilibrate = equilibrate
+        self._model = model
+        self._chem = chem
+        self._database = database
+        self._liq_phase = liq_phase
+        self._melts_version = melts_version
+        self._liq_model = liq_model
+
+    def _pure_phase_values(
+        self,
+        *,
+        symbol: str,
+        temperature_K: float,
+        pressure_bar: float,
+    ) -> tuple[str, dict[str, float], Optional[bool]]:
+        if self._database is None:
+            raise ImportError('ThermoEngine transport not initialized')
+        try:
+            phase = self._database.get_phase(str(symbol))
+        except Exception as exc:  # noqa: BLE001 - library boundary retype
+            raise self._unknown_symbol_error(
+                f'{symbol!r} is not a phase symbol in the ThermoEngine Berman '
+                f'database: {exc}'
+            ) from exc
+        formula = self._phase_formula(phase, str(symbol))
+        values = {}
+        for field_name, method_name in (
+            ('G_J_mol', 'gibbs_energy'),
+            ('S_J_K_mol', 'entropy'),
+            ('Cp_J_K_mol', 'heat_capacity'),
+            ('H_J_mol', 'enthalpy'),
+        ):
+            raw = getattr(phase, method_name)(
+                float(temperature_K), float(pressure_bar)
+            )
+            values[field_name] = self._strict_finite_float(
+                raw,
+                context=f'ThermoEngine {symbol} {method_name}',
+            )
+        correction = _melts_quartz_correction_used(phase) if str(symbol) == 'Qz' else None
+        return formula, values, correction
+
+    def _new_melts_model(self) -> Any:
+        _thermoengine_native_call = self._native_call
+        if self._equilibrate is None or self._operation_parent is None:
+            raise ImportError('ThermoEngine operation is not initialized')
+        version = self._melts_version
+        melts = _thermoengine_native_call(
+            lambda: self._equilibrate.MELTSmodel(version=version)
+        )
+        phases = melts.melts.dictionaryOfPhasesInSystem
+        isolated = 0
+        for phase_wrapper in phases.values():
+            phase = phase_wrapper.phaseClassInstance
+            try:
+                phase.operationParent = self._operation_parent
+            except AttributeError:
+                continue
+            isolated += 1
+        if isolated == 0:
+            raise RuntimeError(
+                'ThermoEngine exposes no operationParent phase namespaces; '
+                'warm reuse would carry process-global phase-instance state'
+            )
+        return melts
+
+    def _track_operation_root(self, melts: Any, runs: Any) -> None:
+        if runs:
+            self._operation_roots.append((melts, runs[0][3]))
+
+    def _clear_operation_palette(self) -> None:
+        """Balance native global phase counters accumulated by this call."""
+        for melts, root in self._operation_roots:
+            phases = melts.melts.dictionaryOfPhasesInSystem
+            for phase_name in melts.get_list_of_phases_in_assemblage(root):
+                try:
+                    phase = phases[str(phase_name)].phaseClassInstance
+                    decrement = phase.decrementInstanceCountOfPhase
+                except (AttributeError, KeyError):
+                    continue
+                decrement()
+        self._operation_roots.clear()
+
+    def _equilibrate_in_process(
+        self,
+        *,
+        temperature_C: float,
+        pressure_bar: float,
+        comp_wt: Mapping[str, float],
+        fO2_log: Optional[float] = None,
+        warnings: tuple[str, ...] = (),
+    ) -> ThermoEnginePayload:
+        self._operation_sequence += 1
+        self._operation_parent = (
+            f'RegolithPyrolysis-{os.getpid()}-{self._operation_sequence}'
+        )
+        self._operation_roots = []
+        try:
+            return self._equilibrate_isolated(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                comp_wt=comp_wt,
+                fO2_log=fO2_log,
+                warnings=warnings,
+            )
+        finally:
+            try:
+                self._clear_operation_palette()
+            finally:
+                self._operation_parent = None
+
+    def _retained_solution_chemical_potentials(
+        self,
+        melts: Any,
+        phase_name: str,
+        *,
+        expected_components: Mapping[str, float],
+    ) -> dict[str, float]:
+        """Recompute solution mu while retaining every native vector owner.
+
+        ThermoEngine's Objective-C solution-phase implementations commonly
+        take ``pointerToDouble`` from a temporary ``DoubleVector`` returned by
+        ``getChemicalPotentialFromMolesOfComponents``. Under ARC that backing
+        vector can be released before the pointer is copied, so the XML result
+        contains allocator-history-dependent garbage. Keeping the wrappers in
+        Python locals closes that lifetime hole without changing the solve.
+        """
+        _thermoengine_native_call = self._native_call
+        state = _thermoengine_native_call(
+            lambda: melts.melts.valueForKey_('equilibrateState')
+        )
+        phase_wrapper = _thermoengine_native_call(
+            lambda: state.phasesInSystem.get(phase_name)
+        )
+        if phase_wrapper is None:
+            phase_wrapper = next(
+                (
+                    wrapper for wrapper in state.phasesInSystem.values()
+                    if str(wrapper.phaseClassInstance.phaseName) == phase_name
+                ),
+                None,
+            )
+        if phase_wrapper is None:
+            raise ThermoEngineNotConvergedError(
+                f'ThermoEngine native state lacks solution phase {phase_name!r}'
+            )
+        phase = phase_wrapper.phaseClassInstance
+        elements_wrapper = phase_wrapper.bulkCompositionInElements
+        elements_pointer = _thermoengine_native_call(
+            lambda: elements_wrapper.pointerToDouble()
+        )
+        moles_wrapper = _thermoengine_native_call(
+            lambda: phase.convertElementsToMoles_(elements_pointer)
+        )
+        moles_pointer = _thermoengine_native_call(
+            lambda: moles_wrapper.pointerToDouble()
+        )
+        temperature = state.T
+        pressure = state.P
+        mu_wrapper = _thermoengine_native_call(
+            lambda: phase.getChemicalPotentialFromMolesOfComponents_andT_andP_(
+                moles_pointer, temperature, pressure,
+            )
+        )
+        mu = _thermoengine_native_call(lambda: mu_wrapper.pointerToDouble())
+        count = _thermoengine_native_call(
+            lambda: phase.numberOfSolutionComponents()
+        )
+        components = {}
+        for index in range(count):
+            component = _thermoengine_native_call(
+                lambda index=index: phase.componentAtIndex_(index)
+            )
+            components[str(component.phaseName)] = self._strict_finite_float(
+                mu[index],
+                context=(
+                    f'ThermoEngine {phase_name} retained chemical potential'
+                ),
+            )
+        expected = set(expected_components)
+        if not expected.issubset(components):
+            missing = ', '.join(sorted(expected - set(components)))
+            raise ThermoEngineNotConvergedError(
+                f'ThermoEngine {phase_name} native chemical potentials lack: '
+                f'{missing}'
+            )
+        return {name: components[name] for name in expected_components}
+
+    def _chemical_potentials_for_phase(
+        self,
+        melts: Any,
+        root: Any,
+        phase: str,
+    ) -> dict[str, float]:
+        _thermoengine_native_call = self._native_call
+        raw_mu = _thermoengine_native_call(
+            lambda: melts.get_thermo_properties_of_phase_components(
+                root, phase, mode='mu'
+            )
+        )
+        if isinstance(raw_mu, Mapping) and raw_mu and phase not in raw_mu:
+            raw_mu = self._retained_solution_chemical_potentials(
+                melts,
+                phase,
+                expected_components=raw_mu,
+            )
+        return self._strict_finite_mapping(
+            raw_mu,
+            context=f'ThermoEngine {phase} chemical potentials',
+        )
+
+    @staticmethod
+    def _canonical_formula(value: Any) -> str:
+        """Remove native signed-zero noise without changing formula precision."""
+        return re.sub(
+            r'(?<![0-9.])-0(\.0+)(?=[^0-9]|$)',
+            r'0\1',
+            str(value),
+        )
+
+    def _select_liquid_phase(self, phases: tuple[str, ...]) -> Optional[str]:
+        for phase in phases:
+            if phase.lower() == 'liquid':
+                return phase
+        for phase in phases:
+            if phase.lower().startswith('liquid'):
+                return phase
+        return None
 
     def _finite_mapping(
         self,

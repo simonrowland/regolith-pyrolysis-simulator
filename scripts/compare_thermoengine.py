@@ -21,6 +21,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import patch
 
 from engines.alphamelts import thermoengine as te
+from openvapour.engines import thermoengine as native_te
 from scripts.compare_engine_routes import (
     ROOT, battery_cell, emit, exact, melts_dispatch, observe, observe_warnings,
     qualification_cell, timeout_clock, without_vaporock,
@@ -103,7 +104,7 @@ def install(case, log):
     @wraps(original)
     def imported(name, globals=None, locals=None, fromlist=(), level=0):
         module = original(name, globals, locals, fromlist, level)
-        if name == "thermoengine" and globals is vars(te) and fromlist:
+        if name == "thermoengine" and globals is vars(native_te) and fromlist:
             builtins.__import__ = original
             replay(stack, case, log, module)
         return module
