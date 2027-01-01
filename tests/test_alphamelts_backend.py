@@ -11768,7 +11768,6 @@ def test_echo_and_activity_library_failures_are_typed():
 
 def test_cold_worker_missing_loader_is_typed_absence(monkeypatch):
     import simulator.melt_backend.alphamelts as alphamelts_module
-    from engines.alphamelts.petthermo import _PetThermoToolsUnavailable
 
     monkeypatch.setattr(
         alphamelts_module.importlib,
