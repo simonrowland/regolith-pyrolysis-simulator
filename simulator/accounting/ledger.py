@@ -3213,7 +3213,7 @@ def _merge_origin_share_vector(
             old * float(existing.get(origin, 0.0))
             + max(0.0, float(credit.get(origin, 0.0)))
         ) / total
-        for origin in set(existing) | set(credit)
+        for origin in sorted(set(existing) | set(credit))
     }
     share_total = math.fsum(merged.values())
     if share_total <= 0.0:

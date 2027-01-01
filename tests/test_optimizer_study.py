@@ -4085,13 +4085,20 @@ def test_parallel_composition_target_stub_study_completes(
             assert bounds["SiO"] == pytest.approx(
                 sio_booking["supply_upper_bound_kg"] / (24.0 / 35.0)
             )
-            assert sio_booking["reason"] == "below_wall_supply_upper_bound"
-            assert sio_booking["deposit_kg"] == 0.0
-            assert "flag" not in sio_booking
-            assert 0.0 < sio_booking["supply_upper_bound_kg"]
+            # b-1338: the last three hours release 7.3e-13, 5.9e-12 and
+            # 5.6e-11 kg (1125, 1175, 1225 C melt), the Arrhenius rise of
+            # SiO. The former rule compared hour 24 with the gas left from
+            # hour 23 and booked zero, which kept the sum at 8.7e-12 kg.
+            # The sum 6.29e-11 kg now exceeds the 5e-11 kg ledger resolution.
+            assert sio_booking["reason"] == "wall_deposit_upper_bound_used"
+            assert sio_booking["flag"] == "wall_deposit_upper_bound_used"
+            assert sio_booking["supply_upper_bound_kg"] == pytest.approx(
+                6.293468457588228e-11, rel=1e-9
+            )
+            assert sio_booking["deposit_kg"] == sio_booking["supply_upper_bound_kg"]
             assert (
                 sio_booking["supply_upper_bound_kg"]
-                < sio_booking["ledger_resolution_kg"]
+                > sio_booking["ledger_resolution_kg"]
             )
             assert "SiO" not in summary["wall_deposit_kg_by_species"]
 

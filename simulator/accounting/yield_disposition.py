@@ -847,7 +847,7 @@ def _condensation_portions(
                 origin_unattributed_atoms=unresolved,
                 attribution_method_by_element={
                     element: "tracked"
-                    for element in set(feedstock) | set(reagent)
+                    for element in sorted(set(feedstock) | set(reagent))
                 },
                 campaign_scope=scope,
             )
