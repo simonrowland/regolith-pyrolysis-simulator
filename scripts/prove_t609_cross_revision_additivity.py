@@ -44,7 +44,12 @@ SHOMATE_CLASSES = ("ShomateError", "ShomateSegmentError", "ShomateConventionErro
 CHANNEL_CLASSES = ("ChannelRegistryEntry", "ReactionTermRole", "CompiledReactionTerm",
                    "ChannelVerdictKind", "ChannelConstructionError", "ChannelEvaluationError",
                    "_OwnerGrant", "GasChannelPotential", "ReactionThermoInputs")
+CATALOG_CLASSES = ("CatalogCompileError", "PressureObservable", "ValidationStatus",
+                   "PressureModelAvailability", "PressureEvaluation", "_ReferencePressureModel")
 THERMO_RELOCATIONS = (
+    *(("simulator.vapour_rail.catalog", "openvapour.catalog", name) for name in CATALOG_CLASSES),
+    *(("simulator.chemistry.openvapour", "openvapour.gas_row", name)
+      for name in ("GasRowEvaluation", "GasRowReferencePressureRefusal")),
     *(("simulator.vapour_rail.nasa_cea", "openvapour.nasa_cea", name) for name in NASA_CLASSES),
     *(("simulator.vapour_rail.shomate", "openvapour.shomate", name) for name in SHOMATE_CLASSES),
     *(("simulator.vapour_rail.channels", "openvapour.channels", name) for name in CHANNEL_CLASSES),

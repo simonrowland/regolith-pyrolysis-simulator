@@ -53,10 +53,11 @@ def public_name(cls):
 
 def references(take):
     from engines import antoine
-    from simulator.chemistry import standard_state, vapor_pressure_common as pressure
-    from simulator.vapour_rail import channels, nasa_cea, shomate
+    from simulator.chemistry import openvapour, standard_state, vapor_pressure_common as pressure
+    from simulator.vapour_rail import catalog, channels, nasa_cea, shomate
 
-    modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate, channels, pressure)}
+    modules = {module.__name__: module for module in (
+        antoine, standard_state, nasa_cea, shomate, channels, pressure, openvapour, catalog)}
     for old, new, name in RELOCATIONS:
         cls = getattr(modules[old], name)
         public = public_name(cls)
@@ -590,6 +591,23 @@ def gas_rows(take, rail):
                  activity_callback=lambda: calls.append(True) or .5, oxygen_channels_bar=channels,
                  reference_pressure_kind="compiled_catalog")
             take(f"{species}.{i}.calls", len, calls)
+    for field, activity, oxygen, options in (
+        ("reference", 1., 1., dict(reference_pressure_Pa=math.inf)),
+        ("activity", 2., 1., {}),
+        ("oxygen", 1., 2., dict(pO2_exponent=1.)),
+        ("sio", 1., .01, dict(sio_reference_fallback_bar=1.)),
+    ):
+        calls = []
+        take("nonfinite." + field, evaluate_gas_row_Pa, {}, 1800., species="SiO",
+             activity_callback=lambda: calls.append(True) or activity, oxygen_channels_bar={"pO2": oxygen},
+             reference_pressure_kind="standard_pressure", reference_pressure_field="reference",
+             activity_nonfinite_field="activity", oxygen_nonfinite_field="oxygen", sio_nonfinite_field="sio",
+             **dict({"reference_pressure_Pa": 1e308}, **options))
+        take("nonfinite." + field + ".calls", len, calls)
+    take("activity.before.oxygen", evaluate_gas_row_Pa, {}, 1800., species="Na",
+         activity_callback=lambda: 2., oxygen_channels_bar={"intrinsic_melt": 0.},
+         reference_pressure_kind="standard_pressure", reference_pressure_Pa=1e308,
+         activity_nonfinite_field="activity", oxygen_channel="intrinsic_melt", pO2_exponent=-.5)
     take("oxygen.zero", eg.effective_equilibrium_pressure_Pa, "Fe", 1800., 0., vapor_pressure_data={})
     for oxygen in (1e-9, 1e-320):
         calls = []
@@ -652,7 +670,22 @@ def consumers(take):
     from tests.fixtures.openvapour import generate as g
 
     data, feeds, settings = (g._load_yaml(n + ".yaml") for n in ("vapor_pressures", "feedstocks", "setpoints"))
-    gas_rows(take, catalog.compile_vapour_rail_catalog(data.catalog_payload))
+    rail = catalog.compile_vapour_rail_catalog(data.catalog_payload)
+    gas_rows(take, rail)
+    from engines.builtin.vapor_pressure import _record_activity_swap_reference
+    from simulator.chemistry.openvapour import evaluate_gas_row_Pa
+    from tests.chemistry.test_activity_swap import ActivitySwapMap, _receipt
+
+    swaps = ActivitySwapMap({"CaO": .2}, {"CaO": _receipt("CaO", phase="crystalline", temperature_K=1950.)},
+                            {"intrinsic_melt": "imposed"})
+    _record_activity_swap_reference(swaps, rail, "Ca2")
+    calls = []
+    take("compiled.pair", evaluate_gas_row_Pa, rail.evaluator_for_hot_train("Ca2", process_phase=None),
+         1950., activity_callback=lambda: calls.append(True) or .4, activity_factor_activity=.4,
+         oxygen_channels_bar={"intrinsic_melt": .1}, reference_pressure_kind="compiled_catalog",
+         activity_map=swaps)
+    take("compiled.calls", len, calls)
+    take("compiled.diagnostics", swaps.diagnostic_payload)
     for name in ("Fe", "Mg", "Na"):
         take(name + ".saturation", eg.metal_saturation_pressure_Pa, name, 1800.)
         take(name + ".effective", eg.effective_equilibrium_pressure_Pa, name, 1800., 1e-12)
@@ -725,7 +758,7 @@ def consumers(take):
 
 def identities(take):
     from simulator.optimize.evaluate import DEFAULT_VAPOR_PRESSURE_PROVIDER_ID, _vapor_pressure_provider_code_fingerprint
-    from simulator.vapour_rail import catalog as c, run_disclosure as disclosure
+    from simulator.vapour_rail import catalog as c
     from tests.test_vapour_batch_request import _yaml
 
     payload = _yaml("vapor_pressures.yaml")
@@ -735,11 +768,33 @@ def identities(take):
     take("provider", _vapor_pressure_provider_code_fingerprint, DEFAULT_VAPOR_PRESSURE_PROVIDER_ID)
     c.vapor_pressure_legacy_view(payload)
     take("legacy.keys", tuple, c._legacy_view_cache)
-    rail = c.compile_vapour_rail_catalog(payload)
-    with disclosure.disclosure_scope(inherit=False):
-        # b-189-exempt: measure direct registration before replay
-        take("direct", rail.evaluator_for("SiO").evaluate, 100., source_activity=.5, pO2_bar=1e-35)
-        snapshot = take("registered", disclosure.active_snapshot)
+
+    registrations(take, c.compile_vapour_rail_catalog(payload))
+
+
+def registrations(take, rail):
+    from simulator.vapour_rail import run_disclosure as disclosure
+    from simulator.vapour_rail.channels import ReactionThermoInputs
+
+    # b-189-exempt: measure direct registration before replay
+    evaluate = rail.evaluator_for("SiO").evaluate
+    # b-189-exempt: count only the outer composite execution
+    composite = rail.evaluator_for("AlO2")
+    assert composite.reference_model.physical_composite_ood
+    typed = ReactionThermoInputs("other", "state", {"a": .2, "b": .3})
+    for name, method, temperature, activity, oxygen, inputs in (
+        ("invalid", evaluate, 0., .5, 1., None),
+        ("direct", evaluate, 100., .5, 1e-35, None),
+        ("typed", evaluate, 2000., .9, 1., typed),
+        ("composite", composite.evaluate, 2000., .9, 1., None),
+    ):
+        with disclosure.disclosure_scope(inherit=False), patch.object(
+            disclosure, "register_executed_law", autospec=True, side_effect=disclosure.register_executed_law
+        ) as register:
+            take(name, method, temperature, source_activity=activity, pO2_bar=oxygen, reaction_inputs=inputs)
+            take(name + ".registrations", int, register.call_count)
+            if name == "direct":
+                snapshot = take("registered", disclosure.active_snapshot)
     with disclosure.disclosure_scope(inherit=False):
         disclosure.reregister_cached_disclosures(snapshot)
         take("replayed", disclosure.active_snapshot)

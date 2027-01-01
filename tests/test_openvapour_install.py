@@ -204,6 +204,12 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(sentinel.read_bytes(), b"keep")
             self.assertFalse(self.registry.exists())
 
+    def test_simulator_pressure_bits(self):
+        from simulator.vapour_rail import catalog
+        from tests.fixtures.openvapour.pressure import EXPECTED, pressures
+
+        self.assertEqual(pressures(catalog), EXPECTED)
+
     def test_package_alone_and_read_only_defaults(self):
         package = Path(__file__).parents[1] / "openvapour"
         shutil.copytree(package, self.root / "openvapour")
