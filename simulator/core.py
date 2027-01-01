@@ -8537,9 +8537,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if cached and cached[0] == ('surface',):
             diagnostic['duct_wall_pO2_Pa'] = cached[1]
             return
-        if (OXYGEN_SPECIES in partials_Pa
+        # When the melt takes up the whole O2 release, no O2 flows and the
+        # solved mixture has no O2 key. That wall pO2 is a known zero, not
+        # an unknown one: 4 CrO2 -> 2 Cr2O3 + O2 then deposits completely.
+        exchange = self._outflow_exchange
+        all_taken_up = bool(exchange) and exchange.wall_mol == 0.0
+        if ((OXYGEN_SPECIES in partials_Pa or all_taken_up)
                 and diagnostic.get('balance_flux_kg_hr', {}).get(OXYGEN_SPECIES, 0.0) > 0.0):
-            pressure = partials_Pa[OXYGEN_SPECIES]
+            pressure = partials_Pa.get(OXYGEN_SPECIES, 0.0)
             self.melt._hour_wall_oxygen_cache = (('surface',), pressure)
             self.melt._hour_wall_oxygen_locked = True
             diagnostic['duct_wall_pO2_Pa'] = pressure

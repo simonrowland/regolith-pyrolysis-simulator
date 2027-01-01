@@ -254,6 +254,9 @@ def test_unbooked_vapour_supplies_no_oxygen(monkeypatch, rates, pump, pipe):
     snapshot = sim.step()
     expected = 1e-6 / .055845 / 2 if "Fe" in rates else 0.
     assert sim.condensation_model._wall_oxygen_budget_mol() == 0.
+    if expected:
+        # Released and fully taken up: the walls see a known zero.
+        assert sim._surface_backpressure_diagnostic["duct_wall_pO2_Pa"] == 0.
     assert exchange.uptake == pytest.approx(expected, abs=1e-20)
     released = sim._last_fe_redox_respeciation_diagnostic["released_o2_mol"]
     assert released == pytest.approx(expected, abs=1e-20)
