@@ -341,8 +341,9 @@ def _boundary_test_channels() -> tuple[_VacuumOxygenChannel, ...]:
     )
 
 
+@pytest.mark.parametrize("far_field", ["background_pressure_Pa", "bulk_oxygen_Pa"])
 @pytest.mark.parametrize("ratio", [1e-10, 2e-6])
-def test_background_root_allows_roundoff_in_log_pressure(ratio):
+def test_background_root_allows_roundoff_in_log_pressure(ratio, far_field):
     oxygen, metal = _boundary_test_channels()
     # Unit masses, two O atoms per O2. The first ratio needs the ulp
     # allowance even at the closest x, the second needs the tighter solve.
@@ -352,11 +353,13 @@ def test_background_root_allows_roundoff_in_log_pressure(ratio):
         return {"O2": 1e5 * 10**x, "Ca": 2 * 10**(-0.5 * (x + 5))}
 
     result = _solve_vacuum_oxygen_balance(
-        pressure, (oxygen, calcium), temperature_K=1200, background_pressure_Pa=1.0,
+        pressure, (oxygen, calcium), temperature_K=1200, **{far_field: 1.0},
     )
+    # A general background opposes both gases, an O2 impurity only O2.
+    calcium_background = 1 if far_field == "background_pressure_Pa" else 0
     assert result.bracket_boundary is None
     assert result.pressures_Pa["O2"] - 1 == pytest.approx(
-        ratio * (result.pressures_Pa["Ca"] - 1), abs=2.1e-14, rel=0,
+        ratio * (result.pressures_Pa["Ca"] - calcium_background), abs=2.1e-14, rel=0,
     )
 
 

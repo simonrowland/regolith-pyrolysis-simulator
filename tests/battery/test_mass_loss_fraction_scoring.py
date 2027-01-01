@@ -293,6 +293,7 @@ def test_richter_r11_integrator_uses_starting_glass_and_printed_hold(
             refusal=None,
             inventory_mol=dict(initial_inventory_mol),
             evaporated_mol={},
+            exhaustion_notices=(),
         )
 
     from types import SimpleNamespace

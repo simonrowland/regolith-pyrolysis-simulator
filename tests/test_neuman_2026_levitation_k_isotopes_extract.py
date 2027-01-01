@@ -303,6 +303,29 @@ def test_printed_loss_summaries_and_registered_supplement_context_are_preserved(
     assert "inputs to the measured_reduced mass-loss rows" in reason
     assert "K evaporation number, J and timescales are model-derived and remain context" in reason
     assert len(supplement["values"]["rows"]) == 49
+    for bead in supplement["values"]["rows"]:
+        rate = bead["point_conditions"]["gas_flow_rate_cm3_min"]
+        table = "1_basalt" if bead["material"] == "Basalt" else "2_loess"
+        sample = "2–7" if bead["sample"] == "2–6" else bead["sample"]
+        printed = _series_row(document, f"neuman_2026_table_{table}_residue_oxide_composition", sample)
+        if printed["gas1"] is not None:
+            mix = bead["point_conditions"]["gas_composition"]
+            assert mix["locator"]["page"] == printed["locator"]["page"]
+            gas = mix["state"]["value"]
+            assert gas["amount_basis"] == "mole_fraction"
+            assert {k: Decimal(x) for k, x in gas["components"]} == {
+                "Ar": Decimal("0.95"),
+                "CO2": Decimal(printed["gas1"]) * Decimal("0.0005"),
+                "CO": Decimal(printed["gas2"]) * Decimal("0.0005"),
+            }
+        if bead["sample"] == "2–6":
+            assert rate["locator"]["published_page"] == 61
+            assert rate["state"]["value"] == {
+                "kind": "interval", "interval_low": "374", "interval_high": "376",
+            }
+        else:
+            assert rate["locator"]["row"] == bead["sample"]
+            assert rate["state"]["value"] in {"374", "375", "376"}
 
     assert all(
         "starting_weight_g_as_printed" in row

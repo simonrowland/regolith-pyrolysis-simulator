@@ -1839,6 +1839,7 @@ def _chapman_enskog_d_ab_m2_s(
     carrier: str = DEFAULT_CARRIER_GAS,
     *,
     species_params: tuple[float, float, float] | None = None,
+    carrier_params: tuple[float, float, float] | None = None,
 ) -> float:
     """Binary diffusion coefficient ``D_AB`` for ``species`` in
     ``carrier`` gas at ``T_K``, ``pressure_pa``. Returns m²/s.
@@ -1896,8 +1897,9 @@ def _chapman_enskog_d_ab_m2_s(
     """
     if species_params is None:
         species_params = _LENNARD_JONES_PARAMS.get(species)
-    carrier_key = _canonical_carrier_gas_key(carrier)
-    carrier_params = _LENNARD_JONES_PARAMS.get(carrier_key)
+    if carrier_params is None:
+        carrier_key = _canonical_carrier_gas_key(carrier)
+        carrier_params = _LENNARD_JONES_PARAMS.get(carrier_key)
     if species_params is None or carrier_params is None:
         return 0.0
     if T_K <= 0.0 or pressure_pa <= 0.0:
@@ -1985,6 +1987,12 @@ def _chapman_enskog_viscosity_pa_s(carrier_gas: str, temperature_K: float) -> fl
             carrier_key,
             'carrier has no Lennard-Jones row',
         )
+    return _viscosity_from_lj(carrier_key, row, temperature_K)
+
+
+def _viscosity_from_lj(
+    carrier_key: str, row: tuple[float, float, float], temperature_K: float,
+) -> float:
     temperature_K = _deposition_finite_scalar('T_film_K', temperature_K)
     if temperature_K <= 0.0:
         raise DepositionInputRefusal(

@@ -120,6 +120,7 @@ def _solve_vacuum_oxygen_balance(
     *,
     temperature_K: float,
     background_pressure_Pa: float = 0.0,
+    bulk_oxygen_Pa: float = 0.0,
     bracket_log10_pO2_bar: tuple[float, float] = (-30.0, 0.0),
     on_accepted_evaluation: Callable[[float], None] | None = None,
 ) -> _VacuumOxygenBalance:
@@ -197,12 +198,21 @@ def _solve_vacuum_oxygen_balance(
         raise ValueError("oxygen-balance flux is not strictly monotone for active channels")
 
     def molar_flux(
-        channel: _VacuumOxygenChannel, pressure: float, background: float = background_pressure_Pa,
+        channel: _VacuumOxygenChannel, pressure: float, *, gross: bool = False,
     ) -> float:
         # Only the flux uses the bulk-partial ceiling. Keep equilibrium Peq
         # untouched for the power-law validation and thermodynamic root axis.
-        drive = (_net_evaporation_pressure_Pa(pressure, background)
-                 if background else pressure)
+        # A gross flux subtracts no far-field pressure; the closure check uses
+        # it for the sensitivity of the balance to the root.
+        if gross:
+            drive = pressure
+        elif channel.species == "O2" and bulk_oxygen_Pa:
+            # A carrier impurity opposes only O2 escape. Use signed drive
+            # in trial evaluations so the balance can cross zero.
+            drive = pressure - bulk_oxygen_Pa
+        else:
+            drive = (_net_evaporation_pressure_Pa(pressure, background_pressure_Pa)
+                     if background_pressure_Pa else pressure)
         return channel.alpha * drive / math.sqrt(
             2.0 * math.pi * GAS_CONSTANT * temperature * channel.molar_mass_kg_per_mol
         )
@@ -243,7 +253,7 @@ def _solve_vacuum_oxygen_balance(
     f_high = evaluate(high)[0]
     bracket_boundary: OxygenBalanceBracketBoundary | None = None
     parent_channels = [channel for channel in active_channels if channel.parent_oxygen_demand > 0.0]
-    zero_oxygen_boundary = background_pressure_Pa == 0.0 and all(
+    zero_oxygen_boundary = background_pressure_Pa == bulk_oxygen_Pa == 0.0 and all(
         channel.oxygen_atoms >= channel.parent_oxygen_demand and channel.pO2_exponent >= 0.0
         and (channel.oxygen_atoms == channel.parent_oxygen_demand or channel.pO2_exponent > 0.0)
         for channel in parent_channels
@@ -293,7 +303,7 @@ def _solve_vacuum_oxygen_balance(
             # as a balance error in mol O m^-2 s^-1 like the net terms.
             sensitivity = math.fsum(
                 abs(c.pO2_exponent * (c.oxygen_atoms - c.parent_oxygen_demand)
-                    * molar_flux(c, pressures[c.species], background=0.0))
+                    * molar_flux(c, pressures[c.species], gross=True))
                 for c in active_channels
             )
             roundoff = 8 * math.ulp(1.0) * max(1.0, abs(root)) * math.log(10) * sensitivity

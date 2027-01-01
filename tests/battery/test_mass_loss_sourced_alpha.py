@@ -408,6 +408,7 @@ def test_zhang_point_alpha_and_unity_default_reach_integrator_flagged(
             refusal=None,
             inventory_mol=dict(inventory),
             evaporated_mol={channel.species: 0.0 for channel in channels},
+            exhaustion_notices=(),
         )
 
     monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", integrate)

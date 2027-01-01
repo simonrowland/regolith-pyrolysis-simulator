@@ -16,7 +16,7 @@ from multiprocessing.util import Finalize
 from pathlib import Path
 from typing import Any
 
-from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
+from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider, _SampleFlow
 from simulator.accounting.formulas import parse_formula
 from simulator.alpha_kinetics import _evaluate_extracted_arrhenius_alpha
 from simulator.battery.oxygen_identity import _printed_oxygen_input
@@ -31,7 +31,7 @@ from simulator.battery.records import (
     Experiment, Located, Locator, Notice, Observation, State, ThermalSchedule, ThermalSetpoint,
     Value, nominal_pressure_pa,
 )
-from simulator.battery.enums import NoticeKind, Quantity, ValueKind
+from simulator.battery.enums import AmountBasis, NoticeKind, Quantity, ValueKind
 from simulator.battery.source_declarations import NEUMAN_2026_SOURCE_ID, ZHANG_2021_SOURCE_ID
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
@@ -667,6 +667,7 @@ class _MassLossMethodDecision:
     species_backpressure_Pa: float | None = None
     carrier_pressure_Pa: float | None = None
     carrier_gas: str | None = None
+    sample_flow: _SampleFlow | None = None
     buffered_fO2_log: float | None = None
     pressure_assumption: str | None = None
     flags: tuple[str, ...] = ()
@@ -975,6 +976,36 @@ def _residue_atom_closure(
     return closure
 
 
+def _sample_film_response(flow, gas, pressure, temperature, diameter, terms, buffered):
+    """Unit pressure responses for oxygen closure and coproduct transport."""
+    from engines.builtin.evaporation_flux import (
+        EvaporationFluxConfigurationError, _series_resistance_evaporation_flux_kg_m2_s,
+    )
+
+    film_K = (temperature + flow.supply_K) / 2
+    re_d, _, nu = flow.transport(gas, pressure, film_K, diameter)
+    response = {}
+    for term in terms:
+        species = term.source.species
+        if buffered and species != "O2":
+            continue
+        # At fixed T and d the series law is linear. At 1 Pa driving
+        # pressure alpha_eff is the HK coefficient multiplier including
+        # the film. Reuse it for every trial of the oxygen balance.
+        try:
+            response[species] = _series_resistance_evaporation_flux_kg_m2_s(
+                species, 1.0, 0.0, temperature, term.molar_mass_kg_mol, term.source.alpha,
+                overhead_pressure_pa=pressure, carrier_gas=gas, T_gas_K=film_K,
+                gas_film_length_m=diameter, sample_transport=(re_d, nu),
+                sample_mixture=flow.mixture,
+            )
+        except EvaporationFluxConfigurationError as exc:
+            if not term.parent_moles_per_product or "missing Chapman-Enskog" not in str(exc):
+                raise
+            # The provider omits and discloses these same parent channels.
+    return response
+
+
 def _finite_step_fluxes(
     terms: Sequence[_ChannelTerms],
     inventory_mol: Mapping[str, float],
@@ -986,6 +1017,9 @@ def _finite_step_fluxes(
     carrier_pressure_Pa: float | None = None,
     carrier_gas: str = "N2",
     gas_film_length_m: float | None = None,
+    sample_flow: _SampleFlow | None = None,
+    film_flags: set[str] | None = None,
+    film_fluxes: dict | None = None,
     missing_transport: set[str] | None = None,
 ) -> dict[str, float]:
     """Run the authoritative HKL provider at the solved channel pressures."""
@@ -1000,6 +1034,19 @@ def _finite_step_fluxes(
     gas_resistance_enabled = carrier_pressure_Pa is not None and total_carrier_pressure_Pa > 0.0
     if gas_resistance_enabled and gas_film_length_m is None:
         raise ResidueInventoryRefusal("residue_gas_film_length_not_stated")
+    flow_controls = {}
+    if gas_resistance_enabled and sample_flow is not None:
+        film_K = (temperature_K + sample_flow.supply_K) / 2
+        re_d, _, nu = sample_flow.transport(
+            carrier_gas, total_carrier_pressure_Pa, film_K, gas_film_length_m
+        )
+        if re_d > 200 and film_flags is not None:
+            film_flags.add("mass_loss_film_extrapolated: Re exceeds approximate drop range (200)")
+        if re_d > 0:
+            flow_controls = {
+                "gas_temperature_K": film_K, "sample_transport": (re_d, nu),
+                "sample_mixture": sample_flow.mixture,
+            }
     provider = BuiltinEvaporationFluxProvider()
     request = IntentRequest(
         intent=ChemistryIntent.EVAPORATION_FLUX,
@@ -1046,6 +1093,7 @@ def _finite_step_fluxes(
             "overhead_pressure_pa": total_carrier_pressure_Pa,
             "commanded_pressure_pa": total_carrier_pressure_Pa,
             "stir_factor": 0.0,
+            **flow_controls,
             **(
                 {
                     "carrier_gas": carrier_gas,
@@ -1073,6 +1121,8 @@ def _finite_step_fluxes(
         )
     if missing_transport is not None:
         missing_transport.update(missing)
+    if film_fluxes is not None:
+        film_fluxes.update(diagnostic.get("evaporation_series_resistance") or {})
     rates = dict(diagnostic.get("evaporation_flux_kg_hr") or {})
     rates.update((diagnostic.get("below_threshold_evaporation_flux") or {}).get("fluxes_kg_hr") or {})
     return {str(species): float(rate) / _SECONDS_PER_HOUR for species, rate in rates.items()}
@@ -1085,6 +1135,8 @@ def _residue_oxygen_balance(
     temperature,
     background_pressure_Pa=0.0,
     on_accepted_evaluation=None,
+    film_response=None,
+    bulk_oxygen_Pa=0.0,
 ):
     """The shared channel stoichiometry and pressure-root call for both paths."""
     from simulator.melt_backend.openimcc_bridge import _residue_oxygen_trials
@@ -1096,9 +1148,16 @@ def _residue_oxygen_balance(
         if on_accepted_evaluation is not None:
             root_kwargs["on_accepted_evaluation"] = on_accepted_evaluation
         with _residue_oxygen_trials():
+            channels = _residue_oxygen_channels(terms, inventory)
+            if film_response is not None:
+                channels = tuple(
+                    replace(channel, alpha=film_response[channel.species].alpha_effective)
+                    for channel in channels if channel.species in film_response
+                )
+                root_kwargs["bulk_oxygen_Pa"] = bulk_oxygen_Pa
             return _solve_vacuum_oxygen_balance(
                 pressure_at,
-                _residue_oxygen_channels(terms, inventory),
+                channels,
                 temperature_K=temperature,
                 **root_kwargs,
             )
@@ -1204,6 +1263,16 @@ def integrate_residue_inventory(
         channels, require_oxygen_channels=buffered_logp is None
     )
     term_by_species = {term.source.species: term for term in terms}
+    flow = getattr(pressure_model, "sample_flow", None) if carrier_pressure_Pa else None
+    stefan = getattr(pressure_model, "stefan", None) if flow else None
+    response = None
+    bulk_oxygen = 0.0
+    if flow and (buffered_logp is None or stefan is not None):
+        response = _sample_film_response(
+            flow, carrier_gas, carrier_pressure_Pa, temperature,
+            gas_film_length_m, terms, buffered_logp is not None,
+        )
+        bulk_oxygen = flow.oxygen_ppm * 1e-6 * carrier_pressure_Pa
     dt_s = duration / len(areas)
     evaporated: defaultdict[str, float] = defaultdict(float)
     trajectory: list[ResidueTrajectoryPoint] = []
@@ -1273,6 +1342,7 @@ def integrate_residue_inventory(
                     temperature,
                     background_pressure_Pa,
                     on_accepted_evaluation=accepted_pressure_evaluation,
+                    film_response=response, bulk_oxygen_Pa=bulk_oxygen,
                 )
             except ResidueInventoryRefusal:
                 raise
@@ -1291,6 +1361,11 @@ def integrate_residue_inventory(
                 raise ResidueInventoryRefusal(
                     "residue_oxygen_balance_failed", str(exc)
                 ) from exc
+            if balance.channel_fluxes_mol_m2_s.get("O2", 0.0) < 0:
+                raise ResidueInventoryRefusal(
+                    "residue_inward_o2_not_modelled",
+                    "The forward integration does not model net O2 uptake from the gas.",
+                )
             pO2_steps.append(balance.pO2_bar)
             bracket_boundary_steps.append(balance.bracket_boundary)
             pressures = balance.pressures_Pa
@@ -1306,6 +1381,7 @@ def integrate_residue_inventory(
             pO2_steps.append(10.0**buffered_logp)
             bracket_boundary_steps.append(None)
 
+        film_fluxes = {} if stefan is not None else None
         requested_rates_kg_s = _finite_step_fluxes(
             terms,
             inventory,
@@ -1316,8 +1392,28 @@ def integrate_residue_inventory(
             carrier_pressure_Pa=carrier_pressure_Pa,
             carrier_gas=carrier_gas,
             gas_film_length_m=gas_film_length_m,
+            sample_flow=flow, film_fluxes=film_fluxes,
+            film_flags=getattr(pressure_model, "film_flags", None),
             missing_transport=getattr(pressure_model, "missing_transport_parameters", None),
         )
+        if stefan is not None:
+            # Gas-side pressure excess [Pa] = mass flux [kg/m²/s] times
+            # film resistance [m/s]. Use instantaneous flux before depletion.
+            drops = [f["flux_kg_s_m2"] * f["r_gas"] for f in film_fluxes.values()]
+            if balance is not None:
+                for name in _OXYGEN_CHANNELS.intersection(response):
+                    drops.append(balance.channel_fluxes_mol_m2_s.get(name, 0.0)
+                                 * term_by_species[name].molar_mass_kg_mol * response[name].r_gas)
+            else:
+                # A buffer exchanges the oxygen deficit of each oxide gas
+                # as O2. Recover its signed excess for this diagnostic only.
+                oxygen_flux = math.fsum(
+                    f["flux_kg_s_m2"] * term_by_species[name].o2_per_product_kg
+                    for name, f in film_fluxes.items()
+                )
+                drops.append(oxygen_flux * response["O2"].r_gas)
+            stefan.append((math.fsum(map(abs, drops)) / (2 * carrier_pressure_Pa),
+                           math.fsum(drops) / (2 * carrier_pressure_Pa)))
         requested_product_mol_s = {
             species: rate_kg_s / term_by_species[species].molar_mass_kg_mol
             for species, rate_kg_s in requested_rates_kg_s.items()
@@ -3652,6 +3748,37 @@ def _species_far_field_background_Pa(
 _STAGNANT_FILM_NOTICE = "stagnant film estimate (Sh = 2); convection omitted"
 
 
+def _printed_sample_flow(experiment, observation) -> _SampleFlow | None:
+    speed = _located_row_condition_point(observation, (("gas_velocity_m_s", 1.0),))
+    nozzle = _located_row_condition_point(observation, (("nozzle_diameter_mm", 1e-3),))
+    sweep = getattr(getattr(experiment, "pressure_environment", None), "sweep_gas", None)
+    flow = None
+    if getattr(sweep, "locator", None) and sweep.state.is_value:
+        rate = getattr(sweep.state.value, "flow_sccm", None)
+        if getattr(rate, "is_value", False):
+            flow = float(rate.value)
+    rate_field = "gas_flow_rate_cm3_min"
+    rate = _located_row_condition_point(observation, ((rate_field, 1.0),))
+    located = (getattr(observation, "point_conditions", None) or {}).get(rate_field)
+    if rate is None and getattr(located, "locator", None) and located.state.is_value:
+        value = located.state.value
+        if getattr(value, "kind", None) is ValueKind.INTERVAL:
+            rate = float((value.interval_low + value.interval_high) / 2)
+    if speed is None and not (flow and nozzle) and not rate:
+        return None
+    if speed is not None and speed <= 0:
+        return None
+    mixture = ()
+    composition = (getattr(observation, "point_conditions", None) or {}).get("gas_composition")
+    if composition and composition.locator and composition.state.is_value:
+        gas = composition.state.value
+        if getattr(gas, "amount_basis", None) is AmountBasis.MOLE_FRACTION:
+            mixture = tuple((species, float(x)) for species, x in gas.components)
+    ppm = _located_row_condition_point(observation, (("oxygen_ppm", 1.0),))
+    return _SampleFlow(speed, nozzle, flow, flow_cm3_min=rate, mixture=mixture,
+                       oxygen_ppm=ppm or 0.0)
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
@@ -3661,6 +3788,7 @@ def _mass_loss_method_for_prediction(
 ) -> _MassLossMethodDecision | None:
     """Own mass-loss method-to-regime mapping and its stated defaults."""
     from simulator.battery.enums import MethodToken
+    from simulator.condensation import _canonical_carrier_gas_key
 
     method_state = getattr(experiment, "method", None)
     state_like = hasattr(method_state, "is_value")
@@ -3690,17 +3818,33 @@ def _mass_loss_method_for_prediction(
             gas_text = component_species.pop()
     row_gas = _mass_loss_row_carrier_gas(observation)
     forward = (getattr(observation, "provenance", None) or {}).get("forward_yield")
-    row_gas_used = row_gas is not None and (forward or gas_text is None)
-    pure_oxygen = forward and (row_gas or "").casefold() == "pure o2"
+    levitated = method_value == MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value
+    sample_flow = _printed_sample_flow(experiment, observation) if levitated else None
+    # Resolve the flow before letting it override the experiment carrier.
+    # A mixture label alone must leave the stagnant-film decision intact.
+    unresolved_mixture = False
+    if sample_flow and not sample_flow.mixture and (row_gas or "").casefold() != "pure o2":
+        try:
+            _canonical_carrier_gas_key(row_gas or gas_text)
+        except (TypeError, ValueError):
+            unresolved_mixture = True
+            sample_flow = None
+    row_gas_used = row_gas is not None and (
+        forward or gas_text is None or sample_flow is not None
+    )
+    pure_oxygen = (forward or sample_flow is not None) and (row_gas or "").casefold() == "pure o2"
     if row_gas_used:
         gas_text = "O2" if pure_oxygen else row_gas
     # Keep the printed chemistry even when the transport surrogate is Ar or N2.
     printed_carrier = gas_text
-    levitated = method_value == MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value
     argon_basis = None
     if levitated:
         control = (getattr(observation, "point_conditions", None) or {}).get("fO2_control")
-        if row_gas and "95 vol% Ar" in row_gas:
+        if sample_flow and sample_flow.mixture:
+            # The carrier key is needed by the provider even when the film
+            # evaluates every constituent. The label is for display only.
+            gas_text = max(sample_flow.mixture, key=lambda pair: pair[1])[0]
+        elif row_gas and "95 vol% Ar" in row_gas:
             printed_carrier = row_gas
             argon_basis = "located 95 vol% Ar mixture"
         elif (
@@ -3886,8 +4030,6 @@ def _mass_loss_method_for_prediction(
         carrier_gas = "N2"
     else:
         try:
-            from simulator.condensation import _canonical_carrier_gas_key
-
             carrier_gas = _canonical_carrier_gas_key(gas_text)
         except (TypeError, ValueError):
             carrier_gas = "N2"
@@ -3902,7 +4044,14 @@ def _mass_loss_method_for_prediction(
         "mass_loss_far_field_species_backpressure_zero_open_purge: "
         "default=0 Pa; basis=flowing open-carrier sink",
     ]
-    if argon_basis:
+    if unresolved_mixture:
+        flags.append(
+            "mass_loss_carrier_mixture_unresolved: no located gas mole fractions; "
+            f"retaining stagnant film with carrier={carrier_gas}"
+        )
+    if sample_flow and sample_flow.mixture:
+        flags.append(f"mass_loss_carrier_mixture: Wilke viscosity and dilute diffusion; {sample_flow.mixture}")
+    elif argon_basis:
         flags.append(f"mass_loss_carrier_mixture_assumption: carrier=Ar; basis={argon_basis}")
     if unsupported_carrier_flag is not None:
         flags.append(unsupported_carrier_flag)
@@ -3946,7 +4095,12 @@ def _mass_loss_method_for_prediction(
             )
             if fO2_Pa is not None and fO2_Pa > 0.0:
                 buffered_fO2_log = math.log10(fO2_Pa / PA_PER_BAR)
-    if not pure_oxygen and buffered_fO2_log is None:
+    if sample_flow and sample_flow.oxygen_ppm:
+        flags.append(
+            f"mass_loss_far_field_oxygen: {sample_flow.oxygen_ppm} ppm O2 in carrier; "
+            "surface oxygen solved with O and O2 film fluxes; atomic O uses SiO collision proxy"
+        )
+    elif not pure_oxygen and buffered_fO2_log is None:
         # A calibrated buffer is a State[Decimal] in Pa on the identity,
         # not a Located[Value]. Printed row logs above still take priority.
         oxygen = getattr(getattr(observation, "identity", None), "fO2_Pa", None)
@@ -4062,16 +4216,35 @@ def _mass_loss_method_for_prediction(
             ),
         )
 
-    # A levitated sphere transfers vapour across the carrier gas. With
-    # d=sqrt(A0/pi) from the starting mass, k=Sh*D/d [m/s]. Stagnant
-    # diffusion gives Sh=2 without the supporting jet. As
-    # P -> 0, D scales as 1/P and the film resistance vanishes.
-    if levitated:
+    if levitated and sample_flow is None:
         flags.append(f"mass_loss_levitation_jet: {_STAGNANT_FILM_NOTICE}")
+    if sample_flow:
+        flags.append(
+            "mass_loss_levitation_jet: Ranz-Marshall; incoming gas assumed 298.15 K; "
+            "cold jet carries vapour away as smoke; near-surface smoke can raise flux"
+        )
+        if sample_flow.velocity_m_s is None and sample_flow.nozzle_m is None:
+            flags.append(
+                "mass_loss_levitation_jet: nozzle not printed, film is a lower bound; "
+                "cm3/min reference state unprinted, assumed actual at 298.15 K and 1 atm; "
+                "standard cm3/min would raise Re by 9% and Sh by about 4%"
+            )
+            flags.append(
+                "mass_loss_bead_geometry: starting diameter from mass and 2700 kg/m3; "
+                "printed diameter is after the run"
+            )
+            rate = point_conditions["gas_flow_rate_cm3_min"].state.value
+            if getattr(rate, "kind", None) is ValueKind.INTERVAL:
+                flags.append(
+                    f"mass_loss_flow_midpoint: {rate.interval_low}–{rate.interval_high} cm3/min; "
+                    f"{point_conditions['atmosphere'].locator.note}"
+                )
     # An inert transport surrogate can represent a reactive mixture. Use
     # prose only when the mixture has no typed components.
     reactive_species = {"CO", "CO2", "H2", "H2O", "O2", "N2O", "AIR"}
     reactive = carrier_gas in reactive_species or any(
+        species.upper() in reactive_species for species, _ in (sample_flow.mixture if sample_flow else ())
+    ) or any(
         component.species.strip().upper() in reactive_species for component in sweep_components
     )
     if not reactive and not sweep_components:
@@ -4116,6 +4289,7 @@ def _mass_loss_method_for_prediction(
         species_backpressure_Pa=0.0,
         carrier_pressure_Pa=source_pressure,
         carrier_gas=carrier_gas,
+        sample_flow=sample_flow,
         buffered_fO2_log=buffered_fO2_log,
         pressure_assumption=pressure_assumption,
         flags=tuple(flags),
@@ -4726,10 +4900,26 @@ def _predict_mass_loss_fraction_after_duration(
                     f"mass_loss_transport_proxy: {species}; SiO collision parameters "
                     "with species formula mass"
                 )
-        flags.add(
-            f"mass_loss_gas_film_sh2_stagnant_estimate: {_STAGNANT_FILM_NOTICE}; "
-            f"gas_film_length_m={gas_film_length_m:.17g}"
-        )
+        flow = method_decision.sample_flow
+        if flow is None:
+            flags.add(
+                f"mass_loss_gas_film_sh2_stagnant_estimate: {_STAGNANT_FILM_NOTICE}; "
+                f"gas_film_length_m={gas_film_length_m:.17g}"
+            )
+        else:
+            re_d, lower, _ = flow.transport(
+                method_decision.carrier_gas, total_pressure_Pa,
+                (temperature_K + flow.supply_K) / 2, gas_film_length_m,
+            )
+            flags.add(f"mass_loss_forced_film: initial_d_m={gas_film_length_m}; "
+                      f"hold_Re={re_d}; cross_section_Re={lower}")
+            if flow.velocity_m_s is not None:
+                upper = flow.inlet_density_re(re_d, (temperature_K + flow.supply_K) / 2)
+                flags.add(
+                    "mass_loss_jet_speed: printed cold undisturbed speed with film density "
+                    f"and viscosity; inlet-density upper Re={upper}; "
+                    f"Re>200 extrapolation point={re_d > 200}, upper={upper > 200}"
+                )
     if "schedule_assumption" in provenance:
         flags.add(provenance["schedule_assumption"])
     if pressure_assumption_flag is not None:
@@ -4798,6 +4988,8 @@ def _predict_mass_loss_fraction_after_duration(
 
     missing_transport: set[str] = set()
 
+    stefan_steps = []
+
     def run_segment(
         inventory: Mapping[str, float], at_K: float, seconds: float, *,
         rectangle: bool = False, zero_background: bool = False,
@@ -4857,6 +5049,11 @@ def _predict_mass_loss_fraction_after_duration(
             channels.append(channel)
             alpha_records[(species, at_K)] = record
         pressure_model = segment_pressure_model(at_K)
+        if method_decision.sample_flow and free_losses is None:
+            pressure_model.sample_flow = method_decision.sample_flow
+            pressure_model.film_flags = flags
+            if capture_assumed_alpha_loss:
+                pressure_model.stefan = stefan_steps
         if capture_assumed_alpha_loss and gas_film_length_m is not None:
             pressure_model.missing_transport_parameters = missing_transport
 
@@ -4901,7 +5098,8 @@ def _predict_mass_loss_fraction_after_duration(
                     "carrier_gas": method_decision.carrier_gas or "N2",
                     "gas_film_length_m": gas_film_length_m,
                     "sphere_film": (
-                        (bool(forward) or method_decision.method is None)
+                        (bool(forward) or method_decision.method is None
+                         or method_decision.sample_flow is not None)
                         and gas_film_length_assumption is not None
                     ),
                 }
@@ -4937,6 +5135,16 @@ def _predict_mass_loss_fraction_after_duration(
                     for term in terms
                 ):
                     exhausted_at_s.setdefault(oxide, elapsed + event["time_reached_s"])
+            # Only the point trajectory counts. A final or initially spent
+            # parent may never reach another pressure callback.
+            for record in result.exhaustion_notices:
+                component = record["component"]
+                flags.add(
+                    f"component_exhausted: {component} at {record['time_reached_s']} s "
+                    f"in this segment ({record['remaining_moles']} mol below the "
+                    f"{record['exhaustion_floor_mol']} mol cutoff). Any {component} loss "
+                    "before exhaustion remains in the predicted mass loss."
+                )
             for species in assumed_alpha_species:
                 assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
         return result.inventory_mol, math.fsum(parent_loss.values())
@@ -5009,6 +5217,14 @@ def _predict_mass_loss_fraction_after_duration(
                     "residue_wt_pct": composition,
                     "residue_wt_pct_intervals": intervals,
                 })
+        if stefan_steps:
+            absolute, signed = max(stefan_steps)
+            flags.add(
+                "mass_loss_stefan: dilute film omits Stefan drift; "
+                "max sum(abs(p_surface-p_bulk))/(2P) including net oxygen; "
+                f"absolute={absolute:.9g}; signed_at_max={signed:.9g}; "
+                f"at_or_above_2pct={absolute >= 0.02}"
+            )
         if missing_transport:
             # Replay the same schedule and oxygen buffer without the film.
             # Divide each integrated parent debit [kg] by the total free
@@ -5498,7 +5714,7 @@ def _hashimoto_integrate_geometry(
         area_m2 = area_for_current_inventory()
         film_length = gas_film_length_m
         if sphere_film and film_length is not None:
-            # Steady diffusion from a sphere into still gas gives 4*pi*r*D*Δc
+            # The still limit gives 4*pi*r*D*Δc
             # [mol/s]. Divide by area and Δc: k_g=D/r=2D/d [m/s], Sh=2.
             # Constant density gives d=d0*sqrt(A/A0)=d0*(m/m0)^(1/3) [m].
             # At 1 atm, D≈2e-4 m²/s and d=2.4 mm give 0.17 m/s vs HK

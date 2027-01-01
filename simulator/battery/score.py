@@ -15748,6 +15748,20 @@ def _yield_schedule(
     ), None)
 
 
+def _forward_yield_conditions(experiment: Experiment, observation: Observation):
+    observation = replace(
+        observation, provenance={**(observation.provenance or {}), "forward_yield": True}
+    )
+    environment = experiment.pressure_environment
+    pressure = _located_run_pressure(observation)
+    if pressure is not None and not _pressure_is_usable(environment.total_pressure_Pa):
+        experiment = replace(
+            experiment,
+            pressure_environment=replace(environment, total_pressure_Pa=pressure),
+        )
+    return experiment, observation
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -15782,16 +15796,7 @@ def _predict_mass_loss_with_residue(
                     schedule["thermal_schedule"]
                 )
             )
-            observation = replace(
-                observation, provenance={**(observation.provenance or {}), "forward_yield": True}
-            )
-            environment = experiment.pressure_environment
-            pressure = _located_run_pressure(observation)
-            if pressure is not None and not _pressure_is_usable(environment.total_pressure_Pa):
-                experiment = replace(
-                    experiment,
-                    pressure_environment=replace(environment, total_pressure_Pa=pressure),
-                )
+            experiment, observation = _forward_yield_conditions(experiment, observation)
         result = predict_mass_loss_fraction(
             engine.value,
             experiment,
@@ -15954,6 +15959,9 @@ def _predict_mass_loss_with_residue(
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
+        # The point trajectory reports "<component> at <time>". The callback's
+        # "; retired <gas>" flags may come from auxiliary trajectories.
+        or (flag.startswith("component_exhausted:") and "; retired " not in flag)
     ) + _residue_omission_notices(result.engine_metadata.get("below_threshold_omissions"))
     if schedule and (warning := schedule.get("bulk_loss_not_explained_by_evaporation")):
         notices += (Notice(
@@ -22674,12 +22682,40 @@ def _element_loss(
     }
 
 
+def _yield_flow_conditions(reference: Observation) -> Observation:
+    """Join the located carrier conditions of a weighed sample by table and row."""
+    token = _yield_sample_token(reference)
+    conditions = reference.point_conditions or {}
+    if not token or "gas_flow_rate_cm3_min" in conditions:
+        return reference
+    document = _literature_extract(reference.source_id or "")
+    for block in document.get("species", {}).values():
+        for context in block.get("context") or ():
+            if (context.get("locator") or {}).get("table") != reference.locator.table:
+                continue
+            values = context.get("values")
+            if not isinstance(values, Mapping):
+                continue
+            for row in values.get("rows") or ():
+                if not isinstance(row, Mapping) or _migrate._sample_start_token(row.get("sample")) != token:
+                    continue
+                printed = row.get("point_conditions") or {}
+                if "gas_flow_rate_cm3_min" in printed:
+                    gas = _migrate._explicit_point_conditions({
+                        key: printed[key] for key in ("gas_flow_rate_cm3_min", "gas_composition", "atmosphere")
+                        if key in printed
+                    })
+                    return replace(reference, point_conditions={**gas, **conditions})
+    return reference
+
+
 def _yield_run_inputs(
     reference: Observation, experiment: Experiment, siblings: Sequence[Observation]
 ) -> Observation:
     """Join only a located start, never the residue assay or final weight."""
     from simulator.battery.residue import ResidueInventoryRefusal
 
+    reference = _yield_flow_conditions(reference)
     conditions = reference.point_conditions or {}
     if reference.locator is None or not reference.locator.table:
         return reference
@@ -23176,13 +23212,25 @@ def _forward_bead_prediction(
     context: ScoreContext, reference: Observation, run: Observation, engine: Engine, cache: dict,
 ) -> EnginePrediction:
     """Both rails consume the same charge and endpoint in either scoring order."""
+    from simulator.battery.residue import _mass_loss_method_for_prediction, _printed_sample_flow
     from simulator.vapour_rail.run_disclosure import accept_stored_memo
 
     source = run.source_id
+    experiment = context.experiments[run.experiment_id]
     selection = (run.experiment_id, run.observation_id)
+    run = _yield_flow_conditions(run)
+    flow = _printed_sample_flow(experiment, run)
+    if flow is not None:
+        film_experiment, film_run = _forward_yield_conditions(experiment, run)
+        decision = _mass_loss_method_for_prediction(
+            film_experiment, observation=film_run, temperature_K=temperature_of(run.identity),
+        )
+        selection += (
+            flow, _condition_point_token(run, "oxygen_ppm"), _condition_point_token(run, "atmosphere"),
+            decision.carrier_gas, decision.total_pressure_Pa,
+        )
     entry = _residue_prediction_cache_entry(cache, source, engine, selection)
     if entry is None:
-        experiment = context.experiments[run.experiment_id]
         siblings = context._observations_by_experiment[run.experiment_id]
         inputs = _yield_run_inputs(run, experiment, siblings)
         inputs = replace(inputs, provenance={**(inputs.provenance or {}), "forward_bead": True})
