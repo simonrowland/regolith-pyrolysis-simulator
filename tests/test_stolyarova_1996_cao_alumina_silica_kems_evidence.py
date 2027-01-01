@@ -57,9 +57,9 @@ def test_table2_oxygen_routes_keep_calculation_and_apparatus_evidence(tmp_path):
     assert "Mann" in method
     assert "not printed" in method
     assert [observation["values"]["method_class"] for observation in observations] == [
-        "quoted_attributed",
-        "quoted_attributed",
-        "quoted_attributed",
+        "model_derived",
+        "model_derived",
+        "model_derived",
     ]
     assert all(
         "row ion currents and numerical constants are not printed"
@@ -94,10 +94,9 @@ def test_table2_oxygen_routes_keep_calculation_and_apparatus_evidence(tmp_path):
             "K_ref = Gurvich K°(T)"
         )
         assert derivation["method"]["locator"]["equation"] == "7–9"
-        assert derivation["inputs"] == [
-            "pdf:stolyarova-1996-cao-alumina-silica-kems"
-        ]
-        assert "raw_inputs" not in derivation
+        assert "inputs" not in derivation
+        assert derivation["raw_inputs"]["state"]["value"] == "not_printed"
+        assert derivation["raw_inputs"]["locator"]["table"] == "2"
 
     bench = document["benches"][0]
     assert bench["cell_material_and_liner"]["state"]["tag"] == "unknown"
@@ -114,10 +113,10 @@ def test_table2_oxygen_routes_keep_calculation_and_apparatus_evidence(tmp_path):
     focused_document["species"] = {"O": focused_document["species"]["O"]}
     baseline_document = deepcopy(focused_document)
     for observation in baseline_document["species"]["O"]["observations"]:
-        if observation["values"].get("evidence_class") == "quoted_attributed":
-            observation["values"]["method_class"] = "model_derived"
-            observation["values"]["evidence_class"] = "model_derived"
-            observation["values"].pop("attribution")
+        # A PDF pointer alone cannot establish the calculation inputs.
+        derivation = observation["values"]["derivation"]
+        derivation.pop("raw_inputs")
+        derivation["inputs"] = ["pdf:stolyarova-1996-cao-alumina-silica-kems"]
     baseline = _migrate_real_extract(
         tmp_path / "before-lineage-repair",
         EXTRACT_NAME,
@@ -166,17 +165,16 @@ def test_table2_oxygen_routes_keep_calculation_and_apparatus_evidence(tmp_path):
     }
     assert all(
         observation.evidence.class_.is_value
-        and observation.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+        and observation.evidence.class_.value is EvidenceClass.MODEL_DERIVED
         for observation in oxygen_rows.values()
     )
     assert all(observation.derived_from is None for observation in oxygen_rows.values())
     assert all(
         observation.derivation is not None
-        and observation.derivation.relation == "atm_to_Pa"
-        and observation.derivation.inputs
-        == ("pdf:stolyarova-1996-cao-alumina-silica-kems",)
-        and observation.derivation.raw_inputs is None
-        and observation.derivation.method is None
+        and not observation.derivation.inputs
+        and observation.derivation.has_located_unprinted_raw_inputs
+        and observation.derivation.has_located_method
+        and dict(observation.derivation.parameters)["original"].inference.relation == "atm_to_Pa"
         for observation in oxygen_rows.values()
     )
     for observation in oxygen_rows.values():
@@ -220,7 +218,7 @@ def test_table2_oxygen_routes_keep_calculation_and_apparatus_evidence(tmp_path):
     }
     for observation in oxygen_rows.values():
         assert observation.evidence.class_.is_value
-        assert observation.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+        assert observation.evidence.class_.value is EvidenceClass.MODEL_DERIVED
         assert observation.identity.reaction is not None
         assert observation.identity.reaction.is_value
         assert {

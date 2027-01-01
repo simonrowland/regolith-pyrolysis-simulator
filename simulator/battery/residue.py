@@ -3407,6 +3407,7 @@ def _mass_loss_corner_bounds(
 @_isolated_law_disclosure
 def predict_knudsen_residue_composition(
     engine: str, reference, experiment, observations, bench=None,
+    *, origins: Mapping[str, str] | None = None,
 ) -> dict[str, object]:
     """Predict a residue at its own printed loss, never at its measured composition."""
     from dataclasses import replace
@@ -3416,7 +3417,7 @@ def predict_knudsen_residue_composition(
     from simulator.battery.records import Notice
     from simulator.battery.source_oxygen import (
         SourceOxygenCondition, SourceOxygenFallback, _printed_source_oxygen_at_point, resolve_source_oxygen,
-        source_oxygen_closure_notice,
+        source_oxygen_closure_notice, source_oxygen_description,
     )
     from simulator.battery.validity import effusion_regime_unverified
 
@@ -3512,11 +3513,20 @@ def predict_knudsen_residue_composition(
         source = "source_printed"
         used = printed[1] if isinstance(printed, tuple) else ()
         if pressure is None:
-            oxygen = printed if isinstance(printed, SourceOxygenFallback) else resolve_source_oxygen(condition_row, rows, bench)
+            oxygen = printed if isinstance(printed, SourceOxygenFallback) else resolve_source_oxygen(
+                condition_row, rows, bench, origins=origins,
+            )
             if isinstance(oxygen, SourceOxygenCondition):
                 pressure = oxygen.observation.value.point
                 source = "cell_material_gas_ratio" if "cell-metal activity" in oxygen.observation.derivation.relation else "source_printed"
                 used = tuple(sorted(oxygen.used_observations))
+                notices.append(Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,),
+                    reason=f"{source_oxygen_description(oxygen.observation.derivation)}; "
+                           f"temperature_K={t}; inputs={','.join(used)}",
+                    origin="source oxygen selection",
+                ))
             else:
                 source = "d142_closure"
                 flagged = replace(condition_row, provenance={

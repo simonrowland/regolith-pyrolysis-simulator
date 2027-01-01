@@ -68,9 +68,10 @@ def test_berry_table_rows_and_render_pins_are_preserved():
     assert model["values"]["points"][12]["value_as_published"] == "0.006(1)"
     assert fitted["values"]["method_class"] == "model_derived"
     assert fitted["derived_from"] == ["berry_2018_table2_mossbauer_295K_fe3_sumfe"]
-    assert model["values"]["method_class"] == "quoted_attributed"
-    assert "derived_from" not in model
-    assert "derivation" not in model
+    assert model["values"]["method_class"] == "model_derived"
+    assert model["derived_from"] == fitted["derived_from"]
+    assert model["derivation"]["inputs"] == model["derived_from"]
+    assert "berry_2018_table2_xanes_centroid_and_edge, Table 2" in model["derivation"]["relation"]
     assert model["values"]["attribution"].startswith("Table 2 model^a")
     assert direct_295["uncertainty"]["confidence_level"] == "one_sigma"
     assert direct_77["uncertainty"]["confidence_level"] == "one_sigma"
@@ -253,10 +254,13 @@ def test_berry_valence_migration_stamps_identity_conditions_and_quench():
     )
     assert all(obs.derived_from for obs in fit_series)
     assert all(
-        obs.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+        obs.evidence.class_.value is EvidenceClass.MODEL_DERIVED
         for obs in model_series
     )
-    assert all(obs.derived_from is None for obs in model_series)
+    assert all(
+        obs.derived_from and obs.derivation.inputs == obs.derived_from
+        for obs in model_series
+    )
 
     row_1 = next(
         obs

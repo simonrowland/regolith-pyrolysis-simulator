@@ -8,7 +8,7 @@ source:
   corpus_sha256: e0f388db7dffd5bc8bb1ac21fd3d1d77c9efb9beeae161a2262c65f737dc11c0
 extraction:
   method: >-
-    MinerU tables and pdftotext-layout were compared; mapped numeric cells were emitted and checked against the page renders. Table 2 and Table 5 are shared with the TMS chapter extract and are cross-referenced. Table 3 was transcribed as one measured and five quoted-attributed partial-pressure series because its equations have mixed evidence classes. Table 4 fit refusals, unique cited context, and deferred figure records remain in species context containers.
+    MinerU tables and pdftotext-layout were compared; mapped numeric cells were emitted and checked against the page renders. Table 2 and Table 5 are shared with the TMS chapter extract and are cross-referenced. Table 3 was transcribed as one measured and five model-derived partial-pressure series because its equations have mixed evidence classes. Table 4 fit refusals, unique cited context, and deferred figure records remain in species context containers.
   date: '2026-10-18'
   worker: w4b-1018
 review_status: draft
@@ -18,7 +18,7 @@ notes:
   - >-
     Table 5 matches all ten existing TMS thermochemistry context rows. Its three negative values retain their negative signs in the RJPC and TMS renders; differing OCR dash glyphs are not value differences. Existing IDs are cross-referenced below.
   - >-
-    Table 3 is unique to RJPC: the 13 equation (22), (23) pressures are the measured_tabulated Hertz–Knudsen series; equations (24)–(28) are quoted_attributed because their thermochemical K values from [9] are not printed. The five series omit dash cells and retain the printed minus glyph.
+    Table 3 is unique to RJPC: the 13 equation (22), (23) pressures are the measured_tabulated Hertz–Knudsen series; equations (24)–(28) are model_derived: the authors calculated them from the thermochemical data of [9] (equations published p. 1028, PDF p. 5; Table 3 published p. 1029, PDF p. 6), and their thermochemical K values from [9] are not printed. The five series omit dash cells and retain the printed minus glyph.
   - >-
     The relative ion-current ratio at 2182 K differs between the publications. Both readings and locators are preserved in the CaTiO3 context and flagged for controller decision; the existing TMS extract is unchanged.
   - >-
@@ -661,10 +661,24 @@ species:
         values:
           quantity: partial_pressure
           gas_species: 'O(g)'
-          method_class: quoted_attributed
-          evidence_class: quoted_attributed
+          method_class: model_derived
+          evidence_class: model_derived
           admission_status: admitted
           attribution: 'calculated in the present study from the thermochemical data of [9], equation (24)'
+          derivation:
+            relation: 'pO calculated by Eq. (24), published p. 1028 (PDF p. 5), from the equilibrium constant K2(T) of reaction (2) using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).'
+            output_unit: atm
+            method:
+              state:
+                tag: value
+                value: Calculated by Eq. (24) from thermochemical data of [9]
+              locator: {page: 5, published_page: 1028, pdf_page_index: 4, equation: '24'}
+            references: ['Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)']
+            raw_inputs:
+              state:
+                tag: value
+                value: not_printed
+              locator: {page: 6, published_page: 1029, pdf_page_index: 5, table: '3', note: 'Thermochemical K values from [9] are not printed.'}
           points:
             - T_K: 1920
               pressure_atm: 1.29e-9
@@ -785,10 +799,24 @@ species:
         values:
           quantity: partial_pressure
           gas_species: 'O(g)'
-          method_class: quoted_attributed
-          evidence_class: quoted_attributed
+          method_class: model_derived
+          evidence_class: model_derived
           admission_status: admitted
           attribution: 'calculated in the present study from the thermochemical data of [9], equation (25)'
+          derivation:
+            relation: 'pO calculated by Eq. (25), published p. 1028 (PDF p. 5), from the equilibrium constant K4(T) of reaction (4) using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).'
+            output_unit: atm
+            method:
+              state:
+                tag: value
+                value: Calculated by Eq. (25) from thermochemical data of [9]
+              locator: {page: 5, published_page: 1028, pdf_page_index: 4, equation: '25'}
+            references: ['Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)']
+            raw_inputs:
+              state:
+                tag: value
+                value: not_printed
+              locator: {page: 6, published_page: 1029, pdf_page_index: 5, table: '3', note: 'Thermochemical K values from [9] are not printed.'}
           points:
             - T_K: 1875
               pressure_atm: 6.02e-10
@@ -913,10 +941,24 @@ species:
         values:
           quantity: partial_pressure
           gas_species: 'O(g)'
-          method_class: quoted_attributed
-          evidence_class: quoted_attributed
+          method_class: model_derived
+          evidence_class: model_derived
           admission_status: admitted
           attribution: 'calculated in the present study from the thermochemical data of [9], equation (26)'
+          derivation:
+            relation: 'pO calculated by Eq. (26), published p. 1028 (PDF p. 5), from the equilibrium constant K8(T) of reaction (8) using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).'
+            output_unit: atm
+            method:
+              state:
+                tag: value
+                value: Calculated by Eq. (26) from thermochemical data of [9]
+              locator: {page: 5, published_page: 1028, pdf_page_index: 4, equation: '26'}
+            references: ['Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)']
+            raw_inputs:
+              state:
+                tag: value
+                value: not_printed
+              locator: {page: 6, published_page: 1029, pdf_page_index: 5, table: '3', note: 'Thermochemical K values from [9] are not printed.'}
           points:
             - T_K: 1791
               pressure_atm: 1.25e-10
@@ -1049,10 +1091,24 @@ species:
         values:
           quantity: partial_pressure
           gas_species: 'O(g)'
-          method_class: quoted_attributed
-          evidence_class: quoted_attributed
+          method_class: model_derived
+          evidence_class: model_derived
           admission_status: admitted
           attribution: 'calculated in the present study from the thermochemical data of [9], equation (27)'
+          derivation:
+            relation: 'pO calculated by Eq. (27), published p. 1028 (PDF p. 5), from the equilibrium constant K9(T) of reaction (9) using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).'
+            output_unit: atm
+            method:
+              state:
+                tag: value
+                value: Calculated by Eq. (27) from thermochemical data of [9]
+              locator: {page: 5, published_page: 1028, pdf_page_index: 4, equation: '27'}
+            references: ['Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)']
+            raw_inputs:
+              state:
+                tag: value
+                value: not_printed
+              locator: {page: 6, published_page: 1029, pdf_page_index: 5, table: '3', note: 'Thermochemical K values from [9] are not printed.'}
           points:
             - T_K: 1956
               pressure_atm: 2.53e-9
@@ -1165,10 +1221,24 @@ species:
         values:
           quantity: partial_pressure
           gas_species: 'O(g)'
-          method_class: quoted_attributed
-          evidence_class: quoted_attributed
+          method_class: model_derived
+          evidence_class: model_derived
           admission_status: admitted
           attribution: 'calculated in the present study from the thermochemical data of [9], equation (28)'
+          derivation:
+            relation: 'pO calculated by Eq. (28), published p. 1028 (PDF p. 5), from the equilibrium constant K20(T) of reaction (20) using thermochemical data of [9]; printed in Table 3, published p. 1029 (PDF p. 6).'
+            output_unit: atm
+            method:
+              state:
+                tag: value
+                value: Calculated by Eq. (28) from thermochemical data of [9]
+              locator: {page: 5, published_page: 1028, pdf_page_index: 4, equation: '28'}
+            references: ['Glushko et al. [9], Thermodynamic Properties of Individual Substances (1978-1982)']
+            raw_inputs:
+              state:
+                tag: value
+                value: not_printed
+              locator: {page: 6, published_page: 1029, pdf_page_index: 5, table: '3', note: 'Thermochemical K values from [9] are not printed.'}
           points:
             - T_K: 1791
               pressure_atm: 1.31e-10

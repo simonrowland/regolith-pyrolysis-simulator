@@ -166,7 +166,11 @@ def test_linked_row_commands_source_oxygen(source_context, monkeypatch, source, 
         notice for notice in residual.notices
         if notice.kind is NoticeKind.INPUT_OMITTED
         and notice.origin == "source oxygen selection"
-        and notice.reason.startswith("measured condition: same-cell source-linked oxygen;")
+        and "rung=2:measured_same_cell_oxygen" in notice.reason
+    )
+    assert substitution.reason.startswith(
+        "author-calculated same-cell oxygen;" if source == "shornikov-1994-mullite-kems"
+        else "same-cell source-linked oxygen;"
     )
     assert condition["observation_id"] in substitution.reason
     assert "target row has no printed fO2" in substitution.reason
@@ -330,7 +334,7 @@ def test_linked_oxygen_is_below_printed_controls_in_the_scorer(
     )
     assert not any(
         notice.origin == "source oxygen selection"
-        and notice.reason.startswith("measured condition: same-cell source-linked oxygen;")
+        and "rung=2:measured_same_cell_oxygen" in notice.reason
         for notice in prediction.notices
     )
 
@@ -404,7 +408,7 @@ def test_typed_1996_source_oxygen_commands_the_reduced_condition(
     assert set(condition.observation.derived_from) <= condition.used_observations
     oxygen_row = source_context.observations[condition.observation.derived_from[0]]
     assert oxygen_row.identity.species.formula == "O"
-    assert oxygen_row.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+    assert oxygen_row.evidence.class_.value is EvidenceClass.MODEL_DERIVED
     assert oxygen_row.identity.reaction is not None
     assert oxygen_row.identity.reaction.is_value
     assert {
@@ -427,10 +431,53 @@ def test_typed_1996_source_oxygen_commands_the_reduced_condition(
     )
     assert residual.numeric is not None
     assert candidate is not None
+    assert any(
+        notice.reason.startswith("author-calculated same-cell oxygen;")
+        and "command_class=model_derived" in notice.reason
+        and "rung=2:measured_same_cell_oxygen" in notice.reason
+        for notice in residual.notices
+    )
     assert (
         candidate.provenance["source_oxygen_condition"]["observation_id"]
         == condition.observation.observation_id
     )
+
+
+@pytest.mark.parametrize("source,expected", (
+    ("stolyarova-1996-cao-alumina-silica-kems", 30),
+    ("shornikov-2019-perovskite-evaporation-rjpc", 0),
+))
+def test_only_eq7_atomic_oxygen_can_command_cell(tmp_path, source, expected):
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    migrated = _migrate_real_extract(tmp_path, f"{source}.yaml", use_repository_index_row=True)
+    rows = [
+        row for row in migrated.observations.values()
+        if row.identity.species is not None and row.identity.species.formula == "O"
+        and row.evidence.class_.value is EvidenceClass.MODEL_DERIVED
+    ]
+    assert len(rows) == 55
+    selected = {
+        row.observation_id for row in rows
+        if isinstance(_resolve(migrated, row, (row,)), SourceOxygenCondition)
+    }
+    assert len(selected) == expected
+    assert all("stolyarova_1996_table2_pO_1933k" in key for key in selected)
+
+
+def test_compilation_origin_cannot_command_model_oxygen(tmp_path, monkeypatch):
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    source = "stolyarova-1996-cao-alumina-silica-kems"
+    migrated = _migrate_real_extract(tmp_path, f"{source}.yaml", use_repository_index_row=True)
+    context = ScoreContext(
+        works=migrated.works, experiments=migrated.experiments,
+        observations=migrated.observations, benches=migrated.benches,
+    )
+    row = _row(context, source, "AlO")
+    command, = _resolve(context, row).used_observations
+    context = replace(context, origins={command: "compilations-example/shard.yaml"})
+    _fallback_notice(context, monkeypatch, row, context.observations.values())
 
 
 def test_stolyarova_1996_alternative_oxygen_columns_use_mo_cell_condition(source_context, tmp_path):
@@ -495,7 +542,7 @@ def test_stolyarova_1996_alternative_oxygen_columns_use_mo_cell_condition(source
         and "stolyarova_1996_table2_pO_1933k" in observation.observation_id
     )
     assert len(mo_cell_column) == 1
-    assert mo_cell_column[0].evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+    assert mo_cell_column[0].evidence.class_.value is oxygen_class
     reaction = mo_cell_column[0].identity.reaction
     assert reaction is not None and reaction.is_value
     assert {term.species.formula for term in reaction.value.terms} == {"MoO2", "MoO3", "O"}
@@ -850,6 +897,12 @@ def test_mo_pair_atomic_oxygen_is_admitted(evidence):
     selected = resolve_source_oxygen(sample, (sample, moo2, moo3, atomic), bench)
     assert isinstance(selected, SourceOxygenCondition)
     assert "mo-cell-oxygen" in selected.used_observations
+    from simulator.battery.source_oxygen import source_oxygen_description
+
+    assert source_oxygen_description(selected.observation.derivation) == (
+        "same-cell source-linked oxygen" if evidence is EvidenceClass.QUOTED_ATTRIBUTED
+        else "measured condition: same-cell source-linked oxygen"
+    )
 
 
 @pytest.mark.parametrize("source,calcium_series,oxygen_series", (
@@ -901,6 +954,47 @@ def test_unprinted_currents_do_not_imply_an_unidentified_oxygen_input(oxygen_red
     assert isinstance(selected, SourceOxygenCondition)
     expected = atomic if oxygen_reduction else molecular
     assert selected.used_observations == frozenset({expected.observation_id})
+
+
+def _typed_model_cell_oxygen():
+    from simulator.battery.enums import RawInputStatus
+
+    sample, moo2, moo3, atomic, bench = _mo_pair_atomic_oxygen(evidence=EvidenceClass.MODEL_DERIVED)
+    atomic = replace(
+        atomic,
+        derivation=Derivation(
+            relation="pO from the printed MoO3/MoO2 equilibrium",
+            inputs=(),
+            parameters=(),
+            output_unit="Pa",
+            method=Located(
+                State.of("equilibrium constant times ion-current ratio"),
+                locator=atomic.locator,
+            ),
+            references=("Gurvich thermodynamic tables",),
+            raw_inputs=Located(
+                State.of(RawInputStatus.NOT_PRINTED), locator=atomic.locator
+            ),
+        ),
+    )
+    return sample, moo2, moo3, atomic, bench
+
+
+@pytest.mark.parametrize("typed_reaction", (True, False))
+def test_mo_pair_typed_model_derived_atomic_oxygen_requires_reaction(typed_reaction):
+    sample, moo2, moo3, atomic, bench = _typed_model_cell_oxygen()
+    if not typed_reaction:
+        atomic = replace(
+            atomic,
+            identity=replace(atomic.identity, reaction=State.unknown("not given")),
+            derivation=replace(atomic.derivation, inputs=(moo2.observation_id, moo3.observation_id)),
+        )
+    selected = resolve_source_oxygen(sample, (sample, moo2, moo3, atomic), bench)
+    if typed_reaction:
+        assert isinstance(selected, SourceOxygenCondition)
+        assert selected.used_observations == frozenset({atomic.observation_id})
+    else:
+        assert isinstance(selected, SourceOxygenFallback)
 
 
 def test_mo_pair_atomic_oxygen_with_derived_from_is_admitted():

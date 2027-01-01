@@ -21171,6 +21171,7 @@ def _knudsen_residue_prediction(
             result = predict_knudsen_residue_composition(
                 engine.value, reference, experiment, context.observations.values(),
                 _bench_for_score(experiment, context.benches) if experiment is not None else None,
+                origins=context.origins,
             )
             engine_prediction = (
                 isinstance(result, Mapping) and "engine_metadata" in result
@@ -24645,6 +24646,7 @@ def _compile_residual_with_lineage(
                 reference,
                 point_observations if point_observations is not None else context.observations.values(),
                 recorded,
+                origins=context.origins,
             )
             printed_fo2 = _has_printed_fo2(reference, reference.identity)
             if (
