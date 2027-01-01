@@ -1808,6 +1808,63 @@ def test_openimcc_retains_unreturned_own_parent_with_bounds(oxide, gas):
     assert all("loss of CaO" not in notice.reason for notice in residual.notices)
 
 
+def test_standalone_residue_cache_separates_film_and_vacuum(unclaimed_cao, monkeypatch):
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    from simulator.battery.records import Apparatus, ApparatusGeometry, Located, State, Value
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context, row = unclaimed_cao
+    diameter = Located(State.of(Value.point_of(Decimal("0.004"))), row.locator)
+    experiment = context.experiments[row.experiment_id]
+    experiment = replace(
+        experiment, method=State.unknown("unprinted"),
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=Located(State.of(Value.point_of(Decimal("10"))), row.locator),
+        ),
+        apparatus=Apparatus(geometry=ApparatusGeometry(
+            cell_internal_dimensions={"inner_diameter_m": diameter},
+        )),
+    )
+    context = replace(context, experiments={row.experiment_id: experiment})
+    vacuum = replace(row, locator=replace(row.locator, note="row=M07; high vacuum"))
+    calls = []
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(10, calls))
+    cache = {}
+    for cell, film in ((row, True), (vacuum, False), (row, True)):
+        result = _langmuir_residue_prediction(context, cell, Engine.INTERNAL_ANALYTICAL, cache)
+        assert result.value is not None, result.refusal_detail
+        assert any("default=gas_film" in n.reason for n in result.notices) == film
+    assert len(calls) == 2
+    assert residue._mass_loss_printed_crucible_inner_diameter_m(calls[0][1])[0] == 0.004
+
+
+def test_standalone_residue_cache_separates_printed_areas(unclaimed_cao, monkeypatch):
+    from dataclasses import replace
+
+    import simulator.battery.residue as residue
+    from simulator.battery.records import Located, State, Value
+    from simulator.battery.score import _langmuir_residue_prediction
+
+    context, row = unclaimed_cao
+    calls = []
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", _stub(10, calls))
+    cache = {}
+    for area in (Decimal("0.0001"), Decimal("0.0002"), Decimal("0.0001")):
+        cell = replace(row, point_conditions={
+            **row.point_conditions,
+            "exposed_area_m2": Located(State.of(Value.point_of(area)), row.locator),
+        })
+        result = _langmuir_residue_prediction(context, cell, Engine.INTERNAL_ANALYTICAL, cache)
+        assert result.value is not None, result.refusal_detail
+    assert [
+        experiment.apparatus.geometry.exposed_area_m2.state.value.point
+        for _, experiment, _ in calls
+    ] == [Decimal("0.0001"), Decimal("0.0002")]
+
+
 def test_langmuir_cache_separates_resolved_starting_charges(monkeypatch):
     from dataclasses import replace
 

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -152,7 +154,6 @@ def test_explicit_langmuir_keeps_congruent_vacuum_preset() -> None:
 
 def test_defaulted_langmuir_fo2_drop_is_mutation_killed(monkeypatch) -> None:
     import simulator.battery.residue as residue
-    from dataclasses import replace
 
     def assert_owner_fo2() -> None:
         decision = residue._mass_loss_method_for_prediction(
@@ -211,10 +212,96 @@ def test_missing_method_with_hydrogen_uses_flagged_open_sink_default() -> None:
 
     decision = _mass_loss_method_for_prediction(experiment)
 
-    assert decision.method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
+    assert decision.regime == "gas_film"
+    assert decision.carrier_pressure_Pa == 101325.0
     assert decision.species_backpressure_Pa == 0.0
     assert "ambient=H2" in decision.assumption
+    assert "stagnant film estimate (Sh = 2); convection omitted" in decision.assumption
     assert any("default=0 Pa" in flag for flag in decision.flags)
+
+
+@pytest.mark.parametrize("carrier,components,expected", [
+    ("CO", (), True), ("CO2", (), True), ("H2", (), True), ("H2O", (), True),
+    ("controlledO2", (), True), ("air", (), True), ("N2O", (), True),
+    ("Ar", (), False), ("Ar", ("Ar", "N2O"), True), ("Ar with O2", ("Ar", "N2"), False),
+    ("CO2-free Ar", (), False), ("no oxygen", (), False),
+    ("dry air", (), True), ("Ar with ppm O2", (), True),
+])
+def test_film_reaction_notice_uses_resolved_carrier_then_components_then_text(
+    carrier, components, expected,
+):
+    experiment = _experiment(MethodToken.TGA)
+    experiment.pressure_environment.sweep_gas = SimpleNamespace(
+        species=carrier, components=tuple(SimpleNamespace(species=c) for c in components),
+    )
+    decision = _mass_loss_method_for_prediction(experiment, temperature_K=1683.15)
+    assert any("film_without_gas_reaction" in f for f in decision.flags) == expected
+
+
+def test_georges_table_iii_6_missing_method_uses_stagnant_film() -> None:
+    from simulator.battery.migrate import load_migrated_store
+    from simulator.battery.score import _mass_loss_substitution
+
+    source = "georges-2000-potassium-evaporation-thesis"
+    _, experiments, observations = load_migrated_store(sources=(source,))
+    row = next(
+        row for row in observations.values()
+        if "table_iii_6_al2o3_residue_composition" in row.observation_id
+        and "row=georges-2000-iii-6-r004" in row.locator.note
+    )
+    decision = _mass_loss_method_for_prediction(
+        experiments[row.experiment_id], observation=row, temperature_K=1683.15
+    )
+    assert decision.regime == "gas_film"
+    assert decision.carrier_pressure_Pa == 101325.0
+    assert decision.species_backpressure_Pa == 0.0
+    assert decision.carrier_gas == "N2"
+    assert any("CO" in flag and "default=N2" in flag for flag in decision.flags)
+    assert "stagnant film estimate (Sh = 2); convection omitted" in decision.assumption
+    assert "lower bound" not in decision.assumption
+    assert "exposed area and diffusion path of this apparatus not modelled" in decision.assumption
+    assert any("film_without_gas_reaction" in f and "Stefan" in f for f in decision.flags)
+    assert "no gas film" not in decision.assumption
+    assert _mass_loss_substitution(decision.assumption) == (
+        "missing method", "stagnant sphere gas film (Sh=2)"
+    )
+
+    # Strip the buffer and carrier to isolate the DP-010 air default.
+    def at_pressure(pa):
+        identity = replace(row.identity, total_pressure_Pa=State.of(Decimal(pa)), fO2_Pa=None)
+        return _mass_loss_method_for_prediction(
+            experiments[row.experiment_id],
+            observation=replace(row, identity=identity, point_conditions={}),
+        )
+
+    printed = at_pressure("80000")
+    assert printed.carrier_pressure_Pa == 80000.0
+    assert printed.pressure_assumption is None
+    assert printed.buffered_fO2_log == pytest.approx(math.log10(16800 / 100000))
+    vacuum = at_pressure("0.0001")
+    assert vacuum.total_pressure_Pa == 0.0001
+    assert vacuum.regime == "legacy_free_molecular"
+    assert vacuum.carrier_pressure_Pa is None
+    assert vacuum.buffered_fO2_log is None
+
+
+def test_mendybaev_vacuum_ceiling_reaches_standalone_scorer() -> None:
+    from simulator.battery.migrate import load_migrated_store
+    from simulator.battery.score import _langmuir_route_pressure_pa
+
+    source = "mendybaev-2013-fun-cai-evaporation"
+    _, experiments, observations = load_migrated_store(sources=(source,))
+    row = next(row for row in observations.values() if "row=fun1-10:" in row.observation_id)
+    experiment = experiments[row.experiment_id]
+    decision = _mass_loss_method_for_prediction(experiment, observation=row)
+    assert decision.regime == "legacy_free_molecular"
+    assert decision.carrier_pressure_Pa is None
+    assert "printed upper bound used as the run pressure" in decision.pressure_bound_notice
+    assert "before the temperature was raised to 1900 °C" in decision.pressure_bound_notice
+    assert "not stated for the hold" in decision.pressure_bound_notice
+    assert _langmuir_route_pressure_pa(
+        experiment, row, decision, congruent_vacuum_preset=False
+    ) == Decimal("0.0001")
 
 
 def test_knudsen_effusion_remains_on_its_separate_ruling() -> None:

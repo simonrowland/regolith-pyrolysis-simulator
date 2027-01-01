@@ -247,7 +247,8 @@ def test_levitation_uses_calibrated_iw_identity(runs, label, pa):
         runs.experiments[row.experiment_id], observation=row, temperature_K=2073.15
     )
     assert decision.buffered_fO2_log == math.log10(pa / 100000)
-    assert any("film_without_gas_reaction" in flag for flag in decision.flags) == (label == "row 4-4;")
+    # Both IW settings use reactive CO/CO2 diluted in argon.
+    assert any("film_without_gas_reaction" in flag for flag in decision.flags)
 
 
 @pytest.mark.parametrize("all_missing", [False, True])
@@ -272,8 +273,8 @@ def test_preheat_corner_cannot_drop_missing_transport(monkeypatch, all_missing):
     assert error.value.detail == "MgO"
 
 
-@pytest.mark.parametrize("printed", [False, True])
-def test_film_diameter_tracks_only_equivalent_sphere(runs, monkeypatch, printed):
+@pytest.mark.parametrize("printed,missing_method", [(False, False), (True, False), (False, True)])
+def test_film_diameter_tracks_only_equivalent_sphere(runs, monkeypatch, printed, missing_method):
     if printed:
         monkeypatch.setattr(
             residue, "_mass_loss_printed_crucible_inner_diameter_m",
@@ -288,13 +289,30 @@ def test_film_diameter_tracks_only_equivalent_sphere(runs, monkeypatch, printed)
         return integrate(*args, **kwargs)
 
     monkeypatch.setattr(residue, "integrate_residue_inventory", capture)
-    result, _ = score.compile_residual(_loss(runs, "row 3-5;"), Engine.OPENIMCC, context=runs)
-    assert result.numeric is not None
+    row = _loss(runs, "row 3-5;")
+    if missing_method:
+        # Use the printed hold alone so the forward schedule cannot enable
+        # sphere_film on behalf of the missing-method route.
+        experiment = runs.experiments[row.experiment_id]
+        inputs = score._yield_run_inputs(row, experiment, runs._observations_by_experiment[row.experiment_id])
+        result = residue.predict_mass_loss_fraction(
+            Engine.OPENIMCC.value, replace(experiment, method=None, thermal_schedule=None),
+            temperature_K=float(row.identity.temperature_K.value), observation=inputs,
+        )
+        assert result.mass_loss_fraction > 0
+        reasons = result.engine_flags
+    else:
+        result, _ = score.compile_residual(row, Engine.OPENIMCC, context=runs)
+        assert result.numeric is not None
+        reasons = [n.reason for n in result.notices]
     (a0, d0), (a1, d1) = steps[:2]
     assert a1 < a0
     assert d1 == pytest.approx(d0 if printed else d0 * math.sqrt(a1 / a0))
-    assert any("stagnant-sphere estimate" in n.reason for n in result.notices)
-    assert not any("film_without_gas_reaction" in n.reason for n in result.notices)
+    if not printed:
+        assert d1 < d0
+    assert any("stagnant film estimate (Sh = 2); convection omitted" in reason for reason in reasons)
+    assert not any("lower bound on loss" in reason for reason in reasons)
+    assert any("film_without_gas_reaction" in reason for reason in reasons)
 
 
 def test_alkali_loss_on_retained_basis(runs):

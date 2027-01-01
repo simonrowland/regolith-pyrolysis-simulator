@@ -12870,6 +12870,7 @@ def total_pressure_bar_for_score(
 # Prefixes after "mass_loss_". None marks a limitation or provenance
 # disclosure. Only a known substitution gets a fallback notice.
 _MASS_LOSS_SUBSTITUTIONS = {
+    "method_assumption: experiment.method is absent; default=gas_film": ("missing method", "stagnant sphere gas film (Sh=2)"),
     "method_assumption: experiment.method is absent": ("missing method", "Langmuir free evaporation"),
     "method_assumption: experiment.method=": ("unsupported method", "Langmuir free evaporation"),
     "method_assumption: method_bridge_vacuum_chamber": ("vacuum chamber pyrolysis", "Langmuir free evaporation"),
@@ -22784,17 +22785,15 @@ def _langmuir_scoring_experiment(
         ),
         initial_composition=Located(State.of(composition), composition_locator),
     )
-    geometry = ApparatusGeometry(
+    apparatus = experiment.apparatus or Apparatus()
+    geometry = replace(
+        apparatus.geometry or ApparatusGeometry(),
         exposed_area_m2=Located(
             State.of(Value(ValueKind.POINT, point=area_m2)),
             area_locator,
-        )
+        ),
     )
-    apparatus = (
-        Apparatus(geometry=geometry)
-        if experiment.apparatus is None
-        else replace(experiment.apparatus, geometry=geometry)
-    )
+    apparatus = replace(apparatus, geometry=geometry)
     scoring = replace(experiment, sample=sample, apparatus=apparatus)
     if congruent_vacuum_preset:
         scoring = replace(
@@ -23323,25 +23322,6 @@ def _langmuir_residue_prediction(
                 reference, sample_token, experiment
             )
             temperature = temperature_of(reference.identity)
-            printed_oxygen = _printed_oxygen_input(reference)
-            selection = (
-                reference.experiment_id, sample_token, composition_field,
-                tuple(sorted(weights.items())), omitted_ppm, mass_kg, mass_field,
-                temperature, congruent_vacuum_preset,
-                nominal_pressure_pa(reference.identity.total_pressure_Pa),
-                *(_condition_point_token(reference, name) for name in (
-                    "duration_s", "duration_h", "time_min", "duration_min",
-                )),
-                printed_oxygen[1] if printed_oxygen is not None
-                else _condition_point_token(reference, "fO2_log"),
-                *(_condition_point_token(reference, name) for name in (
-                    "fO2_Pa", "oxygen_partial_pressure_Pa", "total_pressure_Pa",
-                )),
-            )
-            cached = _residue_prediction_cache_entry(
-                cache, reference.source_id or "", engine, selection
-            )
-        if cached is None:
             input_notices = _residue_input_field_notices(
                 quantity, composition_field, mass_field
             )
@@ -23393,19 +23373,40 @@ def _langmuir_residue_prediction(
                 ISOLATED_OPENIMCC_CACHEABLE_ERRORS,
             )
 
-            try:
-                decision = _mass_loss_method_for_prediction(
-                    scoring,
-                    observation=scoring_row,
-                    temperature_K=(
-                        None if temperature is None else float(temperature)
-                    ),
+            decision = _mass_loss_method_for_prediction(
+                scoring,
+                observation=scoring_row,
+                temperature_K=(
+                    None if temperature is None else float(temperature)
+                ),
+            )
+            if decision is None:
+                raise ResidueInventoryRefusal(
+                    "residue_method_unsupported",
+                    "mass-loss method owner returned no decision",
                 )
-                if decision is None:
-                    raise ResidueInventoryRefusal(
-                        "residue_method_unsupported",
-                        "mass-loss method owner returned no decision",
-                    )
+            # A shared sample can have different vacuum evidence or carrier
+            # text on individual cells. Key on the frozen transport decision.
+            printed_oxygen = _printed_oxygen_input(reference)
+            selection = (
+                reference.experiment_id, sample_token, composition_field,
+                tuple(sorted(weights.items())), omitted_ppm, mass_kg, mass_field,
+                area_m2, geometry_default, temperature, congruent_vacuum_preset, decision,
+                nominal_pressure_pa(reference.identity.total_pressure_Pa),
+                *(_condition_point_token(reference, name) for name in (
+                    "duration_s", "duration_h", "time_min", "duration_min",
+                )),
+                printed_oxygen[1] if printed_oxygen is not None
+                else _condition_point_token(reference, "fO2_log"),
+                *(_condition_point_token(reference, name) for name in (
+                    "fO2_Pa", "oxygen_partial_pressure_Pa", "total_pressure_Pa",
+                )),
+            )
+            cached = _residue_prediction_cache_entry(
+                cache, reference.source_id or "", engine, selection
+            )
+        if cached is None:
+            try:
                 pressure_pa = _langmuir_route_pressure_pa(
                     scoring,
                     scoring_row,

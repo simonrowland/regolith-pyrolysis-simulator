@@ -7,6 +7,7 @@ import functools
 import json
 import math
 import multiprocessing
+import re
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -658,11 +659,11 @@ class ResidueMassLossPrediction:
 
 @dataclass(frozen=True)
 class _MassLossMethodDecision:
-    method: str
+    method: str | None
     regime: str
     assumption: str | None = None
     total_pressure_Pa: float | None = None
-    pressure_is_bound: bool = False
+    pressure_bound_notice: str | None = None
     species_backpressure_Pa: float | None = None
     carrier_pressure_Pa: float | None = None
     carrier_gas: str | None = None
@@ -3745,6 +3746,9 @@ def _species_far_field_background_Pa(
     return 0.0
 
 
+_STAGNANT_FILM_NOTICE = "stagnant film estimate (Sh = 2); convection omitted"
+
+
 def _mass_loss_method_for_prediction(
     experiment: object,
     *,
@@ -3787,11 +3791,14 @@ def _mass_loss_method_for_prediction(
     pure_oxygen = forward and (row_gas or "").casefold() == "pure o2"
     if row_gas_used:
         gas_text = "O2" if pure_oxygen else row_gas
+    # Keep the printed chemistry even when the transport surrogate is Ar or N2.
+    printed_carrier = gas_text
     levitated = method_value == MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value
     argon_basis = None
     if levitated:
         control = (getattr(observation, "point_conditions", None) or {}).get("fO2_control")
         if row_gas and "95 vol% Ar" in row_gas:
+            printed_carrier = row_gas
             argon_basis = "located 95 vol% Ar mixture"
         elif (
             not row_gas and control is not None and control.locator is not None
@@ -3812,13 +3819,16 @@ def _mass_loss_method_for_prediction(
         )
         if capability_gate_only:
             return None
-        method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
-        assumption = (
-            "mass_loss_method_assumption: experiment.method is absent; "
-            "default=langmuir_free_evaporation; kinetic upper bound: "
-            "Hertz-Knudsen free evaporation with alpha=1, no Clausing factor, "
-            "and no gas film"
-        )
+        assumption = "mass_loss_method_assumption: experiment.method is absent; "
+        if _mass_loss_vacuum_printed(experiment, observation):
+            method_value = MethodToken.LANGMUIR_FREE_EVAPORATION.value
+            assumption += (
+                "default=langmuir_free_evaporation; kinetic upper bound: "
+                "Hertz-Knudsen free evaporation with alpha=1, no Clausing factor, "
+                "and no gas film"
+            )
+        else:
+            assumption += "default=gas_film; Hertz-Knudsen interface in series with gas diffusion"
         if hydrogen_ambient:
             assumption += (
                 "; ambient=H2; default=0 Pa volatile back-pressure for open "
@@ -3830,6 +3840,7 @@ def _mass_loss_method_for_prediction(
             "method=knudsen_effusion; separate effusion-regime ruling",
         )
     regimes = {
+        None: "gas_film",
         MethodToken.LANGMUIR_FREE_EVAPORATION.value: "legacy_free_molecular",
         MethodToken.TGA.value: "gas_film",
         MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value: "gas_film",
@@ -3867,6 +3878,48 @@ def _mass_loss_method_for_prediction(
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
 
+    if method is None and total_pressure_Pa is None and isinstance(observation, Observation):
+        # Standalone yields can carry pressure only on the row. Use the
+        # same printed points and ceilings as the vacuum evidence owner.
+        from simulator.battery.waypoints import (
+            _preferred_printed_total_pressure_point_or_upper_bound_pa,
+            _printed_pressure_value,
+            _printed_total_pressure_evidence_pa,
+            _printed_total_pressure_upper_bound_pa,
+        )
+
+        evidence = _printed_total_pressure_evidence_pa(None, None, observation)
+        printed_pressure = _preferred_printed_total_pressure_point_or_upper_bound_pa(
+            tuple(value for _, _, value in evidence)
+        )
+        if printed_pressure is None and regime == "legacy_free_molecular":
+            located_total_pressure = (getattr(experiment, "conditions", None) or {}).get(
+                "total_pressure_Pa"
+            )
+            printed_pressure = _printed_pressure_value(located_total_pressure)
+        elif printed_pressure is not None:
+            located_total_pressure = next(
+                record for _, record, value in evidence if value is printed_pressure
+            )
+        ceiling = _printed_total_pressure_upper_bound_pa(printed_pressure)
+        if ceiling is not None:
+            total_pressure_Pa = float(ceiling)
+            pressure_is_bound = printed_pressure.kind is ValueKind.BOUND
+
+    pressure_bound_notice = None
+    if pressure_is_bound:
+        note = getattr(getattr(located_total_pressure, "locator", None), "note", None)
+        note = note or getattr(located_total_pressure, "note", None)
+        pressure_bound_notice = (
+            f"mass_loss_pressure_upper_bound: evaluated at {total_pressure_Pa:.17g} Pa; "
+            "channel bulk partial ceiling; zero-pressure arms are bounds only; "
+            "printed upper bound used as the run pressure"
+        )
+        if note:
+            pressure_bound_notice += f"; printed for: {note}"
+            if any(term in note.casefold() for term in ("before", "prior to", "preheat")):
+                pressure_bound_notice += "; not stated for the hold"
+
     # Premise: a defaulted Langmuir method is not a printed vacuum. Oxygen
     # potential is the printed fO2, or DP-010 ambient air
     # (pO2 = 0.21 * P_total) when fO2 is absent and vacuum is not printed.
@@ -3876,14 +3929,15 @@ def _mass_loss_method_for_prediction(
     # or any row whose printed record is vacuum, returns here and keeps the
     # congruent preset.
     if regime == "legacy_free_molecular" and (
-        assumption is None or _mass_loss_vacuum_printed(experiment, observation)
+        method is None or assumption is None
+        or _mass_loss_vacuum_printed(experiment, observation)
     ):
         return _MassLossMethodDecision(
             method=method_value,
             regime=regime,
             assumption=assumption,
             total_pressure_Pa=total_pressure_Pa,
-            pressure_is_bound=pressure_is_bound,
+            pressure_bound_notice=pressure_bound_notice,
             species_backpressure_Pa=0.0 if hydrogen_ambient else None,
             flags=(
                 "mass_loss_far_field_species_backpressure_zero_open_sweep: "
@@ -3900,7 +3954,7 @@ def _mass_loss_method_for_prediction(
                 "basis=vacuum_chamber_pyrolysis; free-molecular limit"
             ),
             total_pressure_Pa=total_pressure_Pa,
-            pressure_is_bound=pressure_is_bound,
+            pressure_bound_notice=pressure_bound_notice,
             species_backpressure_Pa=0.0,
             carrier_pressure_Pa=0.0,
             flags=(
@@ -4062,10 +4116,9 @@ def _mass_loss_method_for_prediction(
                     f"pO2_bar={pO2_bar}; basis=CO2 dissociation result unavailable"
                 )
 
-    if regime == "legacy_free_molecular":
-        # The printed method had no vacuum adapter. Keep the flagged Langmuir
-        # kinetic default (no gas film) but do not skip the fO2 block above
-        # and do not put P_total on the species ceiling.
+    if method is None or regime == "legacy_free_molecular":
+        # Keep the DP-010 oxygen fallback for both missing and unsupported
+        # methods, independently of the carrier resistance.
         if buffered_fO2_log is None and source_pressure > 0.0:
             pO2_Pa = cover_gas_partial_pressures("air", source_pressure)["O2"]
             buffered_fO2_log = math.log10(pO2_Pa / PA_PER_BAR)
@@ -4078,6 +4131,8 @@ def _mass_loss_method_for_prediction(
                 "mass_loss_far_field_species_backpressure_zero_open_sweep: "
                 "ambient=H2; default=0 Pa; basis=unreacted carrier-gas sink"
             )
+
+    if regime == "legacy_free_molecular":
         # carrier_pressure_Pa stays unset, so no gas film is integrated.
         # The open-purge and air-as-N2 flags describe that film. The DP-010
         # redox flag and the 101325 Pa pressure assumption are the defaults
@@ -4094,7 +4149,7 @@ def _mass_loss_method_for_prediction(
             regime="legacy_free_molecular",
             assumption=assumption,
             total_pressure_Pa=source_pressure,
-            pressure_is_bound=pressure_is_bound,
+            pressure_bound_notice=pressure_bound_notice,
             species_backpressure_Pa=0.0,
             buffered_fO2_log=buffered_fO2_log,
             pressure_assumption=pressure_assumption,
@@ -4109,31 +4164,52 @@ def _mass_loss_method_for_prediction(
     # diffusion gives Sh=2 without the supporting jet. As
     # P -> 0, D scales as 1/P and the film resistance vanishes.
     if levitated:
-        flags.append("mass_loss_levitation_jet: Sh=2 stagnant-sphere estimate; jet convection omitted")
-        if pure_oxygen or (
-            control is not None and control.locator is not None
-            and control.state.is_value and control.state.value == "IW+3"
-        ):
-            flags.append(
-                "mass_loss_film_without_gas_reaction: possible oxidation of vapour "
-                "near the droplet is not modelled"
-            )
-    bridge_flag = {
-        MethodToken.TGA.value: "method_bridge_tga_gas_film",
-        MethodToken.SOLAR_FURNACE_PYROLYSIS.value: "method_bridge_solar_furnace",
-        MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value: "method_bridge_levitation_gas_film",
-    }[method_value]
-    assumption = (
-        "mass_loss_method_assumption: "
-        f"{bridge_flag}; source_method={method_value}; "
-        "open-surface gas-film bridge through the existing Langmuir integrator"
+        flags.append(f"mass_loss_levitation_jet: {_STAGNANT_FILM_NOTICE}")
+    # An inert transport surrogate can represent a reactive mixture. Use
+    # prose only when the mixture has no typed components.
+    reactive_species = {"CO", "CO2", "H2", "H2O", "O2", "N2O", "AIR"}
+    reactive = carrier_gas in reactive_species or any(
+        component.species.strip().upper() in reactive_species for component in sweep_components
     )
+    if not reactive and not sweep_components:
+        reactive = air_transport
+        if unsupported_carrier_flag or argon_basis:
+            reactive = any(
+                not match["negative"] and not match["free"]
+                for match in re.finditer(
+                    r"\b(?P<negative>(?:no|without)\s+)?"
+                    r"(?:CO2?|H2O?|O2|N2O|air|oxygen|hydrogen|steam|water|carbon (?:monoxide|dioxide))"
+                    r"\b(?P<free>[- ]free\b)?",
+                    str(printed_carrier), re.IGNORECASE,
+                )
+            )
+    if source_pressure > 0.0 and reactive:
+        flags.append(
+            "mass_loss_film_without_gas_reaction: oxidation or reduction of vapour "
+            "in the film is not modelled; dilute diffusion omits the Stefan correction"
+        )
+    if method is not None:
+        bridge_flag = {
+            MethodToken.TGA.value: "method_bridge_tga_gas_film",
+            MethodToken.SOLAR_FURNACE_PYROLYSIS.value: "method_bridge_solar_furnace",
+            MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING.value: "method_bridge_levitation_gas_film",
+        }[method_value]
+        assumption = (
+            "mass_loss_method_assumption: "
+            f"{bridge_flag}; source_method={method_value}; "
+            "open-surface gas-film bridge through the existing Langmuir integrator"
+        )
+    if not levitated:
+        assumption += (
+            f"; {_STAGNANT_FILM_NOTICE}; "
+            "exposed area and diffusion path of this apparatus not modelled"
+        )
     return _MassLossMethodDecision(
         method=method_value,
         regime="gas_film",
         assumption=assumption,
         total_pressure_Pa=source_pressure,
-        pressure_is_bound=pressure_is_bound,
+        pressure_bound_notice=pressure_bound_notice,
         species_backpressure_Pa=0.0,
         carrier_pressure_Pa=source_pressure,
         carrier_gas=carrier_gas,
@@ -4598,7 +4674,6 @@ def _predict_mass_loss_fraction_after_duration(
     assert method_decision is not None
     method_assumption = method_decision.assumption
     total_pressure_Pa = method_decision.total_pressure_Pa
-    pressure_is_bound = method_decision.pressure_is_bound
     pressure_assumption_flag = method_decision.pressure_assumption
     if pressure_assumption_flag is not None:
         provenance["pressure_assumption"] = pressure_assumption_flag
@@ -4733,9 +4808,8 @@ def _predict_mass_loss_fraction_after_duration(
                     "with species formula mass"
                 )
         flags.add(
-            "mass_loss_gas_film_sh2_stagnant_estimate: Sh=2; "
-            f"gas_film_length_m={gas_film_length_m:.17g}; "
-            "basis=stagnant-sphere estimate; convection omitted"
+            f"mass_loss_gas_film_sh2_stagnant_estimate: {_STAGNANT_FILM_NOTICE}; "
+            f"gas_film_length_m={gas_film_length_m:.17g}"
         )
     markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
     if markova_schedule is not None:
@@ -4748,9 +4822,8 @@ def _predict_mass_loss_fraction_after_duration(
         "sensitivity: oxygen escape changes the shared alpha-weighted pO2 root "
         "and therefore the sourced-channel loss"
     )
-    if pressure_is_bound:
-        flags.add(f"mass_loss_pressure_upper_bound: evaluated at {total_pressure_Pa:.17g} Pa; "
-                  "channel bulk partial ceiling; zero-pressure arms are bounds only")
+    if method_decision.pressure_bound_notice:
+        flags.add(method_decision.pressure_bound_notice)
     if preheat_duration_s > 0.0:
         flags.add(
             f"mass_loss_preheat_rectangle: maximum_K={preheat_maximum_K}; "
@@ -4931,7 +5004,10 @@ def _predict_mass_loss_fraction_after_duration(
                         "carrier_pressure_Pa": method_decision.carrier_pressure_Pa,
                         "carrier_gas": method_decision.carrier_gas or "N2",
                         "gas_film_length_m": gas_film_length_m,
-                        "sphere_film": bool(forward) and gas_film_length_assumption is not None,
+                        "sphere_film": (
+                            (bool(forward) or method_decision.method is None)
+                            and gas_film_length_assumption is not None
+                        ),
                     }
                     if method_decision.carrier_pressure_Pa is not None and free_losses is None
                     else {}
@@ -5513,8 +5589,12 @@ def _hashimoto_integrate_geometry(
         area_m2 = area_for_current_inventory()
         film_length = gas_film_length_m
         if sphere_film and film_length is not None:
-            # Constant density gives A/A0=(m/m0)^(2/3). Since A=pi*d^2,
-            # d=d0*sqrt(A/A0)=d0*(m/m0)^(1/3) in metres. A printed cell
+            # Steady diffusion from a sphere into still gas gives 4*pi*r*D*Δc
+            # [mol/s]. Divide by area and Δc: k_g=D/r=2D/d [m/s], Sh=2.
+            # Constant density gives d=d0*sqrt(A/A0)=d0*(m/m0)^(1/3) [m].
+            # At 1 atm, D≈2e-4 m²/s and d=2.4 mm give 0.17 m/s vs HK
+            # v̄/4≈250 m/s: ~1500-fold slower in dilute gas at alpha=1.
+            # D scales as 1/P, so R_gas vanishes as P -> 0. A printed cell
             # diameter belongs to the apparatus and remains fixed.
             film_length *= math.sqrt(area_m2 / initial_area_m2)
         step = integrate_residue_inventory(

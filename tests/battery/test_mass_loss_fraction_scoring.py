@@ -1171,13 +1171,15 @@ def test_unknown_mass_loss_method_default_is_flagged_on_bounded_schedule(
     mass_loss_rows, unity_alpha_records,
 ) -> None:
     richter, experiment, *_ = mass_loss_rows
-    experiment = replace(_richter_rep5_run(experiment), method=None)
-
+    experiment = _richter_rep5_run(experiment)
     prediction = predict_with_engine(
-        Engine.OPENIMCC, richter, experiment=experiment
+        Engine.OPENIMCC, richter, experiment=replace(experiment, method=None)
     )
 
     _assert_bounded_schedule_after_unity_alpha(prediction, unity_alpha_records)
+    free = predict_with_engine(Engine.OPENIMCC, richter, experiment=experiment)
+    assert prediction.value == free.value
+    assert prediction.refusal_detail["trajectory"] == free.refusal_detail["trajectory"]
     assert any(
         notice.kind is NoticeKind.FALLBACK
         and notice.reason.startswith("mass_loss_method_assumption:")
