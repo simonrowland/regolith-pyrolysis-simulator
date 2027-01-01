@@ -816,8 +816,11 @@ def test_joint_release_stays_within_pipe_capacity():
     assert surface_pressure_mbar == pytest.approx(
         sum(expected_surface_partials_Pa.values()) / 100.0
     )
-    assert surface_pressure_mbar < combined_state["vapor_pressure_mbar"]
-    assert combined_state["vapor_pressure_mbar"] == pytest.approx(0.01)
+    # Transport reads the pressure the surface balance solved. The old
+    # Poiseuille estimate stopped at its 0.01 mbar floor instead.
+    assert combined_state["vapor_pressure_mbar"] == pytest.approx(
+        surface_pressure_mbar, rel=1e-12
+    )
     assert combined_state["vapor_pressure_mbar"] != pytest.approx(
         ordinary_state["vapor_pressure_mbar"]
     )
