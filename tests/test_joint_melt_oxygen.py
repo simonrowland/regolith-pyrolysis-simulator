@@ -222,11 +222,23 @@ def test_large_gas_stock_does_not_reject_its_own_rounding(monkeypatch):
     assert taken['melt_o2_uptake_mol'] == pytest.approx(.2, abs=1.5e-11)
 
 
-def test_large_gas_stock_does_not_hide_a_missing_credit(monkeypatch):
+def test_small_credits_in_a_large_gas_stock_do_not_abort(monkeypatch):
     sim, x = _opening(monkeypatch)
-    # 4.4e-11 mol = 1.4e-12 kg O2 is missing: above the 1e-12 kg booking
-    # floor, yet only 3 ulp of the stock.
-    x.wall_mol = 99999.80000000005
+    # Five 3e-5 mol credits, each rounded into 1e5 mol, end 2.2 ulp low.
+    for _ in range(5):
+        sim.atom_ledger.load_external_mol(
+            'process.overhead_gas', {'O2': 3e-5}, source='test', material_origin='feedstock')
+    gas = 1e5
+    for _ in range(5):
+        gas += 3e-5
+    x.wall_mol = 99999.80015000001
+    _settle(sim, .20000000000000107, gas=gas - sim._overhead_holdup_mol()['O2'])
+
+
+def test_missing_credit_at_the_mass_gate_raises(monkeypatch):
+    sim, x = _opening(monkeypatch)
+    # 5e-14 of 1e5 mol = 5e-9 mol is the smallest loss the mass gate sees.
+    x.wall_mol = 99999.8 + 5e-9
     with pytest.raises(AccountingError, match='solved'):
         _settle(sim, .2, gas=1e5)
 
