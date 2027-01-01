@@ -792,11 +792,11 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 ((921.875, 0.0), (1368.75, 1.0)),
             ),
             # Kinetic uptake leaves 0.90 mol Fe2O3 after the 1750 °C hold,
-            # before it was 6.73. SiO2 then stays at 0.4762 (four decimals)
-            # through the Na doses, so C3_NA asks once. C4 asks because SiO2
-            # reaches 0.4761 at the end of melt hour 20.
+            # before it was 6.73. The first Na dose still moves FeO by one
+            # step (0.0001) at the end of melt hour 18, so C3_NA asks again.
+            # FeO makes no step in hour 20 any more, and C4 does not ask.
             (
-                'C4',
+                'C3_NA',
                 'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
                 921.875,
                 1368.75,
