@@ -187,6 +187,17 @@ def assert_pin(name, actual, tmp_path, runner_output=None):
     # b-1307 vs b877d66d69: lunar_24h adds 3,832 disclosure leaves and
     # c2a_staged adds 3,813. Both have 0 changed and 0 removed leaves.
     # Removing law, carrier, Pareto and redox disclosures restores both digests.
+    # b-1338 (finite outlet, same-hour surface oxygen) moves all three runs.
+    # Each duct hour books q = K C/(K + C) (P_eq(pO2) - p_sink), with K the
+    # evaporation and film conductance and C the outlet, mol/s/Pa. Summed
+    # over the hours before C4, 3.6 M q gives the lunar_24h inlets
+    # independently of the router: Fe 0.0092170, SiO 0.0033656, Cr 5.0926e-5,
+    # Mg 3.8127e-5, K 0.0013869 and Na 0.029524 kg, each within 0.15 %.
+    # At 1750 C the outlet passes 0.33 of the free Fe flux, and the melt's own
+    # O2 (0.022 Pa, before 1e-4 Pa) leaves 0.067 of its pressure: x0.0225.
+    # full_lunar stays at 10 mbar, so Fe falls 126.88 -> 8.48 kg and the rest
+    # remains in the melt. Na and K that leave in C4 pass no train stage; the
+    # crown does not hold them, and these totals do not count them.
     expected = json.loads(PINS.read_text())[name]
     # Collect every species before failing: stopping at the first mismatch
     # hid stale Cr/SiO pins behind an Fe miss through two repins.
