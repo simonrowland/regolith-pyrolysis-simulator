@@ -2668,9 +2668,7 @@
       "limit_mol_atoms": 6.548848280780835e-05,
       "input_mol_atoms_by_element": {},
       "terminal_mol_atoms_by_element": {},
-      "cumulative_mol_atoms_by_element": {
-        "C": 1.1368683772161603e-13
-      },
+      "cumulative_mol_atoms_by_element": {},
       "terminal_mol_atoms_by_account": {}
     },
     "closure": {
@@ -2785,6 +2783,7 @@
           "mre_anode_stored": 0.0,
           "cistern_liquid_stored": 0.0,
           "melt_offgas_vented": 0.0,
+          "external_bubbler_vented": 0.0,
           "melt_offgas_captured": 0.0,
           "stage0_o2_vented_with_offgas": 0.0,
           "stage0_o2_recovered_stored": 0.0,
@@ -2816,6 +2815,7 @@
           "mre_anode_stored": 0.0,
           "cistern_liquid_stored": 0.0,
           "melt_offgas_vented": 0.0,
+          "external_bubbler_vented": 0.0,
           "melt_offgas_captured": 0.0,
           "stage0_o2_vented_with_offgas": 0.0,
           "stage0_o2_recovered_stored": 0.0,
@@ -3109,69 +3109,36 @@
           "status": "inputs_required"
         },
         "duct": {
-          "status": "inputs_required"
+          "Kn": 0.00017703551028972484,
+          "basis": "mixture",
+          "formula_id": "carrier_mixture_hard_sphere_mean_free_path",
+          "lambda_m": 5.311065308691745e-05,
+          "location": "duct",
+          "rarefaction_threshold_met": false,
+          "regime": "viscous",
+          "threshold": 0.01,
+          "threshold_interpretation": "minimum_Kn_for_rarefaction"
         },
         "throat": {
-          "status": "inputs_required"
+          "Kn": 0.0004425887757243121,
+          "basis": "mixture",
+          "formula_id": "carrier_mixture_hard_sphere_mean_free_path",
+          "lambda_m": 5.311065308691745e-05,
+          "location": "throat",
+          "rarefaction_threshold_met": false,
+          "regime": "viscous",
+          "threshold": 0.01,
+          "threshold_interpretation": "minimum_Kn_for_rarefaction"
         }
       },
-      "refusals": [
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 0
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 1
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 2
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 3
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 4
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 5
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 6
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 7
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 8
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 9
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 10
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 11
-        }
-      ],
-      "status": "inputs_required"
+      "refusals": [],
+      "status": "computed"
     },
     "observed_upstream_state": {
       "O2_vented_peak_kg_hr": 0.0,
       "O2_vented_peak_status": "complete",
       "note": "observed legacy upstream diagnostics; not thermal-train overflow",
-      "transport_saturation_peak_pct": 4.732274008197835
+      "transport_saturation_peak_pct": 0.0
     },
     "peaks": {
       "cold_o2_kg_hr": 0.0,
@@ -4094,6 +4061,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.5,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 2.542123058136587e-250,
                 "P_eq_Pa": 6.153526323087321e-241,
@@ -4231,6 +4199,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 5.246398562106678e-174,
                 "P_eq_Pa": 4.015954402394358e-169,
@@ -4366,6 +4335,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.5,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 9.552776390740485e-146,
                 "P_eq_Pa": 2.3123688206533028e-145,
@@ -4501,6 +4471,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.2366402098820285e-131,
                 "P_eq_Pa": 9.46609495306703e-136,
@@ -4638,6 +4609,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.25,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.9028450190090736e-100,
                 "P_eq_Pa": 2.9605143068155935e-100,
@@ -4773,6 +4745,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.25,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 6.879530858364991e-90,
                 "P_eq_Pa": 3.3847186114611977e-94,
@@ -4991,6 +4964,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 8.252351895461083e-173,
                 "P_eq_Pa": 9.626913019099236e-171,
@@ -5130,6 +5104,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 2.8234192008357897e-68,
                 "P_eq_Pa": 9.643396382413523e-72,
@@ -5515,6 +5490,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 4.911640114736023e-159,
                 "P_eq_Pa": 5.550780364244355e-151,
@@ -5650,6 +5626,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 5.272213044584782e-64,
                 "P_eq_Pa": 1.772379442651836e-64,
@@ -5869,6 +5846,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.5,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.9694273735662832e-73,
                 "P_eq_Pa": 5.607149824479568e-78,
@@ -6018,6 +5996,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 8.804186128374948e-57,
                 "P_eq_Pa": 7.926681459950698e-66,
@@ -6169,6 +6148,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 2.3550426837581385e-59,
                 "P_eq_Pa": 3.493979796293769e-61,
@@ -6437,6 +6417,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -2.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.2968181039367501e-257,
                 "P_eq_Pa": 6.352349433346787e-271,
@@ -6572,6 +6553,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -3.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 5e-324,
                 "P_eq_Pa": 5e-324,
@@ -6786,6 +6768,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 3.433135042427426e-64,
                 "P_eq_Pa": 1.139750531526271e-64,
@@ -7228,6 +7211,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.542123058136587e-250,
                   "P_eq_Pa": 6.153526323087321e-241,
@@ -7377,6 +7361,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5.246398562106678e-174,
                   "P_eq_Pa": 4.015954402394358e-169,
@@ -7524,6 +7509,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 9.552776390740485e-146,
                   "P_eq_Pa": 2.3123688206533028e-145,
@@ -7671,6 +7657,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.2366402098820285e-131,
                   "P_eq_Pa": 9.46609495306703e-136,
@@ -7820,6 +7807,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.9028450190090736e-100,
                   "P_eq_Pa": 2.9605143068155935e-100,
@@ -7967,6 +7955,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 6.879530858364991e-90,
                   "P_eq_Pa": 3.3847186114611977e-94,
@@ -8209,6 +8198,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 8.252351895461083e-173,
                   "P_eq_Pa": 9.626913019099236e-171,
@@ -8360,6 +8350,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.8234192008357897e-68,
                   "P_eq_Pa": 9.643396382413523e-72,
@@ -8793,6 +8784,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 4.911640114736023e-159,
                   "P_eq_Pa": 5.550780364244355e-151,
@@ -8940,6 +8932,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5.272213044584782e-64,
                   "P_eq_Pa": 1.772379442651836e-64,
@@ -9183,6 +9176,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.9694273735662832e-73,
                   "P_eq_Pa": 5.607149824479568e-78,
@@ -9344,6 +9338,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 8.804186128374948e-57,
                   "P_eq_Pa": 7.926681459950698e-66,
@@ -9507,6 +9502,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.3550426837581385e-59,
                   "P_eq_Pa": 3.493979796293769e-61,
@@ -9799,6 +9795,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -2.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.2968181039367501e-257,
                   "P_eq_Pa": 6.352349433346787e-271,
@@ -9946,6 +9943,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -3.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5e-324,
                   "P_eq_Pa": 5e-324,
@@ -10184,6 +10182,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 3.433135042427426e-64,
                   "P_eq_Pa": 1.139750531526271e-64,
@@ -10425,6 +10424,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.542123058136587e-250,
                   "P_eq_Pa": 6.153526323087321e-241,
@@ -10574,6 +10574,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5.246398562106678e-174,
                   "P_eq_Pa": 4.015954402394358e-169,
@@ -10721,6 +10722,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 9.552776390740485e-146,
                   "P_eq_Pa": 2.3123688206533028e-145,
@@ -10868,6 +10870,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.2366402098820285e-131,
                   "P_eq_Pa": 9.46609495306703e-136,
@@ -11017,6 +11020,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.9028450190090736e-100,
                   "P_eq_Pa": 2.9605143068155935e-100,
@@ -11164,6 +11168,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 6.879530858364991e-90,
                   "P_eq_Pa": 3.3847186114611977e-94,
@@ -11406,6 +11411,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 8.252351895461083e-173,
                   "P_eq_Pa": 9.626913019099236e-171,
@@ -11557,6 +11563,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.8234192008357897e-68,
                   "P_eq_Pa": 9.643396382413523e-72,
@@ -11990,6 +11997,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 4.911640114736023e-159,
                   "P_eq_Pa": 5.550780364244355e-151,
@@ -12137,6 +12145,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5.272213044584782e-64,
                   "P_eq_Pa": 1.772379442651836e-64,
@@ -12380,6 +12389,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.9694273735662832e-73,
                   "P_eq_Pa": 5.607149824479568e-78,
@@ -12541,6 +12551,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 8.804186128374948e-57,
                   "P_eq_Pa": 7.926681459950698e-66,
@@ -12704,6 +12715,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.3550426837581385e-59,
                   "P_eq_Pa": 3.493979796293769e-61,
@@ -12996,6 +13008,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -2.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.2968181039367501e-257,
                   "P_eq_Pa": 6.352349433346787e-271,
@@ -13143,6 +13156,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -3.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5e-324,
                   "P_eq_Pa": 5e-324,
@@ -13381,6 +13395,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 3.433135042427426e-64,
                   "P_eq_Pa": 1.139750531526271e-64,
@@ -14135,6 +14150,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.5,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 2.542123058136587e-250,
                 "P_eq_Pa": 6.153526323087321e-241,
@@ -14284,6 +14300,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 5.246398562106678e-174,
                 "P_eq_Pa": 4.015954402394358e-169,
@@ -14431,6 +14448,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.5,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 9.552776390740485e-146,
                 "P_eq_Pa": 2.3123688206533028e-145,
@@ -14578,6 +14596,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.2366402098820285e-131,
                 "P_eq_Pa": 9.46609495306703e-136,
@@ -14727,6 +14746,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.25,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.9028450190090736e-100,
                 "P_eq_Pa": 2.9605143068155935e-100,
@@ -14874,6 +14894,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.25,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 6.879530858364991e-90,
                 "P_eq_Pa": 3.3847186114611977e-94,
@@ -15116,6 +15137,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 8.252351895461083e-173,
                 "P_eq_Pa": 9.626913019099236e-171,
@@ -15267,6 +15289,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 2.8234192008357897e-68,
                 "P_eq_Pa": 9.643396382413523e-72,
@@ -15700,6 +15723,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -1.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 4.911640114736023e-159,
                 "P_eq_Pa": 5.550780364244355e-151,
@@ -15847,6 +15871,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 5.272213044584782e-64,
                 "P_eq_Pa": 1.772379442651836e-64,
@@ -16090,6 +16115,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -0.5,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.9694273735662832e-73,
                 "P_eq_Pa": 5.607149824479568e-78,
@@ -16251,6 +16277,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 8.804186128374948e-57,
                 "P_eq_Pa": 7.926681459950698e-66,
@@ -16414,6 +16441,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 2.3550426837581385e-59,
                 "P_eq_Pa": 3.493979796293769e-61,
@@ -16706,6 +16734,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -2.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 1.2968181039367501e-257,
                 "P_eq_Pa": 6.352349433346787e-271,
@@ -16853,6 +16882,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": -3.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 5e-324,
                 "P_eq_Pa": 5e-324,
@@ -17091,6 +17121,7 @@
               "units": "activity is dimensionless",
               "limiting_case": "pure endmember in its standard state has a=1",
               "reported_activity_provenance": {
+                "pO2_exponent": 0.0,
                 "pressure_kind": "effective_equilibrium",
                 "P_reference_Antoine_Pa": 3.433135042427426e-64,
                 "P_eq_Pa": 1.139750531526271e-64,
@@ -17196,82 +17227,59 @@
       ]
     },
     "pipe_m_avg_fallback": {
-      "engaged": true,
-      "total_count": 24,
-      "by_hour": [
-        {
-          "campaign": "C2B",
-          "hour": 0,
-          "campaign_hour": 0,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 1,
-          "campaign_hour": 1,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 2,
-          "campaign_hour": 2,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 3,
-          "campaign_hour": 3,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 4,
-          "campaign_hour": 4,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 5,
-          "campaign_hour": 5,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 6,
-          "campaign_hour": 6,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 7,
-          "campaign_hour": 7,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 8,
-          "campaign_hour": 8,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 9,
-          "campaign_hour": 9,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 10,
-          "campaign_hour": 10,
-          "count": 2
-        },
-        {
-          "campaign": "C2B",
-          "hour": 11,
-          "campaign_hour": 11,
-          "count": 2
-        }
-      ]
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "crown_geometry_defaulted": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "sweep_throughput_defaulted": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "defaulted_duct_geometry": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "sink_pressure_extrapolation": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "crown_wall_pO2_zero_limit": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "wall_condensation_thermo_extrapolated": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "antoine_pole_clausius_extension": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "wall_saturation_pressure_out_of_validated_range": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "wall_pO2_unknown_pO2_free_route_used": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "crown_saturation_unavailable": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
     }
   },
   "melt_redox_gate_floor_fallback_engagement": {
@@ -17332,6 +17340,15 @@
       "Kn": 0.0004425887757243121,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [
+        "molecular_long_tube_extrapolation"
+      ],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -17375,7 +17392,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -17398,29 +17421,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999999998,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999999998,
-              "delta_signed": 0.9999999999999998,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -17431,12 +17438,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 1,
-        "source_campaign_hour": 1
+        "source_campaign_hour": 1,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -19959,6 +19973,13 @@
       "Kn": 0.00045695154631409995,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -20002,7 +20023,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -20025,29 +20052,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.999999999999999,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.999999999999999,
-              "delta_signed": 0.999999999999999,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -20058,12 +20069,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 2,
-        "source_campaign_hour": 2
+        "source_campaign_hour": 2,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -22565,6 +22583,13 @@
       "Kn": 0.0004713143169038878,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -22608,7 +22633,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -22631,29 +22662,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999999952,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999999952,
-              "delta_signed": 0.9999999999999952,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -22664,12 +22679,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 3,
-        "source_campaign_hour": 3
+        "source_campaign_hour": 3,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -25171,6 +25193,13 @@
       "Kn": 0.0004856770874936756,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -25214,7 +25243,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -25237,29 +25272,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.99999999999998,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.99999999999998,
-              "delta_signed": 0.99999999999998,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -25270,12 +25289,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 4,
-        "source_campaign_hour": 4
+        "source_campaign_hour": 4,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -27777,6 +27803,13 @@
       "Kn": 0.0005000398580834635,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -27820,7 +27853,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -27843,29 +27882,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999999226,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999999226,
-              "delta_signed": 0.9999999999999226,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -27876,12 +27899,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 5,
-        "source_campaign_hour": 5
+        "source_campaign_hour": 5,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -30383,6 +30413,13 @@
       "Kn": 0.0005144026286732513,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -30426,7 +30463,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -30449,29 +30492,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999997224,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999997224,
-              "delta_signed": 0.9999999999997224,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -30482,12 +30509,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 6,
-        "source_campaign_hour": 6
+        "source_campaign_hour": 6,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -32989,6 +33023,13 @@
       "Kn": 0.0005287653992630392,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -33032,7 +33073,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -33055,29 +33102,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999990735,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999990735,
-              "delta_signed": 0.9999999999990735,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -33088,12 +33119,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 7,
-        "source_campaign_hour": 7
+        "source_campaign_hour": 7,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -35595,6 +35633,13 @@
       "Kn": 0.0005431281698528269,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -35638,7 +35683,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -35661,29 +35712,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999971052,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999971052,
-              "delta_signed": 0.9999999999971052,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -35694,12 +35729,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 8,
-        "source_campaign_hour": 8
+        "source_campaign_hour": 8,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -38201,6 +38243,13 @@
       "Kn": 0.0005574909404426148,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -38244,7 +38293,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -38267,29 +38322,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.999999999991491,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.999999999991491,
-              "delta_signed": 0.999999999991491,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -38300,12 +38339,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 9,
-        "source_campaign_hour": 9
+        "source_campaign_hour": 9,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -40807,6 +40853,13 @@
       "Kn": 0.0005718537110324026,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -40850,7 +40903,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -40873,29 +40932,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999763585,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999763585,
-              "delta_signed": 0.9999999999763585,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -40906,12 +40949,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 10,
-        "source_campaign_hour": 10
+        "source_campaign_hour": 10,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -43413,6 +43463,13 @@
       "Kn": 0.0005862164816221905,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -43456,7 +43513,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -43479,29 +43542,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999999376507,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999999376507,
-              "delta_signed": 0.9999999999376507,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -43512,12 +43559,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 11,
-        "source_campaign_hour": 11
+        "source_campaign_hour": 11,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -44159,6 +44213,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 4.695784223312657e-258,
                   "P_eq_Pa": 1.1366732123059224e-248,
@@ -44308,6 +44363,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 9.438541360978224e-180,
                   "P_eq_Pa": 7.224908912673455e-175,
@@ -44455,6 +44511,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.030794233688569e-150,
                   "P_eq_Pa": 2.4951661684461323e-150,
@@ -44602,6 +44659,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 3.660731415773313e-136,
                   "P_eq_Pa": 2.8021756774908243e-140,
@@ -44751,6 +44809,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 9.426656714315648e-104,
                   "P_eq_Pa": 1.46663295167906e-103,
@@ -44898,6 +44957,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 7.152533589987533e-93,
                   "P_eq_Pa": 3.519035535932727e-97,
@@ -45140,6 +45200,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.4376664550327787e-177,
                   "P_eq_Pa": 1.6771327844962198e-175,
@@ -45291,6 +45352,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 3.0023960921628594e-70,
                   "P_eq_Pa": 1.0254692468325304e-73,
@@ -45724,6 +45786,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.7494165379185775e-163,
                   "P_eq_Pa": 1.9770640235689745e-155,
@@ -45871,6 +45934,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 6.841381787148435e-66,
                   "P_eq_Pa": 2.2998927274627088e-66,
@@ -46114,6 +46178,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 4.1152099754585835e-77,
                   "P_eq_Pa": 1.171640000606085e-81,
@@ -46275,6 +46340,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5.612783909089518e-60,
                   "P_eq_Pa": 5.053363195889513e-69,
@@ -46438,6 +46504,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.1462213757867903e-61,
                   "P_eq_Pa": 1.7005527571535056e-63,
@@ -46730,6 +46797,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -2.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 8.754914891244654e-266,
                   "P_eq_Pa": 4.288518064296688e-279,
@@ -46877,6 +46945,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -3.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5e-324,
                   "P_eq_Pa": 5e-324,
@@ -47115,6 +47184,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.1109248069550126e-66,
                   "P_eq_Pa": 7.007961064758571e-67,
@@ -49918,6 +49988,13 @@
       "Kn": 0.0006005792522119784,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
+      "sink_stage_differs_from_designated": [],
+      "crown_uncaptured_vented": [],
+      "sink_peq_unavailable": [],
+      "sink_wall_pO2_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -49961,7 +50038,13 @@
             "warning": true,
             "attribution": "sub_liquid_respeciation_deferred",
             "reason": "sub_liquid_respeciation_deferred"
-          }
+          },
+          "released_o2_mol": 0.0,
+          "melt_o2_uptake_mol": 0.0,
+          "interface_oxygen_Pa": 150.0,
+          "post_uptake_oxygen_Pa": 150.0,
+          "same_hour_inlet_o2_mol": 0.0,
+          "committed_overhead_o2_before_respeciation_mol": 0.0
         },
         "fe_redox_respeciation_attempts": [
           {
@@ -49984,29 +50067,13 @@
               "warning": true,
               "attribution": "sub_liquid_respeciation_deferred",
               "reason": "sub_liquid_respeciation_deferred"
-            }
-          },
-          {
-            "respeciation_status": "skipped_solid",
-            "status": "ok",
-            "direction": "none",
-            "reason": "fe_redox_respeciation_not_liquid",
-            "oxygen_source": "overhead_gas",
-            "internal_o2_capacity_mol": 0.0,
-            "residual_attribution": "sub_liquid_respeciation_deferred",
-            "ferric_divergence_after": {
-              "status": "warning",
-              "implied_ferric_fraction": 0.9999999998433293,
-              "ledger_ferric_fraction": 0.0,
-              "delta_abs": 0.9999999998433293,
-              "delta_signed": 0.9999999998433293,
-              "warning_threshold_abs": 0.05,
-              "warning_threshold_ferric_fraction_abs": 0.05,
-              "sampling_context": "current_ledger_vs_current_reservoir",
-              "warning": true,
-              "attribution": "sub_liquid_respeciation_deferred",
-              "reason": "sub_liquid_respeciation_deferred"
-            }
+            },
+            "released_o2_mol": 0.0,
+            "melt_o2_uptake_mol": 0.0,
+            "interface_oxygen_Pa": 150.0,
+            "post_uptake_oxygen_Pa": 150.0,
+            "same_hour_inlet_o2_mol": 0.0,
+            "committed_overhead_o2_before_respeciation_mol": 0.0
           }
         ],
         "source_context": {
@@ -50017,12 +50084,19 @@
         "redox_source_refusal_context": {},
         "source_campaign": "C2B",
         "source_hour": 12,
-        "source_campaign_hour": 12
+        "source_campaign_hour": 12,
+        "notices": [
+          {
+            "kind": "melt_o2_uptake_withheld",
+            "reason": "fe_redox_respeciation_not_liquid",
+            "message": "Iron respeciation is withheld. Evaporation is a lower bound."
+          }
+        ]
       },
       "oxygen_reservoir": {
         "exchange_o2_mol": 0.0,
         "exchange_unbacked_o2_mol": 0.0,
-        "exchange_direction": "none:no_melt_redox_capacity",
+        "exchange_direction": "none:initialized",
         "exchange_clamped": false,
         "liquid_fraction_gate": {
           "provider": "magemin",
@@ -50664,6 +50738,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.542123058136587e-250,
                   "P_eq_Pa": 6.153526323087321e-241,
@@ -50813,6 +50888,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5.246398562106678e-174,
                   "P_eq_Pa": 4.015954402394358e-169,
@@ -50960,6 +51036,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 9.552776390740485e-146,
                   "P_eq_Pa": 2.3123688206533028e-145,
@@ -51107,6 +51184,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.2366402098820285e-131,
                   "P_eq_Pa": 9.46609495306703e-136,
@@ -51256,6 +51334,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.9028450190090736e-100,
                   "P_eq_Pa": 2.9605143068155935e-100,
@@ -51403,6 +51482,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.25,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 6.879530858364991e-90,
                   "P_eq_Pa": 3.3847186114611977e-94,
@@ -51645,6 +51725,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 8.252351895461083e-173,
                   "P_eq_Pa": 9.626913019099236e-171,
@@ -51796,6 +51877,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.8234192008357897e-68,
                   "P_eq_Pa": 9.643396382413523e-72,
@@ -52229,6 +52311,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -1.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 4.911640114736023e-159,
                   "P_eq_Pa": 5.550780364244355e-151,
@@ -52376,6 +52459,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5.272213044584782e-64,
                   "P_eq_Pa": 1.772379442651836e-64,
@@ -52619,6 +52703,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -0.5,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.9694273735662832e-73,
                   "P_eq_Pa": 5.607149824479568e-78,
@@ -52780,6 +52865,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 8.804186128374948e-57,
                   "P_eq_Pa": 7.926681459950698e-66,
@@ -52943,6 +53029,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 2.3550426837581385e-59,
                   "P_eq_Pa": 3.493979796293769e-61,
@@ -53235,6 +53322,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -2.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 1.2968181039367501e-257,
                   "P_eq_Pa": 6.352349433346787e-271,
@@ -53382,6 +53470,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": -3.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 5e-324,
                   "P_eq_Pa": 5e-324,
@@ -53620,6 +53709,7 @@
                 "units": "activity is dimensionless",
                 "limiting_case": "pure endmember in its standard state has a=1",
                 "reported_activity_provenance": {
+                  "pO2_exponent": 0.0,
                   "pressure_kind": "effective_equilibrium",
                   "P_reference_Antoine_Pa": 3.433135042427426e-64,
                   "P_eq_Pa": 1.139750531526271e-64,

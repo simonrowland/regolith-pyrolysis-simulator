@@ -125,8 +125,8 @@ SCENARIO_FLUX_LEDGER_PINS = {
         # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
         # 0.058 → 0 kg (ferric-first).
         # regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
-        "flux_maps_sha256": "0ae947b343c3cabce8efc4f7eaf5567f8b71f6a058bf54ccc10fe353660cce05",
-        "ledger_sha256": "38d2915e2897609c6116d584e83b11d310eb627777b5f8e2c25d173bfeef6e34",
+        "flux_maps_sha256": "fcdd34d0f8e7fd72b38cb6dea38f161f2baf10ef043e86ef90e9bbaa868818b5",
+        "ledger_sha256": "162a813ef9893740d76496bb45b89ecace44e0a3fa4359bc94a7b8b85c0be779",
     },
     "mars_basalt_C2A_12h": {
         # d137p: ledger_sha256 is the studio-3 actual (pins2 log, tree
@@ -1162,7 +1162,7 @@ def test_per_hour_alkali_series_separate_cumulative_condensate_from_live_product
     # the replay; the per-row identities independently verify separation
     # of cumulative condensate, reagent transfers, and live product.
     assert alkali_total(rows[7], "product_ledger_kg_at_hour") == pytest.approx(
-        0.0005740004895762897, rel=1e-12, abs=1e-15
+        0.00067758112448804, rel=1e-12, abs=1e-15
     )
     assert alkali_total(rows[8], "product_ledger_kg_at_hour") == 0.0
     for key in (
@@ -2619,7 +2619,7 @@ def test_runner_golden_fixture_matches(scenario, runner_golden_loader):
         assert canonical_hours == expected_hours
         # 80b65970f9: STRUCTURAL only (law disclosures, carrier notices, projection-threshold/MAGEMin authority data); no existing numeric value changed.
         assert hashlib.sha256(canonical_hours).hexdigest() == (
-            "dabbfc84da0358970c7626c22e404c0287bc4dae78ee8535e0e600490909da06"
+            "a07e74fc7fd462ecbd4ad9ac4815426d118790874f585c55b3c753058bf9cbd5"
         )
 
 

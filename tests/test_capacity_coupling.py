@@ -80,13 +80,12 @@ T_FOR_1000_PA_PER_MOL = 1000.0 / GAS_CONSTANT
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 # docs-private/research/2026-11-29-b1338/flux-drop-justification.md (C0)
 # and 2026-12-20-b1405/ruling.md (rules 1-4, amendments 1, 14, 15 and 18).
-# Oxide evaporation sends O2 to gas. The film raises O2 at the melt from
-# 0.030 Pa (bulk) to 0.064 Pa. Alkali pressures fall as pO2**(-1/4), Fe as
-# pO2**(-1/2). Duct escape limits q [mol/s] to KC(Peq-Psink)/(K+C). For Na,
-# K=2.72e-4 and C=3.71e-4 mol/(s Pa) (mean pipe pressure P/2 against vacuum),
-# Peq-Psink=0.5346-0.2692 Pa, so q=4.17e-5 mol/s=3.45e-3 kg/h. With K 4.2e-4,
-# Fe 2.9e-5 and the rest 2.4e-5 the non-P sum at 1400 C and 100 Pa Ar is:
-CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = 0.003921496040868292
+# q = K C/(K+C) (P_eq - P_sink). For Na at 1400 C and 100 Pa Ar, K = 2.723e-4
+# and C = 3.720e-4 mol/(s Pa); P_eq = 2.694 (1.517)**(-1/4) = 2.428 Pa at the
+# solved surface O2 of 1.517e-4 Pa, P_sink = 0.269 Pa. So q = 3.394e-4 mol/s
+# = 0.02809 kg/h, booked 0.02796 after one-hour depletion. Green without
+# outlet and sink: 0.0642 kg/h in total. With K 1.91e-3, Fe 5.2e-4, rest 6e-5:
+CAPACITY_NON_PHOSPHORUS_KG_HR_REGEN = 0.0304603960829287
 
 
 @lru_cache(maxsize=None)

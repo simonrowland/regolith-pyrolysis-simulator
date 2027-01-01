@@ -461,13 +461,16 @@ def test_sio_evolved_pins_agree_across_every_place_they_are_stored():
 # 8.90876677849e-07 -> 8.9850073745e-07 kg (Mars, +0.86 %) under the b265
 # condenser physics (d-402 wall-saturation capture).
 BASELINE_STAGE4_SIO2_KG = {
-    # b-1338 fold12. Lunar stage-4 carryover follows the same cover-oxygen
-    # SiO law: 8.77425273074e-07 -> 4.78965697326e-07 kg.
-    "lunar_mare_low_ti": 4.78965697326e-07,
-    # b-1338 fold12. Mars stage-4 carryover follows the cover-oxygen SiO
-    # law: 8.9850073745e-07 -> 4.81649909146e-07 kg. Studio measurement
-    # of the CLI fixture at this tip.
-    "mars_basalt": 4.81649909146e-07,
+    # b-1338. q = K C/(K+C) P_eq(pO2). At 1365 C, K 3.029e-5 and C 1.001e-5
+    # mol/s/Pa pass 0.248 of the old rate and the surface O2 takes 0.984 of
+    # the pressure. Evolved 7.732e-06 -> 4.493e-06 kg, this stage
+    # 8.77425273074e-07 -> 8.05207353982e-07 kg.
+    "lunar_mare_low_ti": 8.05207353982e-07,
+    # Mars alkalis release more O2: 2.806e-4 instead of 1e-4 Pa at 1365 C,
+    # so P_eq falls to 0.597 on top of the outlet share 0.250. Evolved
+    # 1.0486e-05 -> 3.416e-06 kg, this stage 8.9850073745e-07 ->
+    # 8.20797253202e-07 kg.
+    "mars_basalt": 8.20797253202e-07,
 }
 
 # Production Stage-3 product after the d-402 flagged pO2-free solid-state wall
@@ -844,7 +847,7 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
         # the residual is this fold12 value. 90a557 obtained
         # 1.5431667157208458e-06. f39g at 763d2c60d8 obtained the
         # carrier-balance residual below. Tolerance stays rel 1e-9.
-        "lunar_mare_low_ti": 1.4449537186588351e-06,
+        "lunar_mare_low_ti": 1.0618708179462225e-06,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.
@@ -858,7 +861,7 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
         # receipt as an environment hold (load-dependent freeze
         # gate, b-1378). The carrier remainder does not decide
         # this residual. Tolerance stays rel 1e-9. Units are percent.
-        "mars_basalt": 2.5027536628984083e-06,
+        "mars_basalt": 2.166932579804109e-06,
     }
     assert diagnostics["closure_error_pct"] == pytest.approx(
         expected_closure_error_pct[feedstock], rel=1.0e-9, abs=1.0e-15
@@ -1637,7 +1640,9 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         sio_term = dict(terms.get("SiO") or {})
         return (
             committed_kg_hr,
-            float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
+            # The melt prices SiO at its own surface. The gas film separates
+            # that O2 from the bulk partial when O2 is released or taken up.
+            float(diagnostic["interface_oxygen_Pa"]) / 1.0e5,
             float(series["P_eq_Pa"]),
             sio_term,
             sio_record,

@@ -792,8 +792,12 @@ def test_joint_release_stays_within_pipe_capacity():
     closed_form_surface_pressure_Pa = sum(
         expected_surface_partials_Pa.values()
     )
+    # q/C summed over Fe, SO2 and O2: 0.10510 + 0.07331 + 0.03666 Pa. C is
+    # 3.404e-5 mol/s/Pa with molecular flow in the outlet, before 2.187e-5
+    # (viscous only). Molecular alone, pi d^3/(12 L) v/(R T), gives 2.8e-5
+    # to 3.9e-5 for these gases at d = 0.12 m, L = 1 m, 1000 C.
     assert closed_form_surface_pressure_Pa == pytest.approx(
-        0.33469198, abs=5e-9
+        0.21506375553478152, abs=5e-9
     )
     assert published_surface_partials_Pa == pytest.approx(
         expected_surface_partials_Pa, abs=5e-9

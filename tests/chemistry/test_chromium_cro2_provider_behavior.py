@@ -206,18 +206,11 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
     )
     assert stage_cr2o3 == pytest.approx(terminal_chromia["Cr2O3"])
     # CrO2 reacts into chromia. Elemental Cr still lands on the cold
-    # collectors. Studio stage masses, kg: green
-    # 1.0339698354445707e-5, 1.3093081434769078e-7,
-    # 5.821468620201194e-5. 5bda already obtained
-    # 5.947238190313529e-6, 2.5511449003365715e-8,
-    # 1.971469714738586e-6 (sA2). This tip's studio receipt is
-    # 5.947238190313529e-6, 2.551144900336568e-8,
-    # 1.9714697147385858e-6. Stage 1 is identical. Stages 2 and 4
-    # differ by 1 ulp, inside the existing rel 1e-9. The chamber-total
-    # split is not a replacement of the species partial. Stage-Cr masses
-    # fell because the same-step surface balance publishes a Cr partial,
-    # and the series drive (P_eq - p_surface)/P_eq replaces the old
-    # vacuum factor p_surface = 0.
+    # collectors. Stage 1 at 1100 C holds Cr vapour up to about 0.0034 Pa
+    # (1 Pa at 1656 K, 10 Pa at 1807 K). The finite outlet and surface O2
+    # lower the Cr inlet from 0.0042 to 0.0030 Pa: no longer supersaturated.
+    # Cr passes stage 1 and lands on the cold stage 4. The 2.6e-8 kg left on
+    # stage 1 is the Cr leg of 3 CrO -> Cr + Cr2O3.
     captured_cr_by_stage = {
         stage.stage_number: stage.collected_kg["Cr"]
         for stage in sim.train.stages
@@ -225,9 +218,9 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
     }
     assert captured_cr_by_stage == pytest.approx(
         {
-            1: 5.947238190313529e-6,
-            2: 2.551144900336568e-8,
-            4: 1.9714697147385858e-6,
+            1: 2.5834514873258533e-8,
+            2: 1.1037998620544482e-10,
+            4: 3.180167845937175e-5,
         },
         rel=1e-9,
         abs=0.0,

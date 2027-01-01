@@ -114,10 +114,10 @@ def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
     # leaves added, all 13,191 existing leaves unchanged. Both runs were
     # repeatable and studio-3 matched the new digest.
     assert hashlib.sha256(payload_bytes).hexdigest() == (
-        "643eb506d0cd2302fc9592bd6b7b4158348fb2bccabd7b426a22750aabfe2c84"
+        "73c64829b0d82c8ee178591844bebd20e42c0b7329929d1b8d341e499d9dd370"
     )
     assert hashlib.sha256(ledger_bytes).hexdigest() == (
-        "c366b84c33ed81fb2a2c3c376df6cd20ac8366a5ae8e279d1679ba143a9bc4a3"
+        "88793b2480ca79a0ec5145d2d4714b04142c174d6941e045a6ff68cb6ba212d4"
     )
 
 

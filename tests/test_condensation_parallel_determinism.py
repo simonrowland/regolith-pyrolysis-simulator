@@ -28,7 +28,9 @@ MULTI_TICK_COUNT = 4
 # at fixed Pin, raising the pressure needed for the forced SiO throughput.
 # Upstream capture depletes the downstream supply. The measured mass ratio
 # includes that flux-density loss as well as the 4.5/4.0 area gain.
-ZERO_COVER_MASS_RATIO_REGEN = 0.8410417029319671
+# Adding molecular flow to the outlet lowers the line pressure, so less is
+# captured upstream: 0.84104 -> 0.84509, and 0.84559 with same-hour O2.
+ZERO_COVER_MASS_RATIO_REGEN = 0.8455938792081167
 C0_ENDPOINT_SETPOINTS = {
     "temp_range_C": [20, 950],
     "dT_dt_C_per_hr": 200,

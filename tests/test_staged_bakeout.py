@@ -68,7 +68,10 @@ METAL_PHASE_FE_ACCOUNTS = (
 # nonzero pin was the unguarded backstop's phantom deposit. The genuinely
 # cold-segment scenario (nonzero wall coverage) lives in
 # test_intentional_pipe_cold_spot_flags_and_changes_wall_deposit.
-STAGED_REACTIVE_SIO_WALL_DEPOSIT_KG = 0.0
+# b-1338: the hour's own O2 (0.0175 Pa at 1750 C melt) reaches the bypass
+# wall. SiO + 1/2 O2 -> SiO2 holds 0.011 Pa SiO at 1500 C against 1.7 Pa in
+# the duct, so silica deposits. A clean wall would need about 1700 C.
+STAGED_REACTIVE_SIO_WALL_DEPOSIT_KG = 6.27778362118232e-05
 
 
 def _run_script(lines: list[str]):

@@ -361,8 +361,11 @@ def test_wall_deposit_is_rebaselined_after_corrected_hkl_mass_flux():
         # b-1188 removes the Psat = 0 backstop. Re-running this unavailable-
         # MAGEMin report deposits 0 kg of wall Si+SiO2 at 1050 C. The trace
         # was not a supersaturated wall-law capture.
+        # b-1338: the hour's own O2 reaches the wall (1.4e-3 to 3.2e-3 Pa)
+        # and opens SiO + 1/2 O2 -> SiO2 with P_sat 3e-10 Pa, far under the
+        # 1.1e-4 Pa SiO. Without O2 the disproportionation needs 1.1 Pa.
         assert _sio_wall_product_deposit_kg(1050.0) == pytest.approx(
-            0.0, abs=1e-24
+            1.20193811647e-06, rel=1e-9
         )
         assert _sio_wall_product_deposit_kg(1400.0) == pytest.approx(
             0.0, rel=1e-9

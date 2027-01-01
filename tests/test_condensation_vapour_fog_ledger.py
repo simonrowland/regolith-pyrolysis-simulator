@@ -27,19 +27,21 @@ from tests.test_optimizer_evalspec import _c2a_window_profile
 # every-species cold capture, e-NTU, the freeze-out cartridge, and the
 # 14.7388 m2 area). Those moves change ledger bytes. This pin is not a
 # with/without check of the fog flag; the history assertion below is.
+# b-1338: vapours leave through a finite outlet at the oxygen the surface
+# balance solves, so every account mass hashed here moves.
 _LEDGER_DIGEST = {
-    "lunar_c2a_18h": "bb88aafd93b3022d1692d30004c8e087ff554a0ed347314b962fd4a014730f14",
+    "lunar_c2a_18h": "46a9efdb9d542acada169af70ab38da3acb72de69533aaa3a6f502a7989497c9",
     "mars_c2a_18h_declared_carbon": (
-        "ac611224a755ad99d474794ccc36c5ef73ea47748e75d6e3affd574c15207d9c"
+        "fafc3d1a3688ba32dcb15648da1dd0661322b44bff2203611f702451054ab0ae"
     ),
-    "ci_c2a_18h": "4a46c2783fa6027b1a70d5c8283ce74c98e5c0e492f87d7221af1d87cedcd748",
+    "ci_c2a_18h": "b2769a7a5e51742e6cf74ad344b7cc7c100ba00c5ab8807d3a9a15d08b378510",
     # b-776: regenerated on Mac-Studio-256-3 at db85dfc36a over green
     # 8dcfaf14dd; moves start at hour 18 (C3_NA), with unrecovered Fe
     # 0.058 → 0 kg (ferric-first).
     # regenerated again on Mac-Studio-256-3 at ff8e137536 over green 8d957d27e2.
     # Native trace activities and the JANAF liquid conversion change C0 fluxes,
     # hence the final atom accounts and products hashed here.
-    "lunar_c0_24h": "0cb5c2b622afb9700949e8d40df513945537502381a7cd1207378018272c949a",
+    "lunar_c0_24h": "f9c5772fc0698cf13613361c5db13f68a16b940490d5e71d57399d82733c856a",
 }
 
 

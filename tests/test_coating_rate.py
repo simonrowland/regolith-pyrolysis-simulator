@@ -739,7 +739,7 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # is the live lunar C0 24 h run. Parent 11ea5041 still hashes to
         # 0fa6a284 (studio 256-2, the golden passed). The merged C0 payload
         # includes native trace activities and train vapour disclosures.
-        "2442ae8be1fd5ceb9f793539c30784875f20e534bda93aa84193757269f3441a"
+        "4a5a5e106fcd2b80f624094b2479e482540bf7b91c8a8a6bb68b945a8f429add"
     )
 
 
