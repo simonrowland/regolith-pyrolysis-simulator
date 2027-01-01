@@ -1191,7 +1191,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/vapour_rail/catalog.py:_COMPILE_CACHE': {
         "path": 'simulator/vapour_rail/catalog.py',
-        "line": 359,
+        "line": 352,
         "kind": 'store',
         "name": '_COMPILE_CACHE',
         "carries_disclosure": False,
@@ -1199,7 +1199,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/vapour_rail/catalog.py:_THERMO_EXTRACT_PARSE_CACHE': {
         "path": 'simulator/vapour_rail/catalog.py',
-        "line": 97,
+        "line": 95,
         "kind": 'store',
         "name": '_THERMO_EXTRACT_PARSE_CACHE',
         "carries_disclosure": False,
@@ -1207,7 +1207,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/vapour_rail/catalog.py:_THERMO_OBSERVATION_CACHE': {
         "path": 'simulator/vapour_rail/catalog.py',
-        "line": 100,
+        "line": 98,
         "kind": 'store',
         "name": '_THERMO_OBSERVATION_CACHE',
         "carries_disclosure": False,

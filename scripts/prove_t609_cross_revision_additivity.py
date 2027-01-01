@@ -10,7 +10,7 @@ catalog additions cannot change the historic t-609 subject.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import fields, is_dataclass
 from enum import Enum
 import hashlib
@@ -46,7 +46,7 @@ CHANNEL_CLASSES = ("ChannelRegistryEntry", "ReactionTermRole", "CompiledReaction
                    "_OwnerGrant", "GasChannelPotential", "ReactionThermoInputs")
 CATALOG_CLASSES = ("CatalogCompileError", "PressureObservable", "ValidationStatus",
                    "PressureModelAvailability", "PressureEvaluation", "_ReferencePressureModel")
-THERMO_RELOCATIONS = (
+THERMO_CLASS_RELOCATIONS = (
     *(("simulator.vapour_rail.catalog", "openvapour.catalog", name) for name in CATALOG_CLASSES),
     *(("simulator.chemistry.openvapour", "openvapour.gas_row", name)
       for name in ("GasRowEvaluation", "GasRowReferencePressureRefusal")),
@@ -56,7 +56,15 @@ THERMO_RELOCATIONS = (
 )
 
 
-def _evidence_type(cls: type) -> str:
+THERMO_RELOCATIONS = (
+    *THERMO_CLASS_RELOCATIONS,
+    *(("simulator.vapour_rail.catalog", "openvapour.catalog",
+       f"_compile_thermo_reference_model.<locals>._log10_from_{kind}")
+      for kind in ("composite", "reaction", "psat")),
+)
+
+
+def _evidence_type(cls: type | Callable) -> str:
     # Historical snapshots run against isolated compilers, including pre-package ones.
     for old, new, name in THERMO_RELOCATIONS:
         if (cls.__module__, cls.__qualname__) == (new, name):
@@ -128,7 +136,7 @@ def _canonical(value: Any) -> Any:
             except ValueError:
                 closure.append({"__empty_cell__": True})
         return {
-            "__function__": f"{value.__module__}.{value.__qualname__}",
+            "__function__": _evidence_type(value),
             "defaults": _canonical(value.__defaults__),
             "kwdefaults": _canonical(value.__kwdefaults__),
             "closure": closure,

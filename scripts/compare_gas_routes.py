@@ -32,7 +32,7 @@ PRESSURE_CLASSES = ("VaporPressureComputationError", "_VaporPressureComputationO
                     "EllinghamPressureRefusal")
 
 RELOCATIONS = (
-    *grid.THERMO_RELOCATIONS,
+    *grid.THERMO_CLASS_RELOCATIONS,
     *(("simulator.chemistry.vapor_pressure_common", "openvapour.vapor_pressure_common", name)
       for name in PRESSURE_CLASSES),
     ("engines.antoine", "openvapour.antoine", "_AntoineCoefficientRefusal"),

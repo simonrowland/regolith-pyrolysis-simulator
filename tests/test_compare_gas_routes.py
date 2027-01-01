@@ -317,7 +317,7 @@ def check_outcomes(case, before, after):
      lambda fn, log10_pressure: fn(math.nextafter(log10_pressure, -math.inf))
      if log10_pressure == math.log10(math.ulp(0.)) else fn(log10_pressure)),
     (gas.compiler_edges, "unbalanced", "vapour_rail.catalog._validate_balanced_reaction", lambda fn, *a, **kw: None),
-    (gas.compiler_edges, "pure", "vapour_rail.catalog._compile_thermo_reference_model",
+    (gas.compiler_edges, "pure", "openvapour.catalog._compile_thermo_reference_model",
      lambda fn, **kw: fn(**dict(kw, pressure_kind="equilibrium_partial_pressure"))),
     (gas.compiler_edges, "pending", "vapour_rail.catalog._model_surface", availability_first),
 ])

@@ -23,6 +23,7 @@ from typing import Any
 
 import yaml
 
+from openvapour import catalog as _physical
 from openvapour.catalog import (
     DEFAULT_EXTRAPOLATION_POLICY,
     RUNTIME_THERMO_EVALUATOR_FAMILIES,
@@ -34,7 +35,6 @@ from openvapour.catalog import (
     ValidationStatus,
     _ReferencePressureModel,
     _THERMO_FAMILY_ALIASES,
-    _THERMO_REFERENCE_PRESSURE_PA,
     _compile_reference_model,
     _domain_temperature_bounds,
     _finite_real,
@@ -48,6 +48,7 @@ from openvapour.catalog import (
     _strip_phase_suffix,
     _validate_balanced_reaction,
     source_reaction_terms,
+    _collect_phase_thermo_records,
     _evaluation_pO2_bar_used,
     _finite_positive,
     _interpolate_log_pressure,
@@ -75,12 +76,9 @@ from simulator.vapour_rail.channels import (
     _log_oxygen_ratio,
     validate_physical_pO2_bar,
     compile_o2_channel_term,
-    is_dioxygen_formula,
     o2_potential_from_pO2_bar,
 )
 from engines.antoine import _antoine_log10_pressure
-from simulator.vapour_rail.nasa_cea import reaction_equilibrium_constant
-from simulator.physical_constants import PA_PER_BAR
 
 
 SCHEMA_VERSION = 2
@@ -226,12 +224,7 @@ def _thermo_extract_observation(
 def _resolve_thermo_record(
     record: Mapping[str, Any], *, field: str
 ) -> Mapping[str, Any]:
-    ref = record.get("extract_ref")
-    if ref is None:
-        return record
-    if set(record) != {"extract_ref"}:
-        raise CatalogCompileError(f"{field}: extract_ref may not be mixed with inline thermo")
-    return _thermo_extract_observation(_mapping(ref, f"{field}.extract_ref"), field=field)
+    return _physical._resolve_thermo_record(record, field=field, extract_lookup=_thermo_extract_observation)
 
 
 def _thermo_extract_dependencies(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -1966,6 +1959,27 @@ def _resolve_model_evaluator_family(
     return raw.strip()
 
 
+def _compile_thermo_reference_model(
+    *,
+    species_id: str,
+    row: Mapping[str, Any],
+    model: Mapping[str, Any],
+    evaluator_family: str,
+    pressure_kind: str,
+    domain_low: float,
+    domain_high: float,
+    pO2_exponent: float,
+    pO2_exponent_declared: bool,
+    pO2_reference_bar: float,
+) -> tuple[_ReferencePressureModel, float]:
+    return _physical._compile_thermo_reference_model(
+        species_id=species_id, row=row, model=model, evaluator_family=evaluator_family,
+        pressure_kind=pressure_kind, domain_low=domain_low, domain_high=domain_high,
+        pO2_exponent=pO2_exponent, pO2_exponent_declared=pO2_exponent_declared,
+        pO2_reference_bar=pO2_reference_bar, extract_lookup=_thermo_extract_observation,
+    )
+
+
 def _compile_evaluator(
     *,
     family_id: str,
@@ -3662,650 +3676,6 @@ def _compile_source_reaction_activity(
             "require_assemblage_match", True
         ),
     )
-
-
-def _compile_thermo_reference_model(
-    *,
-    species_id: str,
-    row: Mapping[str, Any],
-    model: Mapping[str, Any],
-    evaluator_family: str,
-    pressure_kind: str,
-    domain_low: float,
-    domain_high: float,
-    pO2_exponent: float,
-    pO2_exponent_declared: bool,
-    pO2_reference_bar: float,
-) -> tuple[_ReferencePressureModel, float]:
-    """Compile nasa7/nasa9/shomate pressure dispatch onto landed thermo modules.
-
-    Modes
-    -----
-    1. **Pure-component Psat** — gas + condensed polynomials →
-       ``P_sat / P° = exp(−(G_gas − G_cond)/(R T))``.
-    2. **Source-reaction partial** — balanced ``source_reactions`` entry +
-       per-formula thermo → ``K = exp(−ΔG_rxn/(R T))``, then the unit-activity
-       partial pressure of the vapor product at ``pO2_reference_bar``.
-
-    Returns ``(reference_model, derived_pO2_exponent)`` where the derived
-    exponent is ``−ν_O2/ν_vapor`` for the reaction path (else ``0.0``). The
-    outer :class:`CompiledPressureEvaluator` uses that exponent for activity
-    corrections away from ``pO2_reference_bar``.
-
-    Phase-transition **locations** are never read from these polynomials;
-    Ellingham remains the single home for physical breakpoints.
-    """
-    phase_props = row.get("phase_properties")
-    thermo_by_key = _collect_phase_thermo_records(
-        species_id, model, phase_props if isinstance(phase_props, list) else []
-    )
-    raw_source_reaction_id = model.get("source_reaction_id")
-    has_source_reaction = (
-        raw_source_reaction_id is not None
-        and str(raw_source_reaction_id).strip() != ""
-    )
-    # Mode selection is driven by the declared pressure observable, not by
-    # whether a source_reaction_id happens to be present (fail-closed).
-    if pressure_kind == PressureObservable.EQUILIBRIUM_PARTIAL_PRESSURE.value:
-        if not has_source_reaction:
-            raise CatalogCompileError(
-                f"{species_id}: equilibrium_partial_pressure requires a "
-                "non-empty source_reaction_id"
-            )
-    elif pressure_kind == PressureObservable.PURE_COMPONENT_SATURATION_PRESSURE.value:
-        if has_source_reaction:
-            raise CatalogCompileError(
-                f"{species_id}: pure_component_saturation_pressure must not "
-                "declare source_reaction_id (use equilibrium_partial_pressure "
-                "for source-reaction partials)"
-            )
-    elif has_source_reaction:
-        # Other observables: reaction path only when explicitly requested.
-        pass
-    else:
-        # No reaction id and not a pure-psat observable → cannot decide.
-        if pressure_kind not in {
-            PressureObservable.PURE_COMPONENT_SATURATION_PRESSURE.value,
-            PressureObservable.EQUILIBRIUM_PARTIAL_PRESSURE.value,
-        }:
-            raise CatalogCompileError(
-                f"{species_id}: thermo family does not support pressure_kind "
-                f"{pressure_kind!r} without source_reaction_id"
-            )
-
-    Pstd = _finite_positive(
-        model.get("reference_pressure_Pa", _THERMO_REFERENCE_PRESSURE_PA),
-        f"{species_id}.reference_pressure_Pa",
-    )
-
-    if has_source_reaction:
-        reaction_id = _required_string(
-            raw_source_reaction_id, f"{species_id}.source_reaction_id"
-        )
-        reactions = row.get("source_reactions")
-        if not isinstance(reactions, list):
-            raise CatalogCompileError(
-                f"{species_id}: thermo source-reaction path requires source_reactions"
-            )
-        matched = [
-            _mapping(item, f"{species_id}.source_reactions")
-            for item in reactions
-            if isinstance(item, Mapping) and item.get("id") == reaction_id
-        ]
-        if len(matched) != 1:
-            raise CatalogCompileError(
-                f"{species_id}: source reaction {reaction_id!r} must resolve once"
-            )
-        reaction = matched[0]
-        _validate_balanced_reaction(species_id, reaction)
-        species_thermo_raw = model.get("species_thermo") or thermo_by_key
-        if not isinstance(species_thermo_raw, Mapping):
-            raise CatalogCompileError(
-                f"{species_id}: species_thermo must be a mapping of formula → record"
-            )
-        polys: dict[str, Any] = {}
-        for formula, rec in species_thermo_raw.items():
-            rec_map = _mapping(rec, f"{species_id}.species_thermo[{formula}]")
-            rec_map = _resolve_thermo_record(
-                rec_map, field=f"{species_id}.species_thermo[{formula}]"
-            )
-            fam = evaluator_family
-            if rec_map.get("evaluator_family") or rec_map.get("evaluator"):
-                fam = _normalize_thermo_family(
-                    str(rec_map.get("evaluator_family") or rec_map.get("evaluator")),
-                    field=f"{species_id}.species_thermo[{formula}].evaluator",
-                )
-            polys[str(formula)] = _polynomial_from_thermo_record(
-                name=f"{species_id}:{formula}",
-                family=fam,
-                record=rec_map,
-            )
-        # Target vapor identity: species_id and optional row formula, bare +
-        # phase-suffixed spellings.
-        target_keys = {str(species_id), _strip_phase_suffix(str(species_id))}
-        row_formula = row.get("formula")
-        if row_formula is not None and str(row_formula).strip():
-            target_keys.add(str(row_formula).strip())
-            target_keys.add(_strip_phase_suffix(str(row_formula)))
-
-        base_reference_raw = model.get("base_reference_pressure_model")
-        if base_reference_raw is not None:
-            # Composite carrier mode reuses the already-grounded liquid-reservoir
-            # standard reaction for a monatomic gas, then applies a gas-only CEA
-            # exchange reaction.  It never invents a condensed NASA polynomial.
-            #
-            # Premise: base pressure supplies r_b=p_b/P° at a=1 and pO2_ref.
-            # For m B(g)+n O2(g)->ν V(g), dimensionless mass action is
-            #   K = r_v^ν/(r_b^m r_O2^n)
-            # hence r_v=(K r_b^m r_O2^n)^(1/ν).  K=exp(-ΔG°/RT), with
-            # ΔG° from CEA gas polynomials.  Unit check: K and every r are
-            # dimensionless; r_v*P° returns Pa.  Sanity: m=ν=1, n=0, K=1
-            # exactly recovers the base pressure.
-            base_reference = _compile_reference_model(
-                species_id,
-                _mapping(
-                    base_reference_raw,
-                    f"{species_id}.base_reference_pressure_model",
-                ),
-            )
-            composition_mode = str(
-                model.get("composition_mode", "source_reaction_activity")
-            ).strip()
-            if composition_mode not in {
-                "source_reaction_activity",
-                "gas_association_from_effective_base",
-            }:
-                raise CatalogCompileError(
-                    f"{species_id}: unsupported composite composition_mode "
-                    f"{composition_mode!r}"
-                )
-            exchange = _mapping(
-                model.get("gas_exchange_reaction"),
-                f"{species_id}.gas_exchange_reaction",
-            )
-            _validate_balanced_reaction(species_id, exchange)
-            base_formula = _required_string(
-                model.get("base_vapor_formula"), f"{species_id}.base_vapor_formula"
-            )
-
-            exchange_terms: list[tuple[float, Any, str]] = []
-            target_exchange_nu = 0.0
-            base_reactant_nu = 0.0
-            exchange_nu_o2 = 0.0
-            for sign, key in ((-1.0, "reactants"), (1.0, "products")):
-                participants = exchange.get(key)
-                if not isinstance(participants, list):
-                    raise CatalogCompileError(
-                        f"{species_id}: gas_exchange_reaction requires {key}"
-                    )
-                for item in participants:
-                    part = _mapping(item, f"{species_id}.gas_exchange_reaction.{key}")
-                    formula = _required_string(
-                        part.get("formula"), f"{species_id}.gas_exchange_reaction.formula"
-                    )
-                    amount = _finite_positive(
-                        part.get("stoichiometry"),
-                        f"{species_id}.gas_exchange_reaction.stoichiometry",
-                    )
-                    if formula not in polys:
-                        raise CatalogCompileError(
-                            f"{species_id}: missing thermo for gas-exchange species {formula!r}"
-                        )
-                    poly = polys[formula]
-                    if getattr(poly, "standard_state", None) != "gas":
-                        raise CatalogCompileError(
-                            f"{species_id}: gas-exchange species {formula!r} must use gas thermo"
-                        )
-                    nu = sign * amount
-                    exchange_terms.append((nu, poly, formula))
-                    formula_keys = {formula, _strip_phase_suffix(formula)}
-                    if sign > 0.0 and not formula_keys.isdisjoint(target_keys):
-                        target_exchange_nu += amount
-                    if sign < 0.0 and _strip_phase_suffix(formula) == _strip_phase_suffix(base_formula):
-                        base_reactant_nu += amount
-                    if is_dioxygen_formula(formula):
-                        exchange_nu_o2 += nu
-            if target_exchange_nu <= 0.0 or base_reactant_nu <= 0.0:
-                raise CatalogCompileError(
-                    f"{species_id}: gas exchange must consume base vapor {base_formula!r} "
-                    "and produce the target vapor"
-                )
-
-            if composition_mode == "gas_association_from_effective_base":
-                if any(
-                    reaction.get(side) != exchange.get(side)
-                    for side in ("reactants", "products")
-                ):
-                    raise CatalogCompileError(
-                        f"{species_id}: association source reaction must exactly "
-                        "match gas_exchange_reaction stoichiometry"
-                    )
-                if reaction.get("activity_input") is not None:
-                    raise CatalogCompileError(
-                        f"{species_id}: association from an effective base must "
-                        "not apply a second condensed activity"
-                    )
-                # Premise: the base evaluator already owns the melt/reservoir
-                # dependence; this layer adds only m B(g)+n O2(g)->nu V(g).
-                # Algebra: e_O2=-nu_O2/nu_V and e_activity=0.  For
-                # M+0.5 O2->MO, signed nu_O2=-0.5 gives e_O2=+0.5.
-                # Unit check: the channel contributes to dimensionless p/Pstd.
-                # Sanity: n=0 derives zero and exactly recovers the base curve.
-                final_vapor_nu = target_exchange_nu
-                final_nu_o2 = exchange_nu_o2
-                derived_activity_exponent = 0.0
-            else:
-                # Derive final pO2 and activity powers from the atom-balanced
-                # source reaction, not from carrier intuition.  If
-                # q A_cond -> nu V + n O2, mass action gives
-                # p_V proportional to a_A^(q/nu) pO2^(-n/nu).
-                final_vapor_nu = 0.0
-                final_nu_o2 = 0.0
-                condensed_activity_nu = 0.0
-                activity_input = _mapping(
-                    reaction.get("activity_input"),
-                    f"{species_id}.reaction.activity_input",
-                )
-                activity_component = _required_string(
-                    activity_input.get("component_id"),
-                    f"{species_id}.reaction.activity_input.component_id",
-                )
-                components = _source_reaction_components(reaction)
-                if components is None:
-                    raise CatalogCompileError(
-                        f"{species_id}: reaction terms are unreadable"
-                    )
-                for sign, formula, coefficient in components:
-                    amount = float(coefficient)
-                    formula_keys = {formula, _strip_phase_suffix(formula)}
-                    if sign > 0 and not formula_keys.isdisjoint(target_keys):
-                        final_vapor_nu += amount
-                    if is_dioxygen_formula(formula):
-                        final_nu_o2 += sign * amount
-                    if sign < 0 and formula == activity_component:
-                        condensed_activity_nu += amount
-                if final_vapor_nu <= 0.0 or condensed_activity_nu <= 0.0:
-                    raise CatalogCompileError(
-                        f"{species_id}: final reaction must consume its declared "
-                        "activity component and produce the target vapor"
-                    )
-                derived_activity_exponent = (
-                    condensed_activity_nu / final_vapor_nu
-                )
-            derived_pO2_exponent = -final_nu_o2 / final_vapor_nu
-            declared_activity_exponent = float(model.get("activity_exponent", 0.0) or 0.0)
-            if not math.isclose(
-                declared_activity_exponent,
-                derived_activity_exponent,
-                rel_tol=0.0,
-                abs_tol=1.0e-9,
-            ):
-                raise CatalogCompileError(
-                    f"{species_id}: activity_exponent {declared_activity_exponent} "
-                    f"disagrees with stoichiometry-derived {derived_activity_exponent}"
-                )
-            if pO2_exponent_declared and not math.isclose(
-                pO2_exponent,
-                derived_pO2_exponent,
-                rel_tol=0.0,
-                abs_tol=1.0e-9,
-            ):
-                raise CatalogCompileError(
-                    f"{species_id}: pO2_exponent {pO2_exponent} disagrees with "
-                    f"stoichiometry-derived {derived_pO2_exponent}"
-                )
-            for formula, poly in polys.items():
-                _require_poly_covers_domain(
-                    species_id=species_id,
-                    label=formula,
-                    poly=poly,
-                    domain_low=domain_low,
-                    domain_high=domain_high,
-                )
-
-            # Melt-source SiO2(l) -> Si(g) + O2(g) combines the catalog's
-            # SiO2 -> SiO + 0.5 O2 reference with the CEA gas-exchange
-            # deltaG for SiO -> Si + 0.5 O2. K(T)=exp(-deltaG_standard/RT);
-            # K=(p_Si/P_standard)*(p_O2/P_standard)/a_SiO2, so
-            # p_Si=P_standard*K*a_SiO2/(p_O2/P_standard). AlO1.5(l) ->
-            # Al(g) + 0.75 O2 follows the same law with exponent -0.75.
-            # K, oxide activity and pressure ratios are dimensionless;
-            # multiplying by P_standard returns Pa. Pure-element sidecars
-            # describe saturation at a wall deposit, never this source term.
-            # Sanity: lunar low-Ti at 1800 K and pO2=1e-9 bar gives about
-            # 1e-9 Pa Si, versus 0.140 Pa from the old sidecar path (8 dex).
-            # evaluate() predicts and flags outside the band's limits.
-            def _log10_from_composite(temperature_K: float) -> float:
-                # Physical composite in pure log space (b-145 regrind).
-                #
-                # Premise: exchange m B + n O2 <=> ν V gives
-                #   (p_V/P°) = (K_ex · (p_B/P°)^m · (p_O2/P°)^n)^{1/ν}
-                # Algebra (log10 form, identical when every intermediate is
-                # representable):
-                #   log10 K_ex = −ΔG°_ex / (R T ln 10)
-                #              = −(Σ ν_i g_i°/RT) / ln(10)
-                #   log10(p_V/P°) = (1/ν)[log10 K_ex + m log10(p_B/P°)
-                #                           + n log10(p_O2/P°)]
-                #   log10 p_V(Pa) = log10(p_V/P°) + log10 P°
-                # Why log space: cluster carriers (Si3: m=3) at Stage-0 bakeout
-                # (~400 K) have K·ratio^m ~ 10^{-349}, which underflows float64
-                # to 0 in linear products even though the true log10 P is finite
-                # (~−200). The outer CompiledPressureEvaluator still clamps to
-                # the float range; only the intermediate arithmetic changes.
-                # Units: returns log10(Pa). Sanity: algebraically equivalent to
-                # the prior linear products when every intermediate is
-                # representable; IEEE-754 bit identity after rearranging through
-                # log/pow is unestablished (TiO2_gas @ 1350–2200 K is a
-                # representable window, not a bit-identity proof). Si3 @
-                # 448.15 K now returns a finite physical log instead of
-                # raising CatalogCompileError.
-                delta_g_over_RT = 0.0
-                for nu, poly, _formula in exchange_terms:
-                    state = poly.evaluate(temperature_K)
-                    delta_g_over_RT += float(nu) * float(state.g_over_RT)
-                log10_K = -delta_g_over_RT / math.log(10.0)
-                # Base Antoine is the van't Hoff 1/(T+C) continuation of the
-                # fitted liquid-reservoir reaction dH; evaluate at actual T.
-                # This call does not apply the base oxygen multiplier.
-                # Zero-activity association admission therefore requires that
-                # multiplier to be the identity (exponent 0, reference 1 bar,
-                # no channel) on both the evidenced base and this reference.
-                log10_base_pa = float(base_reference.log10_pressure(temperature_K))
-                log10_base_ratio = log10_base_pa - math.log10(Pstd)
-                log10_pO2_over_Pstd = math.log10(
-                    (pO2_reference_bar * PA_PER_BAR) / Pstd
-                )
-                log10_target_ratio = (
-                    log10_K
-                    + base_reactant_nu * log10_base_ratio
-                    + (-exchange_nu_o2) * log10_pO2_over_Pstd
-                ) / target_exchange_nu
-                log10_pressure_pa = log10_target_ratio + math.log10(Pstd)
-                if not math.isfinite(log10_pressure_pa):
-                    raise CatalogCompileError(
-                        f"{species_id}: composite thermo evaluator produced "
-                        f"non-finite log10 pressure at T={temperature_K}"
-                    )
-                return log10_pressure_pa
-
-            compiled_reference = _ReferencePressureModel(
-                evaluator_family=evaluator_family,
-                coefficients=MappingProxyType({}),
-                points=(),
-                thermo_log10_pressure=_log10_from_composite,
-                physical_composite_ood=True,
-            )
-            # The closure above calls this object. Admission of a
-            # zero-activity association reads it back; a YAML token cannot
-            # stand in for it.
-            object.__setattr__(compiled_reference, "_association_base", base_reference)
-            return compiled_reference, derived_pO2_exponent
-
-        # Stoichiometric (ν, poly, formula) terms: products +, reactants −.
-        terms_builders: list[tuple[float, Any, str]] = []
-        vapor_candidates: list[tuple[float, str]] = []
-        for sign, key in ((-1.0, "reactants"), (1.0, "products")):
-            participants = reaction.get(key)
-            if not isinstance(participants, list):
-                raise CatalogCompileError(
-                    f"{species_id}: reaction requires {key}"
-                )
-            for item in participants:
-                part = _mapping(item, f"{species_id}.reaction.{key}")
-                formula = _required_string(
-                    part.get("formula"), f"{species_id}.reaction.formula"
-                )
-                amount = _finite_positive(
-                    part.get("stoichiometry"),
-                    f"{species_id}.reaction.stoichiometry",
-                )
-                if formula not in polys:
-                    raise CatalogCompileError(
-                        f"{species_id}: missing thermo for reaction species {formula!r}"
-                    )
-                poly = polys[formula]
-                nu = sign * amount
-                terms_builders.append((nu, poly, formula))
-                if sign <= 0.0:
-                    continue
-                # Product matching the target species — must be gas-standard-state.
-                formula_keys = {formula, _strip_phase_suffix(formula)}
-                if formula_keys.isdisjoint(target_keys):
-                    continue
-                std = getattr(poly, "standard_state", None)
-                if std != "gas":
-                    raise CatalogCompileError(
-                        f"{species_id}: target vapor product {formula!r} must "
-                        f"have gas standard_state; got {std!r}"
-                    )
-                vapor_candidates.append((amount, formula))
-        if len(vapor_candidates) == 0:
-            raise CatalogCompileError(
-                f"{species_id}: source reaction has no gas product matching "
-                f"target species {species_id!r} "
-                f"(normalized targets {sorted(target_keys)})"
-            )
-        if len(vapor_candidates) > 1:
-            raise CatalogCompileError(
-                f"{species_id}: source reaction has multiple gas products "
-                f"matching target species: "
-                f"{[f for _, f in vapor_candidates]}"
-            )
-        vapor_nu = float(vapor_candidates[0][0])
-        if vapor_nu <= 0.0:
-            raise CatalogCompileError(
-                f"{species_id}: vapor stoichiometry must be positive; got {vapor_nu}"
-            )
-
-        # ν_O2 from reaction stoich (product positive, reactant negative).
-        # Recognize O2 / O2(g) / … — phase suffix must not silently zero this.
-        nu_o2 = 0.0
-        for nu, _poly, formula in terms_builders:
-            if is_dioxygen_formula(formula):
-                nu_o2 += nu
-
-        # Outer activity exponent: −ν_O2 / ν_v (0 when no O2 in the reaction).
-        derived_pO2_exponent = (
-            -nu_o2 / vapor_nu if abs(nu_o2) > 0.0 else 0.0
-        )
-        # Validate an explicit declaration against stoichiometry (caller also
-        # re-checks and fills omitted exponents).
-        if pO2_exponent_declared and abs(nu_o2) > 0.0:
-            if not math.isclose(
-                pO2_exponent, derived_pO2_exponent, rel_tol=0.0, abs_tol=1.0e-9
-            ):
-                raise CatalogCompileError(
-                    f"{species_id}: pO2_exponent {pO2_exponent} disagrees with "
-                    f"stoichiometry-derived {derived_pO2_exponent} "
-                    f"(−ν_O2/ν_vapor with ν_O2={nu_o2}, ν_vapor={vapor_nu})"
-                )
-        elif pO2_exponent_declared and abs(nu_o2) == 0.0 and abs(pO2_exponent) > 0.0:
-            raise CatalogCompileError(
-                f"{species_id}: pO2_exponent {pO2_exponent} declared but "
-                "reaction has no O2 participant"
-            )
-
-        for formula, poly in polys.items():
-            _require_poly_covers_domain(
-                species_id=species_id,
-                label=formula,
-                poly=poly,
-                domain_low=domain_low,
-                domain_high=domain_high,
-            )
-
-        def _log10_from_reaction(temperature_K: float) -> float:
-            # K(T) = exp(−ΔG_rxn / RT) from per-species G°/(RT).
-            # Derivation (premise → algebra → units → sanity): see
-            # reaction_equilibrium_constant in nasa_cea.py.
-            states = [
-                (nu, poly.evaluate(temperature_K))
-                for nu, poly, _formula in terms_builders
-            ]
-            K = reaction_equilibrium_constant(states, T_K=temperature_K)
-            # Unit-activity partial of the vapor product at pO2_reference.
-            #
-            # For ν_v vapor + ν_O2 O2 (ν_O2 may be 0; sign follows reaction):
-            #   K = (p_v/P°)^{ν_v} · (p_O2/P°)^{ν_O2} / a_cond...
-            # At a=1, p_O2 = pO2_ref (bar) → p_O2/P° = pO2_ref_bar * 1e5 / P°.
-            #   p_v/P° = [ K / (p_O2/P°)^{ν_O2} ]^{1/ν_v}
-            #
-            # Use stoichiometric ν_O2 in the pre-root division — NOT
-            # −pO2_exponent. The declared outer exponent is already
-            # −ν_O2/ν_v; using its negation here double-applies 1/ν_v.
-            pO2_over_Pstd = (pO2_reference_bar * PA_PER_BAR) / Pstd
-            if abs(nu_o2) > 0.0:
-                K_eff = K / (pO2_over_Pstd**nu_o2)
-            else:
-                K_eff = K
-            ratio = K_eff ** (1.0 / vapor_nu)
-            pressure_pa = ratio * Pstd
-            if not math.isfinite(pressure_pa) or pressure_pa <= 0.0:
-                raise CatalogCompileError(
-                    f"{species_id}: thermo reaction evaluator produced invalid "
-                    f"pressure at T={temperature_K}"
-                )
-            return math.log10(pressure_pa)
-
-        return (
-            _ReferencePressureModel(
-                evaluator_family=evaluator_family,
-                coefficients=MappingProxyType({}),
-                points=(),
-                thermo_log10_pressure=_log10_from_reaction,
-            ),
-            derived_pO2_exponent,
-        )
-
-    # Pure-component saturation from gas + condensed pair.
-    gas_rec = (
-        model.get("gas_thermo_record")
-        or model.get("thermo_record")
-        or thermo_by_key.get("gas")
-    )
-    condensed_rec = (
-        model.get("condensed_thermo_record")
-        or thermo_by_key.get("condensed")
-        or thermo_by_key.get("condensed_solid")
-        or thermo_by_key.get("condensed_liquid")
-    )
-    if gas_rec is None or condensed_rec is None:
-        raise CatalogCompileError(
-            f"{species_id}: thermo pure-psat path requires gas + condensed "
-            "thermo records (thermo_record/gas_thermo_record + "
-            "condensed_thermo_record, or phase_properties entries)"
-        )
-    gas_map = _mapping(gas_rec, f"{species_id}.gas_thermo")
-    cond_map = _mapping(condensed_rec, f"{species_id}.condensed_thermo")
-    gas_poly = _polynomial_from_thermo_record(
-        name=f"{species_id}:gas",
-        family=evaluator_family,
-        record=gas_map,
-        default_standard_state="gas",
-    )
-    cond_poly = _polynomial_from_thermo_record(
-        name=f"{species_id}:condensed",
-        family=evaluator_family,
-        record=cond_map,
-        default_standard_state="condensed",
-    )
-    # Standard-state guard (matches NasaCeaPolynomial.pure_psat_over_Pstd).
-    if gas_poly.standard_state != "gas":
-        raise CatalogCompileError(
-            f"{species_id}: pure-psat gas record requires standard_state 'gas'; "
-            f"got {gas_poly.standard_state!r}"
-        )
-    if cond_poly.standard_state == "gas":
-        raise CatalogCompileError(
-            f"{species_id}: pure-psat condensed record requires condensed "
-            f"standard_state; got {cond_poly.standard_state!r}"
-        )
-    _require_poly_covers_domain(
-        species_id=species_id,
-        label="gas",
-        poly=gas_poly,
-        domain_low=domain_low,
-        domain_high=domain_high,
-    )
-    _require_poly_covers_domain(
-        species_id=species_id,
-        label="condensed",
-        poly=cond_poly,
-        domain_low=domain_low,
-        domain_high=domain_high,
-    )
-
-    def _log10_from_psat(temperature_K: float) -> float:
-        g_gas = gas_poly.evaluate(temperature_K).g_over_RT
-        g_cond = cond_poly.evaluate(temperature_K).g_over_RT
-        # P_sat / P° = exp(−(G_gas − G_cond)/(R T))
-        ratio = math.exp(-(g_gas - g_cond))
-        pressure_pa = ratio * Pstd
-        if not math.isfinite(pressure_pa) or pressure_pa <= 0.0:
-            raise CatalogCompileError(
-                f"{species_id}: thermo pure-psat evaluator produced invalid "
-                f"pressure at T={temperature_K}"
-            )
-        return math.log10(pressure_pa)
-
-    return (
-        _ReferencePressureModel(
-            evaluator_family=evaluator_family,
-            coefficients=MappingProxyType({}),
-            points=(),
-            thermo_log10_pressure=_log10_from_psat,
-        ),
-        0.0,
-    )
-
-
-def _collect_phase_thermo_records(
-    species_id: str,
-    model: Mapping[str, Any],
-    phase_properties: Sequence[Any],
-) -> dict[str, Mapping[str, Any]]:
-    """Gather thermo records from pressure model + phase_properties.
-
-    ``phase_properties`` entries may declare ``evaluator: nasa9`` (or
-    ``evaluator_family``) alongside ``thermo_record`` / inline coefficients.
-    """
-    out: dict[str, Mapping[str, Any]] = {}
-    for index, raw in enumerate(phase_properties):
-        if not isinstance(raw, Mapping):
-            raise CatalogCompileError(
-                f"{species_id}.phase_properties[{index}] must be a mapping"
-            )
-        phase = raw.get("phase") or raw.get("standard_state")
-        record = raw.get("thermo_record")
-        if record is None and (
-            raw.get("segments") is not None or raw.get("coefficients") is not None
-        ):
-            record = raw
-        if record is None:
-            continue
-        if not isinstance(record, Mapping):
-            raise CatalogCompileError(
-                f"{species_id}.phase_properties[{index}].thermo_record must be a mapping"
-            )
-        # Propagate evaluator declaration from the phase row when missing.
-        merged = dict(record)
-        if "evaluator_family" not in merged and "evaluator" not in merged:
-            if raw.get("evaluator_family") is not None:
-                merged["evaluator_family"] = raw["evaluator_family"]
-            elif raw.get("evaluator") is not None:
-                merged["evaluator"] = raw["evaluator"]
-        if "standard_state" not in merged and phase is not None:
-            merged["standard_state"] = phase
-        key = str(phase) if phase is not None else f"phase_{index}"
-        out[key] = merged
-    # Inline model thermo_record defaults to gas when standard_state says so.
-    inline = model.get("thermo_record")
-    if isinstance(inline, Mapping):
-        std = inline.get("standard_state") or model.get("standard_state") or "gas"
-        out.setdefault(str(std), inline)
-        if std == "gas":
-            out.setdefault("gas", inline)
-    return out
 
 
 def _legacy_species_row(
