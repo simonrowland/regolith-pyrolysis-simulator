@@ -1241,7 +1241,7 @@ def test_backtest_rejects_extra_cells_and_same_key_column_swaps(
         and (measurement.get("quantity") or table["quantity"]) == "partial_pressure"
         and (
             (measurement.get("evidence_class") or table.get("evidence_class"))
-            == "quoted_attributed"
+            == "model_derived"
         )
     ]
     first_column, second_column = duplicate_columns[:2]
