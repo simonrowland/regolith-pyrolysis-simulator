@@ -338,6 +338,13 @@ class AccountingQueries:
                 },
             )
         _merge_masses(products, self.sim._unspent_additive_reagents_kg())
+        # The line above is charged reagent only. Alkali and Mg recovered
+        # from the feed wait in the same inventory and belong to the report.
+        _merge_masses(products, {
+            f"unspent_{species}_reagent": kg
+            for species, kg in self.feedstock_recovered_reagents_kg().items()
+            if kg > 1e-9
+        })
         consumed_getter = getattr(self.sim, "_consumed_additive_reagents_kg", None)
         if callable(consumed_getter):
             _merge_masses(products, consumed_getter())

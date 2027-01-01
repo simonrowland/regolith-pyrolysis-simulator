@@ -3109,6 +3109,8 @@ class ExtractionMixin:
             recovered_kg,
             reason=f'recovered {species} condensate transfer',
         )
+        # This move bypasses the chemistry commit, which refreshes origins.
+        self._observe_reagent_provenance_transition()
         self._remove_stage_collection_source_projection(
             source_account, species, moved_kg
         )
