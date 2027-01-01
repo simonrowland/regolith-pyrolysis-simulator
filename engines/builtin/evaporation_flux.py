@@ -127,6 +127,15 @@ _EVAPORATION_LJ_PROXY_MOLAR_MASSES = {
     "SiO2_gas": 60.0830,
 }
 
+# Sample-scale film requests use gas formulas from the reaction pack. Only
+# the collision lookup loses the catalog suffix, never the furnace species
+# registry, the pressure-law key or the parent debit.
+_SAMPLE_LJ_PROXY_MOLAR_MASSES = {
+    key.removesuffix("_gas").removesuffix("_association"): mass
+    for key, mass in _EVAPORATION_LJ_PROXY_MOLAR_MASSES.items()
+    if key.endswith("_gas")
+}
+
 
 class EvaporationFluxConfigurationError(ValueError):
     """Invalid or unsupported transport inputs for authoritative flux."""
@@ -860,8 +869,8 @@ def _series_resistance_evaporation_flux_kg_m2_s(
         else:
             # For an explicitly supplied sample scale, use stagnant-sphere
             # Sh=2: spherical Fick diffusion gives k*d/D=2, hence k=2D/d.
-            # D [m2/s] / d [m] is k [m/s]. A purge or jet can only increase
-            # Sh, so this is a lower bound on gas-film conductance and loss.
+            # D [m2/s] / d [m] is k [m/s]. This stagnant-sphere reference
+            # omits convection from a purge or levitation jet.
             # As P_tot -> 0, D -> infinity and R_gas -> 0; the provider's
             # free-molecular branch returns the unchanged HKL limit.
             sherwood_eff = 2.0
@@ -870,6 +879,8 @@ def _series_resistance_evaporation_flux_kg_m2_s(
                 "gas resistance requires positive overhead_pressure_pa"
             )
         proxy_molar_mass = _EVAPORATION_LJ_PROXY_MOLAR_MASSES.get(species)
+        if proxy_molar_mass is None and gas_film_length_m is not None:
+            proxy_molar_mass = _SAMPLE_LJ_PROXY_MOLAR_MASSES.get(species)
         species_params = None
         if proxy_molar_mass is not None:
             sio_sigma, sio_epsilon, _sio_molar_mass = _LENNARD_JONES_PARAMS["SiO"]

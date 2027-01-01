@@ -136372,6 +136372,22 @@ species:
               locator: *id1875
           locator: *id1876
     context:
+    - observation_id: neuman_2026_mass_loss_thermal_schedule
+      type: printed_data_context
+      locator: &yield_method {page: 2, pdf_page_index: 1, published_page: 51}
+      units: K, K/s
+      values:
+        quantity: temperature_time_schedule
+        method_class: measured_tabulated
+        candidate_tokens: [mass_loss_fraction]
+        table: 'S1'
+        # Scoring assumptions, not printed measurements or fitted parameters.
+        assumed_retained_oxides: [Al2O3, CaO]
+        bulk_loss_not_explained_by_evaporation: '20 s IW+3 basalt repeats (2-6, 2-11, 2-7) lost 0.95%, 2.27%, 4.59%.'
+        thermal_schedule:
+          method:
+            state: {tag: value, value: 'Laser heat-up of a few seconds excluded from printed dwell, most significant for short holds. Quench excluded.'}
+            locator: *yield_method
     - observation_id: neuman_2026_table1_starting_composition_context
       type: printed_data_context
       locator:

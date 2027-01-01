@@ -12826,7 +12826,7 @@ _MASS_LOSS_SUBSTITUTIONS = {
     "pressure_upper_bound:": ("missing pressure point", "printed pressure upper bound"),
     "preheat_rectangle:": ("preheat profile", "maximum temperature over preheat duration for the bound"),
     "gas_film_length_assumption:": ("unstated transport length", "equivalent sphere diameter"),
-    "gas_film_sh2_stagnant_lower_bound:": ("unknown Sherwood number", "stagnant sphere Sh=2"),
+    "gas_film_sh2_stagnant_estimate:": ("unknown Sherwood number", "stagnant sphere Sh=2"),
     "far_field_species_backpressure_zero_open_sweep:": ("volatile back-pressure", "0 Pa in open sweep"),
     "far_field_species_backpressure_zero_open_purge:": ("volatile back-pressure", "0 Pa in open sink"),
     "carrier_unsupported_default:": ("unsupported carrier", "N2"),
@@ -15661,6 +15661,21 @@ def _residue_omission_notices(
     return tuple(built)
 
 
+def _yield_schedule(
+    source_document: Mapping[str, Any], observation: Observation,
+) -> Mapping[str, Any] | None:
+    return next((
+        values
+        for block in source_document.get("species", {}).values()
+        for item in block.get("context") or ()
+        if isinstance(values := item.get("values"), Mapping)
+        and values.get("quantity") == "temperature_time_schedule"
+        and "mass_loss_fraction" in values.get("candidate_tokens", ())
+        and values.get("table") == getattr(observation.locator, "table", None)
+        and "thermal_schedule" in values
+    ), None)
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -15683,13 +15698,28 @@ def _predict_mass_loss_with_residue(
     )
     source_document = load_yaml(source_path) if source_path.is_file() else {}
     temperature = temperature_of(identity)
+    schedule = _yield_schedule(source_document, observation)
     experiment = _mass_loss_schedule_preset(
-        experiment,
-        observation,
-        source_document,
+        experiment, observation, source_document,
         None if temperature is None else float(temperature),
     )
     try:
+        if schedule is not None and experiment is not None:
+            experiment = replace(
+                experiment, thermal_schedule=_migrate._thermal_schedule_from_plain(
+                    schedule["thermal_schedule"]
+                )
+            )
+            observation = replace(
+                observation, provenance={**(observation.provenance or {}), "forward_yield": True}
+            )
+            environment = experiment.pressure_environment
+            pressure = _located_run_pressure(observation)
+            if pressure is not None and not _pressure_is_usable(environment.total_pressure_Pa):
+                experiment = replace(
+                    experiment,
+                    pressure_environment=replace(environment, total_pressure_Pa=pressure),
+                )
         result = predict_mass_loss_fraction(
             engine.value,
             experiment,
@@ -15788,7 +15818,8 @@ def _predict_mass_loss_with_residue(
         channel = flag.removeprefix("mass_loss_alpha_assumed_unity:")
         reason = (
             "apparatus_unverified:evaporation_alpha_assumed_unity; "
-            f"channel={channel}; alpha=1.0; assumed evaporation alpha=1.0; not measured"
+            f"channel={channel}; alpha=1.0; assumed evaporation alpha=1.0; not measured; "
+            "contribution on the calculated trajectory, not an experimental bound"
         )
         by_channel = alpha_assumed_contributions.get("channels", {})
         channel_result = by_channel.get(channel) if isinstance(by_channel, Mapping) else None
@@ -15852,6 +15883,13 @@ def _predict_mass_loss_with_residue(
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
         or flag.startswith(("alpha_extrapolated:", "mass_loss_", "input_field:"))
     ) + _residue_omission_notices(result.engine_metadata.get("below_threshold_omissions"))
+    if schedule and (warning := schedule.get("bulk_loss_not_explained_by_evaporation")):
+        notices += (Notice(
+            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+            affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+            reason=f"bulk_loss_not_explained_by_evaporation: {warning}",
+            origin=observation.observation_id,
+        ),)
     if result.engine_metadata.get("composition_field") == "sample.initial_composition":
         notices += _consumed_composition_notices(observation, experiment.sample.initial_composition)
     domain_notices = tuple(n for n in notices if n.kind is NoticeKind.OUT_OF_CERTIFIED_BAND)
@@ -15865,6 +15903,17 @@ def _predict_mass_loss_with_residue(
         )
         if key in result.engine_metadata
     }
+    if schedule and schedule.get("assumed_retained_oxides") == ["Al2O3", "CaO"]:
+        diagnostics["fraction_left"] = json.loads(result.engine_metadata.get("fraction_left", "{}"))
+    if (observation.provenance or {}).get("forward_bead"):
+        diagnostics["forward_residue"] = {
+            "composition_wt_pct": result.composition_wt_pct,
+            "final_inventory_mol": result.final_inventory_mol,
+            "law_disclosures": list(law_disclosures),
+            "not_modelled_oxides": tuple(_langmuir_not_modelled_oxides(result.engine_metadata)),
+            **{key: result.engine_metadata.get(key)
+               for key in ("mass_kg", "pressure_Pa", "duration_s", "fo2_pa")},
+        }
     if "thermochemistry_authority" in result.engine_metadata:
         diagnostics["thermochemistry_authority"] = result.engine_metadata["thermochemistry_authority"]
     return EnginePrediction(
@@ -20435,6 +20484,8 @@ def candidate_observation(
             else None
         )
     )
+    if "element_loss" in prediction.refusal_detail:
+        provenance = {**(provenance or {}), "element_loss": prediction.refusal_detail["element_loss"]}
     selected_oxygen = _selected_shared_ladder_oxygen(prediction)
     if selected_oxygen is not None:
         if provenance is None:
@@ -22086,7 +22137,7 @@ def _index_printed_sample_fields(add, sample, payload, locator) -> None:
 
 
 def _extract_run_amount(
-    source_id: str, sample_token: str, kind: str
+    source_id: str, sample_token: str, kind: str, *, run_locator: Locator | None = None
 ) -> tuple[Decimal, Locator | None, str | None] | None:
     from simulator.battery.residue import ResidueInventoryRefusal
 
@@ -22095,6 +22146,22 @@ def _extract_run_amount(
         for row in _printed_run_inputs(source_id or "")
         if row[0] == sample_token and row[1] == kind
     ]
+    if run_locator is not None:
+        # A supplementary table can repeat weights from another table.
+        # A repeated label or equal weight does not establish run identity.
+        matches = [
+            row for row in matches
+            if dict(row[3]).get("table") == run_locator.table
+        ]
+        if len(matches) != 1:
+            return None
+        fields = dict(matches[0][3])
+        if (
+            _migrate._sample_start_token(fields.get("row")) != sample_token
+            or fields.get("page") is None
+            or (run_locator.page is not None and fields["page"] != run_locator.page)
+        ):
+            return None
     if not matches:
         return None
     amounts = {row[2] for row in matches}
@@ -22442,6 +22509,184 @@ def _starting_oxide_weights(
         "initial_composition_not_stated",
         "point_conditions.starting_composition",
     )
+
+
+def _yield_sample_token(reference: Observation) -> str | None:
+    # Supplementary CSV locators retain the row in the column note.
+    note = getattr(reference.locator, "note", None) or ""
+    match = re.search(r"\brow ([^;]+); columns ", note)
+    return _migrate._sample_start_token(match[1]) if match else None
+
+
+def _element_loss(
+    run: Observation, siblings: Sequence[Observation], predicted: Mapping[str, float],
+    experiment: Experiment,
+) -> dict[str, object]:
+    """Correlated views of measured residue, carried once on the forward run."""
+    token = _residue_sample_token(run) or _yield_sample_token(run)
+    from simulator.battery.residue import _initial_oxide_wt_percent
+
+    # Use the same located charge as the forward calculation.
+    weights = _initial_oxide_wt_percent(experiment.sample, run)
+    initial = {x: Decimal(str(w)) for x, w in weights.items()}
+    checks = ("Al2O3", "CaO", "FeO", "MgO")
+    targets = ("Na2O", "K2O")
+    assay = {}
+    inputs = []
+    for row in siblings:
+        if (
+            not token or row.source_id != run.source_id or row.experiment_id != run.experiment_id
+            or quantity_token(row.identity) is not Quantity.RESIDUE_COMPONENT_COMPOSITION
+            or _residue_sample_token(row) != token
+            or _subtype_text(row.identity) != "oxide_wt_percent"
+            or row.identity.species.formula not in checks + targets
+        ):
+            continue
+        oxide = row.identity.species.formula
+        inputs.append(row.observation_id)
+        # Ambiguous or censored assays cannot supply a point.
+        assay[oxide] = row.value.point if oxide not in assay else None
+
+    # Assume Al2O3 + CaO retained. With B their summed wt%, conservation
+    # gives m_f/m_0 = B_0/B_f. On 100 g start, loss_i [g] = w_i0 -
+    # w_if B_0/B_f, hence dimensionless F_i = w_if B_0/(w_i0 B_f).
+    # Uniform enrichment of i and B gives F_i=1 (no resolved loss).
+    key = run.source_id, run.experiment_id, token
+    _, reason = _forward_beads(experiment, siblings).get(key, (None, None))
+    if reason or any(assay.get(x) is None or initial.get(x) is None for x in checks):
+        reason = reason or "missing_assay"
+    elif min(assay["Al2O3"] + assay["CaO"], initial["Al2O3"] + initial["CaO"]) <= 0:
+        reason = "below_resolution"
+    else:
+        scale = (initial["Al2O3"] + initial["CaO"]) / (assay["Al2O3"] + assay["CaO"])
+        # Reject the basis only if BOTH apparent losses are <= -1 g per 100 g.
+        if all(initial[x] - scale * assay[x] <= -1 for x in ("FeO", "MgO")):
+            reason = "basis_mismatch"
+
+    lines = {}
+    fractions = {}
+    for x in targets:
+        refusal = reason
+        if not refusal:
+            if assay.get(x) is None or initial.get(x) is None:
+                refusal = "missing_assay"
+            elif assay[x] <= 0 or initial[x] <= 0:
+                refusal = "below_resolution"
+            else:
+                fraction = scale * assay[x] / initial[x]
+                if fraction >= 1:
+                    refusal = "apparent_gain" if fraction > 1 else "below_resolution"
+        if refusal:
+            lines[x] = {"refusal": refusal}
+            continue
+        fractions[x] = fraction
+        observed = float(fraction.ln())
+        line = lines[x] = {"observed": observed, "null": 0.0, "null_residual": -observed}
+        if predicted.get(x, 0) > 0:
+            model = math.log(predicted[x])
+            line.update(predicted=model, residual=model - observed)
+        else:
+            line["refusal"] = "prediction_unavailable"
+
+    na, k = (lines[x] for x in targets)
+    ratio = {"diagnostic": True, "null_refusal": "undefined_zero_over_zero"}
+    if any("observed" not in line for line in (na, k)):
+        ratio["refusal"] = "assay_refused"
+    elif max(fractions.values()) >= Decimal("0.9"):
+        ratio["refusal"] = "loss_not_above_10_percent"
+    else:
+        ratio["observed"] = k["observed"] / na["observed"]
+        if na.get("predicted") and "predicted" in k:
+            ratio["predicted"] = k["predicted"] / na["predicted"]
+            ratio["residual"] = ratio["predicted"] - ratio["observed"]
+        else:
+            ratio["refusal"] = "prediction_ratio_undefined"
+    return {
+        "class": "derived_from_measured_composition",
+        "derived_from": inputs, "run": run.observation_id,
+        "basis": "Al2O3+CaO", "independent": False,
+        "ln_fraction_left": lines, "ln_K_over_ln_Na": ratio,
+    }
+
+
+def _yield_run_inputs(
+    reference: Observation, experiment: Experiment, siblings: Sequence[Observation]
+) -> Observation:
+    """Join only a located start, never the residue assay or final weight."""
+    from simulator.battery.residue import ResidueInventoryRefusal
+
+    conditions = reference.point_conditions or {}
+    if reference.locator is None or not reference.locator.table:
+        return reference
+    token = _residue_sample_token(reference)
+    printed = None
+    if not token:
+        token = _yield_sample_token(reference)
+        sample_map = experiment.sample.printed_composition
+        if sample_map is not None and sample_map.state.is_value:
+            # Sample maps retain printed strings, point maps deserialize as Decimals.
+            printed = Located(
+                State.of(_migrate._printed_map_payload(
+                    sample_map.state.value, numeric_values_as="decimal"
+                )),
+                sample_map.locator,
+            )
+    if not token:
+        return reference
+
+    try:
+        charge = _extract_run_amount(
+            reference.source_id or "", token, "mass_kg", run_locator=reference.locator
+        )
+    except ResidueInventoryRefusal:
+        return reference
+    if charge is None or charge[1] is None:
+        return reference
+    mass, run, _ = charge
+    start = None
+    initial = experiment.sample.initial_composition
+    borrow = "starting_composition" not in conditions and not (
+        initial is not None and initial.state.is_value
+    )
+    for row in siblings if borrow else ():
+        if (
+            row.source_id != reference.source_id
+            or row.experiment_id != reference.experiment_id
+            or quantity_token(row.identity) is not Quantity.RESIDUE_COMPONENT_COMPOSITION
+        ):
+            continue
+        located = (row.point_conditions or {}).get("starting_composition")
+        if located is None or not located.state.is_value or located.locator is None:
+            continue
+        # A shared experiment start needs the same map AND locator. A
+        # run-specific start must point to the charge's page, table and row.
+        if printed is not None:
+            if located != printed:
+                if _residue_sample_token(row) == token:
+                    return reference
+                continue
+        elif (
+            _residue_sample_token(row) != token
+            or located.locator.page != run.page
+            or located.locator.table != run.table
+            or _residue_sample_token(replace(row, locator=located.locator)) != token
+        ):
+            continue
+        weights, locator, field = _starting_oxide_weights(row, experiment)
+        if field != "point_conditions.starting_composition":
+            continue
+        candidate = Located(State.of(weights), locator)
+        if start is not None and start != candidate:
+            return reference
+        start = candidate
+    if borrow and start is None:
+        return reference
+
+    inputs = dict(conditions)
+    if start is not None:
+        inputs["starting_composition"] = start
+    inputs["sample_mass_kg"] = Located(State.of(mass), run)
+    return replace(reference, point_conditions=inputs)
 
 
 def _carried_elements(oxides: Mapping[str, Decimal]) -> set[str]:
@@ -22814,6 +23059,92 @@ def _oxide_charge_omitting_printed_ppm(
     return oxides, tuple(sorted(set(omitted)))
 
 
+def _forward_beads(
+    experiment: Experiment | None, siblings: Sequence[Observation],
+) -> dict[tuple[str, str, str], tuple[Observation | None, str | None]]:
+    """A single scheduled run and consistent assay coordinates per bead."""
+    from simulator.battery.residue import _duration_seconds_with_source
+
+    runs = {}
+    if not (experiment and experiment.method and experiment.method.is_value
+            and experiment.method.value is MethodToken.AERODYNAMIC_LEVITATION_LASER_HEATING):
+        return runs
+    for row in siblings:
+        if quantity_token(row.identity) is not Quantity.MASS_LOSS_FRACTION:
+            continue
+        token = _residue_sample_token(row) or _yield_sample_token(row)
+        if token and row.source_id and _yield_schedule(_literature_extract(row.source_id), row):
+            key = row.source_id, row.experiment_id, token
+            runs[key] = (None, "ambiguous_forward_bead") if key in runs else (row, None)
+
+    for row in siblings:
+        if quantity_token(row.identity) is not Quantity.RESIDUE_COMPONENT_COMPOSITION:
+            continue
+        key = row.source_id, row.experiment_id, _residue_sample_token(row)
+        run, _ = runs.get(key, (None, None))
+        if run is None:
+            continue
+        # Compare the located row clocks before any experiment schedule override.
+        temperature = temperature_of(run.identity)
+        dwell = _duration_seconds_with_source(None, run)[0]
+        if temperature is None or temperature != temperature_of(row.identity):
+            runs[key] = None, "forward_temperature_mismatch"
+        elif dwell is None or dwell != _duration_seconds_with_source(None, row)[0]:
+            runs[key] = None, "forward_duration_mismatch"
+    return runs
+
+
+def _with_element_loss(prediction, inputs, siblings, experiment):
+    # Join the assay only after prediction. Neither endpoint sets the charge.
+    if "fraction_left" not in prediction.refusal_detail:
+        return prediction
+    detail = dict(prediction.refusal_detail)
+    detail["element_loss"] = _element_loss(
+        inputs, siblings, detail.pop("fraction_left"), experiment,
+    )
+    return replace(prediction, refusal_detail=detail)
+
+
+def _forward_bead_prediction(
+    context: ScoreContext, reference: Observation, run: Observation, engine: Engine, cache: dict,
+) -> EnginePrediction:
+    """Both rails consume the same charge and endpoint in either scoring order."""
+    from simulator.vapour_rail.run_disclosure import accept_stored_memo
+
+    source = run.source_id
+    selection = (run.experiment_id, run.observation_id)
+    entry = _residue_prediction_cache_entry(cache, source, engine, selection)
+    if entry is None:
+        experiment = context.experiments[run.experiment_id]
+        siblings = context._observations_by_experiment[run.experiment_id]
+        inputs = _yield_run_inputs(run, experiment, siblings)
+        inputs = replace(inputs, provenance={**(inputs.provenance or {}), "forward_bead": True})
+        bulk = _score_predict_with_engine(engine, inputs, experiment=experiment)
+        detail = dict(bulk.refusal_detail)
+        entry = detail.pop("forward_residue", {})
+        entry["bulk"] = _with_element_loss(
+            replace(bulk, refusal_detail=detail), inputs, siblings, experiment,
+        )
+        _residue_prediction_cache_entry(cache, source, engine, selection, value=entry)
+    bulk = entry["bulk"]
+    if reference.observation_id == run.observation_id:
+        if bulk.value is not None:
+            accept_stored_memo(entry)
+        return bulk
+    # Classification belongs to the run even if the integral or the cell refuses.
+    cell = (
+        replace(bulk, identity=reference.identity, notices=())
+        if bulk.value is None
+        else _langmuir_residue_prediction(context, reference, engine, cache, forward=entry)
+    )
+    notices = tuple(
+        replace(n, affected_quantities=(Quantity.RESIDUE_COMPONENT_COMPOSITION,))
+        for n in bulk.notices
+        if not n.reason.startswith("bulk_loss_not_explained_by_evaporation:")
+    )
+    return replace(cell, authority=bulk.authority, notices=notices + cell.notices)
+
+
 def _langmuir_residue_prediction(
     context: ScoreContext,
     reference: Observation,
@@ -22822,9 +23153,10 @@ def _langmuir_residue_prediction(
         tuple[str, Engine, frozenset[str] | None], Mapping[str, object]
     ],
     *,
+    forward: Mapping[str, object] | None = None,
     congruent_vacuum_preset: bool = False,
 ) -> EnginePrediction:
-    """Project one residue cell from the free-evaporation integrator.
+    """Project a shared forward endpoint or integrate a standalone residue cell.
 
     A declared vacuum Langmuir source may pass congruent_vacuum_preset.
     An unclaimed row leaves it false and is scored on the printed method.
@@ -22933,27 +23265,29 @@ def _langmuir_residue_prediction(
             raise ResidueInventoryRefusal(
                 "experiment_not_stated", reference.experiment_id
             )
-        mass_kg, mass_locator, mass_field = _resolved_mass_kg(
-            reference, sample_token, experiment
-        )
-        temperature = temperature_of(reference.identity)
-        printed_oxygen = _printed_oxygen_input(reference)
-        selection = (
-            reference.experiment_id, sample_token, composition_field,
-            tuple(sorted(weights.items())), omitted_ppm, mass_kg, mass_field,
-            temperature, congruent_vacuum_preset,
-            *(_condition_point_token(reference, name) for name in (
-                "duration_s", "duration_h", "time_min", "duration_min",
-            )),
-            printed_oxygen[1] if printed_oxygen is not None
-            else _condition_point_token(reference, "fO2_log"),
-            *(_condition_point_token(reference, name) for name in (
-                "fO2_Pa", "oxygen_partial_pressure_Pa", "total_pressure_Pa",
-            )),
-        )
-        cached = _residue_prediction_cache_entry(
-            cache, reference.source_id or "", engine, selection
-        )
+        cached = forward
+        if cached is None:
+            mass_kg, mass_locator, mass_field = _resolved_mass_kg(
+                reference, sample_token, experiment
+            )
+            temperature = temperature_of(reference.identity)
+            printed_oxygen = _printed_oxygen_input(reference)
+            selection = (
+                reference.experiment_id, sample_token, composition_field,
+                tuple(sorted(weights.items())), omitted_ppm, mass_kg, mass_field,
+                temperature, congruent_vacuum_preset,
+                *(_condition_point_token(reference, name) for name in (
+                    "duration_s", "duration_h", "time_min", "duration_min",
+                )),
+                printed_oxygen[1] if printed_oxygen is not None
+                else _condition_point_token(reference, "fO2_log"),
+                *(_condition_point_token(reference, name) for name in (
+                    "fO2_Pa", "oxygen_partial_pressure_Pa", "total_pressure_Pa",
+                )),
+            )
+            cached = _residue_prediction_cache_entry(
+                cache, reference.source_id or "", engine, selection
+            )
         if cached is None:
             input_notices = _residue_input_field_notices(
                 quantity, composition_field, mass_field
@@ -23308,9 +23642,6 @@ def _langmuir_residue_prediction(
                     f"no positive {formula} residue",
                 )
             value = Decimal(str(ppm))
-        flags = cached.get("flags")
-        flag_tuple = tuple(flags) if isinstance(flags, tuple) else ()
-        printed_method = str(cached.get("printed_method") or "unknown")
         filled_identity = None
         if (
             cached.get("mass_kg") is not None
@@ -23326,11 +23657,23 @@ def _langmuir_residue_prediction(
                 fo2_pa=None if stored_fo2 is None else Decimal(str(stored_fo2)),
                 congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
             )
-        selected = None
-        if composition_field == "identity.composition":
-            selected = reference.identity.composition
-        elif composition_field == "experiment.sample.initial_composition":
-            selected = experiment.sample.initial_composition
+        notices = ()
+        if forward is None:
+            flags = cached.get("flags")
+            flag_tuple = tuple(flags) if isinstance(flags, tuple) else ()
+            printed_method = str(cached.get("printed_method") or "unknown")
+            selected = None
+            if composition_field == "identity.composition":
+                selected = reference.identity.composition
+            elif composition_field == "experiment.sample.initial_composition":
+                selected = experiment.sample.initial_composition
+            notices = flux_notices + _langmuir_preset_notices(
+                quantity,
+                flag_tuple,
+                printed_method,
+                geometry_default=bool(cached.get("geometry_default")),
+                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
+            ) + _consumed_composition_notices(reference, selected)
         return _langmuir_cell_prediction(
             engine,
             channel,
@@ -23342,13 +23685,7 @@ def _langmuir_residue_prediction(
             value=value,
             identity=filled_identity,
             law_disclosures=tuple(law_disclosures),
-            notices=flux_notices + _langmuir_preset_notices(
-                quantity,
-                flag_tuple,
-                printed_method,
-                geometry_default=bool(cached.get("geometry_default")),
-                congruent_vacuum_preset=bool(cached.get("congruent_vacuum_preset")),
-            ) + _consumed_composition_notices(reference, selected),
+            notices=notices,
         )
     except ResidueInventoryRefusal as exc:
         return _langmuir_refusal_from_reason(
@@ -24730,11 +25067,23 @@ def _compile_residual_with_lineage(
         ):
             predictor_kwargs["phase_siblings"] = phase_siblings
             predictor_kwargs["phase_sibling_refusal"] = phase_sibling_refusal
+        prediction_row = implied_alpha_reference or reference
+        if builtin_predictor and quantity is Quantity.MASS_LOSS_FRACTION and experiment is not None:
+            prediction_row = _yield_run_inputs(
+                reference, experiment,
+                context._observations_by_experiment.get(reference.experiment_id, ()),
+            )
         prediction = predictor(
             engine,
-            _melt_prediction_reference(implied_alpha_reference or reference),
+            _melt_prediction_reference(prediction_row),
             **predictor_kwargs,
         )
+
+        if quantity is Quantity.MASS_LOSS_FRACTION and experiment is not None:
+            prediction = _with_element_loss(
+                prediction, prediction_row,
+                context._observations_by_experiment.get(reference.experiment_id, ()), experiment,
+            )
 
     if quantity in MELT_ACTIVITY_QUANTITIES or implied_alpha_reference is not None:
         canonical_prediction, standard_refusal = (
