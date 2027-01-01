@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal
@@ -219,14 +220,15 @@ def test_r11_supplier_free_corner_has_zero_oxygen_limit(monkeypatch):
         duration_s=60.0, area_evolution_m2=(9.13e-5,),
     )
     assert result.pO2_bar_by_step == (0.0,)
-    # Independent HKL flux; all oxygen leaves in MgO(g). The existing flux
-    # provider threshold suppresses this tiny rate, so the inventory stays put.
+    # The MgO loss is below one ulp of the inventory but is still carried as gas.
     assert balances[0].channel_fluxes_mol_m2_s["MgO"] == pytest.approx(
         3.711994573534765e-18, rel=1e-10, abs=0.0
     )
     assert balances[0].channel_fluxes_mol_m2_s["O"] == 0.0
     assert balances[0].channel_fluxes_mol_m2_s["O2"] == 0.0
-    assert result.evaporated_mol == {}
+    assert result.evaporated_mol["MgO"] == pytest.approx(
+        3.711994573534765e-18 * 9.13e-5 * 60, rel=1e-9, abs=0
+    )
     assert result.residue_mol == inventory
     assert result.buffer_oxygen_exchange_mol == 0.0
     assert max(abs(value) for value in result.atom_closure_mol.values()) < 1e-14
@@ -805,8 +807,8 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
         1173.15, 120.0, ((2073.15, 120.0), (2073.15, 120.0)),
     ))
     # Positive pressures place the high root inside the existing bracket but
-    # below the provider's flux threshold, so all three trajectories retain
-    # the parent. Both gases diverge at the supplier-free maximizing corner.
+    # below the flux reporting threshold. Both gases diverge at the
+    # supplier-free maximizing corner.
     monkeypatch.setattr(residue, "_make_residue_pressure_model", lambda *_, **__: (
         lambda _inventory, logp: {"Ca": 1e-25 / (10.0**logp)**0.5,
                                   "Ca2": 1e-40 / 10.0**logp, "O2": 1e5 * 10.0**logp}
@@ -818,8 +820,14 @@ def test_inventory_ceiling_is_shared_across_steps_segments_preheat_and_gases(
         if "on_step" in kwargs:
             integrations.append((kwargs["geometry_policy_id"], kwargs["steps"], kwargs["duration_s"]))
         result = original(*args, **kwargs)
-        assert result.inventory_mol == {"CaO": 1.0}
-        assert result.evaporated_mol == {}
+        debit = sum(result.evaporated_mol.get(gas, 0) * (1 if gas == "Ca" else 2) for gas in gases)
+        if kwargs["background_pressure_Pa"]:
+            assert debit == 0
+        else:
+            assert debit > 0
+        assert args[0]["CaO"] - result.inventory_mol["CaO"] == pytest.approx(
+            debit, abs=2 * math.ulp(1.0)
+        )
         return result
 
     monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", integrate)
@@ -1104,15 +1112,13 @@ def test_positive_bound_with_zero_point_loss_refuses():
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_predictions(
+def test_mass_loss_uses_tiny_pressure_and_refuses_missing_channel(
     monkeypatch, fig3_source, r11_inputs,
 ):
-    """A proved below-threshold channel stays on the mass-loss result and refusal."""
     import sys
     from types import ModuleType
 
     import simulator.battery.residue as residue
-    from simulator.battery.enums import NoticeKind
     from simulator.diagnostic_helpers import binary_pot_battery
 
     row, experiment = r11_inputs
@@ -1134,22 +1140,9 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
 
     def adapter(**kwargs):
         logp = float(kwargs["fO2_log"])
-        computed = 1e-30 * float(kwargs["temperature_C"])
         return SimpleNamespace(
-            vapor_pressures_Pa={"Mg": 0.001 / (10.0**logp)**0.5},
-            diagnostics={
-                "vapor_pressure_diagnostic": {
-                    "below_reporting_threshold_omissions": {
-                        "Al": {
-                            "species": "Al",
-                            "reporting_threshold_Pa": 1e-15,
-                            "computed_pressure_Pa": computed,
-                            "field": "vapor_pressure_Pa",
-                            "pressure_rail": "metal",
-                        },
-                    },
-                },
-            },
+            vapor_pressures_Pa={"Mg": 0.001 * 10**(-0.5 * logp), "Al": 1e-30 * 10**(-0.75 * logp)},
+            diagnostics={},
         )
 
     def gas_channels(*_args):
@@ -1168,59 +1161,31 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         binary_pot_battery, "_openimcc_gas_channels_and_omission_notices", gas_channels,
     )
 
-    def assert_omission(notice, computed):
-        assert notice.kind is NoticeKind.INPUT_OMITTED
-        assert notice.affected_quantities == (Quantity.MASS_LOSS_FRACTION,)
-        assert notice.origin == "Knudsen residue pressure adapter"
-        assert notice.reason.startswith("Al ")
-        assert "1e-15" in notice.reason
-        assert f"{computed!r}" in notice.reason
-        assert "vapor_pressure_Pa" in notice.reason
-        assert "metal" in notice.reason
-        assert (
-            "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
-            in notice.reason
-        )
+    from simulator.physical_constants import GAS_CONSTANT
 
-    expected_computed = {
-        1e-30 * (temperature - 273.15) for temperature in segment_temperatures
-    }
-    result = residue.predict_mass_loss_fraction(
-        "internal-analytical", experiment, temperature_K=temperature_K,
-        source_document=fig3_source, observation=row,
-    )
-    payload = json.loads(result.engine_metadata["below_threshold_omissions"])
-    recorded = {
-        record["computed_pressure_Pa"] for record in payload["records"]["Al"]
-    }
-    assert recorded == expected_computed
-    assert payload["records"]["Al"][0]["species"] == "Al"
-    assert payload["records"]["Al"][0]["reporting_threshold_Pa"] == 1e-15
-    assert payload["records"]["Al"][0]["provenance"] == (
-        "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
-    )
-    produced = predict_with_engine(
-        Engine.INTERNAL_ANALYTICAL, row, experiment=experiment,
-    )
+    integrate = residue.integrate_residue_inventory
+    debits = []
+
+    def check_al(inventory, channels, pressure, **kwargs):
+        result = integrate(inventory, channels, pressure, **kwargs)
+        if not kwargs.get("background_pressure_Pa"):
+            alpha = next(c.alpha for c in channels if c.species == "Al")
+            mass = residue._formula_terms("Al")[1]
+            p = 1e-30 * result.pO2_bar_by_step[0]**-0.75
+            flux = alpha * p / math.sqrt(2 * math.pi * mass * GAS_CONSTANT * kwargs["temperature_K"])
+            expected = flux * kwargs["area_evolution_m2"][0] * kwargs["duration_s"]
+            # Depletion is negligible here. Allow 1 ppm for HKL constants.
+            assert expected > 0
+            assert result.evaporated_mol["Al"] == pytest.approx(expected, rel=1e-6, abs=0)
+            debits.append(expected)
+        return result
+
+    monkeypatch.setattr(residue, "integrate_residue_inventory", check_al)
+    produced = predict_with_engine(Engine.INTERNAL_ANALYTICAL, row, experiment=experiment)
     assert produced.value is not None, produced.refusal_detail
-    produced_omissions = [
-        notice for notice in produced.notices
-        if notice.kind is NoticeKind.INPUT_OMITTED
-    ]
-    assert {
-        computed for computed in expected_computed
-        for notice in produced_omissions
-        if f"{computed!r}" in notice.reason
-    } == expected_computed
-    for notice in produced_omissions:
-        matched = next(
-            computed for computed in expected_computed
-            if f"{computed!r}" in notice.reason
-        )
-        assert_omission(notice, matched)
+    assert debits
+    assert not any("below reporting threshold" in notice.reason for notice in produced.notices)
 
-    # Ca is a catalog pressure law with a live parent. Losing the
-    # response without a threshold record is a genuine missing input.
     state["missing"] = (("Ca", ("CaO", 1.0, -1.0)),)
     with pytest.raises(ResidueInventoryRefusal) as failure:
         residue.predict_mass_loss_fraction(
@@ -1229,37 +1194,7 @@ def test_mass_loss_keeps_provider_recorded_omission_on_produced_and_refused_pred
         )
     assert failure.value.reason == "residue_pressure_channels_missing"
     assert failure.value.detail == "Ca"
-    preheat_computed = 1e-30 * (segment_temperatures[0] - 273.15)
-    # A failed preheat diagnostic still permits an attempt at the first
-    # documented segment. Preserve both independent engine observations.
-    attempted_computed = [
-        1e-30 * (temperature - 273.15) for temperature in segment_temperatures[:2]
-    ]
-    assert len(failure.value.notices) == len(attempted_computed)
-    for notice, computed in zip(failure.value.notices, attempted_computed):
-        assert_omission(notice, computed)
-    refused_payload = json.loads(failure.value.below_threshold_omissions)
-    assert refused_payload["records"]["Al"][0]["computed_pressure_Pa"] == preheat_computed
-    assert refused_payload["records"]["Al"][0]["provenance"] == (
-        "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
-    )
-    refused = predict_with_engine(
-        Engine.INTERNAL_ANALYTICAL, row, experiment=experiment,
-    )
+    refused = predict_with_engine(Engine.INTERNAL_ANALYTICAL, row, experiment=experiment)
     assert refused.value is None
     assert refused.refusal_detail["reason"] == "residue_pressure_channels_missing"
     assert refused.refusal_detail["detail"] == "Ca"
-    refused_omissions = [
-        notice for notice in refused.notices
-        if notice.kind is NoticeKind.INPUT_OMITTED
-    ]
-    assert len(refused_omissions) == len(attempted_computed)
-    for notice, computed in zip(refused_omissions, attempted_computed):
-        assert_omission(notice, computed)
-    scored_payload = json.loads(refused.refusal_detail["below_threshold_omissions"])
-    assert scored_payload["records"]["Al"][0]["species"] == "Al"
-    assert scored_payload["records"]["Al"][0]["reporting_threshold_Pa"] == 1e-15
-    assert scored_payload["records"]["Al"][0]["computed_pressure_Pa"] == preheat_computed
-    assert scored_payload["records"]["Al"][0]["provenance"] == (
-        "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
-    )

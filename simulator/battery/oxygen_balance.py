@@ -196,25 +196,26 @@ def _solve_vacuum_oxygen_balance(
     if not active_channels or not strictly_monotone:
         raise ValueError("oxygen-balance flux is not strictly monotone for active channels")
 
-    def molar_flux(channel: _VacuumOxygenChannel, pressure: float) -> float:
+    def molar_flux(
+        channel: _VacuumOxygenChannel, pressure: float, background: float = background_pressure_Pa,
+    ) -> float:
         # Only the flux uses the bulk-partial ceiling. Keep equilibrium Peq
         # untouched for the power-law validation and thermodynamic root axis.
-        drive = (_net_evaporation_pressure_Pa(pressure, background_pressure_Pa)
-                 if background_pressure_Pa else pressure)
+        drive = (_net_evaporation_pressure_Pa(pressure, background)
+                 if background else pressure)
         return channel.alpha * drive / math.sqrt(
             2.0 * math.pi * GAS_CONSTANT * temperature * channel.molar_mass_kg_per_mol
         )
 
     def evaluate(
         logp: float, model_pressures: Mapping[str, float] | None = None,
-    ) -> tuple[float, dict[str, float], float, float]:
+    ) -> tuple[float, dict[str, float], float]:
         if model_pressures is None:
             model_pressures = pressure_model(logp)
         if not isinstance(model_pressures, Mapping):
             raise ValueError("pressure model must return a species-to-Pa mapping")
         pressures: dict[str, float] = {}
-        oxygen_flux = 0.0
-        parent_flux = 0.0
+        nets = []
         for channel in active_channels:
             try:
                 pressure = float(model_pressures[channel.species])
@@ -228,9 +229,15 @@ def _solve_vacuum_oxygen_balance(
                 )
             pressures[channel.species] = pressure
             flux = molar_flux(channel, pressure)
-            oxygen_flux += channel.oxygen_atoms * flux
-            parent_flux += channel.parent_oxygen_demand * flux
-        return oxygen_flux - parent_flux, pressures, oxygen_flux, parent_flux
+            # (nu_O(gas) - nu_O(parent)) * J gives mol O m^-2 s^-1.
+            # Subtract before summing so congruent gas contributes exactly
+            # zero even when it dwarfs the channels setting the root.
+            nets.append((channel.oxygen_atoms - channel.parent_oxygen_demand) * flux)
+        residual = math.fsum(nets)
+        scale = math.fsum(map(abs, nets))
+        # All nets vanish for purely congruent loss. The physical pO2=0
+        # limit below still retains the neutral carriers.
+        return residual, pressures, scale
 
     f_low = evaluate(low)[0]
     f_high = evaluate(high)[0]
@@ -264,17 +271,37 @@ def _solve_vacuum_oxygen_balance(
         bracket_boundary = "lower"
     elif f_low < 0.0 and f_high < 0.0:
         raise ValueError("vacuum oxygen balance has no root in the declared pO2 bracket")
-    else:
-        root = brentq(
-            lambda value: evaluate(value)[0],
-            low,
-            high,
-            xtol=1.0e-12,
-            rtol=1.0e-12,
-            maxiter=200,
-        )
 
-    residual, pressures, oxygen_flux, parent_flux = evaluate(root)
+    if bracket_boundary is not None or zero_oxygen_boundary:
+        residual, pressures, scale = evaluate(root)
+    else:
+        # Brent limits error in log pO2. Near a background pressure the
+        # net flux can need finer resolution. A jump still fails closure.
+        for tolerance in (1.0e-12, 1.0e-15):
+            root = brentq(
+                lambda value: evaluate(value)[0],
+                low,
+                high,
+                xtol=tolerance,
+                rtol=tolerance,
+                maxiter=200,
+            )
+            residual, pressures, scale = evaluate(root)
+            # Gross oxygen terms vary as 10**(e*x), so their derivatives
+            # are ln(10)*e*gross before subtracting the fixed background.
+            # Allow a few ulps in Brent's x (spacing ~ eps*|x|), expressed
+            # as a balance error in mol O m^-2 s^-1 like the net terms.
+            sensitivity = math.fsum(
+                abs(c.pO2_exponent * (c.oxygen_atoms - c.parent_oxygen_demand)
+                    * molar_flux(c, pressures[c.species], background=0.0))
+                for c in active_channels
+            )
+            roundoff = 8 * math.ulp(1.0) * max(1.0, abs(root)) * math.log(10) * sensitivity
+            if abs(residual) <= 1.0e-9 * scale + roundoff:
+                break
+        else:
+            raise ValueError(f"relative oxygen imbalance {abs(residual) / scale!r} exceeds closure bound")
+
     if bracket_boundary != "lower":
         probe_low = max(low, root - 0.1)
         probe_high = root + 0.1
@@ -314,17 +341,17 @@ def _solve_vacuum_oxygen_balance(
                     f"pressure law exponent mismatch for {channel.species!r}: "
                     f"declared {channel.pO2_exponent}, observed {observed_exponent}"
                 )
+
     if on_accepted_evaluation is not None:
         on_accepted_evaluation(root)
 
     if zero_oxygen_boundary:
-        residual, pressures, oxygen_flux, parent_flux = evaluate(root, {
+        residual, pressures, scale = evaluate(root, {
             channel.species: (
                 0.0 if channel.pO2_exponent > 0.0 else pressures[channel.species]
             )
             for channel in active_channels
         })
-    relative_residual = abs(residual) / max(oxygen_flux, parent_flux, 1.0e-300)
     fluxes = {
         channel.species: molar_flux(channel, pressures[channel.species])
         for channel in active_channels
@@ -334,9 +361,13 @@ def _solve_vacuum_oxygen_balance(
         bracket_boundary=bracket_boundary,
         pressures_Pa=pressures,
         channel_fluxes_mol_m2_s=fluxes,
-        oxygen_atom_flux_mol_m2_s=oxygen_flux,
-        parent_oxygen_demand_flux_mol_m2_s=parent_flux,
-        relative_residual=relative_residual,
+        oxygen_atom_flux_mol_m2_s=math.fsum(
+            c.oxygen_atoms * fluxes[c.species] for c in active_channels
+        ),
+        parent_oxygen_demand_flux_mol_m2_s=math.fsum(
+            c.parent_oxygen_demand * fluxes[c.species] for c in active_channels
+        ),
+        relative_residual=abs(residual) / scale if scale else 0.0,
         alpha_sources={
             channel.species: channel.alpha_source for channel in active_channels
         },

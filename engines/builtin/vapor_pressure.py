@@ -3326,7 +3326,10 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             )
         # An openimcc activity can move a valid carrier below the numerical
         # output floor; preserve the carrier so predict-and-flag never drops it.
-        retain_high_t_openimcc_carriers = bool(
+        # Residue balances and fluxes need the continuous law at every trial.
+        residue_pressure = controls.get("_residue_pressure", False)
+        activity_cut = 0.0 if residue_pressure else 1e-10
+        retain_subthreshold = residue_pressure or bool(
             vapour_activity_authority
             and (
                 vapour_activity_authority.get("provider") == "openimcc"
@@ -3607,7 +3610,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if oxide_activity is None or oxide_activity.activity <= 0.0 or (
                     not retain_analytical_channel
-                    and oxide_activity.activity <= 1e-10
+                    and oxide_activity.activity <= activity_cut
                 ):
                     continue
                 if oxide_activity.warning:
@@ -3667,7 +3670,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     P_eq_Pa,
                     retain_subthreshold=(
                         retain_analytical_channel
-                        or retain_high_t_openimcc_carriers
+                        or retain_subthreshold
                     ),
                 ):
                     vapor_pressures[species] = P_eq_Pa
@@ -3793,7 +3796,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     temperature_K=T_K,
                     authority=vapour_activity_authority,
                 )
-                if oxide_activity is None or oxide_activity.activity <= 1e-10:
+                if oxide_activity is None or oxide_activity.activity <= activity_cut:
                     continue
                 if oxide_activity.warning:
                     warnings.append(oxide_activity.warning)
@@ -3827,7 +3830,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 P_eq_Pa = P_eq_raw
                 if _publishes_vapor_pressure(
                     P_eq_Pa,
-                    retain_subthreshold=retain_high_t_openimcc_carriers,
+                    retain_subthreshold=retain_subthreshold,
                 ):
                     vapor_pressures[species] = P_eq_Pa
                     source_label = (
@@ -3960,7 +3963,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     temperature_K=T_K,
                     authority=vapour_activity_authority,
                 )
-                if oxide_activity is None or oxide_activity.activity <= 1e-10:
+                if oxide_activity is None or oxide_activity.activity <= activity_cut:
                     continue
                 if oxide_activity.warning:
                     warnings.append(oxide_activity.warning)
@@ -3994,7 +3997,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 P_eq_Pa = P_eq_raw
                 if _publishes_vapor_pressure(
                     P_eq_Pa,
-                    retain_subthreshold=retain_high_t_openimcc_carriers,
+                    retain_subthreshold=retain_subthreshold,
                 ):
                     vapor_pressures[species] = P_eq_Pa
                     source_label = (
@@ -4121,10 +4124,10 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     warnings.append(oxide_activity.warning)
             if (
                 oxide_activity is None
-                and a_oxide <= 1e-10
+                and a_oxide <= activity_cut
             ) or (
                 oxide_activity is not None
-                and oxide_activity.activity <= 1e-10
+                and oxide_activity.activity <= activity_cut
             ):
                 continue
 
@@ -4347,7 +4350,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 metal_extrapolations[species]["computed_pressure_Pa"] = P_eq_Pa
             if _publishes_vapor_pressure(
                 P_eq_Pa,
-                retain_subthreshold=retain_high_t_openimcc_carriers,
+                retain_subthreshold=retain_subthreshold,
             ):
                 vapor_pressures[species] = P_eq_Pa
                 ellingham_limit = ellingham_extrapolations.get(species)
@@ -4594,7 +4597,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if oxide_activity.activity <= 0.0 or (
                     not retain_analytical_channel
-                    and oxide_activity.activity <= 1e-10
+                    and oxide_activity.activity <= activity_cut
                 ):
                     continue
                 if oxide_activity.warning:
@@ -4774,7 +4777,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 P_eq_Pa,
                 retain_subthreshold=(
                     retain_analytical_channel
-                    or retain_high_t_openimcc_carriers
+                    or retain_subthreshold
                 ),
             ):
                 vapor_pressures[name] = P_eq_Pa

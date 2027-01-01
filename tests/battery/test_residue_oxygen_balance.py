@@ -305,8 +305,7 @@ def _relative_residual_at(
     pO2_bar: float,
 ) -> float:
     pressures = pressure_model(math.log10(pO2_bar))
-    oxygen_flux = 0.0
-    parent_flux = 0.0
+    nets = []
     for channel in channels:
         if not channel.active or channel.alpha == 0.0:
             continue
@@ -314,9 +313,8 @@ def _relative_residual_at(
             2.0 * math.pi * GAS_CONSTANT * temperature_K
             * channel.molar_mass_kg_per_mol
         )
-        oxygen_flux += channel.oxygen_atoms * molar_flux
-        parent_flux += channel.parent_oxygen_demand * molar_flux
-    return abs(oxygen_flux - parent_flux) / max(oxygen_flux, parent_flux, 1.0e-300)
+        nets.append((channel.oxygen_atoms - channel.parent_oxygen_demand) * molar_flux)
+    return abs(math.fsum(nets)) / math.fsum(map(abs, nets))
 
 
 def _boundary_test_channels() -> tuple[_VacuumOxygenChannel, ...]:
@@ -341,6 +339,45 @@ def _boundary_test_channels() -> tuple[_VacuumOxygenChannel, ...]:
             alpha_source=source,
         ),
     )
+
+
+@pytest.mark.parametrize("ratio", [1e-10, 2e-6])
+def test_background_root_allows_roundoff_in_log_pressure(ratio):
+    oxygen, metal = _boundary_test_channels()
+    # Unit masses, two O atoms per O2. The first ratio needs the ulp
+    # allowance even at the closest x, the second needs the tighter solve.
+    calcium = replace(metal, species="Ca", alpha=2 * ratio)
+
+    def pressure(x):
+        return {"O2": 1e5 * 10**x, "Ca": 2 * 10**(-0.5 * (x + 5))}
+
+    result = _solve_vacuum_oxygen_balance(
+        pressure, (oxygen, calcium), temperature_K=1200, background_pressure_Pa=1.0,
+    )
+    assert result.bracket_boundary is None
+    assert result.pressures_Pa["O2"] - 1 == pytest.approx(
+        ratio * (result.pressures_Pa["Ca"] - 1), abs=2.1e-14, rel=0,
+    )
+
+
+def test_neutral_throughput_cannot_hide_trace_oxygen_balance():
+    oxygen, metal = _boundary_test_channels()
+    neutral = replace(metal, species="MgO", oxygen_atoms=1.0, pO2_exponent=0.0)
+    temperature = 1200.0
+    # Unit molar masses and alphas make this the inverse HKL factor.
+    factor = math.sqrt(2 * math.pi * GAS_CONSTANT * temperature)
+
+    def pressure(logp):
+        ratio = 10 ** (logp + 30)
+        return {"MgO": factor, "Fe": factor * 1e-17 / math.sqrt(ratio),
+                "O2": factor * 0.5e-18 * ratio}
+
+    result = _solve_vacuum_oxygen_balance(
+        pressure, (neutral, metal, oxygen), temperature_K=temperature,
+    )
+    assert result.bracket_boundary is None
+    assert result.pO2_bar == pytest.approx(1e-30 * 10**(2/3), rel=1e-9, abs=0)
+    assert result.relative_residual <= 1e-9
 
 
 def _boundary_test_pressure_model(root_logp: float):
@@ -488,11 +525,11 @@ def test_hashimoto_vacuum_oxygen_balance_is_engine_specific_and_alpha_weighted()
         )
 
     # OpenIMCC 9afdd1d5, Hashimoto catalog channels on the D066 v4 pack.
-    # The two engines still use their own melt channel pressures for both arms.
-    assert solved["openimcc"][1.0].pO2_bar.hex() == "0x1.351342e83cb7ep-17"
+    # Pin the root with oxygen contributions summed net of each parent.
+    assert solved["openimcc"][1.0].pO2_bar.hex() == "0x1.351342e83c88ap-17"
     assert (
         solved["openimcc"][1.0].pO2_bar * PA_PER_BAR
-    ).hex() == "0x1.d79c83f79da61p-1"
+    ).hex() == "0x1.d79c83f79d5e0p-1"
     assert solved["openimcc"][0.25].pO2_bar * PA_PER_BAR == pytest.approx(
         0.33516019400638564, rel=2.0e-5
     )

@@ -3631,6 +3631,7 @@ def _internal_analytical_vapor_pressure_adapter(
     po2_request: Po2Request | None,
     oxygen_balance_backend: Any | None = None,
     include_diagnostic_shadows: bool = True,
+    residue_pressure: bool = False,
 ) -> Any:
     """Evaluate a battery observation through the simulator VAPOR_PRESSURE intent.
 
@@ -3692,6 +3693,8 @@ def _internal_analytical_vapor_pressure_adapter(
                 )
             if amount > 0.0:
                 try:
+                    if residue_pressure and str(species) not in core.species_formula_registry:
+                        raise ValueError(f"unregistered species {species!r}")
                     formula = resolve_species_formula(
                         str(species), core.species_formula_registry
                     )
@@ -3819,11 +3822,21 @@ def _internal_analytical_vapor_pressure_adapter(
 
     core.atom_ledger = core._new_atom_ledger()
     try:
-        core._load_ledger_account(
-            "process.cleaned_melt",
-            validated_melt_mass_kg_by_species,
-            source="battery observation composition",
-        )
+        if composition_kg or not residue_pressure:
+            core._load_ledger_account(
+                "process.cleaned_melt",
+                validated_melt_mass_kg_by_species,
+                source="battery observation composition",
+            )
+        else:
+            # The molar inventory already passed formula validation. Keep
+            # active parents below the core feed loader's absolute kg cutoff.
+            core.atom_ledger.load_external(
+                "process.cleaned_melt",
+                validated_melt_mass_kg_by_species,
+                source="battery observation composition",
+                material_origin="feedstock",
+            )
     except Exception as exc:  # noqa: BLE001 - malformed oxides are category 2
         raise _InternalAnalyticalInputRefusal(
             2,
@@ -3849,17 +3862,12 @@ def _internal_analytical_vapor_pressure_adapter(
         liquid_fraction=None,
         warnings=[],
     )
-    if include_diagnostic_shadows:
-        core._refresh_vapor_pressures_from_kernel(
-            equilibrium,
-            observation_pO2_bar=po2_bar,
-        )
-    else:
-        core._refresh_vapor_pressures_from_kernel(
-            equilibrium,
-            include_diagnostic_shadows=False,
-            observation_pO2_bar=po2_bar,
-        )
+    core._refresh_vapor_pressures_from_kernel(
+        equilibrium,
+        include_diagnostic_shadows=include_diagnostic_shadows,
+        observation_pO2_bar=po2_bar,
+        residue_pressure=residue_pressure,
+    )
     core_diagnostic = dict(core._last_vapor_pressure_diagnostic)
     core_flags: list[dict[str, Any]] = []
     for field_name in (
@@ -4039,6 +4047,7 @@ def internal_analytical_residue_vapor_pressure(
                 composition_kg=composition_kg, composition_mol=composition_mol,
                 fO2_log=fO2_log, po2_request=po2_request,
                 include_diagnostic_shadows=include_diagnostic_shadows,
+                residue_pressure=True,
             )
         return result
 
@@ -4071,6 +4080,8 @@ def internal_analytical_residue_vapor_pressure(
     else:
         request = {
             "call": "residue_pressure", "temperature_C": temperature_C,
+            "unfiltered_residue_pressures": True,
+            "include_diagnostic_shadows": include_diagnostic_shadows,
             "pressure_bar": pressure_bar, "composition_kg": composition_kg,
             "composition_mol": composition_mol, "fO2_log": fO2_log,
             # A missing oxygen condition is the request. Building the key

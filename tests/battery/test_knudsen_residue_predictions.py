@@ -661,6 +661,125 @@ def _real_analytical_cmas_pressure(temperature_K, inventory=None, extra_channels
     return inventory, channels, pressure_model
 
 
+def test_ordinary_analytical_trace_keeps_feed_cut_and_cache_key():
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    core = battery._new_internal_analytical_core()
+    trace = {"composition_mol": {"SiO2": 1e-4, "MgO": 1e-11}}
+    assert battery._internal_analytical_cache_inputs(trace) == trace
+    battery._internal_analytical_vapor_pressure_adapter(
+        core=core, temperature_C=1900, pressure_bar=0.0, composition_kg=None, **trace,
+        fO2_log=-7, po2_request=battery.Po2Request(mode=battery.PO2_COMMANDED, po2_bar=1e-7),
+        include_diagnostic_shadows=False,
+    )
+    assert "MgO" not in core.atom_ledger.mol_by_account("process.cleaned_melt")
+
+
+def test_low_activity_returns_real_pressure_without_inventing_a_channel():
+    from simulator.battery.residue import _make_residue_pressure_model
+
+    pressure = _make_residue_pressure_model(
+        "internal-analytical", (("K", ("K2O", 2, -0.25)),), None,
+        temperature_K=2319.15, total_pressure_Pa=0, engine_metadata={}, engine_flags=set(),
+        missing_channels_reason="residue_pressure_channels_missing", caller="trace regression",
+    )
+    inventory = {"SiO2": 1e-4, "K2O": 7.7e-12}
+    low = pressure(inventory, -8)
+    high = pressure(inventory, -7)
+    assert high["K"] > 1e-15
+    assert high["K"] / low["K"] == pytest.approx(10**-0.25)
+    with pytest.raises(ResidueInventoryRefusal, match="K"):
+        pressure({"SiO2": 1e-4}, -8)
+
+
+def test_trace_parent_pressure_is_independent_of_sample_mass():
+    inventory = {"SiO2": 3e-6, "Al2O3": 7e-6, "FeO": 1e-6, "MgO": 1.25e-11, "CaO": 1e-5}
+    _, _, pressure = _real_analytical_cmas_pressure(2173.15, inventory)
+    # MgO is active but weighs only 5e-13 kg in the smaller charge.
+    large = pressure({k: v * 1000 for k, v in inventory.items()}, -7)
+    small = pressure(inventory, -7)
+    for species in ("Mg", "MgO"):
+        assert large[species] > 0
+        assert small[species] == pytest.approx(large[species], rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("drive", [1e-4, 1e-9])
+def test_transitional_film_keeps_trace_ca_rate(drive):
+    from simulator.battery.residue import _channel_terms, _finite_step_fluxes, _formula_terms
+    from simulator.physical_constants import GAS_CONSTANT
+
+    terms = _channel_terms(
+        (ResidueChannel("Ca", "Ca", "CaO", 1.0, "unity"),),
+        require_oxygen_channels=False,
+    )
+    temperature, area, length = 2023.15, 1e-5, 0.12
+    rates = _finite_step_fluxes(
+        terms, {"CaO": 5e-13 / _formula_terms("CaO")[1]},
+        temperature_K=temperature, area_m2=area, pressures_Pa={"Ca": drive},
+        carrier_pressure_Pa=3.0, carrier_gas="N2", gas_film_length_m=length,
+    )
+    # Kn = 0.121. Continue stagnant-sphere diffusion (Sh=2) in series
+    # with HKL. Ca in N2 at 3 Pa and 2023.15 K has D = 12.0383 m²/s.
+    mass = terms[0].molar_mass_kg_mol
+    interface = math.sqrt(2 * math.pi * GAS_CONSTANT * temperature / mass)
+    film = length * GAS_CONSTANT * temperature / (2 * 12.038312799442851 * mass)
+    expected_kg_s = area * drive / (interface + film)
+    assert rates["Ca"] == pytest.approx(expected_kg_s, rel=1e-6, abs=0)
+
+
+def test_discontinuous_pressure_cannot_pass_as_an_oxygen_root():
+    from simulator.battery.residue import integrate_residue_inventory
+
+    def jump(inventory, logp):
+        return {"MgO": 1.0, "Ca": 1e-12 * 10**(-0.5 * (logp + 10)) if logp < -10 else 0.0,
+                "O2": 1e-15 * 10**(logp + 10)}
+
+    channels = (ResidueChannel("MgO", "MgO", "MgO", 1.0, "unity"),
+                ResidueChannel("Ca", "Ca", "CaO", 1.0, "unity"),
+                ResidueChannel("O2", "O2", None, 1.0, "unity"))
+    with pytest.raises(ResidueInventoryRefusal, match="relative oxygen imbalance 1.0") as exc:
+        integrate_residue_inventory({"CaO": 1.0, "MgO": 1.0}, channels, jump, temperature_K=1200,
+                                    duration_s=60, area_evolution_m2=(1.0,))
+    assert exc.value.reason == "residue_oxygen_balance_failed"
+
+
+def test_ca_debit_tracks_pressure_through_reporting_cut():
+    from simulator.battery.residue import _channel_terms, _make_residue_pressure_model, integrate_residue_inventory
+    from simulator.physical_constants import GAS_CONSTANT
+
+    inventory = {"MgO": 2.7372e-4, "Al2O3": 4.97265e-5, "SiO2": 2.13409e-4, "CaO": 7.98117e-5}
+    temperature = 1203.15
+    ca = _make_residue_pressure_model(
+        "internal-analytical", (("Ca", ("CaO", 1, -0.5)),), None,
+        temperature_K=temperature, total_pressure_Pa=0, engine_metadata={}, engine_flags=set(),
+        missing_channels_reason="channel_missing", caller="Ca balance regression",
+    )
+    channels = (ResidueChannel("Ca", "Ca", "CaO", 1.0, "unity"),
+                ResidueChannel("O2", "O2", None, 1.0, "unity"))
+    calcium, oxygen = _channel_terms(channels)
+    mass = calcium.molar_mass_kg_mol
+    # At 1 m² both rates are below the HKL reporting limit of 1e-12 kg/h.
+    area, seconds = 1.0, 1e4
+    for target in (1.01e-15, 0.99e-15):
+        root = -14.5 + 2 * math.log10(ca(inventory, -14.5)["Ca"] / target)
+        o2 = 0.5 * target * math.sqrt(oxygen.molar_mass_kg_mol / mass)
+
+        def pressure(n, p):
+            return {"Ca": ca(n, p)["Ca"], "O2": o2 * 10**(p - root)}
+
+        result = integrate_residue_inventory(inventory, channels, pressure, temperature_K=temperature,
+                                             duration_s=seconds, area_evolution_m2=(area,))
+        requested = target * area * seconds / math.sqrt(2 * math.pi * mass * GAS_CONSTANT * temperature)
+        expected = -inventory["CaO"] * math.expm1(-requested / inventory["CaO"])
+        loss = result.evaporated_mol["Ca"]
+        assert loss == pytest.approx(expected, rel=1e-6, abs=0)
+        assert inventory["CaO"] - result.residue_mol["CaO"] == pytest.approx(
+            loss, abs=math.ulp(inventory["CaO"])
+        )
+        assert result.evaporated_mol["O2"] == pytest.approx(loss / 2, rel=1e-10, abs=0)
+        assert max(map(abs, result.atom_closure_mol.values())) < 1e-18
+
+
 def test_analytical_iron_pressures_before_flux_selection():
     # t-2139, CMAS at 1905.15 K and 10^-5 bar O2. Both reported pressures
     # must survive changes to which channels may debit the melt.
@@ -883,7 +1002,7 @@ def test_parentless_oxygen_pressure_is_required_and_validated(oxygen_parent, oxy
     (1749.15, 0.0146, {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95}),
     (1749.15, 0.0117, {"SiO2": 52.32, "Al2O3": 19.13, "FeO": 9.37, "MgO": 6.25, "CaO": 12.93}),
 ))
-def test_real_markova_first_interval_zeroes_omitted_al_and_closes_with_redox(temperature_K, extent, wt):
+def test_real_markova_first_interval_retains_trace_al_and_closes_with_redox(temperature_K, extent, wt):
     """The redox response of ferrous activity must not block effusion."""
     from simulator.accounting.formulas import parse_formula
     from simulator.battery.residue import _channel_terms, _residue_oxygen_balance
@@ -895,12 +1014,7 @@ def test_real_markova_first_interval_zeroes_omitted_al_and_closes_with_redox(tem
                                     lambda p: pressure(inventory, p), temperature_K)
     assert root.relative_residual < 1e-9
     assert root.pressures_Pa["Fe"] == pytest.approx(pressure(inventory, math.log10(root.pO2_bar))["Fe"], rel=1e-12)
-    al_notices = [
-        notice for notice in pressure.below_threshold_omission_notices
-        if notice.reason.startswith("Al ")
-    ]
-    assert len(al_notices) == 1
-    assert "below_reporting_threshold_omissions" in al_notices[0].reason
+    assert root.pressures_Pa["Al"] > 0
     result = integrate_knudsen_residue_inventory(
         inventory, channels, lambda n, p, t: pressure(n, p),
         temperature_path=((extent, temperature_K),), measured_mass_loss_fraction=extent,
@@ -910,7 +1024,7 @@ def test_real_markova_first_interval_zeroes_omitted_al_and_closes_with_redox(tem
     assert max(map(abs, result.atom_closure_mol.values())) < 1e-11
 
 
-def test_markova_first_interval_flags_al_pressure_omission_on_every_oxide():
+def test_markova_first_interval_has_no_al_pressure_omission():
     from simulator.battery import score
     from simulator.battery.enums import NoticeKind
 
@@ -933,14 +1047,10 @@ def test_markova_first_interval_flags_al_pressure_omission_on_every_oxide():
                 context, row, Engine.INTERNAL_ANALYTICAL, cache
             )
             assert prediction.value is not None and prediction.value > 0, prediction.refusal_detail
-            al, = [
-                notice for notice in prediction.notices
-                if notice.kind is NoticeKind.INPUT_OMITTED and notice.reason.startswith("Al ")
-            ]
-            assert al.affected_quantities == (Quantity.RESIDUE_COMPONENT_COMPOSITION,)
-            assert "below_reporting_threshold_omissions" in al.reason
-            # Other flags (including the assumed step hold) must not mask this one.
-            assert score.FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in score.flagged_strata((al,))
+            assert not any(
+                notice.kind is NoticeKind.INPUT_OMITTED and notice.reason.startswith("Al ")
+                for notice in prediction.notices
+            )
 
 
 @pytest.mark.parametrize("temperature_K,wt", (
@@ -948,15 +1058,14 @@ def test_markova_first_interval_flags_al_pressure_omission_on_every_oxide():
     (1749.15, {"SiO2": 52.32, "Al2O3": 19.13, "FeO": 9.37, "MgO": 6.25, "CaO": 12.93}),
 ))
 @pytest.mark.engine_cache_off
-def test_markova_bracket_top_callback_zeroes_recorded_al_omission(
+def test_markova_bracket_top_callback_retains_trace_al(
     temperature_K,
     wt,
     tmp_path,
     monkeypatch,
 ):
-    """Cold storage and a fresh-process hit retain the below-threshold proof."""
+    """Cold storage and a fresh-process hit retain the computed pressure."""
     from simulator.accounting.formulas import parse_formula
-    from simulator.battery.enums import NoticeKind
     from simulator import engine_cache
     from simulator.diagnostic_helpers import binary_pot_battery as battery
     from simulator.diagnostic_helpers.binary_pot_battery import (
@@ -990,6 +1099,9 @@ def test_markova_bracket_top_callback_zeroes_recorded_al_omission(
     assert counts["misses"] == counts["stores"] == 1
     assert counts["hits"] == counts["read_error"] == counts["store_error"] == 0
     assert database.exists()
+    internal_analytical_residue_vapor_pressure(**dict(residue_request, include_diagnostic_shadows=True))
+    counts = engine_cache.engine_cache_counters(reset=True)["internal-analytical"]
+    assert counts["misses"] == 1
 
     result_path = tmp_path / "markova-warm-result.pkl"
     context = multiprocessing.get_context("spawn")
@@ -1012,32 +1124,11 @@ def test_markova_bracket_top_callback_zeroes_recorded_al_omission(
     consumed = [equilibrium_cache_value(vars(result), engine_id="internal-analytical") for result in (response, cold, warm)]
     assert consumed[0] == consumed[1] == consumed[2]
     assert response.vapor_pressures_Pa == cold.vapor_pressures_Pa == warm.vapor_pressures_Pa
-    omissions = response.diagnostics["vapor_pressure_diagnostic"]["below_reporting_threshold_omissions"]
-    record = omissions["Al"]
-    assert "Al" not in response.vapor_pressures_Pa
-    assert record["species"] == "Al"
-    assert record["computed_pressure_Pa"] <= record["reporting_threshold_Pa"]
-    assert predicted["Al"] == 0.0
-    translated = pressure.below_threshold_omission_records["Al"]
-    assert translated["computed_pressure_Pa"] == record["computed_pressure_Pa"]
-    assert translated["reporting_threshold_Pa"] == record["reporting_threshold_Pa"]
-    assert translated["field"] == record["field"]
-    assert translated["pressure_rail"] == record["pressure_rail"]
-    assert translated["provenance"] == (
-        "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
-    )
-    notices = [
-        notice for notice in pressure.below_threshold_omission_notices
-        if notice.reason.startswith("Al ")
-    ]
-    assert len(notices) == 1
-    notice = notices[0]
-    assert notice.kind is NoticeKind.INPUT_OMITTED
-    assert f"{record['reporting_threshold_Pa']!r}" in notice.reason
-    assert f"{record['computed_pressure_Pa']!r}" in notice.reason
-    assert record["field"] in notice.reason
-    assert record["pressure_rail"] in notice.reason
-    assert "BuiltinVaporPressureProvider.below_reporting_threshold_omissions" in notice.reason
+    assert 0 < predicted["Al"] == response.vapor_pressures_Pa["Al"] <= 1e-15
+    report = battery._internal_analytical_vapor_pressure_adapter(**residue_request)
+    assert "Al" not in report.vapor_pressures_Pa
+    omissions = report.diagnostics["vapor_pressure_diagnostic"]["below_reporting_threshold_omissions"]
+    assert omissions["Al"]["computed_pressure_Pa"] == predicted["Al"]
 
 
 def test_ia_flux_selection_uses_catalog_for_every_package_channel(monkeypatch):
@@ -1092,8 +1183,6 @@ def test_real_callback_refuses_channel_the_provider_did_not_omit():
         pressure(inventory, 0.0)
     assert exc.value.reason == "residue_pressure_channels_missing"
     assert exc.value.detail == "Zr"
-    assert "Zr" not in pressure.below_threshold_omission_records
-    assert "Al" in pressure.below_threshold_omission_records
 
 
 def test_analytical_callback_at_2000k_returns_finite_al():
@@ -1103,5 +1192,3 @@ def test_analytical_callback_at_2000k_returns_finite_al():
     assert "Al" in predicted
     assert math.isfinite(predicted["Al"])
     assert predicted["Al"] > 0.0
-    assert pressure.below_threshold_omission_records == {}
-    assert pressure.below_threshold_omission_notices == []

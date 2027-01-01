@@ -1657,6 +1657,10 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             allow_unmeasured_alpha_fallback,
             unmeasured_alpha_fallback_species_allowlist,
         ) = publisher_alpha_policy(controls)
+        # Residue uses both rate buckets. Even a trace parent needs the
+        # same film resistance as a larger charge at the same drive.
+        residue_flux = controls.get("_residue_flux", False)
+        parent_cut_kg = 0.0 if residue_flux else 1.0e-12
         active_gas_transport_species: list[str] = []
         if (
             gas_resistance_enabled
@@ -1703,7 +1707,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     available_parent_kg = float(
                         available_oxide_kg.get(species, 0.0) or 0.0
                     )
-                    if available_parent_kg <= 1.0e-12:
+                    if available_parent_kg <= parent_cut_kg:
                         continue
                 M_kg_mol = molar_masses_kg_mol.get(species)
                 if M_kg_mol is None or M_kg_mol <= 0.0:
@@ -1718,7 +1722,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     * melt_surface_area_m2
                     * 3600.0
                 )
-                if hkl_upper_bound_rate_kg_hr <= _NONTRIVIAL_FLUX_KG_HR:
+                if not residue_flux and hkl_upper_bound_rate_kg_hr <= _NONTRIVIAL_FLUX_KG_HR:
                     continue
                 active_gas_transport_species.append(species)
         melt_surface_renewal_raw = series_config.get(
@@ -1942,7 +1946,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             if (
                 domain_refusal is not None
                 and species in available_oxide_kg
-                and available_parent_kg <= 1.0e-12
+                and available_parent_kg <= parent_cut_kg
             ):
                 continue
             if alpha_is_unmeasured or alpha_authority_status == PROXY_BRIDGE_ALPHA_STATUS:

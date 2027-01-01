@@ -986,7 +986,6 @@ def _finite_step_fluxes(
     carrier_pressure_Pa: float | None = None,
     carrier_gas: str = "N2",
     gas_film_length_m: float | None = None,
-    include_below_threshold: bool = False,
     missing_transport: set[str] | None = None,
 ) -> dict[str, float]:
     """Run the authoritative HKL provider at the solved channel pressures."""
@@ -1011,6 +1010,7 @@ def _finite_step_fluxes(
         temperature_C=temperature_K - 273.15,
         pressure_bar=total_carrier_pressure_Pa / PA_PER_BAR,
         control_inputs={
+            "_residue_flux": True,
             "vapour_batch_flux_pressures_Pa": {
                 term.source.species: _net_evaporation_pressure_Pa(
                     float(pressures_Pa.get(term.source.species, 0.0)), background_pressure_Pa
@@ -1074,8 +1074,7 @@ def _finite_step_fluxes(
     if missing_transport is not None:
         missing_transport.update(missing)
     rates = dict(diagnostic.get("evaporation_flux_kg_hr") or {})
-    if include_below_threshold:
-        rates.update((diagnostic.get("below_threshold_evaporation_flux") or {}).get("fluxes_kg_hr") or {})
+    rates.update((diagnostic.get("below_threshold_evaporation_flux") or {}).get("fluxes_kg_hr") or {})
     return {str(species): float(rate) / _SECONDS_PER_HOUR for species, rate in rates.items()}
 
 
@@ -1108,6 +1107,8 @@ def _residue_oxygen_balance(
     except ValueError as exc:
         # The shared root still emits ValueError for this contract violation.
         # Preserve its distinction without changing that owner's acceptance.
+        if str(exc).startswith("relative oxygen imbalance "):
+            raise ResidueInventoryRefusal("residue_oxygen_balance_failed", str(exc)) from exc
         if str(exc).startswith("pressure law exponent mismatch for "):
             raise ResidueInventoryRefusal(
                 "residue_pressure_law_exponent_mismatch", str(exc)
@@ -1367,23 +1368,19 @@ def integrate_residue_inventory(
         for species, product_mol in actual_products.items():
             evaporated[species] += product_mol
 
-        oxygen_removed_mol = math.fsum(
-            debit
-            * _formula_terms(parent)[0].get("O", 0.0)
-            for parent, debit in actual_parent_debits.items()
-        )
-        oxygen_in_parent_gases_mol = math.fsum(
-            amount * term_by_species[species].atom_counts.get("O", 0.0)
-            for species, amount in actual_products.items()
-        )
+        # Use the same per-channel net as the root, with actual product
+        # moles after finite parent depletion in place of molar flux.
+        oxygen_nets = [
+            amount * (term.parent_oxygen_demand - term.atom_counts.get("O", 0.0))
+            for term in terms
+            if (amount := actual_products.get(term.source.species, 0.0)) > 0.0
+        ]
+        finite_step_oxygen_mol = math.fsum(oxygen_nets)
         if buffered_logp is not None:
-            buffer_oxygen_exchange_mol += (
-                oxygen_in_parent_gases_mol - oxygen_removed_mol
-            )
+            buffer_oxygen_exchange_mol -= finite_step_oxygen_mol
         else:
             assert balance is not None
-            finite_step_oxygen_mol = oxygen_removed_mol - oxygen_in_parent_gases_mol
-            oxygen_scale = max(oxygen_removed_mol, oxygen_in_parent_gases_mol, 1.0e-300)
+            oxygen_scale = math.fsum(map(abs, oxygen_nets))
             if finite_step_oxygen_mol < -max(1.0e-15, 1.0e-12 * oxygen_scale):
                 raise ResidueInventoryRefusal(
                     "finite_step_oxygen_requires_inbound_oxygen",
@@ -1649,26 +1646,6 @@ def _hashimoto_point_value(record: Mapping[str, Any]) -> float:
     return numeric
 
 
-def _omission_proof(record: object) -> tuple[float, float] | None:
-    """Return threshold and computed pressure when the record is a real proof."""
-
-    if not isinstance(record, Mapping):
-        return None
-    try:
-        threshold_pa = float(record.get("reporting_threshold_Pa"))
-        computed_pa = float(record.get("computed_pressure_Pa"))
-    except (TypeError, ValueError):
-        return None
-    if (
-        not math.isfinite(threshold_pa)
-        or not math.isfinite(computed_pa)
-        or computed_pa < 0.0
-        or computed_pa > threshold_pa
-    ):
-        return None
-    return threshold_pa, computed_pa
-
-
 def _residue_pressures_by_formula(published, catalog_formulas=None) -> dict[str, float]:
     from simulator.diagnostic_helpers import binary_pot_battery as battery
 
@@ -1683,81 +1660,6 @@ def _residue_pressures_by_formula(published, catalog_formulas=None) -> dict[str,
             raise ResidueInventoryRefusal("residue_pressure_channels_ambiguous", formula)
         pressures[formula] = float(pressure)
     return pressures
-
-
-def _translate_recorded_pressure_omissions(
-    pressures: dict[str, float],
-    response: object,
-    required: set[str],
-    notices: list[Any],
-    records_out: dict[str, dict[str, Any]],
-    noticed: set[str],
-) -> None:
-    """Turn only provider-recorded below-threshold omissions into zero pressure.
-
-    Any other absent key stays absent, so the caller still refuses it as missing.
-    """
-
-    diagnostic = getattr(response, "diagnostics", None)
-    if not isinstance(diagnostic, Mapping):
-        return
-    vapor = diagnostic.get("vapor_pressure_diagnostic")
-    if not isinstance(vapor, Mapping):
-        return
-    omissions = vapor.get("below_reporting_threshold_omissions")
-    if not isinstance(omissions, Mapping) or not omissions:
-        return
-    from simulator.diagnostic_helpers.binary_pot_battery import (
-        _OxygenBalanceRefusal,
-        _gas_formula_for_oxygen_balance,
-    )
-
-    for key, record in omissions.items():
-        proof = _omission_proof(record)
-        if proof is None or not isinstance(record, Mapping):
-            continue
-        if str(record.get("species")) != str(key):
-            continue
-        try:
-            formula = _gas_formula_for_oxygen_balance(key)
-        except _OxygenBalanceRefusal:
-            continue
-        if formula not in required or formula in pressures:
-            continue
-        threshold_pa, computed_pa = proof
-        pressures[formula] = 0.0
-        records_out[formula] = {
-            "species": str(key),
-            "reporting_threshold_Pa": threshold_pa,
-            "computed_pressure_Pa": computed_pa,
-            "field": record.get("field"),
-            "pressure_rail": record.get("pressure_rail"),
-            "provenance": (
-                "BuiltinVaporPressureProvider.below_reporting_threshold_omissions"
-            ),
-        }
-        if formula in noticed:
-            continue
-        noticed.add(formula)
-        reason = (
-            "pressure at this evaluation below reporting threshold "
-            f"{threshold_pa!r} Pa; computed_pressure_Pa={computed_pa!r}; "
-            f"field={record.get('field')!r}; "
-            f"pressure_rail={record.get('pressure_rail')!r}; "
-            f"provenance={records_out[formula]['provenance']}"
-        )
-        notices.append(_residue_flux_notice(
-            {"channel": formula, "reason": reason},
-            Quantity.RESIDUE_COMPONENT_COMPOSITION,
-            "Knudsen residue pressure adapter",
-        ))
-
-
-def _append_omission_notices(notices: list[Any], callbacks: Mapping[Any, Any]) -> None:
-    for callback in callbacks.values():
-        for notice in getattr(callback, "below_threshold_omission_notices", ()):
-            if notice not in notices:
-                notices.append(notice)
 
 
 _RESIDUE_FLUX_OMISSION = " omitted from residue flux: "
@@ -2047,9 +1949,6 @@ def _make_residue_pressure_model(
                     str(diagnostic["species"]), diagnostic
                 )
 
-        omission_notices: list[Any] = []
-        omission_records: dict[str, dict[str, Any]] = {}
-        noticed_omissions: set[str] = set()
         opened = False
         # Geometry supplies only the current alpha arm. None means active.
         channel_status: dict[str, str | None] = {}
@@ -2096,14 +1995,6 @@ def _make_residue_pressure_model(
                     ) * PA_PER_BAR
                 except (OffgasFO2Unavailable, NasaCeaError, OSError) as exc:
                     raise ResidueInventoryRefusal("residue_oxygen_pressure_unavailable", str(exc)) from exc
-            _translate_recorded_pressure_omissions(
-                pressures,
-                response,
-                required,
-                omission_notices,
-                omission_records,
-                noticed_omissions,
-            )
             if floor_inversion_diagnostics is not None:
                 vapor_diagnostic = response.diagnostics.get(
                     "vapor_pressure_diagnostic"
@@ -2179,8 +2070,6 @@ def _make_residue_pressure_model(
         # Geometry owns retirement. A missing key in an engine request
         # alone cannot establish that a parent was ever charged.
         pressure_model.channel_status = channel_status
-        pressure_model.below_threshold_omission_notices = omission_notices
-        pressure_model.below_threshold_omission_records = omission_records
         return pressure_model
 
     raise ResidueInventoryRefusal(
@@ -3439,7 +3328,7 @@ def _mass_loss_corner_bounds(
     missing: set[str] = set()
     rates = _finite_step_fluxes(
         bound_terms, inventory, temperature_K=temperature_K, area_m2=area_m2,
-        pressures_Pa=selected_pressures, include_below_threshold=True,
+        pressures_Pa=selected_pressures,
         carrier_pressure_Pa=carrier_pressure_Pa,
         carrier_gas=carrier_gas,
         gas_film_length_m=gas_film_length_m, missing_transport=missing,
@@ -3647,7 +3536,6 @@ def predict_knudsen_residue_composition(
                           "difference_from_step_hold_wt_pct": {k: linear_composition[k] - v for k, v in composition.items()}}
         except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
             diagnostic = {"refusal": getattr(exc, "reason", str(exc))}
-        _append_omission_notices(notices, pressure_callbacks)
         formula_oxygen_atoms_mol = math.fsum(
             amount * _formula_terms(oxide)[0].get("O", 0.0)
             for oxide, amount in primary.residue_mol.items()
@@ -3673,7 +3561,6 @@ def predict_knudsen_residue_composition(
             "law_disclosures": [dict(item) for item in active_snapshot()],
         }
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
-        _append_omission_notices(notices, pressure_callbacks)
         exc.provenance = provenance
         exc.notices = tuple(notices)
         raise
@@ -4884,29 +4771,8 @@ def _predict_mass_loss_fraction_after_duration(
     corner_records = []
     inventory_capped_channels = set()
     alpha_records: dict[tuple[str, float], dict[str, Any]] = {}
-    # The shared callback names residue composition for Knudsen and Hashimoto.
-    # This path keeps those notices and retargets only the mass-loss quantity.
-    omission_records: dict[str, list[dict[str, Any]]] = {}
-
-    def retain_omissions(pressure_model: object) -> None:
-        from simulator.battery.enums import Quantity
-
-        for notice in getattr(pressure_model, "below_threshold_omission_notices", ()) or ():
-            adapted = replace(
-                notice, affected_quantities=(Quantity.MASS_LOSS_FRACTION,)
-            )
-            if adapted not in omission_notices:
-                omission_notices.append(adapted)
-        for formula, record in (
-            getattr(pressure_model, "below_threshold_omission_records", {}) or {}
-        ).items():
-            bucket = omission_records.setdefault(str(formula), [])
-            copied = dict(record)
-            if copied not in bucket:
-                bucket.append(copied)
-
     def omission_payload() -> str | None:
-        if not omission_notices and not omission_records:
+        if not omission_notices:
             return None
         return json.dumps(
             {
@@ -4918,7 +4784,7 @@ def _predict_mass_loss_fraction_after_duration(
                     }
                     for notice in omission_notices
                 ],
-                "records": omission_records,
+                "records": {},
             },
             sort_keys=True,
         )
@@ -5014,69 +4880,66 @@ def _predict_mass_loss_fraction_after_duration(
                 target[species] += amount
             corner_records.append(corners)
 
-        try:
-            result = _hashimoto_integrate_geometry(
-                inventory, channels, pressure_model, temperature_K=at_K,
-                charge_mol=initial_inventory_mol,
-                duration_s=seconds,
-                steps=min(
-                    _HASHIMOTO_N_CAP,
-                    max(1, math.ceil(seconds / float(_SECONDS_PER_MINUTE))),
-                ),
-                geometry_policy_id="sphere_constant" if rectangle else "sphere_shrinking",
-                initial_area_m2=area_m2, initial_sample_mass_kg=sample_mass_kg,
-                background_pressure_Pa=_species_far_field_background_Pa(
-                    method_decision.species_backpressure_Pa,
-                    total_pressure_Pa,
-                    zero_background=zero_background,
-                ),
-                **(
-                    {
-                        "carrier_pressure_Pa": method_decision.carrier_pressure_Pa,
-                        "carrier_gas": method_decision.carrier_gas or "N2",
-                        "gas_film_length_m": gas_film_length_m,
-                        "sphere_film": (
-                            (bool(forward) or method_decision.method is None)
-                            and gas_film_length_assumption is not None
-                        ),
-                    }
-                    if method_decision.carrier_pressure_Pa is not None and free_losses is None
-                    else {}
-                ),
-                **(
-                    {"buffered_fO2_log": method_decision.buffered_fO2_log}
-                    if method_decision.buffered_fO2_log is not None
-                    else {}
-                ),
-                **({"on_step": measure} if rectangle else {}),
-            )
-            if result.refusal is not None:
-                raise result.refusal
-            terms = _channel_terms(channels)
-            parent_loss = {
-                term.source.species: result.evaporated_mol.get(term.source.species, 0.0)
-                * math.fsum(n * _formula_terms(p)[1] for p, n in term.parent_moles_per_product.items())
-                for term in terms if term.source.parent_oxide is not None
-            }
-            if free_losses is not None:
-                for species, mass in parent_loss.items():
-                    free_losses[species] += mass
-            if capture_assumed_alpha_loss:
-                for event in getattr(result, "exhaustion_notices", ()):
-                    # An opening-pressure omission can leave an untouched
-                    # trace below the retirement floor. Require an actual debit.
-                    oxide = event["component"]
-                    if any(
-                        oxide in term.parent_moles_per_product
-                        and parent_loss.get(term.source.species, 0.0) > 0.0
-                        for term in terms
-                    ):
-                        exhausted_at_s.setdefault(oxide, elapsed + event["time_reached_s"])
-                for species in assumed_alpha_species:
-                    assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
-            return result.inventory_mol, math.fsum(parent_loss.values())
-        finally:
-            retain_omissions(pressure_model)
+        result = _hashimoto_integrate_geometry(
+            inventory, channels, pressure_model, temperature_K=at_K,
+            charge_mol=initial_inventory_mol,
+            duration_s=seconds,
+            steps=min(
+                _HASHIMOTO_N_CAP,
+                max(1, math.ceil(seconds / float(_SECONDS_PER_MINUTE))),
+            ),
+            geometry_policy_id="sphere_constant" if rectangle else "sphere_shrinking",
+            initial_area_m2=area_m2, initial_sample_mass_kg=sample_mass_kg,
+            background_pressure_Pa=_species_far_field_background_Pa(
+                method_decision.species_backpressure_Pa,
+                total_pressure_Pa,
+                zero_background=zero_background,
+            ),
+            **(
+                {
+                    "carrier_pressure_Pa": method_decision.carrier_pressure_Pa,
+                    "carrier_gas": method_decision.carrier_gas or "N2",
+                    "gas_film_length_m": gas_film_length_m,
+                    "sphere_film": (
+                        (bool(forward) or method_decision.method is None)
+                        and gas_film_length_assumption is not None
+                    ),
+                }
+                if method_decision.carrier_pressure_Pa is not None and free_losses is None
+                else {}
+            ),
+            **(
+                {"buffered_fO2_log": method_decision.buffered_fO2_log}
+                if method_decision.buffered_fO2_log is not None
+                else {}
+            ),
+            **({"on_step": measure} if rectangle else {}),
+        )
+        if result.refusal is not None:
+            raise result.refusal
+        terms = _channel_terms(channels)
+        parent_loss = {
+            term.source.species: result.evaporated_mol.get(term.source.species, 0.0)
+            * math.fsum(n * _formula_terms(p)[1] for p, n in term.parent_moles_per_product.items())
+            for term in terms if term.source.parent_oxide is not None
+        }
+        if free_losses is not None:
+            for species, mass in parent_loss.items():
+                free_losses[species] += mass
+        if capture_assumed_alpha_loss:
+            for event in getattr(result, "exhaustion_notices", ()):
+                # An opening-pressure omission can leave an untouched
+                # trace below the retirement floor. Require an actual debit.
+                oxide = event["component"]
+                if any(
+                    oxide in term.parent_moles_per_product
+                    and parent_loss.get(term.source.species, 0.0) > 0.0
+                    for term in terms
+                ):
+                    exhausted_at_s.setdefault(oxide, elapsed + event["time_reached_s"])
+            for species in assumed_alpha_species:
+                assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
+        return result.inventory_mol, math.fsum(parent_loss.values())
 
     # The unknown preheat is an upper rectangle only: do not debit it as a
     # measured trajectory. All its removal, not just unsourced channels, joins B.
@@ -6295,10 +6158,6 @@ def _predict_hashimoto_residue_cohort(
                     pO2_ranges[geometry] = (
                         [min(pO2_steps), max(pO2_steps)] if pO2_steps else None
                     )
-                for notice in getattr(pressure_model, "below_threshold_omission_notices", ()):
-                    row = {"reason": notice.reason, "kind": str(notice.kind.value)}
-                    if row not in refinement_notices:
-                        refinement_notices.append(row)
                 band = {
                     oxide: (
                         min(values[oxide] for values in geometry_predictions.values()),
@@ -7078,8 +6937,6 @@ def _predict_sossi_residue_cohort(
                 for species, parent, alpha, source in selected_channels
             )
             pressure_notices: list[Notice] = []
-            noticed: set[str] = set()
-            required = {channel.species for channel in channels}
             pressure_cache: dict[tuple[tuple[str, float], ...], Mapping[str, float]] = {}
             melt_pack_identity: dict[str, str] = {}
             melt_activity_input_policy: dict[str, Any] = {}
@@ -7129,9 +6986,6 @@ def _predict_sossi_residue_cohort(
                         include_diagnostic_shadows=False,
                     )
                     pressures = _residue_pressures_by_formula(response.vapor_pressures_Pa, catalog_formulas)
-                    _translate_recorded_pressure_omissions(
-                        pressures, response, required, pressure_notices, {}, noticed
-                    )
                     return pressures
 
             geometry_predictions: dict[str, dict[str, float]] = {}

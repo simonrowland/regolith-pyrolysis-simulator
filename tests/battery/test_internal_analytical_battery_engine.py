@@ -785,6 +785,21 @@ def test_internal_analytical_observation_uses_core_vapor_pressure_intent() -> No
     assert prediction.value == pytest.approx(Decimal(str(expected)), rel=1e-12)
 
 
+def test_internal_analytical_refuses_unregistered_molar_species() -> None:
+    with pytest.raises(_InternalAnalyticalInputRefusal, match="CH123") as raised:
+        _internal_analytical_vapor_pressure_adapter(
+            core=_new_internal_analytical_core(),
+            temperature_C=1500.0,
+            pressure_bar=1.0,
+            composition_kg=None,
+            composition_mol={"SiO2": 1.0, "CH123": 0.1},
+            residue_pressure=True,
+            fO2_log=-9.0,
+            po2_request=Po2Request(mode=PO2_COMMANDED, po2_bar=1e-9),
+        )
+    assert raised.value.code == "internal_analytical_invalid_composition"
+
+
 def test_internal_analytical_refuses_missing_composition() -> None:
     with pytest.raises(_InternalAnalyticalInputRefusal) as raised:
         _internal_analytical_vapor_pressure_adapter(
