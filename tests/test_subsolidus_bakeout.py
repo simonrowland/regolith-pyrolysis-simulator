@@ -740,8 +740,6 @@ def test_joint_release_stays_within_pipe_capacity():
     assert cap_record["demand_kg_hr"] == pytest.approx(demand_kg_hr)
     assert cap_record["capacity_kg_hr"] == pytest.approx(capacity_kg_hr)
     assert cap_record["scale"] == pytest.approx(transport_scale)
-    ordinary = EvaporationFlux(species_kg_hr={"Fe": fe_kg_hr})
-    ordinary.update_totals()
     combined = EvaporationFlux(species_kg_hr={
         "Fe": fe_kg_hr,
         "SO2": so2_kg_hr,
@@ -751,12 +749,6 @@ def test_joint_release_stays_within_pipe_capacity():
     assert combined.total_kg_hr == pytest.approx(capacity_kg_hr)
     held = sim._effective_transport_capacity_this_tick
     downstream = sim._headspace_downstream_pressure_bar(held)
-    ordinary_state = real_estimate(
-        ordinary,
-        sim.melt,
-        p_downstream_bar=downstream,
-        effective_transport_capacity=held,
-    )
     combined_state = real_estimate(
         combined,
         sim.melt,
@@ -821,9 +813,10 @@ def test_joint_release_stays_within_pipe_capacity():
     assert combined_state["vapor_pressure_mbar"] == pytest.approx(
         surface_pressure_mbar, rel=1e-12
     )
-    assert combined_state["vapor_pressure_mbar"] != pytest.approx(
-        ordinary_state["vapor_pressure_mbar"]
-    )
+    # Solid-host gas is part of that pressure: SO2 and its O2 hold
+    # (0.07331 + 0.03666)/0.26761 = 0.411 of it.
+    salt_mbar = headspace["SO2"] * 1.5
+    assert salt_mbar / surface_pressure_mbar == pytest.approx(0.4109, rel=1e-3)
     assert sim.overhead.pipe_conductance_kg_hr == pytest.approx(
         combined_state["pipe_conductance_kg_hr"]
     )
