@@ -219,7 +219,8 @@ def run(stack, log, case):
     from engines.vaporock import VapoRockProvider
     from openvapour.runner import process
     from simulator import engine_pool
-    from simulator.melt_backend import vaporock, vaporock_worker
+    from simulator.melt_backend import vaporock
+    from simulator.melt_backend import runner_worker
     from simulator.diagnostic_helpers import binary_pot_battery as battery
     from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
     from scripts.compare_engine_routes import battery_cell, observe
@@ -261,18 +262,18 @@ def run(stack, log, case):
             def started(**kwargs):
                 instance = start(**kwargs)
                 emit(log, bootstrap=[backend._temperature_units, backend._vapor_pressure_units,
-                                     worker.reuse_system])
+                                     backend._warm_worker_enabled and backend._reuse_system])
                 return instance
 
             worker.start = started
             return worker
 
         stack.enter_context(patch.object(vaporock.VapoRockBackend, "_worker", observed_worker))
-        observe(stack, vaporock.VapoRockWorker, "call", log)
+        observe(stack, runner_worker.RunnerWorker, "call", log)
     if case.startswith("pool.timeout"):
         log.with_suffix(".timeout").write_text(str(vaporock.VAPOROCK_WARM_CALL_TIMEOUT_S))
         clock = replay_clock(log)
-        for module in (engine_pool, process, vaporock_worker):
+        for module in (engine_pool, process, runner_worker):
             stack.enter_context(patch.object(module, "time", clock))
 
     data = vaporock_fixture("basalt", 1750)

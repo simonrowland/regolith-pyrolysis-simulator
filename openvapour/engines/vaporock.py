@@ -3,7 +3,7 @@
 import math
 
 from openvapour.runner.messages import evidence_number, ready
-from openvapour.runner.failures import MissingProgram, ProtocolError, StartupError
+from openvapour.runner.failures import ProtocolError
 
 _PROBES = 20
 _ATOL = 1e-6
@@ -14,39 +14,16 @@ def start(*, registry=None, reuse_system=False, startup_timeout_s=30., call_time
           deadline=None, on_launch=None, stderr_fd=None, diagnostic_log_path=None,
           watchdog_grace_s=0.):
     """Caller owns the returned runner and must close it."""
-    from pathlib import Path
-    from openvapour.install.find import engine_install_path, find_registered
-    from openvapour.install.verify import selected_lock
-    from openvapour.runner.process import Runner
+    from ._python import start_python
 
     if type(reuse_system) is not bool:
         raise ProtocolError("expected boolean reuse_system")
-    lock = selected_lock("vaporock")
-    try:
-        entry = find_registered("vaporock", lock.engines["vaporock"].pin, registry=registry)
-        if entry is None or entry.kind != "python":
-            raise FileNotFoundError("VapoRock private Python is not registered")
-    except ValueError as exc:
-        error = StartupError(str(exc))
-        error.stage = "startup"
-        raise error from exc
-    except OSError as exc:
-        error = MissingProgram(str(exc))
-        error.stage = "startup"
-        raise error from exc
-    exe = entry.executable
-    lib = engine_install_path(lock, exe.parents[2], "thermoengine") / "lib"
-    # As in installer verification, run the invoking package even with an older venv.
-    code = ("import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); "
-            "runpy.run_module('openvapour.engines.vaporock',run_name='__main__')")
-    argv = ["/usr/bin/env", f"DYLD_LIBRARY_PATH={lib}", f"DYLD_FALLBACK_LIBRARY_PATH={lib}",
-            # ThermoEngine's sources warn whenever they are compiled, here at every start.
-            exe, "-IB", "-W", "ignore::SyntaxWarning", "-c", code,
-            Path(__file__).resolve().parents[2], str(int(reuse_system)), diagnostic_log_path or ""]
-    return Runner(argv, engine_version=entry.version, datafile_fingerprint=entry.datafile_fingerprint,
-                  startup_timeout_s=startup_timeout_s, call_timeout_s=call_timeout_s,
-                  deadline=deadline, max_line_bytes=_LIMIT, on_launch=on_launch, stderr_fd=stderr_fd,
-                  watchdog_grace_s=watchdog_grace_s if diagnostic_log_path else 0.)
+    return start_python(
+        "vaporock", "VapoRock", [str(int(reuse_system))], registry=registry,
+        startup_timeout_s=startup_timeout_s, call_timeout_s=call_timeout_s,
+        deadline=deadline, max_line_bytes=_LIMIT, on_launch=on_launch, stderr_fd=stderr_fd,
+        diagnostic_log_path=diagnostic_log_path, watchdog_grace_s=watchdog_grace_s,
+    )
 
 
 def solve(request, *, registry=None, deadline=None):

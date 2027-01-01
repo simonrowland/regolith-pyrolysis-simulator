@@ -1385,31 +1385,15 @@ def _resolve_web_autodetect(
         _log_selection(backend, log_selection, log_message)
         return backend
 
-    if name == "alphamelts":
-        legacy_thermoengine_identity = _backend_config_requests_thermoengine(
-            backend_config
-        )
-        backend = (
-            _try_backend(thermoengine_backend_cls, backend_config)
-            if legacy_thermoengine_identity
-            else _try_alphamelts(alphamelts_backend_cls, backend_config)
+    if name in ("alphamelts", "thermoengine"):
+        backend = _resolve_requested_melts(
+            name, backend_config, alphamelts_backend_cls, thermoengine_backend_cls, unavailable_error_cls
         )
         if backend is not None:
-            if legacy_thermoengine_identity:
-                backend._legacy_alphamelts_cache_identity = True
             _log_selection(backend, log_selection, log_message)
             return backend
         raise unavailable_error_cls(
             "AlphaMELTS unavailable; run install-dependencies.py"
-        )
-
-    if name == "thermoengine":
-        backend = _try_backend(thermoengine_backend_cls, backend_config)
-        if backend is not None:
-            _log_selection(backend, log_selection, log_message)
-            return backend
-        raise unavailable_error_cls(
-            "ThermoEngine unavailable; run install-dependencies.py"
         )
 
     legacy_thermoengine_identity = _backend_config_requests_thermoengine(
@@ -1462,29 +1446,14 @@ def _resolve_runner_strict(
             "auto backend selection is unavailable under runner-strict; "
             "select internal-analytical, alphamelts, thermoengine, or cached-real"
         )
-    if name == "alphamelts":
-        legacy_thermoengine_identity = _backend_config_requests_thermoengine(
-            backend_config
-        )
-        backend = (
-            _try_backend(thermoengine_backend_cls, backend_config)
-            if legacy_thermoengine_identity
-            else _try_alphamelts(alphamelts_backend_cls, backend_config)
+    if name in ("alphamelts", "thermoengine"):
+        backend = _resolve_requested_melts(
+            name, backend_config, alphamelts_backend_cls, thermoengine_backend_cls, unavailable_error_cls
         )
         if backend is not None:
-            if legacy_thermoengine_identity:
-                backend._legacy_alphamelts_cache_identity = True
             return backend
         raise unavailable_error_cls(
             "AlphaMELTS unavailable; rerun with --backend=internal-analytical "
-            "or install via install-dependencies.py"
-        )
-    if name == "thermoengine":
-        backend = _try_backend(thermoengine_backend_cls, backend_config)
-        if backend is not None:
-            return backend
-        raise unavailable_error_cls(
-            "ThermoEngine unavailable; rerun with --backend=internal-analytical "
             "or install via install-dependencies.py"
         )
     if name == CACHED_REAL_BACKEND_NAME:
@@ -1511,6 +1480,19 @@ def _resolve_runner_strict(
     raise unavailable_error_cls(f"unknown backend {name!r}")
 
 
+def _resolve_requested_melts(
+    name, backend_config, alphamelts_backend_cls, thermoengine_backend_cls, unavailable_error_cls,
+):
+    if name == "alphamelts" and not _backend_config_requests_thermoengine(backend_config):
+        return _try_alphamelts(alphamelts_backend_cls, backend_config)
+    backend = _try_backend(
+        thermoengine_backend_cls, backend_config, required_thermoengine=unavailable_error_cls
+    )
+    if name == "alphamelts":
+        backend._legacy_alphamelts_cache_identity = True
+    return backend
+
+
 def _try_alphamelts(
     alphamelts_backend_cls: type,
     backend_config: Mapping[str, Any] | None = None,
@@ -1521,13 +1503,17 @@ def _try_alphamelts(
 def _try_backend(
     backend_cls: type,
     backend_config: Mapping[str, Any] | None = None,
+    *,
+    required_thermoengine: type[_E] | None = None,
 ):
     from simulator.engine_pool import EngineWorkerUnavailable
 
     backend = backend_cls()
     try:
         available = backend.initialize(dict(backend_config or {}))
-    except (ImportError, EngineWorkerUnavailable):
+    except (ImportError, EngineWorkerUnavailable) as exc:
+        if required_thermoengine is not None:
+            raise required_thermoengine(f"ThermoEngine unavailable: {exc}") from exc
         return None
     if available and backend.is_available():
         from simulator.engine_binding_admission import (
@@ -1536,6 +1522,8 @@ def _try_backend(
 
         publish_live_backend_admission(backend)
         return backend
+    if required_thermoengine is not None:
+        raise required_thermoengine("ThermoEngine unavailable")
     return None
 
 
@@ -1579,7 +1567,13 @@ def _cached_real_backend(
                 else alphamelts_backend_cls
             )
         )
-        live_backend = _try_backend(live_backend_cls, backend_config)
+        live_backend = _try_backend(
+            live_backend_cls, backend_config,
+            required_thermoengine=(
+                unavailable_error_cls
+                if explicit_thermoengine_identity or legacy_thermoengine_identity else None
+            ),
+        )
         if live_backend is None:
             raise unavailable_error_cls(
                 "cached-real live-fill requires an available live real backend"

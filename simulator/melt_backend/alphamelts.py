@@ -817,18 +817,9 @@ class VaporPressureActivityRefusal:
 
 def activity_from_chem_potential(mu: float, mu0: float, T_K: float) -> float:
     """Convert chemical potential to pure-endmember-referenced activity."""
-    mu_val = float(mu)
-    mu0_val = float(mu0)
-    T_val = float(T_K)
-    if not (
-        math.isfinite(mu_val)
-        and math.isfinite(mu0_val)
-        and math.isfinite(T_val)
-    ):
-        raise ValueError('chemical potentials and temperature must be finite')
-    if T_val <= 0.0:
-        raise ValueError('temperature must be positive')
-    return math.exp((mu_val - mu0_val) / (GAS_CONSTANT_J_PER_MOL_K * T_val))
+    from openvapour.engines.thermoengine import activity_from_potentials
+
+    return activity_from_potentials(mu, mu0, T_K, GAS_CONSTANT_J_PER_MOL_K)
 
 
 class _MELTSBackendSupport(MeltBackend):

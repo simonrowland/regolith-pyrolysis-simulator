@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from tests.thermoengine_double import session
 
 from simulator.core import PyrolysisSimulator
 from simulator.evaporation import _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE
@@ -407,9 +408,8 @@ def test_sr04_invalid_endmember_activity_names_parent_oxide() -> None:
 
 
 def test_sr05_nonfinite_thermoengine_map_entries_are_dropped_with_notice() -> None:
-    from engines.alphamelts.thermoengine import ThermoEngineTransport
 
-    transport = ThermoEngineTransport.__new__(ThermoEngineTransport)
+    transport = session()
     notices: list[str] = []
     projected = transport._finite_mapping(
         {"SiO2": 50.0, "MgO": float("inf")},
@@ -425,7 +425,6 @@ def test_sr05_nonfinite_thermoengine_map_entries_are_dropped_with_notice() -> No
 
 
 def test_sr06_empty_thermoengine_liquid_composition_uses_bulk_with_notice() -> None:
-    from engines.alphamelts.thermoengine import ThermoEngineTransport
 
     class FakeMelts:
         def __init__(self):
@@ -461,7 +460,7 @@ def test_sr06_empty_thermoengine_liquid_composition_uses_bulk_with_notice() -> N
         def get_phase_names(self):
             return ("Liquid",)
 
-    transport = ThermoEngineTransport.__new__(ThermoEngineTransport)
+    transport = session()
     transport._equilibrate = object()
     transport._liq_phase = object()
     transport._operation_roots = []
@@ -500,13 +499,12 @@ def test_sr06_empty_thermoengine_liquid_composition_uses_bulk_with_notice() -> N
 def test_sr05_nonfinite_component_vector_keeps_typed_failure() -> None:
     from engines.alphamelts.thermoengine import (
         ThermoEngineNonFiniteField,
-        ThermoEngineTransport,
     )
 
     class FakeLiquid:
         endmember_names = ("SiO2", "MgO")
 
-    transport = ThermoEngineTransport.__new__(ThermoEngineTransport)
+    transport = session()
     transport._liq_phase = FakeLiquid()
 
     with pytest.raises(ThermoEngineNonFiniteField):
@@ -519,7 +517,6 @@ def test_sr05_nonfinite_component_vector_keeps_typed_failure() -> None:
 
 
 def test_sr07_empty_component_vector_uses_wt_moles_without_changing_activity() -> None:
-    from engines.alphamelts.thermoengine import ThermoEngineTransport
     from simulator.accounting.formulas import resolve_species_formula
 
     class FakeLiquid:
@@ -533,7 +530,7 @@ def test_sr07_empty_component_vector_uses_wt_moles_without_changing_activity() -
             return (0.0,)
 
     liquid = FakeLiquid()
-    transport = ThermoEngineTransport.__new__(ThermoEngineTransport)
+    transport = session()
     transport._liq_phase = liquid
     transport._activity_converter = lambda mu, _mu0, _temperature: mu
     notices: list[str] = []
@@ -556,9 +553,8 @@ def test_sr07_empty_component_vector_uses_wt_moles_without_changing_activity() -
 
 
 def test_sr08_negative_wt_component_clamps_to_zero_with_notice() -> None:
-    from engines.alphamelts.thermoengine import ThermoEngineTransport
 
-    transport = ThermoEngineTransport.__new__(ThermoEngineTransport)
+    transport = session()
     notices: list[str] = []
     moles = transport._endmember_moles_from_wt(
         {"SiO2": -1.0},
@@ -573,7 +569,6 @@ def test_sr08_negative_wt_component_clamps_to_zero_with_notice() -> None:
 
 
 def test_sr09_missing_mu_empty_pure_state_and_nonpositive_activity_are_noticed() -> None:
-    from engines.alphamelts.thermoengine import ThermoEngineTransport
 
     class FakeLiquid:
         endmember_names = ("SiO2", "MgO", "CaSiO3")
@@ -584,7 +579,7 @@ def test_sr09_missing_mu_empty_pure_state_and_nonpositive_activity_are_noticed()
         def gibbs_energy(self, _temperature, _pressure, *, mol):
             return () if mol[0][0] == 1.0 else (0.0,)
 
-    transport = ThermoEngineTransport.__new__(ThermoEngineTransport)
+    transport = session()
     transport._liq_phase = FakeLiquid()
     transport._activity_converter = lambda *_args: 0.0
     notices: list[str] = []

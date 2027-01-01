@@ -508,8 +508,8 @@ def test_build_prefix_resolution_guard(tmp_path, monkeypatch) -> None:
         worker.assert_build_prefix_resolves(str(tmp_path / "absent"))
 
 
-def test_patched_transport_loads_library_from_build_prefix(tmp_path, monkeypatch) -> None:
-    import engines.alphamelts.thermoengine as thermoengine_module
+def test_patched_session_loads_library_from_build_prefix(tmp_path, monkeypatch) -> None:
+    from openvapour.engines.thermoengine import ThermoEngineSession
     import simulator.engine_local_config as engine_local_config
     from simulator.engine_local_config import (
         EngineLocalConfig,
@@ -556,26 +556,23 @@ def test_patched_transport_loads_library_from_build_prefix(tmp_path, monkeypatch
         lambda _name: str(prefix / phaseobjc_name),
     )
 
-    class FakeTransport:
-        def __init__(self, **_kwargs):
-            self._initialized = False
+    initialized = []
 
-        def _initialize_in_process(self):
-            thermoengine_module._load_thermoengine_phaseobjc_library()
-            self._initialized = True
+    def initialize(self):
+        assert loaded_paths == [str(prefix / phaseobjc_name)]
+        initialized.append(self)
 
-    monkeypatch.setattr(thermoengine_module, "ThermoEngineTransport", FakeTransport)
+    monkeypatch.setattr(ThermoEngineSession, "_initialize_native", initialize)
+    monkeypatch.setattr(engine_local_config, "_THERMOENGINE_PHASEOBJC_LOADED", False)
     monkeypatch.setattr(
         engine_local_config,
         "setup_thermoengine_dylib_path",
         engine_local_config.setup_thermoengine_dylib_path,
     )
 
-    transport = worker._patched_build_transport(prefix)
+    session = worker._patched_build_session(prefix)
 
-    expected_library = prefix / phaseobjc_name
-    assert transport._initialized
-    assert loaded_paths == [str(expected_library)]
+    assert initialized == [session]
     assert worker.assert_build_prefix_resolves(str(prefix)) == prefix.resolve()
 
 

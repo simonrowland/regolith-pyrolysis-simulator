@@ -347,7 +347,7 @@ def assert_thermoengine(data):
         cell = dict(received["map"])
         assert raw["refusal_reason"] == cell["refusal_reason"]
         published = trace["result"]
-        assert raw["arm"] == published["arm"] == thermo.battery.ARM_QUALIFICATION
+        assert raw["arm"] == published["arm"] == routes.battery.ARM_QUALIFICATION
         assert dict(published["notices"][0]["map"])["kind"] == "melts_domain_gate"
         assert raw["engine_status"] == cell["engine_status"] == published["engine_status"]
         if outcome == "success":
@@ -358,7 +358,7 @@ def assert_thermoengine(data):
             assert raw["status"] == published["status"] == "refusal"
             assert raw["engine_status"] == "ThermoEngineOutOfDomainError"
             assert raw["refusal_reason"] == engine_cache.REFUSAL_FO2_NONMONOTONIC_BUFFERED
-            assert published["refusal_reason"] == thermo.battery.REFUSAL_GATE_REFUSED_IN_ADAPTER
+            assert published["refusal_reason"] == routes.battery.REFUSAL_GATE_REFUSED_IN_ADAPTER
             assert published["engine_reason"] == raw["engine_reason"]
     smoke = thermo.fixture("smoke")
     expected = [v for k, v in smoke["calls"] if k == "equilibrate_tp"]
@@ -389,6 +389,11 @@ def assert_thermoengine(data):
     absent = data["backend.missing_artifact"]
     assert returned(absent, "missing_artifact") and not returned(absent, "loaded")
     assert "ThermoEngine dylibs missing" in dict(absent["result"]["map"])["message"]
+    for trace in (missing, absent):
+        (_, frame), = trace["runner_frames"]
+        failure = dict(dict(frame["map"])["startup_failure"]["map"])
+        assert failure["type"] == "ImportError"
+        assert returned(trace, "category") == ["unavailable"]
     reuse = data["backend.reuse"]
     assert len(returned(reuse, "health_check")) == 2
     assert len(returned(reuse, "probe")) == len(returned(reuse, "_equilibrate_in_process")) == 1
@@ -612,8 +617,9 @@ def flip_last_bit(value):
     return struct.unpack(">d", struct.pack(">Q", bits ^ 1))[0]
 
 
-def changed_worker(model_name, activity_converter, *, case, log, change):
-    transport, identity = thermo.bootstrap(model_name, activity_converter, case=case, log=log)
+def changed_worker(transport, change):
+    from functools import wraps
+    from scripts import compare_thermoengine as thermo
     if change == "te_target":
         solve = transport._solve_imposed_fO2
         # Pin to the first captured echo so the same trial stream is consumed.
@@ -625,7 +631,7 @@ def changed_worker(model_name, activity_converter, *, case, log, change):
             return solve(**kwargs)
 
         transport._solve_imposed_fO2 = ignore_target
-        return transport, identity
+        return
 
     duplicate = change == "te_extra"
     if duplicate:
@@ -668,12 +674,44 @@ def changed_worker(model_name, activity_converter, *, case, log, change):
         return model
 
     transport._new_melts_model = changed_model
-    return transport, identity
 
 
 def change_thermoengine(change, monkeypatch):
     if change in ("te_sentinel", "te_extra", "te_target"):
-        monkeypatch.setattr(thermo, "bootstrap", partial(changed_worker, change=change))
+        import inspect
+
+        launch = thermo.launch
+        source = inspect.getsource(changed_worker) + f"""
+from openvapour.runner import process
+serve = process.serve
+def modified(bootstrap, **options):
+    cls = bootstrap.__globals__['ThermoEngineSession']
+    initialize = cls._initialize_native
+    def changed(self):
+        initialize(self)
+        changed_worker(self, {change!r})
+    cls._initialize_native = changed
+    serve(bootstrap, **options)
+process.serve = modified
+"""
+
+        def mutated(runner, argv, options, case, log):
+            if argv[-2] == "0":
+                code = argv.index("-c") + 1
+                argv[code] = argv[code].replace("runpy.run_module", f"exec({source!r}); runpy.run_module")
+            return launch(runner, argv, options, case, log)
+
+        monkeypatch.setattr(thermo, "launch", mutated)
+        if change == "te_target":
+            fixed, = next(value for name, value in thermo.fixture("target")["calls"] if name == "redox_state")
+            prepare = te._prepare
+
+            def changed_seed(request, masses, oxides):
+                if request.get("fO2_log") == thermo.fixture("target")["oxygen"]:
+                    request = dict(request, fO2_log=fixed)
+                return prepare(request, masses, oxides)
+
+            monkeypatch.setattr(te, "_prepare", changed_seed)
         return
     equilibrate = te.ThermoEngineTransport.equilibrate
 

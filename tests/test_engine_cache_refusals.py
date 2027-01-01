@@ -2404,8 +2404,8 @@ def test_thermoengine_fo2_nonmonotonic_buffered_is_stored_and_reraised(
     from engines.alphamelts.thermoengine import (
         ThermoEngineOutOfDomainError,
         ThermoEngineRefusalCause,
-        ThermoEngineTransport,
     )
+    from openvapour.engines.thermoengine import ThermoEngineSession
     from simulator.melt_backend.thermoengine import ThermoEngineBackend
 
     backend = ThermoEngineBackend()
@@ -2416,7 +2416,7 @@ def test_thermoengine_fo2_nonmonotonic_buffered_is_stored_and_reraised(
 
         def equilibrate(self, **_kwargs):
             transport_calls.append(1)
-            ThermoEngineTransport._validate_fO2_order((
+            ThermoEngineSession._validate_fO2_order((
                 (0.2, -5.0, None, None),
                 (0.8, -6.0, None, None),
             ))

@@ -121,7 +121,7 @@ from engines.engine_commissioning import (
     vaporock_temperature_notice,
 )
 from openvapour.engines.vaporock import oxide_activities
-from simulator.melt_backend.vaporock_worker import VapoRockWorker
+from simulator.melt_backend.vaporock_worker import vaporock_worker
 from simulator.engine_pool import (
     EngineWorkerDied,
     EngineWorkerPool,
@@ -1208,8 +1208,8 @@ class VapoRockBackend(MeltBackend):
             return True
         return self._initialize_workers()
 
-    def _worker(self, index: int) -> VapoRockWorker:
-        return VapoRockWorker(
+    def _worker(self, index: int):
+        return vaporock_worker(
             name=f'VapoRock warm pool slot {index}',
             reuse_system=self._warm_worker_enabled and self._reuse_system,
             startup_timeout_s=self._worker_startup_timeout_s,

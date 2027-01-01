@@ -9,7 +9,7 @@ import subprocess
 import sys
 import warnings
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import pytest
 
@@ -319,25 +319,12 @@ def test_thermoengine_fallback_version_omits_module_path(
         "config_path",
         lambda: tmp_path / "missing-engines.local.toml",
     )
-    monkeypatch.setattr(
-        transport_module, "_load_thermoengine_phaseobjc_library", lambda: None
-    )
-    fake_thermoengine = ModuleType("thermoengine")
-    fake_thermoengine.__file__ = str(tmp_path / "private" / "thermoengine.py")
-    fake_thermoengine.chem = object()
-    fake_thermoengine.equilibrate = SimpleNamespace(
-        MELTSmodel=lambda **_kwargs: None
-    )
-    fake_thermoengine.model = SimpleNamespace(
-        Database=lambda **_kwargs: SimpleNamespace(
-            get_phase=lambda _name: object()
-        )
-    )
-    monkeypatch.setitem(sys.modules, "thermoengine", fake_thermoengine)
+    from simulator.melt_backend.alphamelts import activity_from_chem_potential
 
-    transport = object.__new__(transport_module.ThermoEngineTransport)
-    transport._model_name = "MELTSv1.0.2"
-    transport._initialize_in_process()
+    transport = transport_module.ThermoEngineTransport(
+        model_name="MELTSv1.0.2", activity_converter=activity_from_chem_potential,
+    )
+    transport.engine_version = transport._cache_version()
     backend = object.__new__(ThermoEngineBackend)
     backend._thermoengine_transport = transport
     backend._engine_version = transport.engine_version

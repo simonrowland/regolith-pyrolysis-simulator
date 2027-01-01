@@ -11,7 +11,7 @@ from openvapour.runner import process as transport
 from openvapour.runner.failures import MissingProgram, ProtocolError, StartupError
 from openvapour.runner.process import Runner
 from simulator.engine_pool import EngineWorkerDied, EngineWorkerRemoteError, EngineWorkerTimeout
-from simulator.melt_backend.vaporock_worker import VapoRockWorker
+from simulator.melt_backend.vaporock_worker import vaporock_worker
 from tests.test_openvapour_runner import DEMO, HANG, IDENTITY, MARK, READ, READY
 
 
@@ -30,7 +30,7 @@ def worker(monkeypatch):
 
         monkeypatch.setattr(vaporock, "start", start)
 
-    slot = VapoRockWorker(name="slot", startup_timeout_s=10., call_timeout_s=10.,
+    slot = vaporock_worker(name="slot", startup_timeout_s=10., call_timeout_s=10.,
                           diagnostic_log_path=None, reuse_system=False,
                           project=lambda reply, **kwargs: reply)
     yield slot, launch

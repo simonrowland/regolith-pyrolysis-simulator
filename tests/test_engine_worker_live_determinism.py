@@ -14,12 +14,10 @@ import warnings
 
 import pytest
 
-import engines.alphamelts.thermoengine as thermoengine_module
 from engines.alphamelts.thermoengine import ThermoEngineTransport
 from simulator.melt_backend.alphamelts import activity_from_chem_potential
 from simulator.engine_pool import (
     EngineWorkerPool,
-    WarmEngineWorker,
 )
 from simulator.melt_backend.magemin import MAGEMinBackend
 
@@ -123,18 +121,22 @@ def _assert_byte_sequences_equal(
         }, sort_keys=True, default=str))
 
 
-def _handle_traced_thermoengine_request(transport, kwargs, errlog):
-    jitter_ms = int(os.environ.get('REGOLITH_ENGINE_LOAD_JITTER_MS', '20'))
-    if jitter_ms > 0:
-        time.sleep((time.monotonic_ns() % (jitter_ms + 1)) / 1000.0)
-    return (
-        os.getpid(),
-        thermoengine_module._handle_thermoengine_request(
-            transport,
-            kwargs,
-            errlog,
-        ),
-    )
+def _pool_slot(tmp_path, index, *, trace=False):
+    worker = ThermoEngineTransport(
+        model_name='MELTSv1.0.2', activity_converter=activity_from_chem_potential,
+        equilibrate_timeout_s=60., diagnostic_log_dir=tmp_path / str(index),
+    )._worker
+    if trace:
+        project = worker.project
+
+        def traced(request, reply):
+            jitter_ms = int(os.environ.get('REGOLITH_ENGINE_LOAD_JITTER_MS', '20'))
+            if jitter_ms > 0:
+                time.sleep((time.monotonic_ns() % (jitter_ms + 1)) / 1000.0)
+            return worker.process.pid, project(request, reply)
+
+        worker.project = traced
+    return worker
 
 
 @contextmanager
@@ -294,15 +296,7 @@ def test_thermoengine_two_slot_pool_matches_cold_byte_for_byte(tmp_path):
             cold.close()
 
     def worker_factory(index):
-        return WarmEngineWorker(
-            name=f'ThermoEngine pool slot {index}',
-            bootstrap=thermoengine_module._bootstrap_thermoengine_worker,
-            handler=thermoengine_module._handle_thermoengine_request,
-            bootstrap_args=('MELTSv1.0.2', activity_from_chem_potential),
-            startup_timeout_s=30.0,
-            call_timeout_s=60.0,
-            diagnostic_log_path=tmp_path / f'thermoengine-pool-{index}.log',
-        )
+        return _pool_slot(tmp_path, index)
 
     with EngineWorkerPool(worker_factory, size=2) as pool:
         futures = [pool.submit(point) for point in points]
@@ -336,15 +330,7 @@ def test_thermoengine_pool_matches_cold_under_load(tmp_path):
             cold.close()
 
     def worker_factory(index):
-        return WarmEngineWorker(
-            name=f'Loaded ThermoEngine pool slot {index}',
-            bootstrap=thermoengine_module._bootstrap_thermoengine_worker,
-            handler=_handle_traced_thermoengine_request,
-            bootstrap_args=('MELTSv1.0.2', activity_from_chem_potential),
-            startup_timeout_s=30.0,
-            call_timeout_s=60.0,
-            diagnostic_log_path=tmp_path / f'thermoengine-load-pool-{index}.log',
-        )
+        return _pool_slot(tmp_path, index, trace=True)
 
     repeats = max(
         1,

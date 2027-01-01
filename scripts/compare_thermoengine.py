@@ -5,31 +5,22 @@ equilibrium. grid_pregrind.py --retry-failed explicitly reruns saved failures.
 The freeze-gate retry is MAGEMin-only. after_timeout cases submit a new
 request on the retained backend and observe worker replacement.
 """
-import builtins
 from contextlib import ExitStack
 from functools import partial, wraps
 from itertools import count
 import json
 import math
-import multiprocessing
+import sys
 import os
 from pathlib import Path
-import subprocess
 import threading
 import weakref
 from types import SimpleNamespace as NS
 from unittest.mock import patch
 
-from engines.alphamelts import thermoengine as te
-from openvapour.engines import thermoengine as native_te
-from scripts.compare_engine_routes import (
-    ROOT, battery_cell, emit, exact, melts_dispatch, observe, observe_warnings,
-    qualification_cell, timeout_clock, without_vaporock,
-)
-from simulator import engine_local_config as local, engine_pool
-from simulator.diagnostic_helpers import binary_pot_battery as battery
-from simulator.melt_backend.thermoengine import ThermoEngineBackend
-from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+from scripts.compare_trace import emit, exact, observe_warnings
+
+ROOT = Path(__file__).resolve().parents[1]
 
 CASES = (
     ("battery", ("bypass", "empty")),
@@ -52,10 +43,11 @@ def fixture(point):
         float(obj["nonfinite"]) if obj.keys() == {"nonfinite"} else obj))
 
 
-def libraries(stack, log, case):
-    load = local.ctypes.CDLL
-    names = local.thermoengine_artifact_names(local.load_engine_lock())
+def missing_library(stack, log, case):
+    from openvapour.install import verify
+    from openvapour.install.pins import thermoengine_artifact_names
 
+    names = thermoengine_artifact_names(verify.selected_lock("thermoengine"))
     if case == "backend.missing_artifact":
         is_file = Path.is_file
 
@@ -66,19 +58,17 @@ def libraries(stack, log, case):
             return is_file(self)
 
         stack.enter_context(patch.object(Path, "is_file", present))
+    else:
+        load = verify.ctypes.CDLL
 
-    @wraps(load)
-    def traced(name, *args, **kwargs):
-        if Path(name).name in names:
-            if case == "backend.missing":
+        @wraps(load)
+        def traced(name, *args, **kwargs):
+            if name and Path(name).name == names[0]:
                 emit(log, missing=name)
                 raise OSError("missing library")
-            result = load(name, *args, **kwargs)
-            emit(log, loaded=name)
-            return result
-        return load(name, *args, **kwargs)
+            return load(name, *args, **kwargs)
 
-    stack.enter_context(patch.object(local, "ctypes", NS(CDLL=traced)))
+        stack.enter_context(patch.object(verify, "ctypes", NS(CDLL=traced)))
 
 
 def points(case):
@@ -95,39 +85,53 @@ def points(case):
     return ("basalt", "basalt")
 
 
-def install(case, log):
-    stack = ExitStack()
-    libraries(stack, log, case)
-    original = builtins.__import__
+def install(case, path):
+    from openvapour.install import verify
 
-    # Intercept only after production's own from-import has completed.
-    @wraps(original)
-    def imported(name, globals=None, locals=None, fromlist=(), level=0):
-        module = original(name, globals, locals, fromlist, level)
-        if name == "thermoengine" and globals is vars(native_te) and fromlist:
-            builtins.__import__ = original
-            replay(stack, case, log, module)
-        return module
+    log = Path(path)
+    identity = verify.identity
 
-    builtins.__import__ = imported
+    def load(key, target, exe, *, solve=False):
+        if case.startswith("backend.missing"):
+            with ExitStack() as stack:
+                missing_library(stack, log, case)
+                return identity(key, target, exe, solve=solve)
+        if case != "smoke":
+            emit(log, bootstrap=sys.argv[1])
+        loaded = identity(key, target, exe, solve=solve)
+        from thermoengine import chem, equilibrate, model
+        emit(log, loaded=loaded)
+        replay(ExitStack(), case, log, chem, equilibrate, model)
+        return loaded
+
+    verify.identity = load
 
 
-def replay(stack, case, log, module):
-    chem, equilibrate, model = module.chem, module.equilibrate, module.model
+def replay(stack, case, log, chem, equilibrate, model):
     observe_warnings(stack, log)
     smoke = case == "smoke"
     numbers = count(1)
     data = fixture("smoke" if smoke else "basalt")
     replies = iter(data["calls"])
     if smoke:
-        observe(stack, te.ThermoEngineTransport, "_equilibrate_in_process", log)
+        emit_smoke = sys.modules["__main__"].ThermoEngineSession._equilibrate_in_process
+
+        @wraps(emit_smoke)
+        def solve(*args, **kwargs):
+            emit(log, call="_equilibrate_in_process")
+            return emit_smoke(*args, **kwargs)
+
+        stack.enter_context(patch.object(sys.modules["__main__"].ThermoEngineSession,
+                                         "_equilibrate_in_process", solve))
     else:
         log.with_suffix(".pid").write_text(str(os.getpid()))
-        handler = te._handle_thermoengine_request
+        handler = sys.modules["__main__"]._handle
 
         @wraps(handler)
         def request(transport, kwargs, errlog):
             nonlocal data, replies
+            if "request_kind" in kwargs:
+                return handler(transport, kwargs, errlog)
             point = log.with_suffix(".point").read_text() if case.startswith("backend.") else (
                 "smoke" if refusal_case(case) else "target")
             data = fixture(point)
@@ -141,7 +145,7 @@ def replay(stack, case, log, module):
             replies = iter(calls)
             return handler(transport, kwargs, errlog)
 
-        stack.enter_context(patch.object(te, "_handle_thermoengine_request", request))
+        stack.enter_context(patch.object(sys.modules["__main__"], "_handle", request))
 
     def serial(value):
         if isinstance(value, Vector):
@@ -228,7 +232,7 @@ def replay(stack, case, log, module):
                     emit(log, stalled=model_id)
                     log.with_suffix(".stall").touch()
                     threading.Event().wait()
-                if case == "backend.crash" and multiprocessing.parent_process():
+                if case == "backend.crash":
                     emit(log, exit=17)
                     os._exit(17)
                 if case == "backend.exception" and first:
@@ -290,13 +294,9 @@ def replay(stack, case, log, module):
     stack.enter_context(patch.object(chem, "wt_to_mol_oxide", wraps(convert)(answer("wt_to_mol_oxide"))))
 
 
-def bootstrap(model_name, activity_converter, *, case, log):
-    install(case, log)
-    emit(log, bootstrap=model_name)
-    return te._bootstrap_thermoengine_worker(model_name, activity_converter)
-
-
 def failure(exc):
+    from engines.alphamelts import thermoengine as te
+
     result = dict(typed_cause=exact(getattr(exc, "cause", None)),
                   notes=list(getattr(exc, "__notes__", ())),
                   chained=type(exc.__cause__).__name__ if exc.__cause__ else None)
@@ -308,38 +308,113 @@ def failure(exc):
     return result
 
 
+def launch(runner, argv, options, case, log):
+    code = argv.index("-c") + 1
+    if argv[code + 3] == "1":
+        case = "smoke"
+        emit(log, probe=Path(argv[3]).name, options=exact(dict(timeout=options["startup_timeout_s"])))
+    hook = f"from scripts.compare_thermoengine import install; install({case!r}, {str(log)!r}); "
+    argv[code] = argv[code].replace("runpy.run_module", hook + "runpy.run_module")
+    return runner(argv, **options)
+
+
 def instrument(stack, log, case):
-    libraries(stack, log, case)
+    from engines.alphamelts import thermoengine as te
+    from openvapour.runner import process
+    from scripts.compare_engine_routes import observe, without_vaporock
+    from simulator import engine_pool
+    from simulator.melt_backend.thermoengine import ThermoEngineBackend
+
     observe_warnings(stack, log)
-
     without_vaporock(stack)
-    stack.enter_context(patch.object(te, "_bootstrap_thermoengine_worker",
-                                     partial(bootstrap, case=case, log=log)))
+    runner, decode = process.Runner, process.decode_line
 
-    @wraps(subprocess.run)
-    def probe(argv, **kwargs):
-        emit(log, probe=Path(argv[0]).name, options=exact(kwargs))
-        prefix = ("from scripts.compare_thermoengine import install, Path\n"
-                  f"install('smoke', Path({str(log)!r}))\n")
-        return subprocess.run([*argv[:2], prefix + argv[2]], **kwargs)
+    def received(*args):
+        frame = decode(*args)
+        if "failure" in frame:
+            frame = dict(frame, failure=dict(frame["failure"]))
+            frame["failure"]["traceback"] = frame["failure"]["traceback"].replace(str(ROOT), "<checkout>")
+        emit(log, runner_frame=exact(frame))
+        return frame
 
-    process = NS(**vars(subprocess))
-    process.run = probe
-    stack.enter_context(patch.object(te, "subprocess", process))
+    stack.enter_context(patch.object(process, "decode_line", received))
+    stack.enter_context(patch.object(process, "Runner",
+                                     lambda argv, **kw: launch(runner, argv, kw, case, log)))
+    factory = te.ThermoEngineTransport._new_worker
+
+    def worker(transport, *, smoke=False):
+        slot = factory(transport, smoke=smoke)
+        if smoke:
+            project = slot.project
+
+            def projected(request, reply):
+                payload = project(request, reply)
+                emit(log, _equilibrate_in_process=exact(payload))
+                return payload
+
+            slot.project = projected
+            return slot
+        original = slot.start
+
+        def started(**kwargs):
+            if not case.startswith("backend.missing"):
+                emit(log, call="start", startup_timeout=exact(slot.startup_timeout_s),
+                     call_timeout=exact(slot.call_timeout_s), options=exact({}))
+            instance = original(**kwargs)
+            emit(log, start=transport.engine_version)
+            return instance
+
+        slot.start = started
+        return slot
+
+    stack.enter_context(patch.object(te.ThermoEngineTransport, "_new_worker", worker))
+    slot_call = te.RunnerWorker.call
+
+    @wraps(slot_call)
+    def called(self, *args, **kwargs):
+        process_before = self.process
+        try:
+            return slot_call(self, *args, **kwargs)
+        except engine_pool.EngineWorkerDied:
+            emit(log, reaped=process_before.returncode)
+            raise
+
+    stack.enter_context(patch.object(te.RunnerWorker, "call", called))
+    observe(stack, te.RunnerWorker, "call", log, failure=failure)
+    observed = te.RunnerWorker.call
+
+    def selected(self, *args, **kwargs):
+        method = observed if self.engine == "thermoengine" and self.diagnostic_log_path else slot_call
+        return method(self, *args, **kwargs)
+
+    stack.enter_context(patch.object(te.RunnerWorker, "call", selected))
     for name in ("initialize", "equilibrate"):
         observe(stack, ThermoEngineBackend, name, log, failure=failure)
     observe(stack, te.ThermoEngineTransport, "health_check", log)
-    observe(stack, engine_pool.WarmEngineWorker, "start", log)
-    observe(stack, engine_pool.WarmEngineWorker, "call", log, failure=failure)
 
 
 def run(stack, log, case):
+    from engines.alphamelts import thermoengine as te
+    from scripts.compare_engine_routes import (
+        battery_cell, melts_dispatch, observe, qualification_cell, timeout_clock,
+    )
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.melt_backend.thermoengine import ThermoEngineBackend
+    from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+    from openvapour.runner import process
+    from simulator import engine_pool
+    from simulator.melt_backend import runner_worker
+
     # A replayed call has no speed to measure. With a running clock a busy
     # machine turns any of them into a timeout at the 3 s call limit.
     timeout_clock(stack, log, te.THERMOENGINE_WARM_CALL_TIMEOUT_S, freeze=True)
+    for module in (process, runner_worker):
+        stack.enter_context(patch.object(module, "time", engine_pool.time))
     instrument(stack, log, case)
     qualification = case.startswith("qualification.")
     if qualification:
+        observe(stack, engine_pool.WarmEngineWorker, "start", log)
+        observe(stack, engine_pool.WarmEngineWorker, "call", log, failure=failure)
         qualification_cell(stack, log, case, instrument)
     target = fixture("smoke" if refusal_case(case) else "target")
     if qualification or case.startswith("battery."):
@@ -365,19 +440,6 @@ def run(stack, log, case):
             raise
         return dict(error=type(exc).__name__, message=str(exc).replace(str(ROOT), "<checkout>"))
     backend.health_check()
-    if case.startswith("backend.after_timeout") or case in ("backend.crash", "backend.exception"):
-        worker = backend.transport._worker
-        if case == "backend.crash":
-            launch = worker._launch_owner
-            send = worker.connection.send
-
-            def sent(obj):
-                send(obj)
-                if not launch.finished.wait(60):
-                    raise AssertionError("crashed worker was not reaped")
-                emit(log, reaped=launch.process.exitcode)
-
-            stack.enter_context(patch.object(worker.connection, "send", sent))
     if case.startswith("provider."):
         return melts_dispatch(stack, log, backend, target)
     failures = (te.ThermoEngineTimeoutError, te.ThermoEngineNonFiniteField,
@@ -398,4 +460,49 @@ def run(stack, log, case):
 
 
 def summarize(log, case, events, result):
-    return dict(native_starts=sum(e.get("call") == "equilibrate_tp" and not e["smoke"] for e in events))
+    frames = [[i, e["runner_frame"]] for i, e in enumerate(events) if "runner_frame" in e]
+    events[:] = [e for e in events if "runner_frame" not in e]
+    starts = sum(e.get("call") == "equilibrate_tp" and not e["smoke"] for e in events)
+    return dict(runner_frames=frames, native_starts=starts)
+
+
+def normalize_library_failure(case, record):
+    # The shared loader reported search locations. The private verifier names the pinned file.
+    def diagnostic(message):
+        if case == "backend.missing":
+            message = message.replace("ThermoEngine Objective-C library", "ThermoEngine library")
+            prefix, marker, path = message.partition("library could not be loaded from ")
+            library, separator, error = path.partition(": ")
+            return prefix + marker + Path(library).name + separator + error if marker else message
+        prefix, marker, paths = message.partition("ThermoEngine dylibs missing: ")
+        if not marker:
+            return message
+        files, guidance, _ = paths.partition(". Configure ")
+        if guidance:
+            missing = next(e["missing_artifact"] for e in record["events"] if "missing_artifact" in e)
+            return prefix + marker + missing if missing in files.split(", ") else message
+        return prefix + marker + Path(files).name
+
+    for event in record["events"]:
+        if "missing" in event:
+            event["missing"] = Path(event["missing"]).name
+        if event.get("raised") == "initialize" and event.get("error") == "ImportError":
+            event["message"] = diagnostic(event["message"])
+    for item in record["result"]["map"]:
+        if item[0] == "message":
+            item[1] = diagnostic(item[1])
+
+
+def comparable_events(case, events):
+    # The old loader ran in both processes. The private identity includes all libraries.
+    for event in events:
+        if "loaded" in event:
+            continue
+        if "probe" in event:
+            event = dict(smoke_timeout=dict(event["options"]["map"])["timeout"])
+        if event.get("raised") == "call" and event.get("chained") in ("NativeError", "RunnerTimeout"):
+            event = dict(event, chained=None)
+        # A dead child may surface EOF or a broken pipe depending on the transport.
+        if case == "backend.crash" and event.get("error") == "EngineWorkerDied":
+            event = dict(event, chained=None)
+        yield event

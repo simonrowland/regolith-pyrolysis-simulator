@@ -2,12 +2,30 @@
 
 from __future__ import annotations
 
+import faulthandler
+import hashlib
+import json
 import math
 import os
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import Any, Mapping, Optional
+
+
+class ThermoEngineFO2OmittedError(ValueError):
+    """Solved fO2 was omitted without a typed proven-undefined reason.
+
+    Row-local: the child returned a payload (failed assemblage or
+    unexplained missing echo). The parent transport handle is still
+    the live adapter. Not evidence the adapter is missing.
+    """
+
+    backend_failure_category = 'not_converged'
+    backend_status_reason = 'thermoengine_fo2_omitted'
+    backend_failure_reason_code = backend_status_reason
 
 
 class ThermoEngineFO2UndefinedError(ValueError):
@@ -279,7 +297,7 @@ _MODEL_TO_THERMOENGINE = {
 }
 
 
-def native_call(declared_failures, call):
+def native_call(call):
     """Run one bound ThermoEngine/ENKI call.
 
     Arguments are evaluated by the caller. Only the call itself is
@@ -289,7 +307,8 @@ def native_call(declared_failures, call):
 
     try:
         return call()
-    except declared_failures:
+    except (ThermoEngineOutOfDomainError, ThermoEngineNotConvergedError,
+            ThermoEngineFO2UndefinedError, ThermoEngineFO2OmittedError, ThermoEngineNonFiniteField):
         raise
     except Exception as exc:
         raise ThermoEngineNotConvergedError(
@@ -297,7 +316,15 @@ def native_call(declared_failures, call):
         ) from exc
 
 
-def phase_formula(access_error, phase: Any, symbol: str) -> str:
+class PurePhaseUnknownSymbolError(ValueError):
+    """The requested symbol is absent from Berman."""
+
+
+class PurePhaseAccessError(RuntimeError):
+    """The phase cannot be labelled on a molar basis."""
+
+
+def phase_formula(phase: Any, symbol: str, *, access_error=PurePhaseAccessError) -> str:
     """Formula of a Berman phase.  Missing formula is a typed refusal.
 
     Falling back to the bare symbol (``Fo``) would label the molar basis
@@ -349,43 +376,82 @@ def _liquid_fe2o3(liquid: Mapping[str, float]) -> float:
     return fe2o3_wt
 
 
+def model_versions(model_name):
+    if model_name not in _MODEL_TO_THERMOENGINE:
+        known = ', '.join(sorted(_MODEL_TO_THERMOENGINE))
+        raise ValueError(
+            f'unknown ThermoEngine MELTS model {model_name!r}; '
+            f'expected one of: {known}'
+        )
+    return _MODEL_TO_THERMOENGINE[model_name]
+
+
+def activity_from_potentials(mu, mu0, T_K, gas_constant):
+    mu_val = float(mu)
+    mu0_val = float(mu0)
+    T_val = float(T_K)
+    if not (
+        math.isfinite(mu_val)
+        and math.isfinite(mu0_val)
+        and math.isfinite(T_val)
+    ):
+        raise ValueError('chemical potentials and temperature must be finite')
+    if T_val <= 0.0:
+        raise ValueError('temperature must be positive')
+    return math.exp((mu_val - mu0_val) / (gas_constant * T_val))
+
+
+def positive_bulk(comp_wt, oxide_names):
+    return {
+        oxide: float(comp_wt.get(oxide, 0.0) or 0.0)
+        for oxide in oxide_names
+        if float(comp_wt.get(oxide, 0.0) or 0.0) > 0.0
+    }
+
+
+def pressure_mpa_for(pressure_bar):
+    return max(float(pressure_bar) / 10.0, 1.0e-7)
+
+
 class ThermoEngineSession:
     """Native state for one MELTS model."""
 
+    _native_call = staticmethod(native_call)
+
     def __init__(self, model_name: str) -> None:
         self._model_name = str(model_name)
-        if self._model_name not in _MODEL_TO_THERMOENGINE:
-            known = ', '.join(sorted(_MODEL_TO_THERMOENGINE))
-            raise ValueError(
-                f'unknown ThermoEngine MELTS model {self._model_name!r}; '
-                f'expected one of: {known}'
-            )
+        self._melts_version, self._liq_model = model_versions(self._model_name)
+        self._seed = None
+        self._masses = {}
         self._thermoengine = None
         self._equilibrate = None
         self._model = None
         self._chem = None
         self._database = None
         self._liq_phase = None
-        self._melts_version = '1.0.2'
-        self._liq_model = 'v1.0'
         self._operation_sequence = 0
         self._operation_parent: str | None = None
         self._operation_roots: list[tuple[Any, Any]] = []
+
+    def _molar_mass_g_per_mol(self, name):
+        return self._masses[name]
+
+    def _kress_seed(self, bulk_wt, target_fO2_log, temperature_C, pressure_bar):
+        return self._seed
 
     def _initialize_native(self) -> None:
         import thermoengine
         from thermoengine import chem, equilibrate, model
 
-        melts_version, liq_model = _MODEL_TO_THERMOENGINE[self._model_name]
         database = model.Database(
             database='Berman',
-            liq_mod=liq_model,
+            liq_mod=self._liq_model,
             calib=True,
         )
         liq_phase = database.get_phase('Liq')
         # Construct once at initialization so missing Objective-C/C payloads
         # fail before the adapter advertises thermoengine mode.
-        equilibrate.MELTSmodel(version=melts_version)
+        equilibrate.MELTSmodel(version=self._melts_version)
 
         self._thermoengine = thermoengine
         self._equilibrate = equilibrate
@@ -393,8 +459,6 @@ class ThermoEngineSession:
         self._chem = chem
         self._database = database
         self._liq_phase = liq_phase
-        self._melts_version = melts_version
-        self._liq_model = liq_model
 
     def _pure_phase_values(
         self,
@@ -408,11 +472,11 @@ class ThermoEngineSession:
         try:
             phase = self._database.get_phase(str(symbol))
         except Exception as exc:  # noqa: BLE001 - library boundary retype
-            raise self._unknown_symbol_error(
+            raise PurePhaseUnknownSymbolError(
                 f'{symbol!r} is not a phase symbol in the ThermoEngine Berman '
                 f'database: {exc}'
             ) from exc
-        formula = self._phase_formula(phase, str(symbol))
+        formula = phase_formula(phase, str(symbol))
         values = {}
         for field_name, method_name in (
             ('G_J_mol', 'gibbs_energy'),
@@ -1214,15 +1278,11 @@ class ThermoEngineSession:
                 lambda: melts.get_oxide_names()
             )
         )
-        bulk_wt = {
-            oxide: float(comp_wt.get(oxide, 0.0) or 0.0)
-            for oxide in oxide_names
-            if float(comp_wt.get(oxide, 0.0) or 0.0) > 0.0
-        }
+        bulk_wt = positive_bulk(comp_wt, oxide_names)
         if not bulk_wt:
             raise ValueError('ThermoEngine composition has no MELTS oxides')
 
-        pressure_mpa = max(float(pressure_bar) / 10.0, 1.0e-7)
+        pressure_mpa = pressure_mpa_for(pressure_bar)
         pressure_bar = pressure_mpa * 10.0
         solved_fO2_log: Optional[float] = None
         solved_fO2_reason: Optional[str] = None
@@ -1363,23 +1423,11 @@ class ThermoEngineSession:
                         f'ThermoEngine pure phase {phase!r} lacks a formula '
                         'needed to convert specific Gibbs energy to J/mol'
                     )
-                molar_mass_g_mol = self._molar_mass_g_per_mol(formula)
-                # ThermoEngine mode='mu' returns solution endmember chemical
-                # potentials in J/mol, but a pure phase as G/mass in J/g.
-                # Multiplying J/g by formula molar mass g/mol gives J/mol, so
-                # every emitted component below has one chemical-potential
-                # reference basis instead of a phase-dependent bare float.
-                components = {
-                    phase: float(raw_mu[phase]) * molar_mass_g_mol,
-                }
                 source_basis = 'specific_gibbs_energy_J_g'
-                conversion = {
-                    'formula': formula,
-                    'molar_mass_g_mol': molar_mass_g_mol,
-                }
+                conversion = {'formula': formula}
             chem_potentials[phase] = {
                 'basis': 'chemical_potential',
-                'units': 'J/mol',
+                'units': 'J/g' if conversion else 'J/mol',
                 'source_basis': source_basis,
                 'components': components,
                 **conversion,
@@ -1553,3 +1601,155 @@ class ThermoEngineSession:
                 f'ThermoEngine status: {status_text}',
             ),
         )
+
+
+def _register_worker_fault_handler(
+    error_log_path: str | os.PathLike[str],
+    diagnostic_signal: int,
+) -> Any:
+    path = Path(error_log_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    errlog = path.open('a', encoding='utf-8', buffering=1)
+    try:
+        faulthandler.register(
+            diagnostic_signal,
+            file=errlog,
+            all_threads=True,
+        )
+    except BaseException:
+        errlog.close()
+        raise
+    return errlog
+
+
+def _append_solve_input_line(
+    errlog: Any,
+    *,
+    worker_id: int,
+    temperature_C: float,
+    pressure_bar: float,
+    comp_wt: Mapping[str, float],
+    fO2_log: Optional[float],
+) -> None:
+    normalized_comp = {
+        str(oxide): float(value)
+        for oxide, value in sorted(comp_wt.items())
+    }
+    encoded_comp = json.dumps(
+        normalized_comp,
+        sort_keys=True,
+        separators=(',', ':'),
+    ).encode('utf-8')
+    comp_hash = hashlib.sha256(encoded_comp).hexdigest()[:16]
+    timestamp = datetime.now(timezone.utc).isoformat(
+        timespec='milliseconds').replace('+00:00', 'Z')
+    fO2_value = 'intrinsic' if fO2_log is None else f'{float(fO2_log):g}'
+    errlog.write(
+        f'worker_id={worker_id} | comp_sha256={comp_hash} | '
+        f'T_C={float(temperature_C):g} | P_bar={float(pressure_bar):g} | '
+        f'fO2_log={fO2_value} | timestamp={timestamp}\n'
+    )
+    errlog.flush()
+
+
+def start(*, model_name, smoke=False, registry=None, diagnostic_log_path=None,
+          watchdog_grace_s=0., **options):
+    from ._python import start_python
+
+    return start_python(
+        'thermoengine', 'ThermoEngine', [model_name, str(int(smoke))],
+        registry=registry, diagnostic_log_path=diagnostic_log_path,
+        watchdog_grace_s=watchdog_grace_s, **options,
+    )
+
+
+def _number(value, *, tagged=False):
+    from openvapour.runner.failures import ProtocolError
+
+    if tagged and isinstance(value, dict) and set(value) == {'nonfinite'}:
+        return float(value['nonfinite'])
+    if type(value) not in (int, float):
+        raise ProtocolError('expected numeric ThermoEngine input')
+    return value
+
+
+def _handle(session, request, errlog):
+    from openvapour.runner.failures import ProtocolError
+
+    kind = request.get('request_kind')
+    if kind == 'inputs':
+        return dict(oxides=list(map(str, session._chem.OXIDE_ORDER)),
+                    endmembers=list(map(str, session._liq_phase.endmember_names)))
+    if kind == 'pure_phase':
+        formula, values, correction = session._pure_phase_values(
+            symbol=request['symbol'], temperature_K=_number(request['temperature_K']),
+            pressure_bar=_number(request['pressure_bar']),
+        )
+        return dict(formula=formula, values=values, correction=correction)
+    if kind is not None:
+        raise ProtocolError('unknown ThermoEngine request')
+    session._masses = {k: _number(v) for k, v in request.pop('masses').items()}
+    seed = request.pop('seed')
+    session._seed = None if seed is None else _number(seed, tagged=True)
+    for key in ('temperature_C', 'pressure_bar', 'fO2_log'):
+        if key != 'fO2_log' or request[key] is not None:
+            request[key] = _number(request[key], tagged=key == 'fO2_log')
+    request['comp_wt'] = {k: _number(v, tagged=True) for k, v in request['comp_wt'].items()}
+    warnings = tuple(request.pop('warnings', ()))
+    if errlog is not None:
+        _append_solve_input_line(errlog, worker_id=os.getpid(), **request)
+    payload = session._equilibrate_in_process(**request, warnings=warnings)
+    return {key: _encode_numbers(value) for key, value in vars(payload).items()}
+
+
+def _encode_numbers(value):
+    from openvapour.runner.messages import evidence_number
+
+    if isinstance(value, dict):
+        return {k: _encode_numbers(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_encode_numbers(v) for v in value]
+    return evidence_number(value) if isinstance(value, float) else value
+
+
+def _bootstrap():
+    import sys
+    import signal
+    from openvapour.install.verify import identity
+    from openvapour.runner.messages import ready
+
+    exe = Path(sys.executable)
+    loaded = identity('thermoengine', exe.parents[2], exe)
+    session = ThermoEngineSession(sys.argv[1])
+    session._initialize_native()
+    errlog = _register_worker_fault_handler(sys.argv[3], signal.SIGUSR1) if sys.argv[3] else None
+    smoke = sys.argv[2] == '1'
+
+    def handle(request):
+        try:
+            if 'gas_constant' in request:
+                gas_constant = _number(request.pop('gas_constant'))
+                session._activity_converter = (
+                    lambda mu, mu0, temperature: 1.0 if smoke else
+                    activity_from_potentials(mu, mu0, temperature, gas_constant)
+                )
+            return _handle(session, request, errlog)
+        except Exception as exc:
+            cause = getattr(exc, 'cause', None)
+            exc.evidence = _encode_numbers(getattr(exc, 'evidence', []))
+            exc.details = _encode_numbers(dict(
+                cause=cause.value if isinstance(cause, ThermoEngineRefusalCause) else None,
+                status=getattr(exc, 'backend_failure_category', None),
+                requested=getattr(exc, 'requested', None), solved=getattr(exc, 'solved', None),
+                notes=getattr(exc, '__notes__', []),
+            ))
+            raise
+
+    return ready(*loaded), handle
+
+
+if __name__ == '__main__':
+    from openvapour.runner.process import serve
+
+    faulthandler.enable()
+    serve(_bootstrap)

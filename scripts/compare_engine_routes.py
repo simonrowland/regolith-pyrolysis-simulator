@@ -354,6 +354,15 @@ def compare(before, after):
     for case in sorted(a.keys() | b.keys()):
         # The pre-runner recorder saw native tables but had no JSON frames.
         if case in a and case in b and "runner_frames" not in a[case]:
+            if "runner_frames" in b[case] and any(
+                ("constructed" in e and "smoke" in e) or "missing" in e or "missing_artifact" in e
+                for e in b[case]["events"]
+            ):
+                from scripts.compare_thermoengine import comparable_events, normalize_library_failure
+                for record in (a[case], b[case]):
+                    record["events"] = list(comparable_events(case, record["events"]))
+                    if case in ("backend.missing", "backend.missing_artifact"):
+                        normalize_library_failure(case, record)
             b[case].pop("runner_frames", None)
         diff = difference(a.get(case, "<missing>"), b.get(case, "<missing>"), case)
         if diff:

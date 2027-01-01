@@ -151,7 +151,10 @@ def _load_thermoengine(src, pin):
     libraries = [real_path(src / name) for name in pin.artifacts]
     for path in reversed(libraries):
         path.relative_to(src)
-        ctypes.CDLL(str(path))
+        try:
+            ctypes.CDLL(str(path))
+        except OSError as exc:
+            raise ImportError(f"ThermoEngine library could not be loaded from {path}: {exc}") from exc
     import thermoengine
     from thermoengine import equilibrate
     if not real_path(Path(equilibrate.__file__)).is_relative_to(src):
@@ -170,11 +173,17 @@ def identity(key, target, exe, *, solve=False):
     target, exe = real_path(target), real_path(exe)
     record = target / RECORD
     outputs = json.loads(record.read_bytes())["outputs"]
+    lock = selected_lock(key)
+    if "thermoengine" in lock.engines:
+        src = engine_install_path(lock, target, "thermoengine")
+        for name in lock.engines["thermoengine"].artifacts:
+            path = src / name
+            if not path.is_file() and not path.is_symlink():
+                raise ImportError(f"ThermoEngine dylibs missing: {path}")
     digests = list(_digests(target, [target / name for name in outputs]))
     if exe.relative_to(target).as_posix() not in outputs or dict(digests) != outputs:
         raise ValueError("engine files differ from the build record")
     digests.append((RECORD, sha256_file(record)))
-    lock = selected_lock(key)
     versions = []
     for name, pin in lock.engines.items():
         if name in ("magemin", "alphamelts"):
