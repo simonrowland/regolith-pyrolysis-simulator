@@ -1399,6 +1399,28 @@ def test_mass_loss_substitutions_require_applied_defaults() -> None:
     assert all(pair("mass_loss_co2_carrier_redox_default:"))
 
 
+def test_every_fallback_notice_says_what_replaced_what() -> None:
+    # Full scoring runs are the only other place where a gap would show.
+    calls, gaps = 0, []
+    for path in sorted(Path(score_mod.__file__).parent.glob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        if "NoticeKind.FALLBACK" not in source:
+            continue
+        for call in ast.walk(ast.parse(source)):
+            if not isinstance(call, ast.Call):
+                continue
+            given = {keyword.arg: keyword.value for keyword in call.keywords}
+            if "kind" in given and any(
+                isinstance(node, ast.Attribute) and node.attr == "FALLBACK"
+                for node in ast.walk(given["kind"])
+            ):
+                calls += 1
+                if not {"source", "destination"} <= given.keys():
+                    gaps.append(f"{path.name}:{call.lineno}")
+    assert calls > 0
+    assert gaps == []
+
+
 def test_fallback_report_counts_each_incomplete_notice_once_per_row() -> None:
     from simulator.battery.reality_panel import _build_identity_resolver
 

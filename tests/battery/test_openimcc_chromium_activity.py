@@ -56,6 +56,7 @@ def test_missing_oxygen_keeps_flagged_bulk_activity():
     assert value == 0.7
     assert notice.kind is NoticeKind.FALLBACK
     assert "no oxygen pressure" in notice.reason
+    assert notice.source and notice.destination
 
 
 def test_iron_bearing_keeps_closed_cell_activity():
