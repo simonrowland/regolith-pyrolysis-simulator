@@ -144,11 +144,11 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id001
-          MgO: 11.37
-          SiO2: 44.53
-          Al2O3: 19.26
-          CaO: 24.84
+        value: &richter07_starting_glass
+          MgO: 11.48
+          SiO2: 46.00
+          Al2O3: 19.39
+          CaO: 23.12
       locator:
         page: 6
         published_page: 5549
@@ -371,11 +371,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &richter07_starting_glass
-          MgO: 11.48
-          SiO2: 46.00
-          Al2O3: 19.39
-          CaO: 23.12
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -1713,11 +1709,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id002
-          MgO: 11.77
-          SiO2: 44.44
-          Al2O3: 20.01
-          CaO: 23.78
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -2609,11 +2601,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id003
-          MgO: 7.03
-          SiO2: 29.63
-          Al2O3: 29.03
-          CaO: 34.31
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -2836,11 +2824,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id004
-          MgO: 2.91
-          SiO2: 25.4
-          Al2O3: 32.87
-          CaO: 38.82
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -3063,11 +3047,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id005
-          MgO: 0.09
-          SiO2: 18.49
-          Al2O3: 37.39
-          CaO: 44.03
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -3290,11 +3270,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id006
-          MgO: 11.66
-          SiO2: 45.34
-          Al2O3: 19.64
-          CaO: 23.36
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -5078,11 +5054,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id007
-          MgO: 11.64
-          SiO2: 45.48
-          Al2O3: 19.58
-          CaO: 23.31
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -5528,11 +5500,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id008
-          MgO: 11.42
-          SiO2: 45.8
-          Al2O3: 19.56
-          CaO: 23.23
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -5755,11 +5723,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id009
-          MgO: 3.61
-          SiO2: 26.55
-          Al2O3: 30.2
-          CaO: 39.64
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -5982,11 +5946,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id010
-          MgO: 5.29
-          SiO2: 29.15
-          Al2O3: 29.75
-          CaO: 35.81
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -6209,11 +6169,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id011
-          MgO: 4.62
-          SiO2: 28.17
-          Al2O3: 30.95
-          CaO: 36.27
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -6436,11 +6392,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id012
-          MgO: 0.26
-          SiO2: 22.75
-          Al2O3: 36.88
-          CaO: 40.12
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -6663,11 +6615,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id013
-          MgO: 0.02
-          SiO2: 19.26
-          Al2O3: 36.86
-          CaO: 43.86
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -8228,11 +8176,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id014
-          MgO: 4.55
-          SiO2: 29.4
-          Al2O3: 30.21
-          CaO: 35.84
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -8455,11 +8399,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id015
-          MgO: 5.24
-          SiO2: 30.16
-          Al2O3: 29.53
-          CaO: 35.11
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -8682,11 +8622,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id016
-          MgO: 0.04
-          SiO2: 20.86
-          Al2O3: 36.1
-          CaO: 43.0
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -8909,11 +8845,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id017
-          MgO: 0.02
-          SiO2: 16.29
-          Al2O3: 39.28
-          CaO: 44.41
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -9136,11 +9068,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id018
-          MgO: 0.03
-          SiO2: 8.54
-          Al2O3: 45.21
-          CaO: 46.22
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -9363,11 +9291,7 @@ experiments:
     printed_composition:
       state:
         tag: value
-        value: &id019
-          MgO: 12.22
-          SiO2: 46.36
-          Al2O3: 19.31
-          CaO: 22.11
+        value: *richter07_starting_glass
       locator:
         page: 6
         published_page: 5549
@@ -11695,7 +11619,7 @@ species:
           time_min: 0.0
           mass_loss_pct: 7.9
           Mg_loss_pct: 0.29
-          composition_wt_pct: *id001
+          composition_wt_pct: {MgO: 11.37, SiO2: 44.53, Al2O3: 19.26, CaO: 24.84}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -17363,7 +17287,7 @@ species:
           time_min: 0.0
           mass_loss_pct: 2.4
           Mg_loss_pct: 0.68
-          composition_wt_pct: *id002
+          composition_wt_pct: {MgO: 11.77, SiO2: 44.44, Al2O3: 20.01, CaO: 23.78}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -18302,7 +18226,7 @@ species:
           time_min: 30.0
           mass_loss_pct: 31.7
           Mg_loss_pct: 59.11
-          composition_wt_pct: *id003
+          composition_wt_pct: {MgO: 7.03, SiO2: 29.63, Al2O3: 29.03, CaO: 34.31}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -19241,7 +19165,7 @@ species:
           time_min: 45.0
           mass_loss_pct: 42.2
           Mg_loss_pct: 85.06
-          composition_wt_pct: *id004
+          composition_wt_pct: {MgO: 2.91, SiO2: 25.4, Al2O3: 32.87, CaO: 38.82}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -20180,7 +20104,7 @@ species:
           time_min: 60.0
           mass_loss_pct: 50.0
           Mg_loss_pct: 99.62
-          composition_wt_pct: *id005
+          composition_wt_pct: {MgO: 0.09, SiO2: 18.49, Al2O3: 37.39, CaO: 44.03}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -21120,7 +21044,7 @@ species:
           time_min: 0.0
           mass_loss_pct: 2.4
           Mg_loss_pct: -0.27
-          composition_wt_pct: *id006
+          composition_wt_pct: {MgO: 11.66, SiO2: 45.34, Al2O3: 19.64, CaO: 23.36}
           delta25Mg_permil: 0.13
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
@@ -28681,7 +28605,7 @@ species:
           temperature_quote: 1800 °C
           T_C: 1800.0
           time_min: 0.0
-          composition_wt_pct: *id007
+          composition_wt_pct: {MgO: 11.64, SiO2: 45.48, Al2O3: 19.58, CaO: 23.31}
           isotope_reference_as_printed: ≡0.000
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
@@ -34351,7 +34275,7 @@ species:
           time_min: 0.0
           mass_loss_pct: 11.1
           Mg_loss_pct: 1.39
-          composition_wt_pct: *id008
+          composition_wt_pct: {MgO: 11.42, SiO2: 45.8, Al2O3: 19.56, CaO: 23.23}
           delta25Mg_permil: 0.209
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
@@ -35292,7 +35216,7 @@ species:
           time_min: 90.0
           mass_loss_pct: 35.0
           Mg_loss_pct: 79.81
-          composition_wt_pct: *id009
+          composition_wt_pct: {MgO: 3.61, SiO2: 26.55, Al2O3: 30.2, CaO: 39.64}
           delta25Mg_permil: 20.574
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
@@ -36233,7 +36157,7 @@ species:
           time_min: 120.0
           mass_loss_pct: 36.0
           Mg_loss_pct: 69.97
-          composition_wt_pct: *id010
+          composition_wt_pct: {MgO: 5.29, SiO2: 29.15, Al2O3: 29.75, CaO: 35.81}
           delta25Mg_permil: 15.661
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
@@ -37173,7 +37097,7 @@ species:
           time_min: 150.0
           mass_loss_pct: 35.3
           Mg_loss_pct: 74.79
-          composition_wt_pct: *id011
+          composition_wt_pct: {MgO: 4.62, SiO2: 28.17, Al2O3: 30.95, CaO: 36.27}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -38112,7 +38036,7 @@ species:
           time_min: 180.0
           mass_loss_pct: 46.4
           Mg_loss_pct: 98.81
-          composition_wt_pct: *id012
+          composition_wt_pct: {MgO: 0.26, SiO2: 22.75, Al2O3: 36.88, CaO: 40.12}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -39051,7 +38975,7 @@ species:
           time_min: 270.0
           mass_loss_pct: 45.9
           Mg_loss_pct: 99.91
-          composition_wt_pct: *id013
+          composition_wt_pct: {MgO: 0.02, SiO2: 19.26, Al2O3: 36.86, CaO: 43.86}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -45664,7 +45588,7 @@ species:
           time_min: 900.0
           mass_loss_pct: 36.7
           Mg_loss_pct: 74.56
-          composition_wt_pct: *id014
+          composition_wt_pct: {MgO: 4.55, SiO2: 29.4, Al2O3: 30.21, CaO: 35.84}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -46604,7 +46528,7 @@ species:
           time_min: 1200.0
           mass_loss_pct: 34.9
           Mg_loss_pct: 70.03
-          composition_wt_pct: *id015
+          composition_wt_pct: {MgO: 5.24, SiO2: 30.16, Al2O3: 29.53, CaO: 35.11}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -47544,7 +47468,7 @@ species:
           time_min: 1500.0
           mass_loss_pct: 45.6
           Mg_loss_pct: 99.81
-          composition_wt_pct: *id016
+          composition_wt_pct: {MgO: 0.04, SiO2: 20.86, Al2O3: 36.1, CaO: 43.0}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -48483,7 +48407,7 @@ species:
           time_min: 1800.0
           mass_loss_pct: 50.0
           Mg_loss_pct: 99.91
-          composition_wt_pct: *id017
+          composition_wt_pct: {MgO: 0.02, SiO2: 16.29, Al2O3: 39.28, CaO: 44.41}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -49422,7 +49346,7 @@ species:
           time_min: 2250.0
           mass_loss_pct: 59.3
           Mg_loss_pct: 99.89
-          composition_wt_pct: *id018
+          composition_wt_pct: {MgO: 0.03, SiO2: 8.54, Al2O3: 45.21, CaO: 46.22}
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
       regime: langmuir_free_evaporation
@@ -50362,7 +50286,7 @@ species:
           time_min: 0.0
           mass_loss_pct: 0.0
           Mg_loss_pct: 0.0
-          composition_wt_pct: *id019
+          composition_wt_pct: {MgO: 12.22, SiO2: 46.36, Al2O3: 19.31, CaO: 22.11}
           delta25Mg_permil: -0.105
         note: Directly reduced experimental fluxes, not the Arrhenius fits. Blanks omitted; quoted decimal cells retain printed
           precision. T_C retained without conversion.
