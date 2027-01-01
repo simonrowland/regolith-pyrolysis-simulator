@@ -334,6 +334,9 @@ def instrument(stack, log, case):
 
 
 def run(stack, log, case):
+    # A replayed call has no speed to measure. With a running clock a busy
+    # machine turns any of them into a timeout at the 3 s call limit.
+    timeout_clock(stack, log, te.THERMOENGINE_WARM_CALL_TIMEOUT_S, freeze=True)
     instrument(stack, log, case)
     qualification = case.startswith("qualification.")
     if qualification:
@@ -364,7 +367,6 @@ def run(stack, log, case):
     backend.health_check()
     if case.startswith("backend.after_timeout") or case in ("backend.crash", "backend.exception"):
         worker = backend.transport._worker
-        timeout_clock(stack, log, worker.call_timeout_s, freeze=True)
         if case == "backend.crash":
             launch = worker._launch_owner
             send = worker.connection.send

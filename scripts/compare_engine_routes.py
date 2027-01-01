@@ -247,6 +247,7 @@ def timeout_clock(stack, log, timeout, *, freeze=False):
     stall = log.with_suffix(".stall")
     seen = False
     offset = 0.0
+    started = time.monotonic()
 
     def monotonic():
         nonlocal offset, seen
@@ -255,7 +256,10 @@ def timeout_clock(stack, log, timeout, *, freeze=False):
                 stall.unlink()
                 offset += timeout + 1
             seen = not seen
-        return offset if freeze else time.monotonic() + offset
+        if not freeze:
+            return time.monotonic() + offset
+        # Runs again after ten minutes, so a child that hangs still meets its limit.
+        return offset + max(0.0, time.monotonic() - started - 600.0)
 
     clock = SimpleNamespace(**vars(time))
     clock.monotonic = monotonic
