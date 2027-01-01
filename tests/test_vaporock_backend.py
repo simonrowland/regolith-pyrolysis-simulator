@@ -25,30 +25,9 @@ from simulator.melt_backend.base import (
 )
 from simulator.melt_backend.vaporock import VapoRockBackend
 from simulator.state import OXIDE_SPECIES
-
-
-def _allow_fake_native_loader(monkeypatch):
-    monkeypatch.setattr(
-        vaporock_module,
-        "_load_thermoengine_phaseobjc_library",
-        lambda: Path("/fake/libphaseobjc.dylib"),
-    )
-
-
-def _install_fake_import(monkeypatch, fake_module):
-    _allow_fake_native_loader(monkeypatch)
-    calls = []
-
-    def fake_import_module(name):
-        calls.append(name)
-        if name == "vaporock":
-            return fake_module
-        raise ImportError(name)
-
-    monkeypatch.setattr(
-        vaporock_module.importlib, "import_module", fake_import_module
-    )
-    return calls
+from openvapour.engines import vaporock as child
+from openvapour.runner.failures import MissingProgram, RunnerDied
+from tests.vaporock_double import fail_start, install_double, project
 
 
 def _expected_wt_pct(composition_mol):
@@ -109,14 +88,9 @@ def _assert_h2_melt_envelope(diagnostics, *, temperature_K, status):
 
 
 def test_missing_vaporock_import_marks_backend_unavailable(monkeypatch):
-    _allow_fake_native_loader(monkeypatch)
-
-    def fake_import_module(name):
-        raise ImportError(name)
-
-    monkeypatch.setattr(
-        vaporock_module.importlib, "import_module", fake_import_module
-    )
+    def missing(**kwargs):
+        raise MissingProgram("not registered")
+    monkeypatch.setattr(child, "start", missing)
     backend = VapoRockBackend()
 
     with pytest.warns(UserWarning, match="VapoRock not available"):
@@ -124,8 +98,51 @@ def test_missing_vaporock_import_marks_backend_unavailable(monkeypatch):
 
     assert backend.is_available() is False
     assert backend._last_error is not None
-    assert "vaporock" in backend._last_error
+    assert "python -m openvapour install vaporock" in backend._last_error
     assert "VapoRock" in backend._last_error
+    result = backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
+    assert "python -m openvapour install vaporock" in result.warnings[0]
+
+
+def test_missing_registration_fallback_messages(monkeypatch, tmp_path):
+    from simulator.melt_backend.alphamelts import AlphaMELTSBackend
+    from simulator.melt_backend.thermoengine import ThermoEngineBackend
+
+    def missing(**kwargs):
+        raise MissingProgram("not registered")
+
+    messages = {}
+    monkeypatch.setattr(child, "start", missing)
+    monkeypatch.setattr("simulator.engine_local_config.warn_once_with_summary",
+                        lambda key, message, **kw: messages.update({key: message}))
+    alpha = AlphaMELTSBackend()
+    monkeypatch.setattr(alpha, "_find_project_binary", lambda root: tmp_path / "binary")
+    alpha.initialize({})
+    ThermoEngineBackend()._initialize_vaporock_delegate()
+    for engine in ("alphamelts", "thermoengine"):
+        message = messages[f"simulator.melt_backend.{engine}.vaporock_unavailable"]
+        assert "python -m openvapour install vaporock" in message
+
+
+def test_registration_lost_after_ready(restart_backend, monkeypatch):
+    backend, worker = restart_backend
+    worker.close()
+
+    def missing(**kwargs):
+        raise MissingProgram("registration removed")
+
+    from scripts.compare_vaporock import VAPOROCK_POINTS, vaporock_fixture
+    from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+
+    data = vaporock_fixture(*VAPOROCK_POINTS[0])
+    request = dict(temperature_C=data["T"] - CELSIUS_TO_KELVIN_OFFSET,
+                   composition_kg=data["wt"], fO2_log=data["logfO2"])
+    with monkeypatch.context() as patch:
+        patch.setattr(child, "start", missing)
+        result = backend.equilibrate(**request)
+    assert result.status == "unavailable" and backend.is_available()
+    assert "python -m openvapour install vaporock" in result.warnings[0]
+    assert backend.equilibrate(**request).vaporock_full_speciation_Pa
 
 
 def test_runtime_probe_uses_backend_initialize_without_equilibrating(monkeypatch):
@@ -222,7 +239,7 @@ def test_empty_melt_composition_marks_status_out_of_domain(monkeypatch):
     fake_module = types.SimpleNamespace(
         calc_vapor_pressures=lambda **_: {"Na": 1.0}
     )
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False}) is True
@@ -250,7 +267,7 @@ def test_library_exception_marks_status_not_converged(monkeypatch):
         raise RuntimeError("upstream vaporock convergence failure")
 
     fake_module = types.SimpleNamespace(calc_vapor_pressures=boom)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False}) is True
@@ -288,7 +305,7 @@ def test_fake_vaporock_receives_oxide_wt_pct_basis(monkeypatch):
     fake_module = types.SimpleNamespace(
         calc_vapor_pressures=calc_vapor_pressures
     )
-    import_calls = _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False}) is True
@@ -300,7 +317,7 @@ def test_fake_vaporock_receives_oxide_wt_pct_basis(monkeypatch):
     )
 
     expected = _expected_wt_pct({"SiO2": 1.0, "Na2O": 0.25})
-    assert import_calls == ["vaporock"]
+    assert backend._vaporock is fake_module
     assert seen["composition"].keys() == expected.keys()
     assert seen["composition"]["SiO2"] == pytest.approx(expected["SiO2"])
     assert seen["composition"]["Na2O"] == pytest.approx(expected["Na2O"])
@@ -330,7 +347,7 @@ def test_vaporock_commissioning_notice_preserves_prediction_values(monkeypatch):
             'SiO': float(composition.get('SiO2', 0.0)) * 1e-9,
         }
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures),
     )
@@ -471,7 +488,7 @@ def test_vaporock_refusal_paths_carry_no_commissioning_notice(monkeypatch):
         calls.append(kwargs)
         return {'Na': 1e-4}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures),
     )
@@ -509,7 +526,7 @@ def test_vaporock_non_basis_projection_is_out_of_domain(monkeypatch):
     fake_module = types.SimpleNamespace(
         calc_vapor_pressures=calc_vapor_pressures
     )
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False}) is True
@@ -549,7 +566,7 @@ def test_fake_vaporock_receives_fo2_temperature_and_pressure(monkeypatch):
     fake_module = types.SimpleNamespace(
         calc_vapor_pressures=calc_vapor_pressures
     )
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({
@@ -632,7 +649,7 @@ def test_passthrough_pa_values_when_unit_declared_pa(monkeypatch):
     fake_module = types.SimpleNamespace(
         calc_vapor_pressures=calc_vapor_pressures
     )
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({"vapor_pressure_units": "Pa", 'warm_worker': False})
@@ -669,7 +686,7 @@ def test_canonical_system_entrypoint_converts_log10_bar_to_pa(monkeypatch):
             return {"Na(g)": -2.0, "SiO(g)": -6.0}
 
     fake_module = types.SimpleNamespace(System=FakeSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False})
@@ -706,7 +723,7 @@ def test_system_entrypoint_marks_pressure_non_authoritative(monkeypatch):
             return {"Na(g)": -2.0}
 
     fake_module = types.SimpleNamespace(System=FakeSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False})
@@ -751,7 +768,7 @@ def test_core_does_not_consume_non_authoritative_vaporock_pressures(monkeypatch)
             return {"Na(g)": -2.0}
 
     fake_module = types.SimpleNamespace(System=FakeSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False})
@@ -1151,7 +1168,7 @@ def test_vaporock_gas_oxide_names_do_not_collide_with_melt_oxides(monkeypatch):
     fake_module = types.SimpleNamespace(
         calc_vapor_pressures=calc_vapor_pressures
     )
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False}) is True
@@ -1208,7 +1225,7 @@ def test_normalize_vapor_pressures_honors_declared_pa_unit(monkeypatch):
     # vapor_pressure_units='Pa' the value is taken verbatim; the old
     # max()<1e3 heuristic would have turned 200.0 into 2e7.
     fake_module = types.SimpleNamespace(calc_vapor_pressures=lambda **_: {})
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({"vapor_pressure_units": "Pa", 'warm_worker': False}) is True
@@ -1228,7 +1245,7 @@ def test_normalize_vapor_pressures_honors_declared_pa_unit(monkeypatch):
 def test_unsupported_vapor_pressure_units_fails_closed(monkeypatch):
     # Ambiguity is rejected at initialize() rather than guessed later.
     fake_module = types.SimpleNamespace()
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     backend = VapoRockBackend()
     assert backend.initialize({"vapor_pressure_units": "atm", 'warm_worker': False}) is False
@@ -1266,7 +1283,7 @@ def test_vaporock_table_boundary_propagates_local_errors_and_reports_engine_type
         def eval_gas_abundances(self, _temperature, _log_fO2):
             return BrokenTable()
 
-    _install_fake_import(monkeypatch, types.SimpleNamespace(System=FakeSystem))
+    install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
     result = VapoRockBackend()
     assert result.initialize({"warm_worker": False})
     failed = result.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
@@ -1278,27 +1295,19 @@ def test_vaporock_table_boundary_propagates_local_errors_and_reports_engine_type
 
 
 def test_vaporock_import_boundary_handles_library_failures_only(monkeypatch):
-    _allow_fake_native_loader(monkeypatch)
-
-    def fail_import(_name):
+    def fail_import(**kwargs):
         raise KeyError("local import wrapper bug")
 
-    monkeypatch.setattr(vaporock_module.importlib, "import_module", fail_import)
-    with pytest.raises(KeyError, match="local import wrapper bug"):
-        vaporock_module._bootstrap_vaporock_worker("C", "bar", False)
+    monkeypatch.setattr(child, "start", fail_import)
+    for warm in (True, False):
+        with pytest.raises(KeyError, match="local import wrapper bug"):
+            VapoRockBackend().initialize({"warm_worker": warm})
 
-    backend = VapoRockBackend()
-    with pytest.raises(KeyError, match="local import wrapper bug"):
-        backend._import_vaporock()
-
-    def missing_import(name):
-        raise ModuleNotFoundError(f"no module named {name}")
-
-    monkeypatch.setattr(vaporock_module.importlib, "import_module", missing_import)
-    assert backend._import_vaporock() is None
-    assert "ModuleNotFoundError" in backend._last_error
-    with pytest.raises(ModuleNotFoundError, match="ModuleNotFoundError"):
-        vaporock_module._bootstrap_vaporock_worker("C", "bar", False)
+    fail_start(monkeypatch, ModuleNotFoundError("no module named vaporock"))
+    for warm in (True, False):
+        backend = VapoRockBackend()
+        assert not backend.initialize({"warm_worker": warm})
+        assert "ModuleNotFoundError" in backend._last_error
 
 
 def test_vaporock_runtime_probe_propagates_our_initialize_error(monkeypatch):
@@ -1318,13 +1327,14 @@ def test_vaporock_runtime_probe_propagates_our_initialize_error(monkeypatch):
 
 def test_vaporock_warm_pool_catches_typed_startup_errors_only(monkeypatch):
     backend = VapoRockBackend()
+    backend._warm_worker_enabled = True
     monkeypatch.setattr(
         vaporock_module,
         "EngineWorkerPool",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(KeyError("pool bug")),
     )
     with pytest.raises(KeyError, match="pool bug"):
-        backend._initialize_warm_pool()
+        backend._initialize_workers()
 
     local_remote = vaporock_module.EngineWorkerRemoteError(
         "KeyError", "local worker preparation bug", "trace"
@@ -1335,7 +1345,7 @@ def test_vaporock_warm_pool_catches_typed_startup_errors_only(monkeypatch):
         lambda *_args, **_kwargs: (_ for _ in ()).throw(local_remote),
     )
     with pytest.raises(vaporock_module.EngineWorkerRemoteError) as caught:
-        backend._initialize_warm_pool()
+        backend._initialize_workers()
     assert caught.value.exc_name == "KeyError"
 
     remote = vaporock_module.EngineWorkerRemoteError(
@@ -1346,7 +1356,7 @@ def test_vaporock_warm_pool_catches_typed_startup_errors_only(monkeypatch):
         "EngineWorkerPool",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(remote),
     )
-    assert backend._initialize_warm_pool() is False
+    assert backend._initialize_workers() is False
     assert "ModuleNotFoundError: VapoRock missing" in backend._last_error
 
     native_init_failure = vaporock_module.EngineWorkerRemoteError(
@@ -1357,7 +1367,7 @@ def test_vaporock_warm_pool_catches_typed_startup_errors_only(monkeypatch):
         "EngineWorkerPool",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(native_init_failure),
     )
-    assert backend._initialize_warm_pool() is False
+    assert backend._initialize_workers() is False
     assert "OSError: dlopen failed for libphaseobjc" in backend._last_error
 
     startup_timeout = vaporock_module.EngineWorkerTimeout(
@@ -1368,7 +1378,7 @@ def test_vaporock_warm_pool_catches_typed_startup_errors_only(monkeypatch):
         "EngineWorkerPool",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(startup_timeout),
     )
-    assert backend._initialize_warm_pool() is False
+    assert backend._initialize_workers() is False
     assert "EngineWorkerTimeout" in backend._last_error
 
 
@@ -1402,6 +1412,13 @@ def test_vaporock_warm_result_classifies_engine_errors_and_lifecycle_failures():
     with pytest.raises(vaporock_module.EngineWorkerRemoteError) as caught:
         backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
     assert caught.value.exc_name == "KeyError"
+
+    dependency_failure = vaporock_module.EngineWorkerRemoteError(
+        "ModuleNotFoundError", "unrelated dependency", "trace"
+    )
+    with pytest.raises(vaporock_module.EngineWorkerRemoteError) as caught:
+        run_with_failure(dependency_failure)
+    assert caught.value is dependency_failure
 
     external_failure = vaporock_module.EngineWorkerRemoteError(
         "VapoRockCallError", "ValueError: VapoRock evaluation failed", "trace"
@@ -1450,7 +1467,7 @@ def test_vaporock_warm_result_classifies_engine_errors_and_lifecycle_failures():
 
 
 def test_vaporock_equilibrate_does_not_convert_our_call_error(monkeypatch):
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=lambda **_: {}),
     )
@@ -1471,7 +1488,7 @@ def test_vaporock_candidate_and_system_boundaries_keep_local_errors_outside(
     candidate_module = types.SimpleNamespace(
         calc_vapor_pressures=lambda **_kwargs: {"Na": 0.001}
     )
-    _install_fake_import(monkeypatch, candidate_module)
+    install_double(monkeypatch, candidate_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False})
     monkeypatch.setattr(
@@ -1487,7 +1504,7 @@ def test_vaporock_candidate_and_system_boundaries_keep_local_errors_outside(
         def calc_vapor_pressures(**_kwargs):
             raise ValueError("candidate engine failed")
 
-    _install_fake_import(monkeypatch, BrokenCandidate)
+    install_double(monkeypatch, BrokenCandidate)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False})
     result = backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
@@ -1504,7 +1521,7 @@ def test_vaporock_candidate_and_system_boundaries_keep_local_errors_outside(
         def eval_gas_abundances(self, _temperature, _log_fO2):
             raise RuntimeError("system engine failed")
 
-    _install_fake_import(monkeypatch, types.SimpleNamespace(System=BrokenSystem))
+    install_double(monkeypatch, types.SimpleNamespace(System=BrokenSystem))
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False})
     result = backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
@@ -1522,7 +1539,7 @@ def test_vaporock_to_dict_boundary_reports_error_and_propagates_our_latch(
         def to_dict(self):
             raise OSError("upstream conversion failed")
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(
             calc_vapor_pressures=lambda **_kwargs: BrokenTable()
@@ -1636,7 +1653,7 @@ def test_finite_temperature_outside_vaporock_band_runs_and_is_flagged(
     temperature_K,
 ):
     fake_module, fake_system = _fake_system_module({"Na(g)": -4.0})
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -1673,7 +1690,7 @@ def test_finite_temperature_outside_vaporock_band_runs_and_is_flagged(
 
 def test_out_of_band_sum_pressure_ceiling_still_refuses(monkeypatch):
     fake_module, fake_system = _fake_system_module({"Na(g)": 2.0})
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -1705,7 +1722,7 @@ def test_nonfinite_temperature_has_fail_closed_h2_envelope(
         calls["n"] += 1
         return {"Na": 1.0}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures),
     )
@@ -1749,7 +1766,7 @@ def test_vaporock_certified_band_edges_run_without_range_notice(monkeypatch):
             return {"Na(g)": -4.0}  # 1e-4 bar = 10 Pa
 
     fake_module = types.SimpleNamespace(System=FakeSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -1783,7 +1800,7 @@ def test_liquid_fraction_gate_refuses_subliquid(monkeypatch):
         return {"Na": 1.0}
 
     fake_module = types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -1812,7 +1829,7 @@ def test_liquid_fraction_gate_refuses_subliquid(monkeypatch):
 
 def test_out_of_band_liquid_fraction_gate_still_refuses(monkeypatch):
     fake_module, fake_system = _fake_system_module({"Na(g)": -4.0})
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -1849,7 +1866,7 @@ def test_sum_pressure_sanity_refuses_probe_scale_garbage(monkeypatch):
             return {"SiO(g)": log10_bar}
 
     fake_module = types.SimpleNamespace(System=FakeSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -1896,7 +1913,7 @@ def test_10000K_finite_fabrication_regression_refuses_at_sum_pressure_ceiling(
             return {"SiO(g)": math.log10(VAPOROCK_PROBE_10000K_SUM_P_BAR)}
 
     fake_module = types.SimpleNamespace(System=FakeSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -1931,7 +1948,7 @@ def test_pressure_bar_remains_diagnostic_only(monkeypatch):
             return {"Na(g)": -3.0}
 
     fake_module = types.SimpleNamespace(System=FakeSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -2066,7 +2083,7 @@ def test_fresh_system_per_request_in_process(monkeypatch):
     fake_module, FakeSystem = _fake_system_module(
         {"Na(g)": -4.0}, track=track
     )
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False, "reuse_system": False})
     for _ in range(3):
@@ -2114,7 +2131,7 @@ def test_system_reuse_equivalence_across_admitted_grid(monkeypatch):
             return {"Na(g)": log_na}
 
     fake_module = types.SimpleNamespace(System=PureFunctionSystem)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
 
     grid_T_C = [t_k - 273.15 for t_k in (1350.0, 1500.0, 1650.0, 1800.0, 1950.0)]
     melts = [
@@ -2128,11 +2145,7 @@ def test_system_reuse_equivalence_across_admitted_grid(monkeypatch):
         assert backend.initialize(
             {"warm_worker": False, "reuse_system": reuse}
         )
-        # In-process path always constructs fresh System today; the
-        # reuse flag only affects the warm worker. Equivalence is
-        # therefore checked by calling the worker handler directly with
-        # reuse on/off below. Here we still pin the in-process grid is
-        # deterministic for the admitted domain.
+        # Direct solves always construct fresh Systems. Exercise reuse on the session below.
         out = []
         for t_c in grid_T_C:
             for melt in melts:
@@ -2155,24 +2168,10 @@ def test_system_reuse_equivalence_across_admitted_grid(monkeypatch):
     from simulator.melt_backend.base import project_melt_to_oxide_projection
     from simulator.melt_backend.vaporock import (
         _VAPOROCK_MELT_BASIS,
-        _handle_vaporock_request,
     )
 
-    # Drive the warm-worker handler with hand-built resources so
-    # fresh-vs-reuse equivalence is tested without a live spawn.
     def make_resource(reuse: bool):
-        return {
-            "module": fake_module,
-            "system_cls": PureFunctionSystem,
-            "system": None,
-            "temperature_units": "C",
-            "vapor_pressure_units": "bar",
-            "reuse_system": reuse,
-            "system_construct_count": 0,
-            "reuse_equivalence_checks_done": 0,
-            "reuse_latched_fresh": False,
-            "reuse_mismatch_diagnostic": None,
-        }
+        return child._Session(PureFunctionSystem, reuse)
 
     requests = []
     for t_c in grid_T_C:
@@ -2192,22 +2191,22 @@ def test_system_reuse_equivalence_across_admitted_grid(monkeypatch):
     fresh_resource = make_resource(False)
     reuse_resource = make_resource(True)
     fresh_payloads = [
-        _handle_vaporock_request(fresh_resource, req, None) for req in requests
+        project(fresh_resource, req) for req in requests
     ]
     reuse_payloads = [
-        _handle_vaporock_request(reuse_resource, req, None) for req in requests
+        project(reuse_resource, req) for req in requests
     ]
     assert [p["log10_bar"] for p in fresh_payloads] == [
         p["log10_bar"] for p in reuse_payloads
     ]
     # Fresh path constructs one System per request.
-    assert fresh_resource["system_construct_count"] == len(requests)
+    assert fresh_resource.count == len(requests)
     # Pure-function reuse: seed System once, then each subsequent request
     # probes with one fresh System (construct count = 1 + (N-1) probes).
     # No latch — outputs matched.
-    assert reuse_resource["reuse_latched_fresh"] is False
-    assert reuse_resource["system"] is not None
-    assert reuse_resource["system_construct_count"] == len(requests)
+    assert reuse_resource.mismatch is None
+    assert reuse_resource.system is not None
+    assert reuse_resource.count == len(requests)
     assert all(p.get("reuse_mismatch") is None for p in reuse_payloads) or all(
         "reuse_mismatch" not in p for p in reuse_payloads
     )
@@ -2234,7 +2233,6 @@ def test_reuse_mismatch_latches_fresh_per_request():
        diverge from a true-fresh control, so removing the latch would
        fail the post-latch construct-count / mode assertions above.
     """
-    from simulator.melt_backend.vaporock import _handle_vaporock_request
 
     class ResidueSystem:
         """set_melt_comp leaves prior SiO2 residue in the next eval."""
@@ -2264,18 +2262,7 @@ def test_reuse_mismatch_latches_fresh_per_request():
             return {"Na(g)": log_na}
 
     def make_resource(*, reuse: bool):
-        return {
-            "module": types.SimpleNamespace(System=ResidueSystem),
-            "system_cls": ResidueSystem,
-            "system": None,
-            "temperature_units": "C",
-            "vapor_pressure_units": "bar",
-            "reuse_system": reuse,
-            "system_construct_count": 0,
-            "reuse_equivalence_checks_done": 0,
-            "reuse_latched_fresh": False,
-            "reuse_mismatch_diagnostic": None,
-        }
+        return child._Session(ResidueSystem, reuse)
 
     melt_a = {"SiO2": 1.0, "Na2O": 0.1}
     melt_b = {"SiO2": 0.5, "Na2O": 0.2, "MgO": 0.3}
@@ -2294,19 +2281,19 @@ def test_reuse_mismatch_latches_fresh_per_request():
     ResidueSystem.instances.clear()
 
     # Seed: first call stores a System (no prior residue → no probe needed).
-    p0 = _handle_vaporock_request(resource, req_a, None)
+    p0 = project(resource, req_a)
     assert p0["reuse_mode"] == "fresh_seed"
-    assert resource["reuse_latched_fresh"] is False
-    assert resource["system"] is not None
-    assert resource["system_construct_count"] == 1
+    assert resource.mismatch is None
+    assert resource.system is not None
+    assert resource.count == 1
 
     # Second call: reuse + probe against fresh. Residue from melt A makes
     # reused eval diverge from a brand-new System on melt B → latch.
-    p1 = _handle_vaporock_request(resource, req_b, None)
-    assert resource["reuse_latched_fresh"] is True, (
+    p1 = project(resource, req_b)
+    assert resource.mismatch is not None, (
         "§5.5 mismatch must latch fresh-per-request for the worker lifetime"
     )
-    assert resource["system"] is None, (
+    assert resource.system is None, (
         "latched worker must drop the residue-carrying stored System"
     )
     assert p1["reuse_mode"] == "fresh_latched"
@@ -2315,20 +2302,20 @@ def test_reuse_mismatch_latches_fresh_per_request():
     assert p1["reuse_mismatch"]["reuse_latched_fresh"] is True
     # Probe constructed one fresh System for comparison (count 1→2); latch
     # returns that fresh map, so construct_count is 2 after the mismatch.
-    assert resource["system_construct_count"] == 2
+    assert resource.count == 2
 
     # Post-latch: every request constructs a new System (fresh-per-request).
-    constructs_after_latch = resource["system_construct_count"]
+    constructs_after_latch = resource.count
     for _ in range(3):
-        payload = _handle_vaporock_request(resource, req_b, None)
+        payload = project(resource, req_b)
         assert payload["reuse_mode"] == "fresh_latched"
         assert payload["reuse_latched_fresh"] is True
         assert payload.get("reuse_mismatch", {}).get("reason") == (
             "reused_vs_fresh_mismatch"
         )
         constructs_after_latch += 1
-        assert resource["system_construct_count"] == constructs_after_latch
-        assert resource["system"] is None
+        assert resource.count == constructs_after_latch
+        assert resource.system is None
 
     # --- Prove the latch is load-bearing (momentary in-memory mutation) ---
     # If the latch flag were cleared and probes skipped while a residue
@@ -2339,20 +2326,20 @@ def test_reuse_mismatch_latches_fresh_per_request():
     # re-introduce this silent divergence.
     control = make_resource(reuse=False)
     control_payloads = [
-        _handle_vaporock_request(control, req_a, None),
-        _handle_vaporock_request(control, req_b, None),
+        project(control, req_a),
+        project(control, req_b),
     ]
 
     # Build a residue-carrying stored System by hand, then clear the latch
     # and skip probes (simulating "latch removed / always reuse").
     defective = make_resource(reuse=True)
-    _handle_vaporock_request(defective, req_a, None)
+    project(defective, req_a)
     # Momentary mutation: force past the probe window and clear the latch
     # without dropping the stored System — the pre-fix failure mode.
-    assert defective["system"] is not None
-    defective["reuse_latched_fresh"] = False
-    defective["reuse_equivalence_checks_done"] = 10_000  # skip probes
-    defective_p = _handle_vaporock_request(defective, req_b, None)
+    assert defective.system is not None
+    defective.mismatch = None
+    defective.checks = 10_000  # skip probes
+    defective_p = project(defective, req_b)
     # Residue path (no probe) ≠ true fresh control on the same inputs.
     assert defective_p["log10_bar"] != control_payloads[1]["log10_bar"], (
         "residue-carrying reuse without latch/probe must diverge from "
@@ -2378,7 +2365,7 @@ def test_malformed_liquid_fraction_is_typed_out_of_domain(monkeypatch):
         return {"Na": 1.0}
 
     fake_module = types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures)
-    _install_fake_import(monkeypatch, fake_module)
+    install_double(monkeypatch, fake_module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is True
 
@@ -2577,7 +2564,7 @@ def test_warm_pool_activity_request_is_opt_in_and_projects_payload():
     backend._warm_pool = default_pool
     default_pressures = backend._call_vaporock_via_pool(**base_request)
     assert default_pool.requests == [base_request]
-    from multiprocessing.reduction import ForkingPickler
+    from openvapour.runner.messages import encode_line
 
     default_wire_request = default_pool.requests[0]
     assert set(default_wire_request) == {
@@ -2585,8 +2572,8 @@ def test_warm_pool_activity_request_is_opt_in_and_projects_payload():
         "temperature_K",
         "fO2_log",
     }
-    assert bytes(ForkingPickler.dumps(default_wire_request)) == bytes(
-        ForkingPickler.dumps(base_request)
+    assert encode_line({"id": 1, "request": default_wire_request}) == encode_line(
+        {"id": 1, "request": base_request}
     )
     assert default_pressures["Na"] == pytest.approx(10.0 ** -0.5 * 1.0e5)
 
@@ -2713,7 +2700,7 @@ def test_in_process_all_nonfinite_speciation_is_typed_not_ok_without_reason(
             del temperature, log_fO2
             return frame
 
-    _install_fake_import(monkeypatch, types.SimpleNamespace(System=FakeSystem))
+    install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False})
     result = backend.equilibrate(
@@ -2894,10 +2881,16 @@ def test_empty_speciation_token_finite_but_nonpositive_pressure():
     assert "2 finite of 2 rows" in reason
 
 
+def serialize_table(table):
+    system = types.SimpleNamespace(set_melt_comp=lambda wt: None, eval_gas_abundances=lambda *args: table)
+    payload = project(child._Session(lambda: system, False),
+                      dict(composition_wt_pct={}, temperature_K=1600., fO2_log=-8.))
+    return payload.pop("log10_bar"), payload
+
+
 def test_empty_speciation_unreadable_serialize_does_not_claim_zero_rows():
     from simulator.melt_backend.vaporock import (
         EmptySpeciationCause,
-        _serialize_log10_bar_pressures,
     )
 
     class _BrokenIloc:
@@ -2909,7 +2902,7 @@ def test_empty_speciation_unreadable_serialize_does_not_claim_zero_rows():
         index = True
         shape = (4, 1)
 
-    log10_bar, payload = _serialize_log10_bar_pressures(_Unreadable())
+    log10_bar, payload = serialize_table(_Unreadable())
     assert log10_bar == {}
     assert payload["empty_speciation_cause"] == (
         EmptySpeciationCause.TABLE_UNREADABLE.value
@@ -2918,7 +2911,7 @@ def test_empty_speciation_unreadable_serialize_does_not_claim_zero_rows():
     assert payload["engine_exception_message"] == "cannot read table"
     assert "speciation_row_count" not in payload
 
-    none_log, none_payload = _serialize_log10_bar_pressures(None)
+    none_log, none_payload = serialize_table(None)
     assert none_log == {}
     assert none_payload["empty_speciation_cause"] == (
         EmptySpeciationCause.PAYLOAD_ABSENT.value
@@ -3132,7 +3125,7 @@ def test_equilibrate_attaches_proven_empty_notes_to_diagnostics(monkeypatch):
             del temperature, log_fO2
             return _healthy_finite_plus_inventory_mask()
 
-    _install_fake_import(monkeypatch, types.SimpleNamespace(System=FakeSystem))
+    install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False})
     result = backend.equilibrate(
@@ -3275,10 +3268,9 @@ def test_absent_thermo_row_is_not_invented_as_inventory_zero():
 def test_serialize_attaches_inventory_mask_only_when_finite_values_exist():
     from simulator.melt_backend.vaporock import (
         EmptySpeciationCause,
-        _serialize_log10_bar_pressures,
     )
 
-    healthy_log, healthy_extra = _serialize_log10_bar_pressures(
+    healthy_log, healthy_extra = serialize_table(
         _healthy_finite_plus_inventory_mask()
     )
     assert set(healthy_log) == {"Na(g)", "SiO(g)", "O2(g)"}
@@ -3291,7 +3283,7 @@ def test_serialize_attaches_inventory_mask_only_when_finite_values_exist():
     failed = {f"sp{i}(g)": float("nan") for i in range(30)}
     for name in _HEALTHY_MASKED_GASES:
         failed[name] = float("-inf")
-    failed_log, failed_payload = _serialize_log10_bar_pressures(failed)
+    failed_log, failed_payload = serialize_table(failed)
     assert failed_log == {}
     assert failed_payload["empty_speciation_cause"] == (
         EmptySpeciationCause.NO_FINITE_VALUES.value
@@ -3369,7 +3361,7 @@ def test_degenerate_pressure_bar_is_refused_before_engine(monkeypatch):
         calls["n"] += 1
         return {"SiO": 1.0}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures),
     )
@@ -3414,7 +3406,7 @@ def test_degenerate_fo2_log_is_refused_before_engine(monkeypatch):
         calls["n"] += 1
         return {"SiO": 1.0}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures),
     )
@@ -3455,7 +3447,7 @@ def test_nonfinite_candidate_pressure_is_not_a_completed_speciation(monkeypatch)
     def inf_pressures(**_):
         return {"SiO": float("inf")}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=inf_pressures),
     )
@@ -3530,7 +3522,7 @@ def test_nonfinite_composition_is_refused_not_proven_empty(monkeypatch):
             calls["n"] += 1
             return {"SiO(g)": -4.0, "Na(g)": float("-inf")}
 
-    _install_fake_import(monkeypatch, types.SimpleNamespace(System=FakeSystem))
+    install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False})
 
@@ -3557,7 +3549,7 @@ def test_nonfinite_composition_is_refused_not_proven_empty(monkeypatch):
         assert full == {} or result.vapor_pressures_Pa == {}
 
 
-def test_initialize_refuses_nonfinite_warm_pool_size():
+def test_initialize_refuses_nonfinite_warm_pool_size(monkeypatch):
     class SupportedSystem:
         def set_melt_comp(self, _composition):
             pass
@@ -3565,19 +3557,17 @@ def test_initialize_refuses_nonfinite_warm_pool_size():
         def eval_gas_abundances(self, _temperature, _log_fO2):
             return {}
 
-    class _Sub(VapoRockBackend):
-        def _import_vaporock(self):
-            return types.SimpleNamespace(System=SupportedSystem)
+    install_double(monkeypatch, types.SimpleNamespace(System=SupportedSystem))
 
     for value in (float("nan"), float("inf"), float("-inf"), "1e9999"):
-        backend = _Sub()
+        backend = VapoRockBackend()
         assert backend.initialize(
             {"warm_worker": False, "warm_pool_size": value}
         ) is False
         assert backend._last_error is not None
         assert "warm_pool_size" in backend._last_error
 
-    backend_ok = _Sub()
+    backend_ok = VapoRockBackend()
     assert backend_ok.initialize(
         {"warm_worker": False, "warm_pool_size": 2}
     ) is True
@@ -3699,7 +3689,7 @@ def test_vaporock_absent_status_reports_unavailable_not_ok():
     assert result.diagnostic["backend_status"] == "unavailable"
 
 
-def test_system_call_warm_and_cold_paths_match_float_hex_golden():
+def test_system_call_warm_and_cold_paths_match_float_hex_golden(monkeypatch):
     class FakeSystem:
         def set_melt_comp(self, composition):
             assert composition == {"Na2O": 100.0}
@@ -3714,23 +3704,14 @@ def test_system_call_warm_and_cold_paths_match_float_hex_golden():
         "temperature_K": 1600.0,
         "fO2_log": -8.0,
     }
-    resource = {
-        "system_cls": FakeSystem,
-        "system": None,
-        "temperature_units": "K",
-        "vapor_pressure_units": "bar",
-        "reuse_system": False,
-        "system_construct_count": 0,
-        "reuse_equivalence_checks_done": 0,
-        "reuse_latched_fresh": False,
-    }
-    warm = vaporock_module._handle_vaporock_request(resource, request, None)
+    resource = child._Session(FakeSystem, False)
+    warm = project(resource, request)
 
     backend = VapoRockBackend()
     backend._temperature_units = "K"
     backend._pressure_units = "bar"
     backend._vapor_pressure_units = "bar"
-    backend._vaporock = types.SimpleNamespace(System=FakeSystem)
+    install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
     cold = backend._call_vaporock(
         {"Na2O": 100.0}, 1600.0, 1e-6, -8.0
     )
@@ -3745,44 +3726,16 @@ def test_system_call_warm_and_cold_paths_match_float_hex_golden():
     assert warm_pa == cold
 
 
-def test_warm_worker_default_response_serialization_is_golden():
-    """The absent opt-in flag keeps the existing warm-worker wire payload.
-
-    EnginePool's Connection.send serializes ('ok', result) with
-    multiprocessing's ForkingPickler. Compare the actual transport bytes to
-    the explicit green payload using the same runtime pickler, so this pins the
-    transported fields without binding to Python-version-specific pickle
-    framing.
-    """
+def test_warm_worker_default_response_serialization_is_golden(tmp_path):
     import json
-    from multiprocessing.reduction import ForkingPickler
+    from contextlib import closing
+    from tests.test_openvapour_vaporock import child as replay_child
 
-    class FakeSystem:
-        def set_melt_comp(self, _composition):
-            pass
-
-        def eval_gas_abundances(self, _temperature, _log_fO2):
-            return {"Na(g)": -0.5, "SiO(g)": -1.25}
-
-    resource = {
-        "system_cls": FakeSystem,
-        "system": None,
-        "temperature_units": "K",
-        "vapor_pressure_units": "bar",
-        "reuse_system": False,
-        "system_construct_count": 0,
-        "reuse_equivalence_checks_done": 0,
-        "reuse_latched_fresh": False,
-    }
-    payload = vaporock_module._handle_vaporock_request(
-        resource,
-        {
-            "composition_wt_pct": {"Na2O": 100.0},
-            "temperature_K": 1600.0,
-            "fO2_log": -8.0,
-        },
-        None,
-    )
+    composition = {"Na2O": 100.0}
+    with closing(replay_child(tmp_path, "golden")) as runner:
+        reply = runner.call({"composition_wt_pct": composition,
+                             "temperature_K": 1600.0, "fO2_log": -8.0})
+    payload = vaporock_module._vaporock_worker_payload(reply, composition_wt_pct=composition)
 
     assert json.dumps(payload, separators=(",", ":")) == (
         '{"log10_bar":{"Na(g)":-0.5,"SiO(g)":-1.25},'
@@ -3791,24 +3744,6 @@ def test_warm_worker_default_response_serialization_is_golden():
         '"speciation_other_nonfinite_count":0,"path":"system",'
         '"system_construct_count":1,"reuse_mode":"fresh",'
         '"reuse_latched_fresh":false}'
-    )
-    expected_payload = {
-        "log10_bar": {"Na(g)": -0.5, "SiO(g)": -1.25},
-        "speciation_row_count": 2,
-        "speciation_finite_count": 2,
-        "speciation_nan_count": 0,
-        "speciation_neginf_count": 0,
-        "speciation_other_nonfinite_count": 0,
-        "path": "system",
-        "system_construct_count": 1,
-        "reuse_mode": "fresh",
-        "reuse_latched_fresh": False,
-    }
-    assert set(payload) == set(expected_payload)
-    actual_wire_result = ("ok", payload)
-    expected_wire_result = ("ok", expected_payload)
-    assert bytes(ForkingPickler.dumps(actual_wire_result)) == bytes(
-        ForkingPickler.dumps(expected_wire_result)
     )
 
 
@@ -3838,17 +3773,8 @@ def test_warm_worker_opt_in_returns_present_oxide_activities_only():
             )
             return log_pressure, None, log_activity
 
-    resource = {
-        "system_cls": FakeSystem,
-        "system": None,
-        "temperature_units": "K",
-        "vapor_pressure_units": "bar",
-        "reuse_system": False,
-        "system_construct_count": 0,
-        "reuse_equivalence_checks_done": 0,
-        "reuse_latched_fresh": False,
-    }
-    payload = vaporock_module._handle_vaporock_request(
+    resource = child._Session(FakeSystem, False)
+    payload = project(
         resource,
         {
             "composition_wt_pct": {"SiO2": 60.0, "Na2O": 40.0, "K2O": 0.0},
@@ -3856,7 +3782,6 @@ def test_warm_worker_opt_in_returns_present_oxide_activities_only():
             "fO2_log": -8.0,
             "include_oxide_activities": True,
         },
-        None,
     )
 
     assert payload["oxide_activity"] == {
@@ -3948,7 +3873,7 @@ def test_opt_in_empty_speciation_omits_oxide_activity_and_basis():
 
 
 @pytest.mark.parametrize("log_pressure", [None, {}], ids=["none", "empty"])
-def test_opt_in_direct_system_empty_pressure_omits_activity_pair(log_pressure):
+def test_opt_in_direct_system_empty_pressure_omits_activity_pair(log_pressure, monkeypatch):
     class FakeVapor:
         class _ReactionCoefficients:
             columns = ["O2", "Na2O"]
@@ -3973,7 +3898,7 @@ def test_opt_in_direct_system_empty_pressure_omits_activity_pair(log_pressure):
 
     backend = VapoRockBackend()
     backend._available = True
-    backend._vaporock = types.SimpleNamespace(System=FakeSystem)
+    install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
     result = backend.equilibrate(
         1600.0,
         composition_kg={"SiO2": 50.0, "Na2O": 3.0},
@@ -4014,7 +3939,7 @@ def test_opt_in_underflowed_pressure_omits_activity_pair():
 
 
 @pytest.mark.parametrize("call_path", ["warm-worker", "direct-system"])
-def test_opt_in_sum_pressure_rejection_omits_activity_pair(call_path):
+def test_opt_in_sum_pressure_rejection_omits_activity_pair(call_path, monkeypatch):
     state = (
         "melts_endmember_transformed_oxide_component; "
         "mu_i = mu_i0 + R*T*ln(a_i)"
@@ -4050,7 +3975,7 @@ def test_opt_in_sum_pressure_rejection_omits_activity_pair(call_path):
                     [[-8.0 * math.log(10.0)], [math.log(0.25)]],
                 )
 
-        backend._vaporock = types.SimpleNamespace(System=FakeSystem)
+        install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
 
     result = backend.equilibrate(
         1600.0,
@@ -4179,7 +4104,6 @@ def test_opt_in_oxide_activity_stays_out_of_generic_equilibrium_field(monkeypatc
 def test_provider_selection_falls_back_with_native_init_failure_reason(
     monkeypatch,
 ):
-    _allow_fake_native_loader(monkeypatch)
     instances = []
     backend_class = VapoRockBackend
 
@@ -4188,13 +4112,8 @@ def test_provider_selection_falls_back_with_native_init_failure_reason(
         instances.append(backend)
         return backend
 
-    def native_load_failure(_name):
-        raise OSError("dlopen failed for libphaseobjc")
-
     monkeypatch.setattr(vaporock_module, "VapoRockBackend", tracked_backend)
-    monkeypatch.setattr(
-        vaporock_module.importlib, "import_module", native_load_failure
-    )
+    fail_start(monkeypatch, OSError("dlopen failed for libphaseobjc"))
     vaporock_module.vaporock_runtime_available.cache_clear()
     try:
         selection = (
@@ -4209,65 +4128,37 @@ def test_provider_selection_falls_back_with_native_init_failure_reason(
 
 
 def test_warm_worker_native_import_failure_is_typed(monkeypatch):
-    _allow_fake_native_loader(monkeypatch)
 
-    def native_load_failure(_name):
-        raise OSError("dlopen failed for libphaseobjc")
-
-    monkeypatch.setattr(
-        vaporock_module.importlib, "import_module", native_load_failure
-    )
-
-    with pytest.raises(vaporock_module.VapoRockCallError) as caught:
-        vaporock_module._bootstrap_vaporock_worker("C", "bar", False)
-
-    assert caught.value.external_exception == "OSError"
-    assert caught.value.external_message == "dlopen failed for libphaseobjc"
+    fail_start(monkeypatch, OSError("dlopen failed for libphaseobjc"))
+    backend = VapoRockBackend()
+    assert not backend.initialize({"warm_worker": True})
+    assert "OSError: dlopen failed for libphaseobjc" in backend._last_error
 
 
 def test_warm_worker_missing_phaseobjc_precedes_objc_import(monkeypatch):
-    imported = []
+    import builtins
+    from openvapour.install import verify
 
-    def missing_library():
+    original = builtins.__import__
+
+    def missing_library(key, target, exe, *, solve=False):
         raise ImportError("libphaseobjc missing from configured DYLD paths")
 
-    def unreachable_objc_import(name):
-        imported.append(name)
-        raise NameError("ObjC Class b'LiquidMelts' couldn't be found.")
+    def guard(name, *args, **kwargs):
+        assert name != "vaporock"
+        return original(name, *args, **kwargs)
 
-    monkeypatch.setattr(
-        vaporock_module,
-        "_load_thermoengine_phaseobjc_library",
-        missing_library,
-    )
-    monkeypatch.setattr(
-        vaporock_module.importlib,
-        "import_module",
-        unreachable_objc_import,
-    )
-
-    with pytest.raises(vaporock_module.VapoRockCallError) as caught:
-        vaporock_module._bootstrap_vaporock_worker("C", "bar", False)
-
-    assert caught.value.external_exception == "ImportError"
-    assert "libphaseobjc missing" in caught.value.external_message
-    assert imported == []
+    monkeypatch.setattr(verify, "identity", missing_library)
+    monkeypatch.setattr(builtins, "__import__", guard)
+    with pytest.raises(ImportError, match="libphaseobjc missing"):
+        child._bootstrap()
 
 
 def test_warm_worker_exit_before_ready_is_typed(monkeypatch):
-    import os
-
-    real_worker = vaporock_module.WarmEngineWorker
-
     def exiting_worker(**kwargs):
-        kwargs.update(
-            bootstrap=os._exit,
-            bootstrap_args=(23,),
-            diagnostic_log_path=None,
-        )
-        return real_worker(**kwargs)
+        raise RunnerDied("EOF") from EOFError()
 
-    monkeypatch.setattr(vaporock_module, "WarmEngineWorker", exiting_worker)
+    monkeypatch.setattr(child, "start", exiting_worker)
     backend = VapoRockBackend()
 
     assert backend.initialize(
@@ -4289,7 +4180,7 @@ def test_provider_selection_falls_back_with_incompatible_api_reason(
         instances.append(backend)
         return backend
 
-    _install_fake_import(monkeypatch, module)
+    install_double(monkeypatch, module)
     monkeypatch.setattr(vaporock_module, "VapoRockBackend", tracked_backend)
     vaporock_module.vaporock_runtime_available.cache_clear()
     try:
@@ -4315,7 +4206,7 @@ def test_provider_selection_rejects_system_without_equilibrium_methods(
         instances.append(backend)
         return backend
 
-    _install_fake_import(monkeypatch, module)
+    install_double(monkeypatch, module)
     monkeypatch.setattr(vaporock_module, "VapoRockBackend", tracked_backend)
     vaporock_module.vaporock_runtime_available.cache_clear()
     try:
@@ -4330,7 +4221,7 @@ def test_provider_selection_rejects_system_without_equilibrium_methods(
 
 def test_missing_equilibrium_api_raises_typed_cold_failure(monkeypatch):
     module = types.SimpleNamespace()
-    _install_fake_import(monkeypatch, module)
+    install_double(monkeypatch, module)
     backend = VapoRockBackend()
     assert backend.initialize({"warm_worker": False}) is False
     assert "VapoRockIncompatibleAPI:" in backend._last_error
@@ -4345,34 +4236,17 @@ def test_missing_equilibrium_api_raises_typed_cold_failure(monkeypatch):
 
 
 def test_warm_worker_missing_system_api_is_typed(monkeypatch):
-    _install_fake_import(monkeypatch, types.SimpleNamespace())
-    with pytest.raises(vaporock_module.VapoRockCallError) as bootstrap_error:
-        vaporock_module._bootstrap_vaporock_worker("C", "bar", False)
-    assert bootstrap_error.value.external_exception == "VapoRockIncompatibleAPI"
-
-    resource = {
-        "system_cls": None,
-        "system": None,
-        "reuse_system": False,
-        "reuse_latched_fresh": False,
-    }
-    request = {
-        "composition_wt_pct": {"Na2O": 100.0},
-        "temperature_K": 1600.0,
-        "fO2_log": -8.0,
-    }
-
-    with pytest.raises(vaporock_module.VapoRockCallError) as caught:
-        vaporock_module._handle_vaporock_request(resource, request, None)
-
-    assert caught.value.external_exception == "VapoRockIncompatibleAPI"
+    install_double(monkeypatch, types.SimpleNamespace(System=object))
+    backend = VapoRockBackend()
+    assert not backend.initialize({"warm_worker": True})
+    assert "VapoRockIncompatibleAPI" in backend._last_error
 
 
 def test_first_candidate_engine_failure_does_not_fall_through(monkeypatch):
     def fail_first(**_kwargs):
         raise ValueError("first API failed")
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(
             calc_vapor_pressures=fail_first,
@@ -4397,7 +4271,7 @@ def test_candidate_signature_mismatch_uses_positional_variant(monkeypatch):
         calls.append((composition, temperature, fO2_log))
         return {"Na": 0.001}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=legacy_candidate),
     )
@@ -4422,7 +4296,7 @@ def test_candidate_bind_rejection_falls_through_without_calling_it(monkeypatch):
         rejected_calls.append((composition, temperature, fO2_log, required))
         return {"Na": 9.0}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(
             calc_vapor_pressures=incompatible_candidate,
@@ -4447,7 +4321,7 @@ def test_uninspectable_positional_candidate_is_not_an_engine_failure(
     import numpy as np
 
     legacy = np.frompyfunc(lambda comp, temp, fo2: {"Na": 0.001}, 3, 1)
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(calc_vapor_pressures=legacy),
     )
@@ -4512,7 +4386,7 @@ def test_incall_typeerror_is_not_a_signature_mismatch(monkeypatch):
     )
     for label, fn, message in cases:
         later_calls["n"] = 0
-        _install_fake_import(
+        install_double(
             monkeypatch,
             types.SimpleNamespace(
                 calc_vapor_pressures=fn,
@@ -4541,7 +4415,7 @@ def test_native_body_typeerror_does_not_fall_through(monkeypatch):
         later_calls.append(True)
         return {"Na": 0.001}
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(
             calc_vapor_pressures=native,
@@ -4572,7 +4446,7 @@ def test_upstream_pressure_accessor_failure_is_typed(monkeypatch):
         def pressures(self):
             raise ValueError("upstream pressure field failed")
 
-    _install_fake_import(
+    install_double(
         monkeypatch,
         types.SimpleNamespace(
             calc_vapor_pressures=lambda **_kwargs: BrokenWrapper()
@@ -4590,80 +4464,64 @@ def test_upstream_pressure_accessor_failure_is_typed(monkeypatch):
     )
 
 
-def _restart_pool():
-    def factory(_index):
-        return vaporock_module.WarmEngineWorker(
-            name="review restart",
-            bootstrap=eval,
-            bootstrap_args=("({}, 'ready')",),
-            handler=vaporock_module._handle_vaporock_request,
-            startup_timeout_s=15,
-            call_timeout_s=10,
-            diagnostic_log_path=None,
-        )
+@pytest.fixture
+def restart_backend(monkeypatch, tmp_path):
+    from tests.test_openvapour_vaporock import child as replay_child
 
-    return vaporock_module.EngineWorkerPool(factory, size=1)
+    def start(**kwargs):
+        return replay_child(tmp_path, "pool.success", on_launch=kwargs.get("on_launch"))
 
-
-def test_warm_worker_restart_exit_before_ready_is_typed():
-    import os
-
-    pool = _restart_pool()
+    monkeypatch.setattr(child, "start", start)
     backend = VapoRockBackend()
-    backend._available = True
-    backend._warm_pool = pool
+    assert backend.initialize({"warm_worker": True})
     try:
-        worker = pool.workers[0]
-        worker.close()
-        worker._bootstrap = os._exit
-        worker._bootstrap_args = (23,)
-        result = backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
+        yield backend, backend._warm_pool.workers[0]
     finally:
         backend.close()
 
+
+def test_warm_worker_restart_exit_before_ready_is_typed(restart_backend, monkeypatch):
+    import sys
+    from openvapour.runner.process import Runner
+
+    backend, worker = restart_backend
+    worker.close()
+
+    def die(**kwargs):
+        return Runner([sys.executable, "-c", "raise SystemExit(23)"],
+                      engine_version="test", datafile_fingerprint="fixture", on_launch=kwargs.get("on_launch"))
+
+    monkeypatch.setattr(child, "start", die)
+    result = backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
     assert result.status == "not_converged"
     assert result.diagnostics["engine_exception"] == "EOFError"
     assert result.diagnostics["engine_exception_message"] == ""
 
 
-def test_warm_pool_local_runtimeerror_propagates():
-    pool = _restart_pool()
-    backend = VapoRockBackend()
-    backend._available = True
-    backend._warm_pool = pool
-    try:
-        worker = pool.workers[0]
-        worker.close()
+def test_warm_pool_local_runtimeerror_propagates(restart_backend):
+    backend, worker = restart_backend
+    worker.close()
 
-        def local_restart_defect():
-            raise RuntimeError("local restart helper bug")
+    def local_restart_defect(**kwargs):
+        raise RuntimeError("local restart helper bug")
 
-        worker.start = local_restart_defect
-        with pytest.raises(RuntimeError, match="local restart helper bug"):
-            backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
-    finally:
-        backend.close()
+    worker.start = local_restart_defect
+    with pytest.raises(RuntimeError, match="local restart helper bug"):
+        backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
 
 
-def test_warm_pool_inflight_disable_is_typed_worker_death():
-    pool = _restart_pool()
-    backend = VapoRockBackend()
-    backend._available = True
-    backend._warm_pool = pool
-    try:
-        worker = pool.workers[0]
-        connection = worker.connection
-        real_send = connection.send
+def test_warm_pool_inflight_disable_is_typed_worker_death(restart_backend):
+    backend, worker = restart_backend
+    transfer = worker.runner._transfer
 
-        def send_then_disable(request):
-            real_send(request)
+    def send_then_disable(until, line=None):
+        result = transfer(until, line)
+        if line is not None:
             worker.request_disable()
+        return result
 
-        connection.send = send_then_disable
-        result = backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
-    finally:
-        backend.close()
-
+    worker.runner._transfer = send_then_disable
+    result = backend.equilibrate(1600.0, composition_mol={"Na2O": 1.0})
     assert result.status == "not_converged"
     assert result.diagnostics["engine_exception"] == "EngineWorkerDied"
     assert "worker exited without a result" in (

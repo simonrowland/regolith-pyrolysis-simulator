@@ -40,7 +40,7 @@ from simulator.melt_backend.base import (
     fo2_gas_only_diagnostic,
 )
 from simulator.melt_backend.pure_phase import PurePhaseProperties
-from simulator.melt_backend.vaporock import VapoRockBackend
+from simulator.melt_backend.vaporock import VapoRockBackend, _installation_hint
 from simulator.scalar_boundary import is_declared_real_scalar
 
 _COMMISSIONING_NOTICE_KEYS = (
@@ -230,7 +230,8 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                 'VapoRock vapor-melt library unavailable; ThermoEngine vapor '
                 'pressures fall back to activity x Antoine rows; '
                 'vapor_pressures_source distinguishes pure-component '
-                'first-principles rows from backsolved VapoRock curve-fit rows.',
+                'first-principles rows from backsolved VapoRock curve-fit rows.'
+                + _installation_hint(self._vaporock_helper),
                 stacklevel=2,
             )
 

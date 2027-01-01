@@ -11,7 +11,8 @@ _LIMIT = 1024 * 1024  # Bound runaway output well above real replies, including 
 
 
 def start(*, registry=None, reuse_system=False, startup_timeout_s=30., call_timeout_s=60.,
-          deadline=None):
+          deadline=None, on_launch=None, stderr_fd=None, diagnostic_log_path=None,
+          watchdog_grace_s=0.):
     """Caller owns the returned runner and must close it."""
     from pathlib import Path
     from openvapour.install.find import engine_install_path, find_registered
@@ -39,10 +40,13 @@ def start(*, registry=None, reuse_system=False, startup_timeout_s=30., call_time
     code = ("import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); "
             "runpy.run_module('openvapour.engines.vaporock',run_name='__main__')")
     argv = ["/usr/bin/env", f"DYLD_LIBRARY_PATH={lib}", f"DYLD_FALLBACK_LIBRARY_PATH={lib}",
-            exe, "-IB", "-c", code, Path(__file__).resolve().parents[2], str(int(reuse_system))]
+            # ThermoEngine's sources warn whenever they are compiled, here at every start.
+            exe, "-IB", "-W", "ignore::SyntaxWarning", "-c", code,
+            Path(__file__).resolve().parents[2], str(int(reuse_system)), diagnostic_log_path or ""]
     return Runner(argv, engine_version=entry.version, datafile_fingerprint=entry.datafile_fingerprint,
                   startup_timeout_s=startup_timeout_s, call_timeout_s=call_timeout_s,
-                  deadline=deadline, max_line_bytes=_LIMIT)
+                  deadline=deadline, max_line_bytes=_LIMIT, on_launch=on_launch, stderr_fd=stderr_fd,
+                  watchdog_grace_s=watchdog_grace_s if diagnostic_log_path else 0.)
 
 
 def solve(request, *, registry=None, deadline=None):
@@ -245,5 +249,16 @@ class _Session:
 
 
 if __name__ == "__main__":
+    import faulthandler
+    from pathlib import Path
+    import signal
+    import sys
     from openvapour.runner.process import serve
+
+    faulthandler.enable()
+    if sys.argv[2]:
+        path = Path(sys.argv[2])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        diagnostic = path.open("a", encoding="utf-8")
+        faulthandler.register(signal.SIGUSR1, file=diagnostic, all_threads=True)
     serve(_bootstrap, max_line_bytes=_LIMIT)

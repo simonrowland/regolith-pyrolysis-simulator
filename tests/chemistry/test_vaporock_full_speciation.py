@@ -8,7 +8,7 @@ import warnings
 
 import pytest
 
-import simulator.melt_backend.vaporock as vaporock_module
+from tests.vaporock_double import install_double
 from engines.vaporock import VapoRockDiagnostics, VapoRockProvider
 from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
 from simulator.chemistry.kernel.dto import ProviderAccountView
@@ -18,21 +18,6 @@ from simulator.melt_backend.vaporock import VapoRockBackend
 
 
 _MELT_MODEL_ID = "MELTS-v1.0"
-
-
-def _install_fake_vaporock(monkeypatch, fake_module) -> None:
-    def fake_import_module(name):
-        if name == "vaporock":
-            return fake_module
-        raise ImportError(name)
-
-    monkeypatch.setattr(
-        vaporock_module.importlib,
-        "import_module",
-        fake_import_module,
-    )
-
-
 
 
 def _vaporock_po2_request(pO2_bar):
@@ -119,7 +104,7 @@ def test_adapter_attaches_unfiltered_full_speciation(monkeypatch):
                 "SiO2(g)": -14.0,
             }
 
-    _install_fake_vaporock(monkeypatch, types.SimpleNamespace(System=FakeSystem))
+    install_double(monkeypatch, types.SimpleNamespace(System=FakeSystem))
 
     backend = VapoRockBackend()
     assert backend.initialize({'warm_worker': False})

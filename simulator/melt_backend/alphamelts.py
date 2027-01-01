@@ -96,7 +96,7 @@ from simulator.engine_pool import EngineWorkerRemoteError
 from simulator.melt_backend.alphamelts_contract import (
     AlphaMELTSSubprocessRunMode,
 )
-from simulator.melt_backend.vaporock import VapoRockBackend
+from simulator.melt_backend.vaporock import VapoRockBackend, _installation_hint
 from simulator.environment import (
     DEFAULT_VACUUM_FLOOR_BAR,
     vacuum_floor_bar_for_environment,
@@ -1019,14 +1019,7 @@ class _MELTSBackendSupport(MeltBackend):
                 require_petthermotools=require_petthermotools
             )
 
-        # Vapor-side delegate: lazy-init ONE real VapoRockBackend helper
-        # (lowercase ``vaporock`` import lives inside ``VapoRockBackend``).
-        # The helper is the tested adapter — it owns oxide projection, the
-        # log10(bar)->Pa conversion, and the (g)-suffix normalisation — so
-        # alphaMELTS does NOT re-implement any of that.  is_available() is
-        # the real import gate (the old uppercase-module probe never
-        # resolved against the lowercase ``vaporock`` upstream package).  The
-        # INELIGIBLE_ACTIVE_BACKENDS guard only blocks selecting vaporock as
+        # The INELIGIBLE_ACTIVE_BACKENDS guard only blocks selecting vaporock as
         # the *active standalone* backend; an internal helper is unaffected.
         if self._vaporock_helper is None:
             self._vaporock_helper = VapoRockBackend()
@@ -1046,7 +1039,7 @@ class _MELTSBackendSupport(MeltBackend):
                 'vapor_pressures_source records per-species Antoine-row '
                 'provenance via vapor_pressure_source_label; '
                 'fit_target=pure_component_psat is a fit target, not a '
-                'first-principles evidence class.',
+                'first-principles evidence class.' + _installation_hint(self._vaporock_helper),
                 stacklevel=2,
             )
 

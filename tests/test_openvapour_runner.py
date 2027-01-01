@@ -212,31 +212,56 @@ def test_close_during_call(launch, tmp_path):
     assert runner._process.returncode is not None
 
 
-def test_leader_dies_with_pipe_holding_descendant(launch, tmp_path, monkeypatch):
-    # An inherited file lock proves that the grandchild stopped even on
-    # machines whose init leaves orphan zombies in the process table.
+def test_stop_missed_by_a_taken_lock_ends_the_call(launch, tmp_path):
+    entered = tmp_path / "entered"
+    runner = launch(READY + READ + MARK + HANG, entered, call_timeout_s=30)
+    errors = []
+
+    def call():
+        try:
+            runner.call({})
+        except Exception as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=call)
+    thread.start()
+    until = time.monotonic() + 10
+    while not entered.exists():
+        assert time.monotonic() < until
+        time.sleep(0.02)
+    with runner._state:
+        assert not runner.close(signal_only=True)
+        assert runner.process.poll() is None
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert len(errors) == 1 and isinstance(errors[0], RunnerDied)
+    assert runner.process.returncode is not None
+
+
+def test_owner_group_kill_stops_hung_child(tmp_path):
     path = tmp_path / "lock"
-    marker = tmp_path / "orphaned"
-    runner = launch(READY + READ + """
-import fcntl, subprocess
+    marker = tmp_path / "entered"
+    source = READY + READ + """
+import fcntl
 lock = open(sys.argv[1], "w")
 fcntl.flock(lock, fcntl.LOCK_EX)
-child = '''
-import os, sys, time
-while os.getppid() == int(sys.argv[1]):
-    time.sleep(0.01)
-open(sys.argv[2], "w").close()
-time.sleep(60)
-'''
-subprocess.Popen([sys.executable, "-c", child, str(os.getpid()), sys.argv[2]],
-                 pass_fds=(lock.fileno(),))
-os._exit(7)
-""", path, marker, call_timeout_s=15)
-    expire_when_blocked(monkeypatch, marker)
-    with pytest.raises(RunnerDied, match="deadline") as caught:
-        runner.call({})
-    assert caught.value.cleanup_ok
-    assert marker.exists() and runner._process.returncode == 7
+open(sys.argv[2], "w").write(str(os.getpid()))
+""" + HANG
+    owner = f"""
+import sys
+from openvapour.runner.process import Runner
+Runner([sys.executable, "-c", {source!r}, *sys.argv[1:]], **{IDENTITY!r}).call({{}})
+"""
+    with subprocess.Popen([sys.executable, "-E", "-S", "-c", owner, path, marker],
+                          start_new_session=True) as process_owner:
+        try:
+            until = time.monotonic() + 10
+            while not marker.exists() or not marker.stat().st_size:
+                assert time.monotonic() < until
+                time.sleep(0.01)
+            assert os.getpgid(int(marker.read_text())) == process_owner.pid
+        finally:
+            os.killpg(process_owner.pid, signal.SIGKILL)
     with path.open() as lock:
         until = time.monotonic() + 10
         while True:
@@ -368,20 +393,20 @@ serve(lambda: (ready("demo", "abc"), handler))
 
 
 def test_signal_before_interrupted_reap_and_never_again(launch, monkeypatch):
-    runner = launch()
+    runner = launch(READY + HANG)
     seen = []
-    killpg = os.killpg
+    kill = os.kill
 
     def record(pid, sig):
         seen.append((pid, runner._process.returncode))
-        killpg(pid, sig)
+        kill(pid, sig)
 
     def interrupted_wait(timeout):
         # Simulate waitpid returning just before Popen caches returncode.
         os.waitpid(runner._process.pid, 0)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(os, "killpg", record)
+    monkeypatch.setattr(os, "kill", record)
     with monkeypatch.context() as patch:
         patch.setattr(runner._process, "wait", interrupted_wait)
         with pytest.raises(KeyboardInterrupt):
@@ -393,7 +418,7 @@ def test_signal_before_interrupted_reap_and_never_again(launch, monkeypatch):
 def test_close_after_external_wait_does_not_signal_cached_pid(launch, monkeypatch):
     runner = launch(READY)
     runner._process.wait(timeout=10)
-    monkeypatch.setattr(os, "killpg", lambda *_: pytest.fail("stale group"))
+    monkeypatch.setattr(os, "kill", lambda *_: pytest.fail("stale pid"))
     assert runner.close()
 
 
@@ -404,7 +429,7 @@ def test_interrupted_close_resumes(launch, monkeypatch):
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
-        patch.setattr(os, "killpg", interrupt)
+        patch.setattr(os, "kill", interrupt)
         with pytest.raises(KeyboardInterrupt):
             runner.close()
     assert runner.close()
@@ -426,33 +451,21 @@ for _ in range(4):
             os.kill(int(pid), 0)
 
 
-def test_zombie_group_permission_error(launch, monkeypatch):
-    runner = launch(READY)
-
-    def zombie_group(pid, sig):
-        assert runner._process.returncode is None
-        runner._process.wait(timeout=10)
-        raise PermissionError
-
-    monkeypatch.setattr(os, "killpg", zombie_group)
-    assert runner.close()
-
-
-def test_exit_signals_every_group_before_waiting(launch, monkeypatch):
+def test_exit_signals_every_child_before_waiting(launch, monkeypatch):
     runners = [launch(READY + HANG) for _ in range(3)]
     signals = []
-    killpg = os.killpg
+    kill = os.kill
     wait = subprocess.Popen.wait
 
     def record(pid, sig):
         signals.append(pid)
-        killpg(pid, sig)
+        kill(pid, sig)
 
     def reap(child, timeout):
         assert set(signals) == {runner._process.pid for runner in runners}
         return wait(child, timeout=timeout)
 
-    monkeypatch.setattr(os, "killpg", record)
+    monkeypatch.setattr(os, "kill", record)
     monkeypatch.setattr(subprocess.Popen, "wait", reap)
     process._close_all()
     assert all(runner._process.returncode is not None for runner in runners)

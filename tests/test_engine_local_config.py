@@ -541,19 +541,17 @@ def recording_cdll(path, *args, **kwargs):
 ctypes.CDLL = recording_cdll
 import simulator.engine_local_config as local_config
 local_config.config_path = lambda: Path(sys.argv[1])
-from simulator.melt_backend.vaporock import VapoRockBackend
 mode = sys.argv[2]
-backend = VapoRockBackend()
-module = backend._import_vaporock()
-if mode == 'missing':
-    assert module is None
-    assert backend._last_error is not None
+try:
+    local_config._load_thermoengine_phaseobjc_library()
+except ImportError as exc:
+    assert mode == 'missing'
     for token in ('thermoengine_dylib_dir', 'DYLD_LIBRARY_PATH',
                   'DYLD_FALLBACK_LIBRARY_PATH'):
-        assert token in backend._last_error, backend._last_error
-    print('TYPED_IMPORT_ERROR ImportError', backend._last_error)
+        assert token in str(exc), exc
+    print('TYPED_IMPORT_ERROR ImportError', exc)
 else:
-    assert module is not None, backend._last_error
+    assert mode != 'missing'
     from rubicon.objc import ObjCClass
     ObjCClass('LiquidMelts')
     assert sys.argv[3] in loaded_native_paths, loaded_native_paths

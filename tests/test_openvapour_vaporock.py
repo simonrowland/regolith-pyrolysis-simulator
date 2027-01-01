@@ -12,6 +12,7 @@ from openvapour.runner.process import Runner
 from scripts.compare_engine_routes import exact
 from scripts.compare_vaporock import VAPOROCK_POINTS, replay_system, vaporock_fixture
 from simulator.melt_backend import vaporock as adapter
+from tests.vaporock_double import project
 
 
 CHILD = """
@@ -30,6 +31,9 @@ def bootstrap():
         assert target == exe.parents[2]
         case = sys.argv[2]
         System = replay_system(case, Path(sys.argv[3]))
+        if case == 'golden':
+            System.set_melt_comp = lambda self, composition: None
+            System.eval_gas_abundances = lambda self, T, logfO2: {"Na(g)": -0.5, "SiO(g)": -1.25}
         if case == 'missing_method':
             del System.set_melt_comp
         if case in ('bad_reused', 'bad_fresh', 'flat', 'plain_list', 'bad_cell'):
@@ -63,9 +67,9 @@ serve(bootstrap, max_line_bytes=vaporock._LIMIT)
 """
 
 
-def child(tmp_path, case, reuse=False, fingerprint="fixture"):
+def child(tmp_path, case, reuse=False, fingerprint="fixture", on_launch=None):
     return Runner([sys.executable, "-c", CHILD, str(int(reuse)), case, tmp_path / "child"],
-                  engine_version="test", datafile_fingerprint=fingerprint)
+                  engine_version="test", datafile_fingerprint=fingerprint, on_launch=on_launch)
 
 
 def request(point, full=True):
@@ -77,11 +81,11 @@ def request(point, full=True):
 @pytest.mark.parametrize("case", ["pool.success", "pool.nonfinite", "pool.mixed"])
 @pytest.mark.parametrize("full", [False, True])
 def test_exact_native_and_projected_values(tmp_path, case, full):
-    resource = dict(system_cls=replay_system(case, tmp_path / "old"))
+    resource = vaporock._Session(replay_system(case, tmp_path / "old"), False)
     with closing(child(tmp_path, case)) as runner:
         for point in VAPOROCK_POINTS:
             req = request(point, full)
-            expected = adapter._handle_vaporock_request(resource, req, None)
+            expected = project(resource, req)
             if case == "pool.nonfinite":
                 with pytest.raises(NativeError) as refusal:
                     runner.call(req)
@@ -108,16 +112,25 @@ def test_exact_native_and_projected_values(tmp_path, case, full):
 
 @pytest.mark.parametrize("case", ["pool.success", "pool.mismatch"])
 def test_probe_and_persistent_latch(tmp_path, case):
-    resource = dict(system_cls=replay_system(case, tmp_path / "old"), reuse_system=True)
+    resource = vaporock._Session(replay_system(case, tmp_path / "old"), True)
     with closing(child(tmp_path, case, True)) as runner:
         for index in range(22):
             req = request(VAPOROCK_POINTS[index % len(VAPOROCK_POINTS)])
-            expected = adapter._handle_vaporock_request(resource, req, None)
+            expected = project(resource, req)
             reply = runner.call(req)
             if index == 1 and case == "pool.mismatch":
                 assert reply["reused"]["rows"] == vaporock_fixture(*VAPOROCK_POINTS[0])["rows"]
                 assert reply["rows"] == vaporock_fixture(*VAPOROCK_POINTS[1])["rows"]
-            assert reply["reuse_equivalence_checks_done"] == resource.get("reuse_equivalence_checks_done", 0)
+            latched = case == "pool.mismatch" and index > 0
+            assert reply["reuse_equivalence_checks_done"] == (1 if latched else min(index, 20))
+            assert reply["reuse_latched_fresh"] is latched
+            assert reply["system_construct_count"] == (index + 1 if latched else min(index + 1, 21))
+            assert reply["reuse_mode"] == (
+                "fresh_seed" if not index else "fresh_latched" if latched else
+                "reused_probed" if index <= 20 else "reused")
+            assert ("fresh" in reply) == (0 < index <= 20 and not latched)
+            if latched:
+                assert reply["reuse_mismatch"]["detail"]["probe_index"] == 1
             actual = adapter._vaporock_worker_payload(reply, composition_wt_pct=req["composition_wt_pct"])
             assert exact(actual) == exact(expected)
 
@@ -160,8 +173,8 @@ def test_failed_activity_does_not_advance_probe_or_latch(tmp_path, case, count):
 @pytest.mark.parametrize("case", ["flat", "plain_list"])
 def test_other_activity_shapes(tmp_path, case):
     req = request(VAPOROCK_POINTS[0])
-    resource = dict(system_cls=replay_system("pool.success", tmp_path / "old"))
-    expected = adapter._handle_vaporock_request(resource, req, None)
+    resource = vaporock._Session(replay_system("pool.success", tmp_path / "old"), False)
+    expected = project(resource, req)
     with closing(child(tmp_path, case)) as runner:
         reply = runner.call(req)
     assert isinstance(reply["activity"][0], float) == (case == "flat")
@@ -180,7 +193,7 @@ def test_unparseable_cell_without_pressure_axis(tmp_path):
              for k, v in vaporock_fixture(*point)["rows"]}
     table["Na(g)"] = None
     assert [k for k, _ in reply["rows"]] == list(table)
-    log_p, stats = adapter._serialize_log10_bar_pressures(table)
+    log_p, stats = adapter._serialize_log10_bar_items(list(table.items()))
     payload = adapter._vaporock_worker_payload(reply, composition_wt_pct=req["composition_wt_pct"])
     assert exact(payload["log10_bar"]) == exact(log_p)
     assert all(payload[k] == v for k, v in stats.items())

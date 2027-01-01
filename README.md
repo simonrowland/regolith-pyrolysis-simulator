@@ -294,6 +294,9 @@ undefined-name check. It also installs the locked alphaMELTS app.
 VapoRock, PetThermoTools and Thermobar. Run it after the base install. A later exact `uv sync`
 removes them, so provision the engines again after any sync.
 
+For VapoRock gas calculations, also run `python -m openvapour install vaporock`
+to register the private Python environment used by the simulator.
+
 The one optional extra is `e2e` (browser tests): `pip install -e ".[e2e]"`.
 
 ## Melt Chemistry Backends

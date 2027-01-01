@@ -25,61 +25,27 @@ Exclusions:
 import argparse
 from collections.abc import Mapping
 from contextlib import ExitStack
-from dataclasses import fields, is_dataclass
-from enum import Enum
 from functools import partial, wraps
 import json
-import logging
 from multiprocessing import resource_tracker
 import os
 from pathlib import Path
 import re
-import struct
 import subprocess
 import sys
 import tempfile
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
-import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from scripts.compare_trace import CELL_METADATA, emit, exact, observe_warnings
 from simulator import engine_cache as cache, engine_pool
 from simulator.diagnostic_helpers import binary_pot_battery as battery
 
 WORKER_DIED = "<worker died>"
-CELL_METADATA = ("hostname", "wall_s", "cpu_s")
-
-
-def exact(value):
-    if isinstance(value, float):
-        return {"f64": struct.pack(">d", value).hex()}
-    if isinstance(value, bytes):
-        return {"bytes": value.hex()}
-    if isinstance(value, Enum):
-        return exact(value.value)
-    if is_dataclass(value):
-        result = {f.name: exact(getattr(value, f.name)) for f in fields(value)
-                  if not (isinstance(value, battery.EquilibrateCell)
-                          and f.name in CELL_METADATA)}
-        if hasattr(value, "vaporock_full_speciation_Pa"):
-            result["vaporock_full_speciation_Pa"] = exact(value.vaporock_full_speciation_Pa)
-        return result
-    if isinstance(value, Mapping):
-        return {"map": [[k, exact(v)] for k, v in value.items() if k != "producer_pid"]}
-    if isinstance(value, tuple):
-        return {"tuple": [exact(v) for v in value]}
-    if isinstance(value, list):
-        return [exact(v) for v in value]
-    return value
-
-
-def emit(log, **event):
-    # Synchronous worker requests let parent and child share one ordered log.
-    with log.open("a") as stream:
-        print(json.dumps(event, allow_nan=False), file=stream)
 
 
 def observe(stack, owner, name, log, *, failure=None):
@@ -151,21 +117,6 @@ def observe(stack, owner, name, log, *, failure=None):
     stack.enter_context(patch.object(owner, name, call))
 
 
-def observe_warnings(stack, log):
-    handler = logging.Handler(logging.WARNING)
-    handler.emit = lambda record: emit(log, logger=record.name, level=record.levelname,
-                                       message=record.getMessage())
-    logging.getLogger().addHandler(handler)
-    stack.callback(logging.getLogger().removeHandler, handler)
-    stack.enter_context(warnings.catch_warnings())
-    warnings.simplefilter("always")
-
-    def warning(message, category, filename, lineno, file=None, line=None):
-        emit(log, warning=category.__name__, message=str(message))
-
-    stack.enter_context(patch.object(warnings, "showwarning", warning))
-
-
 NATIVE_ENV = {"DISPLAY": "inherited", "LANG": "C", "PATH": "/usr/bin:/bin"}
 
 
@@ -191,13 +142,10 @@ def battery_cell(stack, engine, pot, temperature_K, fO2_log, *, qualification=Fa
 
 
 def without_vaporock(stack):
-    from simulator.melt_backend import vaporock
+    from openvapour.engines import vaporock
+    from openvapour.runner.failures import MissingProgram
 
-    # Exercise the real Antoine fallback without starting a second engine.
-    def unavailable(name, package=None):
-        raise ImportError(name)
-
-    stack.enter_context(patch.object(vaporock, "importlib", SimpleNamespace(import_module=unavailable)))
+    stack.enter_context(patch.object(vaporock, "start", side_effect=MissingProgram("vaporock")))
 
 
 def cell_bootstrap(engine, engine_settings=None, *, case, log, instrument):
@@ -386,7 +334,7 @@ def difference(a, b, path):
             if isinstance(a, list):
                 a, b = dict(enumerate(a)), dict(enumerate(b))
             keys = dict.fromkeys((*a, *b))
-            priority = ("native_starts", "system_constructions", "slot", "logger")
+            priority = ("native_starts", "system_constructions", "slot", "logger", "wire_difference")
             for k in sorted(keys, key=lambda key: key not in priority):
                 child = f"{path}[{k}]" if isinstance(k, int) else f"{path}.{k}"
                 if k not in a or k not in b:
@@ -404,6 +352,9 @@ def compare(before, after):
     a, b = (json.loads(p.read_text()) for p in (before, after))
     failed = False
     for case in sorted(a.keys() | b.keys()):
+        # The pre-runner recorder saw native tables but had no JSON frames.
+        if case in a and case in b and "runner_frames" not in a[case]:
+            b[case].pop("runner_frames", None)
         diff = difference(a.get(case, "<missing>"), b.get(case, "<missing>"), case)
         if diff:
             print(diff)
