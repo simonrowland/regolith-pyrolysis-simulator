@@ -2836,10 +2836,13 @@ def _solve_vapor_engine_cell_oxygen_balance(
 
     previous_root_logp: float | None = None
     max_fixed_point_iterations = 8
-    # The inner OpenIMCC solve uses Brent xtol=1e-12 dex. Require the
-    # re-anchored engine root to settle to that same resolution before its
-    # pressure map and closure diagnostics are published.
-    fixed_point_tolerance_dex = 1e-12
+    # The inner OpenIMCC solve is Brent with xtol = 1e-12 on log10(pO2/bar), so
+    # two solves of one melt may differ by 2e-12 dex. Between rounds the root
+    # was seen to wander by up to 9e-12 dex (DeMaria 1971, Markova 1983) after
+    # it had settled from 3e-4 to 2e-12 dex in a single round; a limit below
+    # that only follows the noise. 1e-10 dex is 2.3e-10 of pO2. It bounds the
+    # last step; that the rest is no larger rests on that fast settling.
+    fixed_point_tolerance_dex = 1e-10
     iteration_count = max_fixed_point_iterations if fixed_point_activities else 1
     for iteration in range(1, iteration_count + 1):
         low_logp = high_logp = activity_anchor_logp
@@ -3047,16 +3050,28 @@ def _solve_vapor_engine_cell_oxygen_balance(
             previous_root_logp is not None
             and abs(solved_logp - previous_root_logp) <= fixed_point_tolerance_dex
         ):
-            fresh_solution = _solve_cell_oxygen_balance(
-                pressure_model,
-                species_metadata,
-                temperature_K=temperature_K,
-                cell_material=cell_material,
-                bracket=tuple(solution[2]["bracket"]),
-            )
+            try:
+                fresh_solution = _solve_cell_oxygen_balance(
+                    pressure_model,
+                    species_metadata,
+                    temperature_K=temperature_K,
+                    cell_material=cell_material,
+                    bracket=tuple(solution[2]["bracket"]),
+                )
+            except _OxygenBalanceRefusal as exc:
+                # The bracket can end exactly on the root, where rounding
+                # decides the sign. Another round, anchored at this root, tries
+                # the other side within the engine's admitted window.
+                if (
+                    "oxygen-balance root is not bracketed" not in str(exc)
+                    or iteration == max_fixed_point_iterations
+                ):
+                    raise
+                previous_root_logp = solved_logp
+                continue
             fresh_logp = math.log10(fresh_solution[0])
             if abs(fresh_logp - solved_logp) <= fixed_point_tolerance_dex:
-                # The refreshed solve is within Brent's xtol of this pO2.
+                # The refreshed solve is within the limit above of this pO2.
                 # Return the pO2 where the engine cell was evaluated so the
                 # pressure and closure diagnostics stay tied to that cell.
                 return (

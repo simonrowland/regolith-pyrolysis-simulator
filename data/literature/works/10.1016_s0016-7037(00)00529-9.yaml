@@ -646,6 +646,49 @@ context:
   work_id: 10.1016/s0016-7037(00)00529-9
   source_id: wang-2001-solar-melt-evaporation-residues
   species: SiO2
+- observation_id: wang_2001_mass_loss_thermal_schedule
+  type: printed_data_context
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 481
+  units: K, K/s
+  values:
+    quantity: temperature_time_schedule
+    method_class: measured_tabulated
+    candidate_tokens:
+    - mass_loss_fraction
+    table: '2'
+    thermal_schedule:
+      method:
+        state:
+          tag: value
+          value: Heating below 900 C and cooling excluded. Ramp ends at the run temperature before the printed dwell.
+        locator:
+          page: 3
+          pdf_page_index: 2
+          published_page: 481
+      ramps:
+      - start_temperature_K:
+          state:
+            tag: value
+            value: '1173.15'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 481
+        rate_K_s:
+          state:
+            tag: value
+            value: '0.3333333333333333333333333333'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 481
+  context_id: wang-2001-solar-melt-evaporation-residues::context::wang_2001_mass_loss_thermal_schedule
+  work_id: 10.1016/s0016-7037(00)00529-9
+  source_id: wang-2001-solar-melt-evaporation-residues
+  species: SiO2
 - observation_id: wang_2001_table1_ln2o3_aggregate_no_formula
   type: context
   locator:

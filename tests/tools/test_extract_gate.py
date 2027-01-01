@@ -405,6 +405,23 @@ def test_scored_species_misfiling_and_three_non_scored_shapes(tmp_path: Path):
     )
 
 
+@pytest.mark.parametrize(
+    "scope,page,valid",
+    [("bulk_sample", 2, True), ("single_phase", 2, True), ("local_spot", 2, True),
+     ("unknown", 2, False), ("bulk_sample", None, False), ("bulk_sample", 3, False)],
+)
+def test_assay_scope_requires_known_scope_and_physical_page(tmp_path, scope, page, valid):
+    doc = _document()
+    doc["species"]["Fe"]["observations"][0]["values"]["assay_scope"] = {
+        "scope": scope,
+        "basis": "Replicate analyses",
+        "locator": {"page": page, "pdf_page_index": 1},
+    }
+    report = _run_gate(tmp_path, doc)
+    issues = [f for f in report.findings if "assay_scope" in f.detail and f.severity == "HARD"]
+    assert bool(issues) is not valid
+
+
 def test_locator_requires_zero_based_pdf_page_index(tmp_path: Path):
     doc = _document()
     doc["extraction"]["date"] = "2026-10-18"

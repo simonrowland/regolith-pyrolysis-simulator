@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import math
+
+import pytest
+
 from engines.builtin.evaporation_flux import (
     _series_resistance_evaporation_flux_kg_m2_s,
 )
@@ -71,13 +75,22 @@ def _integrated_mass_loss_fraction(
 
 
 def test_carrier_pressure_changes_transport_without_becoming_species_backpressure() -> None:
+    from simulator.condensation import GAS_CONSTANT_J_MOL_K, _chapman_enskog_d_ab_m2_s
+
+    diameter = 0.0024
     free_molecular = _integrated_mass_loss_fraction()
+    assert _integrated_mass_loss_fraction(
+        carrier_pressure_Pa=1e-10, gas_film_length_m=diameter,
+    ) == free_molecular
     gas_film = _integrated_mass_loss_fraction(
-        carrier_pressure_Pa=101325.0,
-        gas_film_length_m=0.001,
+        carrier_pressure_Pa=101325.0, gas_film_length_m=diameter,
     )
 
-    assert 0.0 < gas_film < free_molecular
+    # Dilute Mg at unit alpha. Same pressure law and oxygen root in both
+    # runs. The small mass loss changes the area by less than 0.1%.
+    k_hk = math.sqrt(GAS_CONSTANT_J_MOL_K * 2073.15 / (2 * math.pi * _formula_terms("Mg")[1]))
+    k_g = 2 * _chapman_enskog_d_ab_m2_s("Mg", 2073.15, 101325.0, carrier="N2") / diameter
+    assert gas_film / free_molecular == pytest.approx(1 / (1 + k_hk / k_g), rel=1e-3)
 
 
 def test_gas_film_length_changes_mass_loss_prediction() -> None:

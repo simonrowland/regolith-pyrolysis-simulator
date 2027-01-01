@@ -449,7 +449,7 @@ def test_printed_oxygen_precedes_selector(extent_point, monkeypatch):
     pressure = Located(State.of(Value.point_of("0.00001")), reference.locator)
     reference = replace(reference, point_conditions={"fO2_Pa": pressure})
     rows = tuple(replace(row, point_conditions={"fO2_Pa": pressure}) for row in rows)
-    def must_not_resolve(*args):
+    def must_not_resolve(*args, origins=None):
         raise AssertionError("printed condition must bypass selector")
     monkeypatch.setattr(source_oxygen, "resolve_source_oxygen", must_not_resolve)
     result = predict_knudsen_residue_composition("internal-analytical", reference, experiment, rows)
@@ -459,17 +459,40 @@ def test_printed_oxygen_precedes_selector(extent_point, monkeypatch):
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_cell_ratio_precedes_flagged_closure(extent_point, monkeypatch):
-    from simulator.battery import source_oxygen
-    from simulator.battery.records import Derivation
+@pytest.mark.parametrize("compilation", (False, True))
+def test_cell_ratio_precedes_flagged_closure_only_for_primary_source(extent_point, compilation):
+    from simulator.battery.score import ScoreContext, _knudsen_residue_prediction
+    from tests.battery.test_source_oxygen import _typed_model_cell_oxygen
+
     reference, experiment, rows = extent_point
-    oxygen = replace(reference, value=Value.point_of("0.00001"),
-                     derivation=Derivation("source_oxygen_condition; cell-metal activity as assumed by the source", (), (), "Pa"))
-    monkeypatch.setattr(source_oxygen, "resolve_source_oxygen",
-                        lambda *a: source_oxygen.SourceOxygenCondition(oxygen, frozenset({"cell-ratio"})))
-    result = predict_knudsen_residue_composition("internal-analytical", reference, experiment, rows)
-    assert {r["source"] for r in result["oxygen_sources"]} == {"cell_material_gas_ratio"}
-    assert not any("SC-360" in n.reason for n in result["notices"])
+    _, _, _, atomic, bench = _typed_model_cell_oxygen()
+    commands = tuple(
+        replace(
+            atomic, observation_id=f"oxygen-{row.observation_id}",
+            source_id=row.source_id, experiment_id=row.experiment_id,
+            identity=replace(atomic.identity, temperature_K=row.identity.temperature_K,
+                             composition=row.identity.composition),
+        )
+        for row in rows
+    )
+    context = ScoreContext(
+        works={}, benches={bench.id: bench},
+        experiments={experiment.experiment_id: replace(experiment, bench_id=bench.id)},
+        observations={row.observation_id: row for row in (*rows, reference, *commands)},
+        origins={row.observation_id: "compilations-example/shard.yaml" for row in commands}
+        if compilation else {},
+    )
+    prediction = _knudsen_residue_prediction(context, reference, Engine.INTERNAL_ANALYTICAL)
+    sources = prediction.refusal_detail["oxygen_sources"]
+    assert {row["source"] for row in sources} == (
+        {"d142_closure"} if compilation else {"cell_material_gas_ratio"}
+    )
+    assert any("SC-360" in n.reason for n in prediction.notices) is compilation
+    for command in commands:
+        assert any(
+            n.reason.startswith("author-calculated same-cell oxygen;")
+            and command.observation_id in n.reason for n in prediction.notices
+        ) is not compilation
 
 
 def test_step_hold_and_linear_are_distinct_temperature_paths():

@@ -1109,6 +1109,9 @@ def _provenance_from_extract(
         if isinstance(candidate, Mapping):
             selected = dict(candidate)
             break
+    if quantity is Quantity.RESIDUE_COMPONENT_COMPOSITION and "assay_scope" in values:
+        selected = dict(selected or {})
+        selected["assay_scope"] = values["assay_scope"]
     duplicate_field = "duplicate_of_observation_id"
     for source in (values, obs):
         if duplicate_field in source:

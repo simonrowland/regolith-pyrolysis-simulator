@@ -583,6 +583,49 @@ def test_cao_sio2_binary_refuses_at_first_oxygen_balance_trial(tmp_path):
     assert not marker.exists()
 
 
+@pytest.mark.parametrize('noise', [
+    # Every round moves on by a little more than the old limit.
+    (0.0, 4e-12, 8e-12, 1.2e-11, 1.6e-11, 2e-11, 2.4e-11, 2.8e-11, 3.2e-11),
+    # The second bracket ends on the first root; the fresh root lies just past
+    # it, and the next round finds it from the other side.
+    (0.0, -8e-13, 1e-13, 1e-13),
+])
+def test_oxygen_balance_rounds_settle_at_the_inner_solver_precision(monkeypatch, noise):
+    """DeMaria 1971 Al2O at 2180 K was lost to both, with a root known to 1e-11 dex."""
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+
+    rounds = []
+
+    def inner(
+        pressure_model, species_metadata, *, temperature_K, cell_material,
+        oxygen_balance_from_pressure_model=None, bracket=(-30.0, 0.0),
+    ):
+        low, high = bracket
+        root = -4.0545956558 + noise[len(rounds)]
+        if not low < root <= high:
+            raise _OxygenBalanceRefusal(
+                'imcc_gas_oxygen_balance_failed',
+                f'oxygen-balance root is not bracketed on ({low}, {high}): '
+                'F(low)=-7.2e-05, F(high)=-7.5e-16',
+            )
+        rounds.append(bracket)
+        return 10.0**root, {}, {'bracket': bracket}, 0.0, {}
+
+    monkeypatch.setattr(battery, '_solve_cell_oxygen_balance', inner)
+    pO2_bar, *_ = _solve_vapor_engine_cell_oxygen_balance(
+        lambda pO2_bar: SimpleNamespace(
+            status='ok', gas_partial_pressures_Pa={'O2': pO2_bar * 1e5},
+            invalid_gas_partial_pressure_components=(),
+        ),
+        temperature_K=2180.0, cell_material=None, fixed_point_activities=True,
+    )
+    assert math.log10(pO2_bar) == pytest.approx(-4.0545956558, abs=1e-10)
+    # Rounds until two agree, then a fresh solve confirms the root.
+    assert len(rounds) in (3, 4)
+    low, high = rounds[-1]
+    assert low < math.log10(pO2_bar) < high
+
+
 def test_cao_sio2_binary_refuses_before_launch_without_imposed_fo2(tmp_path):
     """Same binary SIGABRTs when absolute fO2 is omitted."""
     from simulator.melt_backend.base import REDOX_MODE_NOT_AN_INPUT

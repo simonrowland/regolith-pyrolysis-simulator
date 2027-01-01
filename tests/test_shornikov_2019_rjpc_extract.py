@@ -93,24 +93,27 @@ def test_table3_series_are_render_pinned_and_migrate_without_hard_issues():
         for point in hk["values"]["points"]
     )
 
-    quoted_counts = {
+    calculated_counts = {
         "shornikov_2019_rjpc_table3_eq24_atomic_oxygen_pressure": 10,
         "shornikov_2019_rjpc_table3_eq25_atomic_oxygen_pressure": 11,
         "shornikov_2019_rjpc_table3_eq26_atomic_oxygen_pressure": 13,
         "shornikov_2019_rjpc_table3_eq27_atomic_oxygen_pressure": 8,
         "shornikov_2019_rjpc_table3_eq28_atomic_oxygen_pressure": 13,
     }
-    assert sum(quoted_counts.values()) == 55
-    for observation_id, count in quoted_counts.items():
+    assert sum(calculated_counts.values()) == 55
+    for observation_id, count in calculated_counts.items():
         observation = observations[observation_id][1]
         assert observation["type"] == "partial_pressure"
-        assert observation["values"]["method_class"] == "quoted_attributed"
-        assert observation["values"]["evidence_class"] == "quoted_attributed"
+        assert observation["values"]["method_class"] == "model_derived"
+        assert observation["values"]["evidence_class"] == "model_derived"
         assert len(observation["values"]["points"]) == count
         assert observation["values"]["attribution"].startswith(
             "calculated in the present study from the thermochemical data of [9]"
         )
-        assert "derivation" not in observation
+        derivation = observation["values"]["derivation"]
+        assert "inputs" not in derivation
+        assert derivation["raw_inputs"]["state"]["value"] == "not_printed"
+        assert derivation["raw_inputs"]["locator"]["table"] == "3"
         assert all(point["pressure_atm_as_printed"].count("−") == 1
                    for point in observation["values"]["points"])
 

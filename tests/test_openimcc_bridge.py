@@ -187,6 +187,92 @@ def test_cleaned_melt_rejects_invalid_iron_inventory(
     assert repr(invalid_inventory) in str(refusal)
 
 
+# engine_cache_off: replace the registry while testing its first successful enumeration.
+@pytest.mark.engine_cache_off
+def test_parent_melt_validates_registry_until_first_success(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.melt_backend.openimcc_bridge as bridge
+
+    calls = 0
+
+    def trace_oxides():
+        nonlocal calls
+        calls += 1
+        if calls <= 2:
+            raise ValueError("invalid activity fragment")
+        return (SimpleNamespace(oxide="MnO"),)
+
+    monkeypatch.setattr(
+        bridge, "_openimcc", SimpleNamespace(supported_trace_oxides=trace_oxides)
+    )
+    melt = {"SiO2": 2.0, "MgO": 1.0, "FeO": 0.5}
+    bridge._melt_components.cache_clear()
+    try:
+        for _ in range(2):
+            with pytest.raises(ValueError, match="invalid activity fragment"):
+                _cleaned_melt_projection(melt)
+        assert _cleaned_melt_projection(melt)[1] == melt
+        melt["MnO"] = 0.01
+        assert _cleaned_melt_projection(melt)[1] == melt
+        assert calls == 3
+    finally:
+        bridge._melt_components.cache_clear()
+
+
+def test_copied_context_cannot_reuse_a_finished_oxygen_root() -> None:
+    from contextvars import copy_context
+    from simulator.melt_backend.openimcc_bridge import _residue_oxygen_trials
+
+    melt = {"Na2O": 1.0, "SiO2": 1.0}
+    with _residue_oxygen_trials():
+        first = evaluate_cleaned_melt(melt, 1800.0)
+        copied = copy_context()
+    second = copied.run(evaluate_cleaned_melt, melt, 1800.0)
+    assert second is not first
+    # The finished root must not start collecting again either.
+    assert copied.run(evaluate_cleaned_melt, melt, 1800.0) is not second
+
+
+def test_oxygen_trials_freeze_nested_policy() -> None:
+    from simulator.melt_backend.openimcc_bridge import _residue_oxygen_trials
+
+    melt = {"Na2O": 1.0, "SiO2": 1.0}
+    with _residue_oxygen_trials():
+        first = evaluate_cleaned_melt(melt, 1800.0)
+        classification = first.policy["composition_projection_classification"]
+        with pytest.raises(TypeError):
+            classification["projection_verdict"] = "changed"
+        assert isinstance(classification["components"], tuple)
+        assert evaluate_cleaned_melt(melt, 1800.0) is first
+
+
+def test_oxygen_trials_reuse_only_identical_melts_within_one_root() -> None:
+    from simulator.melt_backend.openimcc_bridge import _residue_oxygen_trials
+
+    melt = {"Na2O": 1.0, "SiO2": 1.0}
+    with _residue_oxygen_trials():
+        first = evaluate_cleaned_melt(melt, 1800.0)
+        assert evaluate_cleaned_melt(dict(melt), 1800.0) is first
+        assert evaluate_cleaned_melt({**melt, "SiO2": 1.1}, 1800.0) is not first
+        assert evaluate_cleaned_melt(melt, 1810.0) is not first
+        assert evaluate_cleaned_melt(melt, 1800.0, allow_extrapolation=True) is not first
+    assert evaluate_cleaned_melt(melt, 1800.0) is not first
+
+
+@pytest.mark.parametrize("invalid", (True, [1.0]))
+def test_oxygen_trials_validate_before_reuse_and_reset_on_refusal(invalid) -> None:
+    from simulator.melt_backend.openimcc_bridge import _residue_oxygen_trials
+
+    melt = {"Na2O": 1.0, "SiO2": 1.0}
+    with pytest.raises(OpenImccCompositionPolicyRefusal) as refusal:
+        with _residue_oxygen_trials():
+            first = evaluate_cleaned_melt(melt, 1800.0)
+            evaluate_cleaned_melt({**melt, "SiO2": invalid}, 1800.0)
+    assert refusal.value.code == "openimcc_composition_invalid_input"
+    assert evaluate_cleaned_melt(melt, 1800.0) is not first
+
+
 def test_cleaned_melt_treats_zero_inventory_as_absent() -> None:
     source_wt_pct, cleaned_mol = _cleaned_melt_projection(
         {"SiO2": 1.0, "MgO": 0.0}
