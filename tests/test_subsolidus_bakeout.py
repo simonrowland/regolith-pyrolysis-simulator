@@ -781,8 +781,12 @@ def test_joint_release_stays_within_pipe_capacity():
     # and 3600 s/h, then solve p_i=p_sink,i+q_i/C_i. The ratio q_i/C_i is Pa;
     # as q_i->0 the pressure tends to its sink. Sum these independent species
     # pressures to pin the closed-form total, including Fe, SO2, and O2.
+    # FeO -> Fe + 1/2 O2 adds 7.1915e-4/55.845 x 15.999 = 2.0603e-4 kg/h O2
+    # to the 1.4372e-4 kg/h from CaSO4 -> CaO + SO2 + 1/2 O2.
+    gas_kg_hr = dict(combined.species_kg_hr)
+    gas_kg_hr["O2"] += fe_kg_hr / _molar("Fe") * 0.5 * _molar("O2")
     expected_surface_partials_Pa = {}
-    for species, rate_kg_hr in combined.species_kg_hr.items():
+    for species, rate_kg_hr in gas_kg_hr.items():
         if rate_kg_hr <= 0.0:
             continue
         q_mol_s = rate_kg_hr / _molar(species) / 3600.0
@@ -792,12 +796,12 @@ def test_joint_release_stays_within_pipe_capacity():
     closed_form_surface_pressure_Pa = sum(
         expected_surface_partials_Pa.values()
     )
-    # q/C summed over Fe, SO2 and O2: 0.10510 + 0.07331 + 0.03666 Pa. C is
+    # q/C summed over Fe, SO2 and O2: 0.10510 + 0.07331 + 0.08920 Pa. C is
     # 3.404e-5 mol/s/Pa with molecular flow in the outlet, before 2.187e-5
     # (viscous only). Molecular alone, pi d^3/(12 L) v/(R T), gives 2.8e-5
     # to 3.9e-5 for these gases at d = 0.12 m, L = 1 m, 1000 C.
     assert closed_form_surface_pressure_Pa == pytest.approx(
-        0.21506375553478152, abs=5e-9
+        0.26761193690218396, abs=5e-9
     )
     assert published_surface_partials_Pa == pytest.approx(
         expected_surface_partials_Pa, abs=5e-9
