@@ -90,6 +90,71 @@ class InstallationTests(unittest.TestCase):
             build.assert_called_once()
             self.assertEqual(verify.call_count, 2)
 
+    def test_private_petthermotools(self):
+        from openvapour.install import build, verify
+
+        key = "petthermotools"
+        lock = command.selected_lock(key)
+        pin = lock.engines[key]
+        target = engine_install_path(lock, self.root, key)
+        src = engine_install_path(lock, target, key)
+        exe = target / "env/bin/python"
+        asset = command.private_pin("alphamelts_py")
+        archive = target / Path(asset["url"]).name
+        library = archive.with_suffix("")
+        commands = []
+
+        def run(command, cwd=None, extra_env=None, *, environment):
+            commands.append(command)
+            if command[:2] == ["git", "clone"]:
+                src.mkdir(parents=True)
+            if "venv" in command:
+                exe.parent.mkdir(parents=True)
+                exe.touch(mode=0o755)
+
+        def download(url, target, io):
+            self.assertEqual((url, target), (asset["url"], archive))
+            target.write_bytes(b"archive")
+
+        def digest(path):
+            return "sha256:" + asset["sha256"] if path == archive else sha256_file(path)
+
+        with patch.object(build.platform, "system", return_value="Linux"), \
+             patch.object(command, "_run", autospec=True, side_effect=run), \
+             patch.object(build, "_download", autospec=True, side_effect=download) as fetch, \
+             patch.object(build.zipfile, "ZipFile", autospec=True) as unzip:
+            with self.assertRaisesRegex(SystemExit, "macOS arm64 only"):
+                command.install(key, self.root, self.registry)
+            fetch.assert_not_called()
+            with patch.object(command, "_preflight", autospec=True), \
+                 patch.object(verify, "checkout_matches_pin", autospec=True, return_value=True), \
+                 patch.object(command, "_verify", autospec=True, return_value=("version", "digest")):
+                with self.assertRaisesRegex(SystemExit, "archive hash mismatch"):
+                    command.install(key, self.root, self.registry)
+                unzip.assert_not_called()
+                bundle = unzip.return_value.__enter__.return_value
+                with patch.object(build, "sha256_file", side_effect=digest), \
+                     patch.object(verify, "sha256_file", side_effect=digest):
+                    bundle.namelist.return_value = [library.name + "/../../escape"]
+                    with self.assertRaisesRegex(SystemExit, "unsafe"):
+                        command.install(key, self.root, self.registry)
+                    bundle.extractall.assert_not_called()
+                    bundle.namelist.return_value = [library.name + "/meltsdynamic.py"]
+
+                    def extractall(path=None, members=None, pwd=None):
+                        self.assertEqual(path, target)
+                        library.mkdir()
+                        (library / "meltsdynamic.py").touch()
+
+                    bundle.extractall.side_effect = extractall
+                    command.install(key, self.root, self.registry)
+                    self.assertIn(["git", "-C", str(src), "checkout", "--detach", pin.pin], commands)
+                    self.assertEqual(sum("--require-hashes" in cmd for cmd in commands), 2)
+                    self.assertEqual(find_registered(key, pin.pin, registry=self.registry).executable, exe)
+                    (library / "meltsdynamic.py").write_bytes(b"replaced")
+                    with self.assertRaisesRegex(SystemExit, "not a finished"):
+                        command.install(key, self.root, self.registry)
+
     def test_reserved_destinations_fail_before_build(self):
         legacy = self.root / "engine-bin"
         with patch.object(command, "engine_install_root", autospec=True, return_value=legacy):

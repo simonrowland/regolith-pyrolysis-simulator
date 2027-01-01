@@ -29,7 +29,15 @@ def _solve(key, module):
     # "cool" from nodes-tecap2-full and "basalt" from nodes-vapcap2-full
     wt = dict(TiO2=1.5, Al2O3=14., FeO=10., MgO=9., CaO=11., Na2O=2.5,
               K2O=.8, Cr2O3=.2, MnO=.2)
-    if key == "thermoengine":
+    if key == "petthermotools":
+        result, _ = module.equilibrate_MELTS(
+            Model="MELTSv1.0.2", P_bar=1., T_C=1400.,
+            comp=[50., 1.5, 14., 1., .2, 10., .2, 9., 0., 0., 11., 2.5, .8, .3, 0., 0., 0., 0., 0.],
+        )
+        _check(result["Conditions"].iloc[0]["temperature"], 1400.)
+        if not result["liquid1_prop"].iloc[0]["mass"] > 0:
+            raise ValueError("no liquid from PetThermoTools")
+    elif key == "thermoengine":
         melts = module.equilibrate.MELTSmodel(version="1.0.2")
         melts.set_bulk_composition(dict(wt, SiO2=49., Fe2O3=1., P2O5=.3))
         status, _, _, root = melts.equilibrate_tp(1200., .1, initialize=True)[-1]
@@ -122,6 +130,10 @@ def _digests(target, paths):
         yield path.relative_to(target).as_posix(), sha256_file(path)
 
 
+def _package(src, pin):
+    return src / ("src" if pin.key == "petthermotools" else pin.editable_subdir or pin.key) / pin.key
+
+
 def build_record(lock, target, exe, requirements):
     """Bind the selected sources and patches to the shipped runtime files."""
     inputs = {}
@@ -139,8 +151,17 @@ def build_record(lock, target, exe, requirements):
             files.update(src / name for name in pin.artifacts)
             if requirements:
                 inputs[key]["private"] = private_pin(key)
-                package = src / (pin.editable_subdir or key) / key
+                package = _package(src, pin)
                 files.update(p for p in package.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    if "petthermotools" in lock.engines:
+        asset = inputs["alphamelts_py"] = private_pin("alphamelts_py")
+        inputs["tinynumpy"] = sha256_file(requirements.with_name("tinynumpy.txt"))
+        archive = target / Path(asset["url"]).name
+        if sha256_file(archive) != "sha256:" + asset["sha256"]:
+            raise ValueError("wrong alphaMELTS Python archive")
+        directory = archive.with_suffix("")
+        files.add(directory / "meltsdynamic.py")
+        files.update(p for p in directory.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
     if requirements:
         inputs["requirements"] = sha256_file(requirements)
     outputs = dict(_digests(target, files))
@@ -166,6 +187,12 @@ def _load_thermoengine(src, pin):
         if {real_path(p) for p in mapped if p.name == path.name} != {path}:
             raise ValueError(f"wrong loaded library: {path}")
     return thermoengine
+
+
+def petthermotools_api(module):
+    return ",".join(name for name in ("equilibrate_MELTS", "findLiq_MELTS", "findLiq",
+                                       "isothermal_decompression")
+                    if callable(getattr(module, name, None)))
 
 
 def identity(key, target, exe, *, solve=False):
@@ -200,11 +227,21 @@ def identity(key, target, exe, *, solve=False):
             if name == "thermoengine":
                 module = _load_thermoengine(src, pin)
                 model = "MELTSv1.0.2/Berman"
+            elif name == "petthermotools":
+                library = target / Path(private_pin("alphamelts_py")["url"]).stem
+                sys.path.insert(0, str(library))
+                import meltsdynamic
+                if real_path(Path(meltsdynamic.__file__)) != library / "meltsdynamic.py":
+                    raise ValueError("wrong meltsdynamic import path")
+                import petthermotools as module
+                if not callable(getattr(meltsdynamic, "MELTSdynamic", None)):
+                    raise ImportError("MELTSdynamic loader not found")
+                model = f"{library.name} api={petthermotools_api(module)}"
             else:
                 import vaporock as module
                 model = "v1.0/JANAF"
             package = real_path(Path(module.__file__)).parent
-            if package != src / (pin.editable_subdir or name) / name:
+            if package != _package(src, pin):
                 raise ValueError(f"wrong {name} import path {package}")
             version = importlib.metadata.version(name)
             if version != private["version"]:

@@ -15,7 +15,7 @@ import zipfile
 
 from .find import checkout_matches_pin, engine_install_path, sha256_file
 from .patches import apply_patches, git_environment, require_repository_root
-from .pins import EngineLock, artifact_for_platform, thermoengine_artifact_names
+from .pins import EngineLock, artifact_for_platform, private_pin, thermoengine_artifact_names
 
 BREW_BUILD_DEPS = ["nlopt", "open-mpi", "gsl"]
 
@@ -247,16 +247,7 @@ def extract_alphamelts(lock: EngineLock, root: Path, io: BuildIO) -> tuple[Path,
     engine_dir.mkdir(parents=True, exist_ok=True)
     zip_path = engine_dir / filename
 
-    if (
-        not zip_path.exists()
-        or sha256_file(zip_path).removeprefix("sha256:") != expected_hash
-    ):
-        _download(url, zip_path, io)
-    actual_hash = sha256_file(zip_path).removeprefix("sha256:")
-    if actual_hash != expected_hash:
-        raise SystemExit(
-            f"alphaMELTS archive hash mismatch for {filename}: {actual_hash}"
-        )
+    _checked_archive(url, zip_path, expected_hash, io)
 
     if not binary.exists():
         if package_dir.exists():
@@ -276,3 +267,29 @@ def extract_alphamelts(lock: EngineLock, root: Path, io: BuildIO) -> tuple[Path,
             )
 
     return engine_dir, package_dir, binary_name
+
+
+def _checked_archive(url, zip_path, expected_hash, io):
+    filename = zip_path.name
+    if (
+        not zip_path.exists()
+        or sha256_file(zip_path).removeprefix("sha256:") != expected_hash
+    ):
+        _download(url, zip_path, io)
+    actual_hash = sha256_file(zip_path).removeprefix("sha256:")
+    if actual_hash != expected_hash:
+        raise SystemExit(
+            f"alphaMELTS archive hash mismatch for {filename}: {actual_hash}"
+        )
+
+
+def extract_alphamelts_py(target, io):
+    asset = private_pin("alphamelts_py")
+    archive = target / Path(asset["url"]).name
+    _checked_archive(asset["url"], archive, asset["sha256"], io)
+    with zipfile.ZipFile(archive) as bundle:
+        for name in bundle.namelist():
+            path = PurePosixPath(name)
+            if not path.parts or path.parts[0] != archive.stem or ".." in path.parts:
+                raise ValueError(f"unsafe alphaMELTS Python archive member: {name}")
+        bundle.extractall(target)
