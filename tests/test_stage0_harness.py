@@ -132,6 +132,7 @@ def test_real_feedstock_stops_at_c0b_path_ab_pause(monkeypatch):
     # it by (900/1e-4)**(-1/4) = 0.01826. The hour's oxygen leg then stays
     # under the 1e-12 kg booking floor: P stays in the melt, with a record.
     assert c0b_hours
+    withheld_hours = 0
     for surface, flux_diagnostic in c0b_hours:
         term = surface["closed_form_terms"]["PO2"]
         assert term["oxygen_partial_Pa"] == pytest.approx(900.0, rel=1e-6)
@@ -140,10 +141,16 @@ def test_real_feedstock_stops_at_c0b_path_ab_pause(monkeypatch):
         )
         oxygen_leg_kg = term["q_mol_s"] * 3600.0 * 0.25 * 0.0319988
         assert 0.0 < oxygen_leg_kg <= 1e-12
+        # At 980 C the whole PO2 rate, 4.5e-13 kg/h, is under the floor and
+        # never becomes a booking. The warmer hours are withheld by this leg.
+        if term["q_mol_s"] * 3600.0 * 0.0629722 <= 1e-12:
+            continue
+        withheld_hours += 1
         withheld = flux_diagnostic["coupled_stoichiometric_leg_floor"]["PO2"]
         assert withheld["subfloor_legs_kg"]["oxygen_coproduct"] == pytest.approx(
             oxygen_leg_kg, rel=1e-3
         )
+    assert withheld_hours
     assert final_p2o5_mol == initial_p2o5_mol == c0b_entry["p2o5_mol"]
     assert offgas_p_atoms == 0.0
     assert final_p_atoms == pytest.approx(initial_p_atoms, rel=1.0e-12)
