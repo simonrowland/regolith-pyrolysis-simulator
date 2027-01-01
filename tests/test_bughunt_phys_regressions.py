@@ -16,7 +16,8 @@ from engines.builtin.metallothermic_step import _time_integrated_inventory_fract
 from engines.builtin.overhead_bleed import BuiltinOverheadBleedProvider
 from engines.builtin.vapor_pressure import VaporPressureRangeError
 from simulator.accounting.queries import AccountingQueries
-from simulator.accounting.exceptions import AccountingError
+from simulator.accounting.exceptions import AccountingError, OverdraftError
+from simulator.accounting.formulas import resolve_species_formula
 from simulator.accounting.ledger_api import LedgerAPI
 from simulator.accounting.ledger import (
     KNOWN_LEDGER_ACCOUNT_PREFIXES,
@@ -1582,6 +1583,21 @@ def test_snapshot_error_translation_does_not_format_hostile_repr() -> None:
     assert str(refusal.value) == "unsupported rollback snapshot graph"
 
 
+def _restore_signed_dust(
+    ledger: AtomLedger, account: str, credited_account: str, species: str,
+) -> None:
+    """Set the signed remainder an earlier ledger state can carry.
+
+    A request 4e-13 kg above a 1 kg stock now takes exactly the stock, so a
+    transition leaves no dust. The projection must still handle restored
+    states: -4e-13 kg here and +4e-13 kg at the credit keep the total at 1 kg.
+    """
+    assert species not in ledger.mol_by_account(account)
+    dust_mol = 4.0e-13 / resolve_species_formula(species).molar_mass_kg_per_mol()
+    ledger._balances.setdefault(account, {})[species] = -dust_mol
+    ledger._balances[credited_account][species] += dust_mol
+
+
 def test_negative_ledger_dust_never_projects_as_product_mass() -> None:
     ledger = AtomLedger(
         allowed_accounts=KNOWN_LEDGER_ACCOUNTS,
@@ -1601,6 +1617,10 @@ def test_negative_ledger_dust_never_projects_as_product_mass() -> None:
             ),
         )
     )
+    _restore_signed_dust(
+        ledger, "process.overhead_gas",
+        "process.wall_deposit_segment_dust_probe", "Cr",
+    )
     sim = SimpleNamespace(
         atom_ledger=ledger,
         _unspent_additive_reagents_kg=lambda: {},
@@ -1614,8 +1634,9 @@ def test_negative_ledger_dust_never_projects_as_product_mass() -> None:
     assert ledger.account_species_kg()["process.overhead_gas"] == {}
     assert ledger.account_kg("process.overhead_gas") == 0.0
     assert AccountingQueries(sim).product_ledger().get("Cr", 0.0) == 0.0
-    report = ledger.close_report()
-    assert report["kg_by_account"]["process.overhead_gas"].get("Cr", 0.0) == 0.0
+    # The projection hides dust from readers. Closing the books does not.
+    with pytest.raises(OverdraftError, match="process.overhead_gas"):
+        ledger.close_report()
     assert math.fsum(
         kg
         for species_kg in ledger.kg_by_account().values()
@@ -1635,6 +1656,10 @@ def _signed_dust_ledger(account: str = "process.cleaned_melt") -> AtomLedger:
         "process.wall_deposit_segment_mol_projection_probe",
         {"FeO": 1.0 + 4.0e-13},
     )
+    _restore_signed_dust(
+        ledger, account,
+        "process.wall_deposit_segment_mol_projection_probe", "FeO",
+    )
     assert ledger.mol_by_account(account)["FeO"] < 0.0
     return ledger
 
@@ -1652,7 +1677,8 @@ def test_public_mol_serialization_projects_signed_dust() -> None:
     assert LedgerAPI(sim).account("process.cleaned_melt", units="mol")[
         "species"
     ] == {}
-    assert ledger.close_report()["mol_by_account"]["process.cleaned_melt"] == {}
+    with pytest.raises(OverdraftError, match="process.cleaned_melt"):
+        ledger.close_report()
     assert ledger.mol_by_account("process.cleaned_melt")["FeO"] < 0.0
 
 
@@ -1800,6 +1826,10 @@ def test_runtime_melt_and_c7_report_use_ledger_projection_policy() -> None:
         "process.cleaned_melt",
         "process.wall_deposit_segment_dust_probe",
         {"Cr": 1.0 + 4.0e-13},
+    )
+    _restore_signed_dust(
+        ledger, "process.cleaned_melt",
+        "process.wall_deposit_segment_dust_probe", "Cr",
     )
     melt = SimpleNamespace(composition_kg=None, update_total_mass=lambda: None)
     sim = SimpleNamespace(
