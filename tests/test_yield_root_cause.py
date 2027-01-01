@@ -233,10 +233,21 @@ def test_pyrolysis_track_c5_reduces_feo_without_additives(
     #                  exp(6.52 * 0.032) = 1.27 times the old Na2O; the log
     #                  shows 1.317, the rest fits the run being up to 1 C
     #                  cooler. Both runs conserve 132.5827 mol Na atoms.
-    # The steps before the last were measured before and after their commits
-    # (2026-12-30), the last from an hourly log of both versions.
-    assert na2o_left == pytest.approx(0.0014490868354416402, abs=1e-6)
-    # The rule behind it: d-388's limit, from the settings and the loaded Na.
+    #   0.58647 kg     b-1338, surface oxygen balance: Na leaves against the O2
+    #                  at the surface, here C4's 0.2 mbar = 20 Pa cover, and no
+    #                  longer against the melt's own fO2. The crown is too warm
+    #                  to keep Na, so it re-emits what it catches: with view
+    #                  factor F = 0.9 only (1 - F)(1 + F) = 0.19 escapes. Rate
+    #                  ratio new/old = 0.19 (20 Pa / pO2_old)^(-1/4); at 1200 C
+    #                  pO2_old = 0.257 Pa gives 0.0640, the hourly logs 0.0634.
+    #                  Over 1160 to 1400 C both agree within 2.5 %.
+    # The steps before the last two were measured before and after their
+    # commits (2026-12-30), the last two from hourly logs of both versions.
+    assert na2o_left == pytest.approx(0.5864724172000754, abs=1e-6)
+    # C4 now ends after its 20 h in the window with Na above d-388's limit.
+    # At 1670 C the melt's Na falls by 0.0934 e-folds per hour, so the limit
+    # would take ln(18.93 / 0.0663) / 0.0934 = 61 h more. It must say so, not
+    # claim that the endpoint was met.
     feed_na_mol = sum(
         load.origin_atom_moles.get(origin, {}).get("Na", 0.0)
         for load in sim.atom_ledger.external_loads
@@ -247,7 +258,15 @@ def test_pyrolysis_track_c5_reduces_feo_without_additives(
     ).get("Na", 0.0)
     na_limit = _load("setpoints.yaml")["outdoor_alkali_loss_limit_fraction_of_feed"]
     assert feed_na_mol > 100.0
-    assert 0.0 < residual_na_mol <= na_limit * feed_na_mol
+    assert residual_na_mol > na_limit * feed_na_mol
+    termination = sim.campaign_mgr.last_c4_termination
+    assert termination["stop_reason"] == "time_cap"
+    assert termination["residual_melt"]["flag"] == "time_cap"
+    assert termination["na_endpoint_threshold_atom_mol"] == pytest.approx(
+        na_limit * feed_na_mol)
+    # C5 and C6 leave the Na alone.
+    assert termination["residual_melt"]["Na_kg"] == pytest.approx(
+        residual_na_mol * 0.02298976928, rel=1e-3)
     assert sim.melt.composition_kg.get("Al2O3", 0.0) > 100.0
     assert sim.melt.composition_kg.get("MgO", 0.0) > 50.0
     assert max(abs(s.mass_balance_error_pct) for s in result.snapshots) < MASS_BALANCE_MAX_PCT
