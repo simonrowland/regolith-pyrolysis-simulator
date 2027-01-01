@@ -25987,6 +25987,7 @@ def load_score_context(
     origins: dict[str, str] = {}
     extract_review: dict[str, str | None] = {}
     source_provenance = {}
+    source_links = {}
     unit_pressures = {}
     literature = root / "data" / "literature"
     for directory in (literature / "extracts-v2", literature / "observations-v2"):
@@ -26028,6 +26029,9 @@ def load_score_context(
             provenance = doc.get("provenance")
             if isinstance(provenance, Mapping):
                 source_provenance[source_id] = provenance
+            links = doc.get("quoted_links")
+            if isinstance(links, Mapping):
+                source_links[source_id] = links
             extraction = doc.get("extraction")
             if not isinstance(extraction, Mapping) or not extraction.get("oxygen_unit_ruling"):
                 continue
@@ -26040,9 +26044,9 @@ def load_score_context(
                     unit_pressures[f"{source_id}::{raw['observation_id']}"] = values
     # Persisted observations may predate the extract declaration.
     for key, row in observations.items():
-        if row.source_id in source_provenance:
-            declarations = source_provenance[row.source_id]
-            row = with_oxide_reference(row, declarations)
+        # Links name single rows. They are not source provenance, which the
+        # migrator copies onto every row of the source.
+        if links := source_links.get(row.source_id):
             # A digitized series appends point coordinates to the extract id.
             # The declaration covers the run even on a different temperature grid.
             prefix = f"{row.source_id}::"
@@ -26050,8 +26054,8 @@ def load_score_context(
                 EvidenceClass.QUOTED_ATTRIBUTED, EvidenceClass.QUOTED_UNATTRIBUTED,
             ):
                 record = key[len(prefix):]
-                linked = declarations.get("same_constraint", {})
-                advisory = declarations.get("possible_duplicate", {})
+                linked = links.get("same_constraint", {})
+                advisory = links.get("possible_duplicate", {})
                 if record not in linked and record not in advisory and parse_series_point_id(record):
                     record = record.partition("::T=")[0]
                 if original := linked.get(record):
@@ -26062,8 +26066,12 @@ def load_score_context(
                         kind=NoticeKind.FIGURE_ONLY if quantity is None else NoticeKind.SOURCE_DISAGREEMENT,
                         affected_quantities=() if quantity is None else (quantity,),
                         reason=f"possible duplicate: {possible}",
-                        origin="provenance",
+                        origin="quoted_links",
                     ),)))
+            observations[key] = row
+        if row.source_id in source_provenance:
+            declarations = source_provenance[row.source_id]
+            row = with_oxide_reference(row, declarations)
             table = row.locator.table if row.locator else None
             oxygen = declarations.get("oxygen_by_table", {}).get(table)
             if oxygen and quantity_token(row.identity) in (Quantity.ACTIVITY, Quantity.VALENCE_RATIO):

@@ -84,6 +84,19 @@ def test_compilation_counts_only_independent_measurements(number, dependent, pos
     assert any(n.reason == "evidence_class:quoted_attributed" for n in row.notices)
 
 
+def test_links_stay_on_their_rows_after_migration():
+    """A rebuilt store must not spread one row's link over the whole source."""
+    from tests.battery.factories import migrate_one_extract
+
+    extract = score.REPO_ROOT / "data/literature/extracts/borisov-2018-compilation.yaml"
+    assert "quoted_links" in score.load_yaml(extract)
+    migration = migrate_one_extract(score.REPO_ROOT, extract)
+    migration.finalize()
+    rows = migration.result.observations.values()
+    assert len(rows) == 435
+    assert all(score.counts_as_constraint(row) for row in rows)
+
+
 @pytest.mark.parametrize("species", ["fe", "sio"])
 def test_figure_without_numeric_series_keeps_quotation(context, species):
     token = f"_{species}_psat_table1_quoted_demaria_1971::"
@@ -141,7 +154,7 @@ def test_declared_originals_exist_in_persisted_store():
     for path in (literature / "extracts").glob("*.yaml"):
         if b"same_constraint:" not in path.read_bytes():
             continue
-        declarations = score.load_yaml(path).get("provenance") or {}
+        declarations = score.load_yaml(path).get("quoted_links") or {}
         for originals in declarations.get("same_constraint", {}).values():
             for target in originals.split(", "):
                 targets[target.partition("::")[0]].add(target)
