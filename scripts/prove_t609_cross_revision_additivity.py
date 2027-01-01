@@ -41,9 +41,13 @@ NASA_CLASSES = ("NasaCeaError", "NasaCeaSegmentError", "NasaCeaConventionError",
                 "ThermoState", "Nasa7Segment", "Nasa9Segment", "NasaCeaPolynomial")
 SHOMATE_CLASSES = ("ShomateError", "ShomateSegmentError", "ShomateConventionError", "ShomateDomainError",
                    "ShomateSegment", "ShomatePolynomial")
+CHANNEL_CLASSES = ("ChannelRegistryEntry", "ReactionTermRole", "CompiledReactionTerm",
+                   "ChannelVerdictKind", "ChannelConstructionError", "ChannelEvaluationError",
+                   "_OwnerGrant", "GasChannelPotential", "ReactionThermoInputs")
 THERMO_RELOCATIONS = (
     *(("simulator.vapour_rail.nasa_cea", "openvapour.nasa_cea", name) for name in NASA_CLASSES),
     *(("simulator.vapour_rail.shomate", "openvapour.shomate", name) for name in SHOMATE_CLASSES),
+    *(("simulator.vapour_rail.channels", "openvapour.channels", name) for name in CHANNEL_CLASSES),
 )
 
 
@@ -73,7 +77,7 @@ def _canonical(value: Any) -> Any:
     if isinstance(value, Enum):
         cls = type(value)
         return {
-            "__enum__": f"{cls.__module__}.{cls.__qualname__}",
+            "__enum__": _evidence_type(cls),
             "value": _canonical(value.value),
         }
     if value is None or isinstance(value, (bool, int, str)):

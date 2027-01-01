@@ -674,7 +674,7 @@ def test_grant_source_kind_mismatch_is_closed():
 def test_o2_factory_is_gated_on_the_registered_owner(monkeypatch):
     """Removing the runtime owner from the registry closes the adapter."""
 
-    import simulator.vapour_rail.channels as channels_module
+    from openvapour import channels as channels_module
 
     entry = channels_module.CHANNEL_REGISTRY[CHANNEL_O2]
     ownerless = dataclasses.replace(entry, runtime_owner=None)
@@ -684,7 +684,7 @@ def test_o2_factory_is_gated_on_the_registered_owner(monkeypatch):
     monkeypatch.setattr(
         channels_module, "CHANNEL_REGISTRY", forged_registry
     )
-    with pytest.raises(ChannelConstructionError):
+    with pytest.raises(ChannelConstructionError, match="has no registered runtime owner"):
         o2_potential_from_pO2_bar(
             pO2_bar=1.0e-6,
             temperature_K=1800.0,

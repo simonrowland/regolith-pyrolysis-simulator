@@ -27,9 +27,6 @@ from scripts import compare_trace as trace
 from scripts import prove_t609_cross_revision_additivity as grid
 
 
-CHANNEL_CLASSES = ("ChannelRegistryEntry", "ReactionTermRole", "CompiledReactionTerm",
-                   "ChannelVerdictKind", "ChannelConstructionError", "ChannelEvaluationError",
-                   "_OwnerGrant", "GasChannelPotential", "ReactionThermoInputs")
 PRESSURE_CLASSES = ("VaporPressureComputationError", "_VaporPressureComputationOverflowError",
                     "_VaporPressureComputationZeroDivisionError", "VaporPressureNumericalOverflowError",
                     "EllinghamPressureRefusal")
@@ -60,7 +57,6 @@ def references(take):
     modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate, channels, pressure)}
     for old, new, name in (
         *RELOCATIONS,
-        *((channels.__name__, channels.__name__, name) for name in CHANNEL_CLASSES),
         *((pressure.__name__, pressure.__name__, name) for name in PRESSURE_CLASSES),
     ):
         cls = getattr(modules[old], name)
