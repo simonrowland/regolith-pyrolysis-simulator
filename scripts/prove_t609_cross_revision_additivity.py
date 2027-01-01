@@ -39,8 +39,11 @@ DEFAULT_EVIDENCE = (
 
 NASA_CLASSES = ("NasaCeaError", "NasaCeaSegmentError", "NasaCeaConventionError", "NasaCeaDomainError",
                 "ThermoState", "Nasa7Segment", "Nasa9Segment", "NasaCeaPolynomial")
+SHOMATE_CLASSES = ("ShomateError", "ShomateSegmentError", "ShomateConventionError", "ShomateDomainError",
+                   "ShomateSegment", "ShomatePolynomial")
 THERMO_RELOCATIONS = (
     *(("simulator.vapour_rail.nasa_cea", "openvapour.nasa_cea", name) for name in NASA_CLASSES),
+    *(("simulator.vapour_rail.shomate", "openvapour.shomate", name) for name in SHOMATE_CLASSES),
 )
 
 

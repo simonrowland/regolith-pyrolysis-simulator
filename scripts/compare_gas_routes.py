@@ -22,11 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts import compare_trace as trace
-
 from scripts import prove_t609_cross_revision_additivity as grid
 
-SHOMATE_CLASSES = ("ShomateError", "ShomateSegmentError", "ShomateConventionError", "ShomateDomainError",
-                   "ShomateSegment", "ShomatePolynomial")
 
 RELOCATIONS = (
     *grid.THERMO_RELOCATIONS,
@@ -52,10 +49,7 @@ def references(take):
     from simulator.vapour_rail import nasa_cea, shomate
 
     modules = {module.__name__: module for module in (antoine, standard_state, nasa_cea, shomate)}
-    for old, new, name in (
-        *RELOCATIONS,
-        *((shomate.__name__, shomate.__name__, name) for name in SHOMATE_CLASSES),
-    ):
+    for old, new, name in RELOCATIONS:
         cls = getattr(modules[old], name)
         public = public_name(cls)
         expected = new if (ROOT / (new.replace(".", "/") + ".py")).exists() else old
