@@ -254,9 +254,12 @@ def test_richter_projection_refusals_do_not_inherit_mass_loss_default(mass_loss_
     )
     _check_prediction(prediction, True)
     cache = {}
+    # The shared run is keyed on its coefficient and transport decision. Use the
+    # scorer's own key, or it misses this entry and integrates a real value.
+    selection = (score._yield_alpha_cache_key(reference, context.experiments[reference.experiment_id]),)
     for trajectory in ([], [{}], [{"residue_wt_pct": {"MgO": 1}}]):
         score._residue_prediction_cache_entry(
-            cache, row.source_id, engine,
+            cache, row.source_id, engine, selection,
             value={row.experiment_id: replace(prediction, refusal_detail={"trajectory": trajectory})},
         )
         _check_prediction(score._richter_residue_prediction(context, reference, engine, cache), None)
