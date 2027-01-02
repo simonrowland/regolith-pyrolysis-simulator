@@ -39,7 +39,7 @@ ZHANG_SOURCE = "zhang-2021-acsesc-si"
 NEUMAN_CAO = (
     "neuman-2026-levitation-k-isotopes::"
     "neuman_2026_table_1_basalt_residue_oxide_composition::"
-    "T=2073.15:row=3\u201312:h=45468e6f08f6"
+    "T=2073.15:row=3\u201312:h=098ad9dd229a"
 )
 ZHANG_SIO2 = (
     "zhang-2021-acsesc-si::"
