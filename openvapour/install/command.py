@@ -24,7 +24,9 @@ from .pins import artifact_for_platform, private_pin
 
 
 def _process_env(home):
-    return dict(HOME=str(home), PATH=os.pathsep.join(os.get_exec_path()), TMPDIR=gettempdir())
+    # Apple's own choice of tools: the linker of an older Xcode cannot read a newer default SDK.
+    chosen = {key: value for key, value in os.environ.items() if key in ("DEVELOPER_DIR", "SDKROOT")}
+    return dict(chosen, HOME=str(home), PATH=os.pathsep.join(os.get_exec_path()), TMPDIR=gettempdir())
 
 
 def _run(command, cwd=None, extra_env=None, *, environment):

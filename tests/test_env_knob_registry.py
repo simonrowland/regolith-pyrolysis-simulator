@@ -34,7 +34,8 @@ OPERATOR_DOC = ROOT / "docs" / "configuration.md"
 # MAGEMIN_PROBE_SCAN_ID, a registered probe key it already read. 96 + 1 = 97.
 # scripts/compare_engine_routes.py fixes its own environment, no new key. 97 + 2 = 99.
 # The same script does so once more for VapoRock. 99 + 1 = 100.
-ENV_ACCESS_TOKEN_CEILING = 100
+# The engine installer passes on DEVELOPER_DIR and SDKROOT, which Apple's tools read. 100 + 1 = 101.
+ENV_ACCESS_TOKEN_CEILING = 101
 ENV_ACCESS_TOKEN = re.compile(r"\b(?:environ|getenv)\b")
 
 # Internal means a probe, diagnostic, debug switch, or harness control. Keep

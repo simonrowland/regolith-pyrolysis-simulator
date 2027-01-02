@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -39,6 +40,13 @@ class InstallationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError) as caught:
                 command._run(["make"], environment={})
         self.assertEqual(str(caught.exception).splitlines(), [*causes, last])
+
+    def test_builds_see_only_the_chosen_apple_tools(self):
+        ambient = dict(DEVELOPER_DIR="/tools", SDKROOT="/sdk", PATH="/bin", CC="other", PYTHONPATH="/elsewhere")
+        with patch.dict(os.environ, ambient, clear=True):
+            env = command._process_env(self.root)
+        self.assertEqual(env.keys(), {"DEVELOPER_DIR", "SDKROOT", "HOME", "PATH", "TMPDIR"})
+        self.assertEqual((env["DEVELOPER_DIR"], env["SDKROOT"]), ("/tools", "/sdk"))
 
     def test_install_root_symlink(self):
         link = self.root / "alias"
