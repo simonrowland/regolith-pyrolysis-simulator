@@ -1810,6 +1810,9 @@ class PT0DeterminismStore:
                 physics_bucket_key=physics_bucket_key,
                 sim=sim,
                 return_decoded=True,
+                # The step can evaporate from this state. That needs activity
+                # provenance, which a mean of neighbours lacks (d-477).
+                allow_interpolation=False,
             )
         except UncacheableKey:
             self.last_cache_state = None
@@ -2757,6 +2760,7 @@ class PT0DeterminismStore:
         physics_bucket_key: Mapping[str, Any] | None = None,
         sim: Any | None = None,
         return_decoded: bool = False,
+        allow_interpolation: bool = True,
     ) -> Any | None:
         if _pt1_exact_query_is_unindexable(key):
             self.last_cache_state = None
@@ -2857,7 +2861,7 @@ class PT0DeterminismStore:
                 entry = None
             if entry is not None:
                 break
-            if tier_ceiling == "cached_interpolated":
+            if allow_interpolation and tier_ceiling == "cached_interpolated":
                 interpolated = self._lookup_interpolated(
                     artifact,
                     candidate_key,

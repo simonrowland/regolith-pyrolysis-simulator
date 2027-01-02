@@ -14154,6 +14154,185 @@ def test_tier_ceiling_cached_exact_refuses_physics_bucket_hit(tmp_path: Path) ->
     assert store.replay_sequence == []
 
 
+def _install_interpolation_test_binding_receipt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.engine_binding_admission import BindingIdentity
+    from tests.binding_admission_fixtures import install_synthetic_binding_receipt
+
+    install_synthetic_binding_receipt(
+        tmp_path,
+        monkeypatch,
+        bind_direct_backend=True,
+        identity_override=BindingIdentity(
+            "thermoengine",
+            "MELTSv1.0.2",
+            "thermoengine-r1",
+            "native",
+        ),
+        provenance_override={
+            "binding_provenance_verifiable": True,
+            "test_fixture": (
+                "binding_admission_synthetic/synthetic-fake.json"
+            ),
+            "runtime_version": {
+                "tag": "value",
+                "value": "thermoengine-deterministic-test-stub",
+            },
+        },
+    )
+
+
+def _run_interpolation_class_guard_hour(
+    store: PT0DeterminismStore,
+    *,
+    run_step: bool = True,
+    temperature_C: float = 1500.0,
+) -> tuple[Any, Any, int]:
+    pO2_bar = 1.0e-8
+    sim = _build_pt0_sim(store)
+    if store.read_only_base_db_path is not None:
+        store._entry_for_physics_bucket = lambda *_args, **_kwargs: None
+        store._entry_for_physics_ladder_bucket = (
+            lambda *_args, **_kwargs: None
+        )
+
+    class CappedDeterministicBackend(RealBackendAuthority):
+        real_backend_family = RealBackendFamily.THERMOENGINE
+        name = "thermoengine"
+        calls = 0
+
+        def is_available(self):
+            return True
+
+        def get_engine_version(self) -> str:
+            return "thermoengine-deterministic-test-stub"
+
+        def equilibrate(
+            self,
+            *,
+            temperature_C: float,
+            pressure_bar: float,
+            fO2_log: float,
+            **_kwargs: Any,
+        ) -> EquilibriumResult:
+            self.calls += 1
+            return EquilibriumResult(
+                temperature_C=float(temperature_C),
+                pressure_bar=float(pressure_bar),
+                phases_present=["liquid"],
+                liquid_fraction=1.0,
+                liquid_composition_wt_pct={
+                    "SiO2": 45.0,
+                    "Al2O3": 15.0,
+                    "FeO": 10.0,
+                    "MgO": 10.0,
+                    "CaO": 10.0,
+                    "Na2O": 5.0,
+                    "K2O": 5.0,
+                },
+                fO2_log=float(fO2_log),
+                diagnostics={"deterministic_engine_stub": "thermoengine"},
+            )
+
+    backend = CappedDeterministicBackend()
+    sim.backend = backend
+    from simulator.chemistry.kernel import ChemistryIntent
+
+    provider = sim._chem_registry.fallback_for(
+        ChemistryIntent.GATE_LIQUID_FRACTION
+    )
+    provider._backend = backend
+    provider._backend_initialised = True
+    from simulator.engine_binding_admission import publish_live_backend_admission
+
+    publish_live_backend_admission(backend)
+    sim.start_campaign(CampaignPhase.C2A_STAGED)
+    sim.melt.temperature_C = float(temperature_C)
+    sim._commanded_pO2_bar = lambda: pO2_bar
+    sim._headspace_transport_pO2_bar = lambda: pO2_bar
+    sim._vapor_pressure_dispatch_pO2_bar = lambda: pO2_bar
+    seed_gate_curve_memo_record(
+        sim,
+        {
+            "source": "unit-test:interpolation-class-guard",
+            "solidus_T_C": 1000.0,
+            "liquidus_T_C": 1600.0,
+            "path": ((1000.0, 0.0), (1600.0, 1.0)),
+        },
+    )
+    gate_curve = {
+        "source": "unit-test:interpolation-class-guard",
+        "status": "ok",
+        "solidus_T_C": 1000.0,
+        "liquidus_T_C": 1600.0,
+        "path": ((1000.0, 0.0), (1600.0, 1.0)),
+    }
+    sim._freeze_gate_curve_from_gate_dispatch = lambda *_args, **_kwargs: (
+        _classified_gate_curve_for_test(sim, gate_curve)
+    )
+    assert store._cached_real_binding_eligible(sim)
+    snapshot = sim.step() if run_step else None
+    return sim, snapshot, backend.calls
+
+
+def _capture_interpolation_class_guard_neighbors(
+    store: PT0DeterminismStore,
+    *,
+    query_temperature_C: float,
+) -> None:
+    """Solve and store one melt state on each side of the step's temperature."""
+    store.cache_tier_ceiling = "cached_exact"
+    for temperature_C in (query_temperature_C - 1.0, query_temperature_C + 1.0):
+        sim, _, _ = _run_interpolation_class_guard_hour(
+            store, run_step=False, temperature_C=temperature_C
+        )
+        sim._get_equilibrium()
+
+
+def test_interpolatable_equilibrium_runs_the_engine_for_the_evaporation_step(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A mean of neighbours lacks activity provenance; the flux must not use it."""
+    _install_interpolation_test_binding_receipt(tmp_path, monkeypatch)
+    cold_sim, cold_snapshot, cold_calls = _run_interpolation_class_guard_hour(
+        PT0DeterminismStore("capture", db_path=tmp_path / "cold.sqlite")
+    )
+    neighbors = PT0DeterminismStore("capture", db_path=tmp_path / "neighbors.sqlite")
+    _capture_interpolation_class_guard_neighbors(neighbors, query_temperature_C=1250.0)
+    warm_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / "warm.sqlite",
+        read_only_base_db_path=neighbors.persistent_path,
+    )
+    warm_sim, warm_snapshot, warm_calls = _run_interpolation_class_guard_hour(
+        warm_store
+    )
+
+    assert warm_calls == cold_calls > 0
+    assert {event["cache_state"] for event in warm_store.cache_events} == {"live_fill"}
+    assert cold_snapshot.evap_flux.species_kg_hr
+    assert (
+        warm_snapshot.evap_flux.species_kg_hr
+        == cold_snapshot.evap_flux.species_kg_hr
+    )
+    assert warm_sim.atom_ledger.kg_by_account() == cold_sim.atom_ledger.kg_by_account()
+
+    # The cache would have served this very state from the two neighbours.
+    [solved] = [
+        entry
+        for entry in warm_store._entries.values()
+        if entry["artifact"] == "equilibrium_post_record"
+    ]
+    neighbors.cache_tier_ceiling = "cached_interpolated"
+    neighbors._entry_for_physics_bucket = lambda *_args, **_kwargs: None
+    neighbors._entry_for_physics_ladder_bucket = lambda *_args, **_kwargs: None
+    assert neighbors._lookup_optional(solved["artifact"], solved["key"]) is not None
+    assert neighbors.last_cache_state == "cached_interpolated"
+
+
 def test_tier_ceiling_cached_physics_bucket_refuses_interpolation(
     tmp_path: Path,
 ) -> None:
@@ -16586,6 +16765,15 @@ def test_real_interpolated_payload_recursive_mutations_use_admission_and_replay(
         batch_error = query_sim._last_vapour_batch_resolve_error
         assert batch_error.get("status") == "unavailable"
         assert batch_error.get("reason") == "vapour_batch_resolve_failed"
+
+    # The simulator does not ask for this tier (d-477). Open it here, so that
+    # the row's admission and replay are still exercised.
+    lookup_optional = capture._lookup_optional
+
+    def lookup_with_interpolation(*args: Any, **kwargs: Any) -> Any:
+        return lookup_optional(*args, **{**kwargs, "allow_interpolation": True})
+
+    capture._lookup_optional = lookup_with_interpolation
 
     baseline_result = query_sim._get_equilibrium()
     assert capture.hits == 1
