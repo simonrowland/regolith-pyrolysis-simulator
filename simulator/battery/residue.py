@@ -2052,7 +2052,11 @@ def _make_residue_pressure_model(
             internal_analytical_residue_vapor_pressure,
             _new_internal_analytical_core,
         )
-        from simulator.chemistry.offgas_fo2 import OffgasFO2Unavailable, _oxygen_atom_partial_pressure_bar
+        from simulator.chemistry.offgas_fo2 import (
+            OffgasFO2Unavailable,
+            _oxygen_atom_partial_pressure_bar,
+            _oxygen_dissociation_constants,
+        )
         from simulator.vapour_rail.nasa_cea import NasaCeaError
 
         if analytical_core is None:
@@ -2070,13 +2074,15 @@ def _make_residue_pressure_model(
                 )
 
         opened = False
+        oxygen_extract = Path(__file__).resolve().parents[2] / "data/literature/extracts/nasa-cea-thermo.yaml"
+        dissociation = None
         # Geometry supplies only the current alpha arm. None means active.
         channel_status: dict[str, str | None] = {}
 
         def pressure_model(
             inventory: Mapping[str, float], log10_pO2_bar: float
         ) -> Mapping[str, float]:
-            nonlocal opened
+            nonlocal opened, dissociation
             try:
                 response = internal_analytical_residue_vapor_pressure(
                     core=analytical_core,
@@ -2109,9 +2115,11 @@ def _make_residue_pressure_model(
                 pressures["O2"] = pO2_bar * PA_PER_BAR
             if "O" in required and "O" not in pressures:
                 try:
+                    # This model has one temperature, even across oxygen trials.
+                    if dissociation is None:
+                        dissociation = _oxygen_dissociation_constants(temperature_K, oxygen_extract)
                     pressures["O"] = _oxygen_atom_partial_pressure_bar(
-                        temperature_K, pO2_bar,
-                        extract_path=Path(__file__).resolve().parents[2] / "data/literature/extracts/nasa-cea-thermo.yaml",
+                        temperature_K, pO2_bar, extract_path=oxygen_extract, dissociation=dissociation,
                     ) * PA_PER_BAR
                 except (OffgasFO2Unavailable, NasaCeaError, OSError) as exc:
                     raise ResidueInventoryRefusal("residue_oxygen_pressure_unavailable", str(exc)) from exc

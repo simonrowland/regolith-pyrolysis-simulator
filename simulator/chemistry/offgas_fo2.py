@@ -663,6 +663,7 @@ def _oxygen_atom_partial_pressure_bar(
     pO2_bar: float,
     *,
     extract_path: pathlib.Path | str,
+    dissociation: tuple[float, float] | None = None,
 ) -> float:
     """Equilibrium O(g) pressure for O2(g) ⇌ 2 O(g), using NASA CEA Gibbs data."""
 
@@ -671,6 +672,18 @@ def _oxygen_atom_partial_pressure_bar(
         raise OffgasFO2Unavailable(
             f"commanded pO2 must be finite and positive; got {pO2_bar!r}"
         )
+    if dissociation is None:
+        dissociation = _oxygen_dissociation_constants(temperature_K, extract_path)
+    reference_pressure_bar, equilibrium_constant = dissociation
+    return reference_pressure_bar * math.sqrt(
+        equilibrium_constant * (pO2 / reference_pressure_bar)
+    )
+
+
+def _oxygen_dissociation_constants(
+    temperature_K: float, extract_path: pathlib.Path | str,
+) -> tuple[float, float]:
+    """Return the reference pressure in bar and K for O2(g) ⇌ 2 O(g)."""
     polynomials = _load_cea_polynomials(
         ("O", "O2"),
         extract_path,
@@ -689,9 +702,7 @@ def _oxygen_atom_partial_pressure_bar(
             (-1.0, molecular_oxygen.evaluate(temperature_K)),
         )
     )
-    return reference_pressure_bar * math.sqrt(
-        equilibrium_constant * (pO2 / reference_pressure_bar)
-    )
+    return reference_pressure_bar, equilibrium_constant
 
 
 #: Which CEA records each couple's log10 K actually reads. Domain validation is

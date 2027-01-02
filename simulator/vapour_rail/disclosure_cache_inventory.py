@@ -959,7 +959,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/residue.py:pressure_cache': {
         "path": 'simulator/battery/residue.py',
-        "line": 7337,
+        "line": 7345,
         "kind": 'store',
         "name": 'pressure_cache',
         "carries_disclosure": True,
@@ -991,7 +991,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/chemistry/offgas_fo2.py:_K_cache': {
         "path": 'simulator/chemistry/offgas_fo2.py',
-        "line": 1431,
+        "line": 1442,
         "kind": 'store',
         "name": '_K_cache',
         "carries_disclosure": False,
