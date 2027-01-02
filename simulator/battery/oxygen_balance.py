@@ -252,6 +252,7 @@ def _solve_vacuum_oxygen_balance(
     f_low = evaluate(low)[0]
     f_high = evaluate(high)[0]
     bracket_boundary: OxygenBalanceBracketBoundary | None = None
+    closure_allowance = 0.0
     parent_channels = [channel for channel in active_channels if channel.parent_oxygen_demand > 0.0]
     zero_oxygen_boundary = background_pressure_Pa == bulk_oxygen_Pa == 0.0 and all(
         channel.oxygen_atoms >= channel.parent_oxygen_demand and channel.pO2_exponent >= 0.0
@@ -307,7 +308,8 @@ def _solve_vacuum_oxygen_balance(
                 for c in active_channels
             )
             roundoff = 8 * math.ulp(1.0) * max(1.0, abs(root)) * math.log(10) * sensitivity
-            if abs(residual) <= 1.0e-9 * scale + roundoff:
+            closure_allowance = 1.0e-9 * scale + roundoff
+            if abs(residual) <= closure_allowance:
                 break
         else:
             raise ValueError(f"relative oxygen imbalance {abs(residual) / scale!r} exceeds closure bound")
@@ -378,6 +380,7 @@ def _solve_vacuum_oxygen_balance(
             c.parent_oxygen_demand * fluxes[c.species] for c in active_channels
         ),
         relative_residual=abs(residual) / scale if scale else 0.0,
+        closure_allowance_mol_m2_s=closure_allowance,
         alpha_sources={
             channel.species: channel.alpha_source for channel in active_channels
         },

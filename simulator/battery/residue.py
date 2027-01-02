@@ -1498,10 +1498,22 @@ def integrate_residue_inventory(
             raw_oxygen_atoms = raw_o + 2.0 * raw_o2
             if finite_step_oxygen_mol > 0.0:
                 if raw_oxygen_atoms <= 0.0:
-                    raise ResidueInventoryRefusal(
-                        "finite_step_oxygen_partition_missing",
-                        "solved O/O2 pressure partition has no positive oxygen flux",
-                    )
+                    # O2 can sit at its far-field pressure to the last binary64
+                    # digit while a trace metal still leaves. The root closes
+                    # within its allowance, mol O m^-2 s^-1, but the net oxygen
+                    # flux rounds to zero. A coproduct within that allowance
+                    # times m^2 s is the root's own remainder and leaves as O2.
+                    # A bracket boundary has no allowance; anything larger, or a
+                    # root solved without an active O2 channel, refuses.
+                    if (
+                        "O2" not in balance.channel_fluxes_mol_m2_s
+                        or finite_step_oxygen_mol > balance.closure_allowance_mol_m2_s * area_m2 * dt_s
+                    ):
+                        raise ResidueInventoryRefusal(
+                            "finite_step_oxygen_partition_missing",
+                            "solved O/O2 pressure partition has no positive oxygen flux",
+                        )
+                    raw_o2, raw_oxygen_atoms = 1.0, 2.0
                 partition_scale = finite_step_oxygen_mol / raw_oxygen_atoms
                 actual_o = raw_o * partition_scale
                 actual_o2 = raw_o2 * partition_scale
