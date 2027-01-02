@@ -7,6 +7,14 @@ source:
   doi: 10.1016/j.gca.2005.08.014
   year: 2006
 extraction:
+  alpha_donor:
+    records: [fedkin_2006_table3_hashimoto_fit_outputs]
+    data_owners: [kems-015-hashimoto-1983]
+    family: solar_FeO_CMAS
+    phase: melt
+    gas: vacuum
+    pressure_model: MELTS (Ghiorso & Sack 1995)
+    rounded_kelvin: true
   method: OCR-artifact transcription plus manual PDF table deepening; Tables 1, 2
     and 4 checked cell-for-cell against 200 dpi renders
   date: '2026-09-06'

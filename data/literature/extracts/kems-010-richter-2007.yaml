@@ -6,6 +6,19 @@ source:
   doi: 10.1016/j.gca.2007.09.005
   year: 2007
 extraction:
+  run_atmosphere:
+    state: {tag: value, value: vacuum}
+    locator: {page: 6, published_page: 5549, table: '1', note: Table 1 identifies these runs as vacuum evaporation experiments.}
+  starting_melt_families: {all: [type_B_CMAS]}
+  alpha_donor:
+    records: [richter_2007_mg_cai_langmuir_alpha_arrhenius, richter_2007_sio_cai_langmuir_alpha_arrhenius]
+    data_owners: [kems-010-richter-2007, kems-037-richter-2002]
+    family: type_B_CMAS
+    phase: melt
+    gas: vacuum
+    # Figure 3 includes 2002 hydrogen runs. Transfer only over the vacuum support.
+    vacuum_range_K: [1873.15, 2173.15]
+    pressure_model: Berman 1983 CMAS / Grossman
   method: OCR-artifact transcription (MinerU vlm) + phase-2 free-evap geometry extract; validated in an internal review, 2026-08-03, ocr-artifacts
   date: '2026-08-03'
   worker: ocr-phase2b-gk

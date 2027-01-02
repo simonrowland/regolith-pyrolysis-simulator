@@ -188,7 +188,7 @@ def test_point_start_precedes_experiment_charge(runs):
 @pytest.mark.parametrize("label,carrier", [
     ("row 1-1;", "O2"),
     ("row 2-2;", "Ar"),  # printed mixture
-    ("row 2-6;", "Ar"),  # IW control without mixture fractions
+    ("row 2-6;", "Ar"),  # mix from matching printed condition
 ])
 def test_levitated_charge_film_and_free_limit(runs, monkeypatch, label, carrier):
     row = _loss(runs, label)
@@ -210,7 +210,24 @@ def test_levitated_charge_film_and_free_limit(runs, monkeypatch, label, carrier)
     assert options["gas_film_length_m"] == pytest.approx(
         math.sqrt(options["initial_area_m2"] / math.pi)
     )
-    assert any("sh2_stagnant_estimate" in n.reason for n in residual.notices)
+    assert any("nozzle not printed, film is a lower bound" in n.reason for n in residual.notices)
+    assert any("cm3/min reference state unprinted" in n.reason for n in residual.notices)
+    flow = args[2].sample_flow
+    assert flow.flow_cm3_min == 375
+    assert flow.velocity_m_s is None
+    if carrier == "Ar":
+        assert dict(flow.mixture) == pytest.approx({"Ar": 0.95, "CO2": 0.03045, "CO": 0.01955})
+    if label == "row 2-6;":
+        assert any("gas mix from the same printed condition" in n.reason for n in residual.notices)
+        # Independent cross-section estimate at the hold (film 1285.65 K).
+        # Wilke viscosity 60.52 µPa s, actual flow in m³/s at the inlet.
+        diameter = (6 * 17.84e-6 / (math.pi * 2700))**(1 / 3)
+        mass = 0.95 * 0.039948 + 0.03045 * 0.044010 + 0.01955 * 0.028010
+        mdot = 101325 * mass / (8.314462618 * 298.15) * 375e-6 / 60
+        point, lower, _ = flow.transport(carrier, 101325, 1285.65, options["gas_film_length_m"])
+        assert options["gas_film_length_m"] == pytest.approx(diameter)
+        assert point == pytest.approx(4 * mdot / (math.pi * diameter * 60.52e-6), rel=5e-4)
+        assert point == lower
     # Hold chemistry fixed to isolate transport in the molecular limit.
     free = integrate(*args, **dict(options, carrier_pressure_Pa=None))
     dilute = integrate(*args, **dict(options, carrier_pressure_Pa=1e-10))
@@ -230,7 +247,7 @@ def test_formula_transport_proxy_and_printed_film_length(runs, monkeypatch):
     )
     result, _ = score.compile_residual(_loss(runs, "row 1-1;"), Engine.OPENIMCC, context=runs)
     reasons = [notice.reason for notice in result.notices]
-    assert any("sh2_stagnant_estimate" in r and "0.002" in r for r in reasons)
+    assert any("mass_loss_forced_film" in r and "0.002" in r for r in reasons)
     assert any("transport_proxy" in r and "MgO" in r and "SiO" in r for r in reasons)
 
 
@@ -316,7 +333,8 @@ def test_film_diameter_tracks_only_equivalent_sphere(runs, monkeypatch, printed,
     assert d1 == pytest.approx(d0 if printed else d0 * math.sqrt(a1 / a0))
     if not printed:
         assert d1 < d0
-    assert any("stagnant film estimate (Sh = 2); convection omitted" in reason for reason in reasons)
+    expected = "stagnant film estimate (Sh = 2); convection omitted" if missing_method else "Ranz-Marshall"
+    assert any(expected in reason for reason in reasons)
     assert not any("lower bound on loss" in reason for reason in reasons)
     assert any("film_without_gas_reaction" in reason for reason in reasons)
 
@@ -504,3 +522,147 @@ def test_unscheduled_tga_keeps_fixed_film_and_green_yield(monkeypatch):
     # an enabled shrinking diameter on an inventory that never loses mass.
     assert candidate.value.point == 0
     assert films and all(diameter > 0 and not shrinking for diameter, shrinking in films)
+
+
+def test_printed_levitation_flow_vetoes_a_vacuum_donor(runs):
+    row = score._yield_flow_conditions(_loss(runs, "row 2-2;"))
+    declaration = score._literature_extract("wang-2001-solar-melt-evaporation-residues")["extraction"]
+    row = replace(row, provenance={**(row.provenance or {}), "residue_alpha": declaration})
+    decision = residue._mass_loss_method_for_prediction(
+        runs.experiments[row.experiment_id], observation=row,
+        temperature_K=float(row.identity.temperature_K.value),
+    )
+    assert decision.sample_flow.flow_cm3_min == 375
+    assert decision.carrier_gas == "Ar"
+    assert not decision.vacuum_alpha
+    assert any("declared vacuum conflicts with printed gas" in flag and "CO2" in flag
+               for flag in decision.flags)
+
+
+def test_levitated_mixture_uses_located_fractions_or_discloses_still_film(runs):
+    row = score._yield_flow_conditions(_loss(runs, "row 2-2;"))
+    experiment = runs.experiments[row.experiment_id]
+    conditions = dict(row.point_conditions)
+    label = conditions["atmosphere"]
+    conditions["atmosphere"] = replace(
+        label, state=score.State.of(label.state.value.replace("; ", ";  ")),
+    )
+
+    def decision():
+        return residue._mass_loss_method_for_prediction(
+            experiment, observation=replace(row, point_conditions=conditions),
+            temperature_K=float(row.identity.temperature_K.value),
+        )
+
+    assert dict(decision().sample_flow.mixture) == pytest.approx(
+        {"Ar": 0.95, "CO2": 0.03045, "CO": 0.01955}
+    )
+    del conditions["gas_composition"]
+    fallback = decision()
+    assert fallback.sample_flow is None
+    assert fallback.carrier_gas == "Ar"
+    assert any("no located gas mole fractions" in flag for flag in fallback.flags)
+    assert any("Sh = 2" in flag for flag in fallback.flags)
+
+    environment = experiment.pressure_environment
+    sweep = environment.sweep_gas
+    argon = replace(sweep, state=score.State.of(replace(sweep.state.value, species="Ar")))
+    experiment = replace(experiment, pressure_environment=replace(environment, sweep_gas=argon))
+    conditions["atmosphere"] = replace(label, state=score.State.of("Ar + CO2"))
+    fallback = decision()
+    assert fallback.sample_flow is None
+    assert fallback.carrier_gas == "Ar"
+    assert any("retaining stagnant film with carrier=Ar" in flag for flag in fallback.flags)
+
+
+@pytest.fixture
+def forward_key(monkeypatch):
+    keys = []
+
+    def lookup(cache, source_id, engine, selected_experiment_ids=None, *, value=None):
+        keys.append(score._residue_prediction_cache_key(source_id, engine, selected_experiment_ids))
+        raise LookupError("key captured")
+
+    monkeypatch.setattr(score, "_residue_prediction_cache_entry", lookup)
+
+    def capture(context, run):
+        with pytest.raises(LookupError, match="key captured"):
+            score._forward_bead_prediction(context, run, run, Engine.OPENIMCC, {})
+        return keys.pop()
+
+    return capture
+
+
+@pytest.mark.parametrize("field, values", [
+    ("gas_velocity_m_s", (Decimal(12), Decimal(13))),
+    ("gas_flow_rate_cm3_min", (Decimal(374), Decimal(376))),
+    ("gas_composition", (Decimal("0.03045"), Decimal("0.000765"))),
+])
+def test_forward_bead_cache_separates_printed_flow(runs, forward_key, field, values):
+    row = score._yield_flow_conditions(_loss(runs, "row 2-2;"))
+    keys = []
+    for value in values:
+        if field == "gas_composition":
+            gas = row.point_conditions[field].state.value
+            value = replace(gas, components=(
+                ("Ar", Decimal("0.95")), ("CO2", value), ("CO", Decimal("0.05") - value),
+            ))
+        run = replace(row, point_conditions={
+            **row.point_conditions,
+            field: score.Located(score.State.of(value), row.locator),
+        })
+        keys.append(forward_key(runs, run))
+    assert keys[0] != keys[1]
+
+
+def test_forward_bead_cache_uses_resolved_sweep_and_pressure(forward_key):
+    from tests.battery.test_residue_series_plumbing import _lu_context
+
+    context = _lu_context()
+    run = next(
+        row for row in context.observations.values()
+        if score.quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
+        and (score._residue_sample_token(row) or score._yield_sample_token(row)) == "M08"
+    )
+    experiment = context.experiments[run.experiment_id]
+    environment = experiment.pressure_environment
+    sweep = environment.sweep_gas
+    keys = []
+
+    for gas, pressure in (("Ar", "101325"), ("He", "101325"), ("Ar", "50662.5")):
+        changed = replace(
+            environment,
+            sweep_gas=replace(sweep, state=score.State.of(replace(sweep.state.value, species=gas))),
+            total_pressure_Pa=score.Located(score.State.of(score.Value.point_of(pressure)), run.locator),
+        )
+        ctx = replace(context, experiments={
+            run.experiment_id: replace(experiment, pressure_environment=changed),
+        })
+        keys.append(forward_key(ctx, run))
+    assert len(set(keys)) == 3
+
+
+@pytest.mark.parametrize("initial_trace", [False, True])
+def test_bulk_loss_reports_exhaustion_even_without_active_parents(runs, monkeypatch, initial_trace):
+    run = _loss(runs, "row 6-5;")
+    if initial_trace:
+        integrate = residue._hashimoto_integrate_geometry
+
+        def trace_only(inventory, channels, pressure_model, **kwargs):
+            # Keep the other oxides as spectators. The sole volatile parent
+            # starts below the floor, so no pressure callback can report it.
+            inventory = {**inventory, "Cr2O3": 1e-20}
+            channels = [c for c in channels if c.parent_oxide in (None, "Cr2O3")]
+            return integrate(inventory, channels, pressure_model, **kwargs)
+
+        monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", trace_only)
+    bulk = score._forward_bead_prediction(runs, run, run, Engine.INTERNAL_ANALYTICAL, {})
+    assert bulk.value is not None
+    notice = next(n.reason for n in bulk.notices if n.reason.startswith("component_exhausted: Cr2O3 at "))
+    assert "loss before exhaustion remains in the predicted mass loss" in notice
+    assert not any("; retired " in n.reason for n in bulk.notices)
+    if initial_trace:
+        assert "at 0.0 s" in notice
+        assert bulk.value == 0
+    else:
+        assert bulk.value > 0

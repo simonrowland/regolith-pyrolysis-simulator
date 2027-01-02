@@ -9,6 +9,25 @@ source:
   corpus_asset: raw/wang-2001-solar-melt-evaporation-residues/wang-2001-solar-melt-evaporation-residues.pdf
   corpus_sha256: 2d3ff08c92283b4449c0f199a695807b2bb6a605cd456edbc42dfc62d79fe8df
 extraction:
+  starting_melt_families: {all: [solar_FeO_CMAS]}
+  run_atmosphere:
+    state: {tag: value, value: vacuum}
+    locator:
+      page: 3
+      published_page: 481
+      section: '2.2'
+      note: The heating rate used in all evaporation runs maintained about 10^-6 torr in the main chamber.
+  run_phases:
+    SC11: &subliquidus
+      state: {tag: value, value: partly_molten}
+      locator:
+        page: 7
+        published_page: 485
+        section: '3.1'
+        note: SC11 and SC12 peaked below the calculated liquidus. Microcrystals in a glass matrix.
+      lower_alpha: 0.09
+      lower_source: hashimoto_1990_forsterite_solid_alpha
+    SC12: *subliquidus
   method: Born-digital pdftotext-layout transcription. The Table 1 multi-sample cells were reconciled to 600-dpi
     PDF renders on physical pages 4–5; Table 1 and Table 2 row bindings use the printed sample IDs. The corpus has
     no MinerU table blocks for this paper, so the MinerU draft/emit mapping tool did not apply.
@@ -3345,7 +3364,8 @@ species:
       values:
         quantity: temperature_time_schedule
         method_class: measured_tabulated
-        candidate_tokens: [mass_loss_fraction]
+        candidate_tokens: [mass_loss_fraction, residue_component_composition]
+        residue_samples: [SC11, SC12]
         table: '2'
         thermal_schedule:
           method:

@@ -63,7 +63,8 @@ pytestmark = pytest.mark.usefixtures("_close_openimcc_worker_between_tests")
 
 @pytest.fixture
 def without_sourced_alpha_context(monkeypatch):
-    """Exercise d-460 even when the extraction offer is overlaid by CI."""
+    """Exercise d-460 without either independent donors or local points."""
+    monkeypatch.setattr("simulator.battery.residue.independent_alphas", lambda *a, **kw: {})
     original = score_module.load_yaml
 
     def load_without_fits(path):
@@ -293,6 +294,7 @@ def test_richter_r11_integrator_uses_starting_glass_and_printed_hold(
             refusal=None,
             inventory_mol=dict(initial_inventory_mol),
             evaporated_mol={},
+            exhaustion_notices=(),
         )
 
     from types import SimpleNamespace
@@ -1735,7 +1737,9 @@ def test_ozawa_congruent_vacuum_analytic_limit_and_area_mutation(monkeypatch):
     ("kems-010-richter-2007", "row=r3-12:", "0.079", 4200.0, 0.29107572),
     ("kems-010-richter-2007", "row=r3-10:", "0.32", 5100.0, 0.13524398),
 ])
-def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, residual):
+def test_printed_mass_loss_schedule_anchor(
+    source, row_key, printed, elapsed, residual, historical_residue_alphas,
+):
     migrator = Migrator()
     migrator._migrate_extract(LITERATURE / "extracts" / f"{source}.yaml")
     reference = next(
@@ -1757,8 +1761,35 @@ def test_printed_mass_loss_schedule_anchor(source, row_key, printed, elapsed, re
     assert trajectory[-1]["mass_loss_fraction"] == pytest.approx(float(prediction.value))
 
 
+def test_r3_12_independent_alpha_keeps_preheat_bound_below_one_percent(fresh_mass_loss_extracts):
+    import json
+
+    richter, _ = fresh_mass_loss_extracts
+    row = next(
+        obs for obs in richter.observations.values()
+        if quantity_token(obs.identity) is Quantity.MASS_LOSS_FRACTION
+        and "row=r3-12:" in obs.observation_id
+    )
+    prediction = predict_with_engine(
+        Engine.OPENIMCC, row, experiment=richter.experiments[row.experiment_id],
+    )
+    bound = json.loads(next(
+        n.reason.removeprefix("mass_loss_bound:") for n in prediction.notices
+        if n.reason.startswith("mass_loss_bound:")
+    ))
+    # Sourced Mg and SiO remain oxygen suppliers even at the low corner.
+    # Only preheat and missing mass enter this interval, not donor spread.
+    assert bound["pO2_corner_ranges_bar"]["pO2_low_bar"][0] > 0
+    assert not bound["inventory_capped_channels"]
+    assert 0 < bound["preheat_bound_kg"] < 0.01 * bound["point_loss_kg"]
+    interval = prediction.refusal_detail["loss_interval"]
+    assert interval["comparable"] is True
+    assert interval["lower"] == pytest.approx(float(prediction.value))
+    assert interval["width"] < 0.01 * interval["lower"]
+
+
 def test_excluded_uncomparable_loss_interval_is_mismatch_and_kills_old_rule(
-    fresh_mass_loss_extracts, monkeypatch,
+    fresh_mass_loss_extracts, monkeypatch, historical_residue_alphas,
 ) -> None:
     richter_result, _markova_result = fresh_mass_loss_extracts
     reference = next(

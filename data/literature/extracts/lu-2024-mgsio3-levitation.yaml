@@ -58,6 +58,9 @@ fidelity_samples:
 - path: species.unknown.observations[lu_2024_table1_mass_loss].point_conditions
   locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods, note: Oxides only. Nb and Ta are reported in ppm.}
   value:
+    gas_velocity_m_s: {state: {tag: value, value: '13'}, locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods}}
+    nozzle_diameter_mm: {state: {tag: value, value: '1'}, locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods}}
+    oxygen_ppm: {state: {tag: value, value: '1'}, locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods}}
     starting_composition: {state: {tag: value, value: {SiO2: '63.26', MgO: '35.19', CaO: '1.27'}}, locator: {page: 2, published_page: 1194, pdf_page_index: 1,
         section: Methods, note: Oxides only. Nb and Ta are reported in ppm.}}
 experiments:
@@ -149,6 +152,10 @@ species:
       experiment: lu-2024-enstatite-levitation-series
       type: composition_series
       phase: glass
+      point_conditions:
+        gas_velocity_m_s: &gas_velocity_m_s {state: {tag: value, value: '13'}, locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods}}
+        nozzle_diameter_mm: &nozzle_diameter_mm {state: {tag: value, value: '1'}, locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods}}
+        oxygen_ppm: &oxygen_ppm {state: {tag: value, value: '1'}, locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods}}
       units: wt%
       locator:
         page: 3
@@ -672,15 +679,18 @@ species:
     - observation_id: lu_2024_table1_mass_loss
       experiment: lu-2024-enstatite-levitation-series
       notices:
-        - kind: input_omitted
+        - kind: engine_model_caveat
           affected_quantities: [mass_loss_fraction]
           origin: lu_2024_table1_mass_loss
-          reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+          reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance determines surface oxygen.
       type: mass_loss
       units: "%"
       per: initial_mass
       locator: {page: 3, published_page: 1195, pdf_page_index: 2, table: '1'}
       point_conditions:
+        gas_velocity_m_s: *gas_velocity_m_s
+        nozzle_diameter_mm: *nozzle_diameter_mm
+        oxygen_ppm: *oxygen_ppm
         starting_composition:
           state: {tag: value, value: {SiO2: '63.26', MgO: '35.19', CaO: '1.27'}}
           locator: {page: 2, published_page: 1194, pdf_page_index: 1, section: Methods, note: 'Oxides only. Nb and Ta are reported in ppm.'}

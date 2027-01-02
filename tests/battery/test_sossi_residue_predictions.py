@@ -217,12 +217,12 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
 @pytest.mark.parametrize(
     ("engine", "mn_ppm", "ti_ppm"),
     [
-        ("openimcc", "0x1.4993324a9f7d6p+9", "0x1.032f06121ac17p+10"),
-        ("internal-analytical", "0x1.532040cf0d3f8p+9", "0x1.0339df16737fap+10"),
+        ("openimcc", "0x1.4993325ae7782p+9", "0x1.032f041a64ab6p+10"),
+        ("internal-analytical", "0x1.532041117695bp+9", "0x1.0339c52f9ca12p+10"),
     ],
 )
 def test_sossi_channel_selection_preserves_primary_ppm(engine, mn_ppm, ti_ppm, monkeypatch):
-    """First run before the catalog selection move, cedd8b5569."""
+    """First run with both HKL rate buckets debited, including Ti, TiO and TiO2."""
     from simulator.battery.residue import _predict_sossi_residue_cohort
 
     source = yaml.safe_load(SOURCE.read_text())
@@ -1426,7 +1426,6 @@ def _sossi_internal_prediction(monkeypatch, response):
 
 
 def test_sossi_internal_catalog_id_supplies_tio2_pressure(monkeypatch):
-    # Keep the congruent carrier above the separate HKL flux reporting floor.
     prediction = _sossi_internal_prediction(monkeypatch, SimpleNamespace(
         vapor_pressures_Pa={"Ti": 1.0e-8, "TiO": 1.0e-8, "TiO2_gas": 1.0e-4},
     ))
@@ -1450,15 +1449,8 @@ def test_sossi_scored_ti_keeps_proven_below_threshold_pressure(monkeypatch):
         and row.admission.status.value == "admitted"
     )
     response = SimpleNamespace(
-        vapor_pressures_Pa={"TiO": 1.0e-8, "TiO2_gas": 1.0e-8},
-        diagnostics={"vapor_pressure_diagnostic": {
-            "below_reporting_threshold_omissions": {
-                "Ti": {
-                    "species": "Ti", "reporting_threshold_Pa": 1.0e-15,
-                    "computed_pressure_Pa": 2.0e-17,
-                }
-            }
-        }},
+        vapor_pressures_Pa={"TiO": 1.0e-8, "TiO2_gas": 1.0e-8, "Ti": 2.0e-17},
+        diagnostics={},
     )
     monkeypatch.setattr(
         battery, "internal_analytical_residue_vapor_pressure", lambda **kwargs: response,
@@ -1472,9 +1464,18 @@ def test_sossi_scored_ti_keeps_proven_below_threshold_pressure(monkeypatch):
 
     prediction = predict()
     assert prediction.value is not None, prediction.refusal_detail
-    assert any(
+    from simulator.physical_constants import GAS_CONSTANT
+
+    data = prediction.refusal_detail
+    area = data["geometry_areas_m2"][data["geometry_policy_id"]]
+    alpha = next(c["alpha_value"] for c in data["alpha_by_channel"] if c["species"] == "Ti")
+    flux = alpha * 2e-17 / math.sqrt(2 * math.pi * _formula_terms("Ti")[1] * GAS_CONSTANT * data["temperature_K"])
+    # Constant sphere area. Allow 1 ppm for finite parent depletion.
+    expected = flux * area * data["duration_s"]
+    assert expected > 0
+    assert data["evaporated_inventory_mol"]["Ti"] == pytest.approx(expected, rel=1e-6, abs=0)
+    assert not any(
         notice.kind is NoticeKind.INPUT_OMITTED
         and "below reporting threshold" in notice.reason
-        and "computed_pressure_Pa=2e-17" in notice.reason
         for notice in prediction.notices
     )

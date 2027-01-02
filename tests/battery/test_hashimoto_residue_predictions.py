@@ -361,15 +361,17 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
     ):
         for species, amount in previous.evaporated_mol.items():
             assert current.evaporated_mol[species] >= amount
+    # Restoring the old HKL cutoff one gas at a time moved all five
+    # oxides for Al, AlO2, Al2O, Al2O2 and Si. Al2, Si2 and Si3 had no effect.
     assert {
         oxide: value.hex()
         for oxide, value in primary.primary_oxide_wt_pct.items()
     } == {
-        "SiO2": "0x1.6c50f5bb5f4b0p+5",
-        "Al2O3": "0x1.24633181affbbp+2",
-        "FeO": "0x1.c2007007284d8p+3",
-        "MgO": "0x1.015f8841e78e4p+5",
-        "CaO": "0x1.d42ffd0b913dfp+1",
+        "SiO2": "0x1.6c50f5cd810d4p+5",
+        "Al2O3": "0x1.2463306a8dd3dp+2",
+        "FeO": "0x1.c200701153502p+3",
+        "MgO": "0x1.015f884ea2d21p+5",
+        "CaO": "0x1.d42ffd2359240p+1",
     }
     printed_values = {
         row["identity"]["species"]["formula"]: float(row["value"]["point"])
@@ -388,11 +390,11 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
     # No oxide-composition sigma is printed there (n.a. is analysis count).
     assert residuals == pytest.approx(
         {
-            "SiO2": 6.449531196446998,
-            "Al2O3": 0.9985542837599612,
-            "FeO": -13.857446580906526,
-            "MgO": 5.851646609190958,
-            "CaO": 0.5677144915085992,
+            "SiO2": 6.4495313315399585,
+            "Al2O3": 0.998554023796705,
+            "FeO": -13.857446561967134,
+            "MgO": 5.851646704048051,
+            "CaO": 0.5677145025824224,
         },
         abs=1e-12,
     )

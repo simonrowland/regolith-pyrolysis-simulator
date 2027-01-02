@@ -21,6 +21,23 @@ def test_table_1_m01_residue_values_and_conditions_migrate() -> None:
     observations = tuple(migrator.result.observations.values())
     losses = [o for o in observations if o.identity.quantity.value is Quantity.MASS_LOSS_FRACTION]
     assert len(losses) == 9
+    for row in observations:
+        for key, number in (("gas_velocity_m_s", 13), ("nozzle_diameter_mm", 1), ("oxygen_ppm", 1)):
+            condition = row.point_conditions[key]
+            assert condition.state.value == Decimal(number)
+            assert condition.locator.published_page == 1194
+    sweep = next(iter(migrator.result.experiments.values())).pressure_environment.sweep_gas
+    assert sweep.state.value.flow_sccm.value == Decimal(600)
+    assert sweep.locator.published_page == 1194
+    from simulator.battery.residue import _mass_loss_method_for_prediction
+
+    decision = _mass_loss_method_for_prediction(
+        next(iter(migrator.result.experiments.values())), observation=losses[0],
+        temperature_K=float(losses[0].identity.temperature_K.value),
+    )
+    assert decision.sample_flow.oxygen_ppm == 1
+    assert decision.buffered_fO2_log is None
+    assert all("is omitted" not in notice.reason for notice in losses[0].notices)
     assert next(o for o in losses if "row=M01" in o.locator.note).value.point == Decimal("0.216")
     assert len(observations) == 27 + len(losses)
     m01 = [o for o in observations if o not in losses and o.locator.note == "row=M01"]

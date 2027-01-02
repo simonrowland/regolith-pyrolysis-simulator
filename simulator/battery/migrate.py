@@ -28889,6 +28889,16 @@ class Migrator:
         observation_provenance = _provenance_from_extract(
             obs, values, provenance, quantity=q_token
         )
+        if (q_token in {Quantity.MASS_LOSS_FRACTION, Quantity.RESIDUE_COMPONENT_COMPOSITION}
+                and "starting_melt_families" in extraction):
+            observation_provenance = {
+                **(observation_provenance or {}),
+                "residue_alpha": {
+                    key: extraction[key]
+                    for key in ("starting_melt_families", "run_phases", "run_atmosphere")
+                    if key in extraction
+                },
+            }
         phase_raw = compilation_phase_text(values) or compilation_phase_text(obs)
         observation_provenance = _provenance_with_printed_phase(
             observation_provenance, phase_raw

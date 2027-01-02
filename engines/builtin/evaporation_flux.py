@@ -676,6 +676,107 @@ def _zero_series_evaporation_flux(
     )
 
 
+def _film_lj(gas: str) -> tuple[float, float, float]:
+    from simulator.condensation import _LENNARD_JONES_PARAMS
+    from simulator.physical_constants import ANGSTROM_PER_M
+    from simulator.transport_constants import COLLISION_DIAMETERS_M
+
+    if gas == "CO":
+        # BSL Table E.1, sigma [Å], epsilon/k [K], M [g/mol]. CO is a
+        # minor constituent here, not a new standalone process carrier.
+        return COLLISION_DIAMETERS_M[gas] * ANGSTROM_PER_M, 91.7, 28.010
+    return _LENNARD_JONES_PARAMS[gas]
+
+
+def _film_diffusion(species, temperature_K, pressure_pa, carrier, species_params, mixture):
+    from simulator.condensation import _chapman_enskog_d_ab_m2_s
+
+    if not mixture:
+        return _chapman_enskog_d_ab_m2_s(
+            species, temperature_K, pressure_pa, carrier=carrier, species_params=species_params,
+        )
+    # Trace vapour in a stationary mixture: 1/D_i = sum(x_j/D_ij).
+    resistance = 0.0
+    for gas, fraction in mixture:
+        binary = _chapman_enskog_d_ab_m2_s(
+            species, temperature_K, pressure_pa, species_params=species_params,
+            carrier_params=_film_lj(gas),
+        )
+        if binary <= 0:
+            return 0.0
+        resistance += fraction / binary
+    return 1 / resistance
+
+
+@dataclass(frozen=True)
+class _SampleFlow:
+    velocity_m_s: float | None
+    nozzle_m: float | None
+    flow_sccm: float | None
+    supply_K: float = 298.15
+    flow_cm3_min: float | None = None
+    mixture: tuple[tuple[str, float], ...] = ()
+    oxygen_ppm: float = 0.0
+
+    def inlet_density_re(self, point_re, film_K):
+        # At fixed pressure rho_in/rho_f = T_f/T_in. This check preserves
+        # rho_in*u [kg/m²/s] while retaining film viscosity and diffusivity.
+        return point_re * film_K / self.supply_K
+
+    def transport(self, carrier, pressure_pa, film_K, diameter_m):
+        """Return point Re, cross-section Re and kinematic viscosity [m²/s]."""
+        from simulator.condensation import (
+            GAS_CONSTANT_J_MOL_K, _viscosity_from_lj,
+        )
+        from simulator.physical_constants import (
+            CELSIUS_TO_KELVIN_OFFSET, STANDARD_ATMOSPHERE_PA, _SECONDS_PER_MINUTE,
+        )
+
+        # Wilke mixing of dilute gas viscosities. With one constituent
+        # phi_ii = 1 and this is the pure Chapman-Enskog viscosity.
+        gases = []
+        for gas, x in self.mixture or ((carrier, 1.0),):
+            lj = _film_lj(gas)
+            gases.append((x, lj[2] * 1e-3, _viscosity_from_lj(gas, lj, film_K)))
+        mass = sum(x * m for x, m, _ in gases)  # kg/mol
+        mu = 0.0
+        for xi, mi, mui in gases:
+            denominator = sum(
+                xj * (1 + math.sqrt(mui / muj) * (mj / mi)**0.25)**2
+                / math.sqrt(8 * (1 + mi / mj))
+                for xj, mj, muj in gases
+            )
+            mu += xi * mui / denominator
+        rho = pressure_pa * mass / (GAS_CONSTANT_J_MOL_K * film_K)
+        nu = mu / rho
+        # Standard cm³/min -> m³/s at supply T,P. The same mass flow
+        # through pi*d²/4 at film density gives Re = 4 mdot/(pi*d*mu).
+        lower = None
+        speed = self.velocity_m_s
+        q = None
+        if self.flow_cm3_min is not None:
+            q = self.flow_cm3_min * 1e-6 / _SECONDS_PER_MINUTE
+        elif self.flow_sccm is not None:
+            q = self.flow_sccm * 1e-6 / _SECONDS_PER_MINUTE * (self.supply_K / CELSIUS_TO_KELVIN_OFFSET) * (
+                STANDARD_ATMOSPHERE_PA / pressure_pa
+            )
+        if q is not None:
+            mdot = q * pressure_pa * mass / (GAS_CONSTANT_J_MOL_K * self.supply_K)
+            lower = 4 * mdot / (math.pi * diameter_m * mu)
+            if speed is None and self.nozzle_m:
+                speed = 4 * q / (math.pi * self.nozzle_m**2)
+        point = lower if speed is None else speed * diameter_m / nu
+        return point, lower, nu
+
+
+def _sample_sherwood(reynolds: float, nu: float, diffusivity: float) -> float:
+    # Ranz-Marshall: Re=u*d/nu and Sc=nu/D are dimensionless (nu,D in
+    # m²/s). k=Sh*D/d [m/s]. At zero speed spherical diffusion gives 2.
+    # Ar at 1 atm, 1400 K, d=3.5 mm and 13 m/s: Re ~230, Sh ~10
+    # for SiO. Spreading 600 sccm across the bead gives ~94 and ~7.
+    return 2.0 + 0.6 * math.sqrt(reynolds) * (nu / diffusivity) ** (1 / 3)
+
+
 def _series_resistance_evaporation_flux_kg_m2_s(
     species: str,
     P_eq_pa: float,
@@ -699,6 +800,8 @@ def _series_resistance_evaporation_flux_kg_m2_s(
     melt_surface_renewal_source: str = DEFAULT_MELT_SURFACE_RENEWAL_SOURCE,
     gas_resistance_enabled: bool = True,
     gas_film_length_m: float | None = None,
+    sample_transport: tuple[float, float] | None = None,
+    sample_mixture: tuple[tuple[str, float], ...] = (),
     extrapolate_continuum: bool = False,
 ) -> SeriesEvaporationFlux:
     """Series-resistance evaporation source in kg/(m^2*s).
@@ -712,7 +815,6 @@ def _series_resistance_evaporation_flux_kg_m2_s(
         DEFAULT_CARRIER_GAS,
         GAS_CONSTANT_J_MOL_K,
         _LENNARD_JONES_PARAMS,
-        _chapman_enskog_d_ab_m2_s,
         _knudsen_number,
         _stirring_enhanced_sherwood,
     )
@@ -866,14 +968,6 @@ def _series_resistance_evaporation_flux_kg_m2_s(
             sherwood_eff = _stirring_enhanced_sherwood(
                 radial_stir_factor=radial_stir_applied
             )
-        else:
-            # For an explicitly supplied sample scale, use stagnant-sphere
-            # Sh=2: spherical Fick diffusion gives k*d/D=2, hence k=2D/d.
-            # D [m2/s] / d [m] is k [m/s]. This stagnant-sphere reference
-            # omits convection from a purge or levitation jet.
-            # As P_tot -> 0, D -> infinity and R_gas -> 0; the provider's
-            # free-molecular branch returns the unchanged HKL limit.
-            sherwood_eff = 2.0
         if overhead_pa <= 0.0:
             raise EvaporationFluxConfigurationError(
                 "gas resistance requires positive overhead_pressure_pa"
@@ -881,6 +975,10 @@ def _series_resistance_evaporation_flux_kg_m2_s(
         proxy_molar_mass = _EVAPORATION_LJ_PROXY_MOLAR_MASSES.get(species)
         if proxy_molar_mass is None and gas_film_length_m is not None:
             proxy_molar_mass = _SAMPLE_LJ_PROXY_MOLAR_MASSES.get(species)
+        if species == "O" and sample_transport is not None:
+            # Atomic oxygen has no collision row. Use the sample SiO proxy
+            # with the actual atomic mass, as for the other missing rows.
+            proxy_molar_mass = M_kg_mol * 1000
         species_params = None
         if proxy_molar_mass is not None:
             sio_sigma, sio_epsilon, _sio_molar_mass = _LENNARD_JONES_PARAMS["SiO"]
@@ -889,17 +987,22 @@ def _series_resistance_evaporation_flux_kg_m2_s(
                 sio_epsilon,
                 proxy_molar_mass,
             )
-        d_ab_m2_s = _chapman_enskog_d_ab_m2_s(
+        d_ab_m2_s = _film_diffusion(
             species,
             max(effective_T_gas_K, 1.0),
             overhead_pa,
             carrier=str(carrier_gas or DEFAULT_CARRIER_GAS),
-            species_params=species_params,
+            species_params=species_params, mixture=sample_mixture,
         )
         if not math.isfinite(d_ab_m2_s) or d_ab_m2_s <= 0.0:
             raise EvaporationFluxConfigurationError(
                 "missing Chapman-Enskog transport parameters for "
                 f"species={species!r} carrier_gas={carrier_gas!r}"
+            )
+        if gas_film_length_m is not None:
+            sherwood_eff = (
+                _sample_sherwood(*sample_transport, d_ab_m2_s)
+                if sample_transport is not None else 2.0
             )
         k_mt_mol_s_m2_pa = (
             sherwood_eff
@@ -1657,6 +1760,10 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             allow_unmeasured_alpha_fallback,
             unmeasured_alpha_fallback_species_allowlist,
         ) = publisher_alpha_policy(controls)
+        # Residue uses both rate buckets. Even a trace parent needs the
+        # same film resistance as a larger charge at the same drive.
+        residue_flux = controls.get("_residue_flux", False)
+        parent_cut_kg = 0.0 if residue_flux else 1.0e-12
         active_gas_transport_species: list[str] = []
         if (
             gas_resistance_enabled
@@ -1703,7 +1810,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     available_parent_kg = float(
                         available_oxide_kg.get(species, 0.0) or 0.0
                     )
-                    if available_parent_kg <= 1.0e-12:
+                    if available_parent_kg <= parent_cut_kg:
                         continue
                 M_kg_mol = molar_masses_kg_mol.get(species)
                 if M_kg_mol is None or M_kg_mol <= 0.0:
@@ -1718,7 +1825,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     * melt_surface_area_m2
                     * 3600.0
                 )
-                if hkl_upper_bound_rate_kg_hr <= _NONTRIVIAL_FLUX_KG_HR:
+                if not residue_flux and hkl_upper_bound_rate_kg_hr <= _NONTRIVIAL_FLUX_KG_HR:
                     continue
                 active_gas_transport_species.append(species)
         melt_surface_renewal_raw = series_config.get(
@@ -1942,7 +2049,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             if (
                 domain_refusal is not None
                 and species in available_oxide_kg
-                and available_parent_kg <= 1.0e-12
+                and available_parent_kg <= parent_cut_kg
             ):
                 continue
             if alpha_is_unmeasured or alpha_authority_status == PROXY_BRIDGE_ALPHA_STATUS:
@@ -1974,6 +2081,8 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     melt_resistance_enabled=melt_resistance_enabled,
                     gas_resistance_enabled=uses_gas_resistance,
                     gas_film_length_m=gas_film_length_m,
+                    sample_transport=controls.get("sample_transport"),
+                    sample_mixture=controls.get("sample_mixture", ()),
                     extrapolate_continuum=continuum_extrapolation is not None,
                     melt_surface_renewal_base_kg_s_m2_pa=melt_surface_renewal_base,
                     melt_surface_renewal_source=melt_surface_renewal_source,

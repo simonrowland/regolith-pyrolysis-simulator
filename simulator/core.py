@@ -11393,6 +11393,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         *,
         include_diagnostic_shadows: bool = True,
         observation_pO2_bar: float | None = None,
+        residue_pressure: bool = False,
     ) -> None:
         """Refresh ``result.vapor_pressures_Pa`` from the kernel dispatch.
 
@@ -11600,6 +11601,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'liquid_feo_domain': self.liquid_feo_domain_at(T_C + 273.15),
             **high_t_control_inputs,
         }
+        if residue_pressure:
+            control_inputs['_residue_pressure'] = True
         if activity_swap_map is not None:
             control_inputs['_activity_swap_map'] = activity_swap_map
         dispatch_kwargs = {

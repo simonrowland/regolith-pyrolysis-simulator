@@ -39,7 +39,7 @@ ZHANG_SOURCE = "zhang-2021-acsesc-si"
 NEUMAN_CAO = (
     "neuman-2026-levitation-k-isotopes::"
     "neuman_2026_table_1_basalt_residue_oxide_composition::"
-    "T=2073.15:row=3\u201312:h=45468e6f08f6"
+    "T=2073.15:row=3\u201312:h=098ad9dd229a"
 )
 ZHANG_SIO2 = (
     "zhang-2021-acsesc-si::"
@@ -801,8 +801,11 @@ def test_computed_zero_is_metric_domain_not_unsupported_species(
 
     context, source_row = unclaimed_cao
 
+    metadata = {"law_disclosures": "[]"}
+
     def predict_zero(_engine, _experiment, **_kwargs):
         return SimpleNamespace(
+            engine_metadata=metadata,
             composition_wt_pct={"CaO": 0.0, "SiO2": 50.0},
             final_inventory_mol={"CaO": 0.0, "SiO2": 1.0},
             engine_flags=(),
@@ -832,6 +835,26 @@ def test_computed_zero_is_metric_domain_not_unsupported_species(
     assert missing.refusal_detail["reason"] == "oxide_not_in_integrator_inventory"
     assert missing.refusal_reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 
+    metadata["exhausted_at_s"] = '{"CaO": 12.5, "Ca": 12.5}'
+    monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict_zero)
+    exhausted = score_module._langmuir_residue_prediction(context, source_row, engine, {})
+    assert exhausted.value == 0
+    assert any("component exhausted in the model at t = 12.5 s; predicted 0 wt%" in n.reason
+               for n in exhausted.notices)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(score_module, "_residual_metric_operation",
+                      lambda *_: score_module.MetricOperation.DEX)
+        log = score_module._langmuir_residue_prediction(context, source_row, engine, {})
+        assert log.refusal_detail["reason"] == "residue_metric_domain"
+
+    for amount in (-1.0, math.nan, math.inf):
+        endpoint = predict_zero(None, None)
+        endpoint.composition_wt_pct["CaO"] = amount
+        monkeypatch.setattr(residue, "predict_mass_loss_fraction", lambda *a, **kw: endpoint)
+        result = score_module._langmuir_residue_prediction(context, source_row, engine, {})
+        assert result.value is None
+
     ppm_row = replace(
         source_row,
         identity=replace(
@@ -846,6 +869,7 @@ def test_computed_zero_is_metric_domain_not_unsupported_species(
     )
     monkeypatch.setattr(residue, "predict_mass_loss_fraction", predict_zero)
     ppm = score_module._langmuir_residue_prediction(context, ppm_row, engine, {})
+    assert ppm.value is None
     assert ppm.refusal_detail["reason"] == "residue_metric_domain"
     assert ppm.refusal_reason is not RefusalReason.OUTSIDE_SUPPORTED_SPECIES
 
@@ -1999,16 +2023,65 @@ def test_bulk_residue_uses_declared_scope_and_keeps_printed_conditions(monkeypat
         assert refusal_census([refused]) == {f"{refused.refusal.reason.value}:{reason}": 1}
 
 
-@pytest.mark.parametrize(("suffix", "reason"), [
-    ("row=sc15:h=a75578721169", "residue_metric_domain"),
-    ("row=sc5:h=2999a1295267", "duration_not_stated"),
-])
-def test_wang_openimcc_iron_stays_refused(wang_context, suffix, reason):
-    row = wang_context.observations[WANG_ELECTRON + suffix]
-    assert row.identity.species.formula == "FeO"
+def test_wang_openimcc_exhausted_iron_scores_absolute_difference(wang_context, historical_residue_alphas):
+    row = wang_context.observations[WANG_ELECTRON + "row=sc15:h=a75578721169"]
+    result = _score_single(wang_context, row, Engine.OPENIMCC)
+    assert result.numeric.value == -row.value.point
+    assert any("FeO component exhausted in the model at t =" in n.reason
+               and "predicted 0 wt%" in n.reason for n in result.notices)
+
+
+def test_retired_trace_without_opening_pressure_stays_refused(wang_context, monkeypatch):
+    from simulator.battery import residue
+
+    row = wang_context.observations[WANG_ELECTRON + "row=sc15:h=a75578721169"]
+    initial = residue._mass_loss_initial_inventory_mol
+    opening = residue._opening_residue_species
+
+    def trace_charge(wt_pct, sample_mass_kg):
+        charge = initial(wt_pct, sample_mass_kg)
+        charge["FeO"] = residue._component_exhaustion_floor_mol(sum(charge.values())) / 2
+        return charge
+
+    def without_iron(parents, pressures, notices, quantity):
+        pressures = {gas: p for gas, p in pressures.items() if parents.get(gas) != "FeO"}
+        return opening(parents, pressures, notices, quantity)
+
+    monkeypatch.setattr(residue, "_mass_loss_initial_inventory_mol", trace_charge)
+    monkeypatch.setattr(residue, "_opening_residue_species", without_iron)
     result = _score_single(wang_context, row, Engine.OPENIMCC)
     assert result.numeric is None
-    assert result.refusal.detail["reason"] == reason
+    assert result.refusal.detail["reason"] == "residue_metric_domain"
+
+
+def test_wang_openimcc_iron_without_duration_stays_refused(wang_context):
+    row = wang_context.observations[WANG_ELECTRON + "row=sc5:h=2999a1295267"]
+    result = _score_single(wang_context, row, Engine.OPENIMCC)
+    assert result.numeric is None
+    assert result.refusal.detail["reason"] == "duration_not_stated"
+
+
+def test_wang_sc3_iron_exhausts_with_literature_alpha(wang_context):
+    row = wang_context.observations[WANG_ELECTRON + "row=sc3:h=aadfd34aa387"]
+    assert row.identity.species.formula == "FeO"
+    result = _score_single(wang_context, row, Engine.OPENIMCC)
+    assert result.numeric.value == -row.value.point
+    assert any("FeO component exhausted in the model at t =" in n.reason
+               and "predicted 0 wt%" in n.reason for n in result.notices)
+
+
+def test_wang_sc15_iron_uses_fedkin_and_keeps_unity_exhaustion(wang_context):
+    from simulator.battery.score import _langmuir_residue_prediction, candidate_observation
+
+    row = wang_context.observations[WANG_ELECTRON + "row=sc15:h=a75578721169"]
+    prediction = _langmuir_residue_prediction(wang_context, row, Engine.OPENIMCC, {})
+    assert prediction.value is not None and prediction.value > 0
+    candidate = candidate_observation(row, prediction)
+    assert candidate.value.point == prediction.value
+    assert candidate.provenance["alpha_one_upper_bound"] == 0
+    iron = next(c for c in candidate.provenance["alpha_by_channel"] if c["channel"] == "Fe")
+    assert iron["alpha_value"] == 0.25
+    assert iron["donors"][0]["data_owners"] == ["kems-015-hashimoto-1983"]
 
 
 def test_bulk_vacuum_cache_uses_identity_pressure_without_located_pressure(monkeypatch, wang_context):
@@ -2192,3 +2265,31 @@ def test_mixed_gas_requires_secondary_parent_at_first_evaluation(monkeypatch, si
     else:
         assert flags == {"mass_loss_not_modelled: AlSiO has no initial SiO2"}
         assert not result.exhaustion_notices
+
+
+@pytest.mark.parametrize("engine", [Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC])
+def test_wang_subliquidus_residues_share_the_heated_run(wang_context, engine):
+    from simulator.battery import score
+
+    runs = {}
+    for key, siblings in wang_context._observations_by_experiment.items():
+        runs.update(score._forward_beads(wang_context.experiments[key], siblings))
+    assert {sample for _, _, sample in runs} == {"SC11", "SC12"}
+    cache = {}
+    for (_, experiment_id, sample), (run, reason) in runs.items():
+        assert reason is None
+        siblings = wang_context._observations_by_experiment[experiment_id]
+        oxide = next(
+            row for row in siblings
+            if score.quantity_token(row.identity) is Quantity.RESIDUE_COMPONENT_COMPOSITION
+            and score._residue_sample_token(row) == sample and row.identity.species.formula == "MgO"
+        )
+        for row in (run, oxide):
+            prediction = score._forward_bead_prediction(wang_context, row, run, engine, cache)
+            assert prediction.value is not None, prediction.refusal_detail
+            assert any("partly molten in print" in n.reason for n in prediction.notices)
+            assert any("mass_loss_alpha_held" in n.reason for n in prediction.notices)
+            mg = next(c for c in prediction.refusal_detail["alpha_by_channel"] if c["channel"] == "Mg")
+            assert mg["alpha_value"] == 0.24
+            assert mg["band"] == [0.09, 1.0]
+    assert len(cache) == 2
