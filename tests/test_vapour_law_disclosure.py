@@ -2891,6 +2891,7 @@ def test_disclosure_survives_every_publication_point(
             refusal=None,
             evaporated_mol={},
             inventory_mol=dict(inventory),
+            exhaustion_notices=(),
         )
 
     monkeypatch.setattr(residue, "_hashimoto_integrate_geometry", _integrate)
