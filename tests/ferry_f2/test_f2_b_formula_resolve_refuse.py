@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from engines.alphamelts.thermoengine import ThermoEngineTransport
+from openvapour.engines.thermoengine import ThermoEngineSession
 from simulator.accounting.exceptions import AccountingError
 from simulator.accounting import stage0_inventory as s0
 import simulator.optimize.evaluate as ev
@@ -15,13 +15,13 @@ import simulator.optimize.evaluate as ev
 
 def test_thermoengine_oxide_mol_refuses_unresolvable() -> None:
     with pytest.raises(ValueError, match="cannot prove molar mass for oxide"):
-        ThermoEngineTransport._oxide_mol(None, "NotAnOxideZZZ", 10.0)
+        ThermoEngineSession('MELTSv1.0.2')._oxide_mol("NotAnOxideZZZ", 10.0)
 
 
 def test_thermoengine_endmember_refuses_unresolvable() -> None:
     with pytest.raises(ValueError, match="cannot prove molar mass for endmember"):
-        ThermoEngineTransport._endmember_moles_from_wt(
-            None, {"BogusEndmember": 5.0}, ("BogusEndmember",)
+        ThermoEngineSession('MELTSv1.0.2')._endmember_moles_from_wt(
+            {"BogusEndmember": 5.0}, ("BogusEndmember",)
         )
 
 

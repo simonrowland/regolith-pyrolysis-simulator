@@ -56,7 +56,7 @@ from simulator.melt_backend.pure_phase_janaf_score import (
 )
 from tests.engine_availability import (
     magemin_binary_available,
-    thermoengine_package_available,
+    thermoengine_registration,
 )
 
 # --- printed JANAF rows (data/literature/compilations/janaf/tables) --------
@@ -825,31 +825,25 @@ def test_build_all_rows_one_bad_phase_does_not_abort():
     )
 
 
-needs_thermoengine = pytest.mark.skipif(
-    not thermoengine_package_available(),
-    reason='ThermoEngine dylibs/package unavailable on this machine',
-)
-
 needs_magemin = pytest.mark.skipif(
     not magemin_binary_available(),
     reason='no MAGEMin binary',
 )
 
 
-@needs_thermoengine
 def test_catalogue_thermoengine_symbols_resolve_on_the_engine():
-    """Phase ids are checked with Database.get_phase, not against the map."""
-    from simulator.engine_local_config import setup_thermoengine_dylib_path
+    """The worker returns formulas but only the native database exposes phase names."""
+    import inspect
+    import subprocess
+    from pathlib import Path
 
-    setup_thermoengine_dylib_path()
-    from thermoengine import model
+    from engines.alphamelts.thermoengine import _TE_PURE_PHASE_POLYMORPH
+    from openvapour.engines._python import _python_command
+    from openvapour.install.verify import selected_lock
 
-    from engines.alphamelts.thermoengine import (
-        _TE_PURE_PHASE_POLYMORPH,
-        _thermoengine_phase_formula,
-    )
-
-    database = model.Database(database='Berman')
+    entry = thermoengine_registration()
+    if entry is None:
+        pytest.skip("ThermoEngine private Python is not registered")
     catalogue_symbols = {
         phase_id
         for reaction in REACTION_CATALOGUE
@@ -858,6 +852,29 @@ def test_catalogue_thermoengine_symbols_resolve_on_the_engine():
     }
     # Lm is the lime fallback's Berman symbol; it is not a reaction term.
     catalogue_symbols.add('Lm')
+    assert catalogue_symbols <= _TE_PURE_PHASE_POLYMORPH.keys()
+    code = inspect.getsource(_check_berman_symbols) + "\n_check_berman_symbols()"
+    subprocess.run(
+        [*_python_command(selected_lock("thermoengine"), entry), "-IB", "-c", code,
+         Path(__file__).resolve().parents[1], entry.version, entry.datafile_fingerprint,
+         *sorted(catalogue_symbols)],
+        check=True, timeout=60,
+    )
+
+
+def _check_berman_symbols():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, sys.argv[1])
+    from openvapour.engines.thermoengine import phase_formula
+    from openvapour.install.verify import identity
+
+    exe = Path(sys.executable)
+    assert identity("thermoengine", exe.parents[2], exe) == tuple(sys.argv[2:4])
+    from thermoengine import model
+
+    database = model.Database(database='Berman')
     expected = {
         'Crn': ('Al2O3', 'Corundum'),
         'Spl': ('MgAl2O4', 'Spinel'),
@@ -866,9 +883,9 @@ def test_catalogue_thermoengine_symbols_resolve_on_the_engine():
         'Sil': ('Al2SiO5', 'Sillimanite'),
         'Lm': ('CaO', 'Lime'),
     }
-    for symbol in sorted(catalogue_symbols):
+    for symbol in sys.argv[4:]:
         phase = database.get_phase(symbol)
-        formula = _thermoengine_phase_formula(phase, symbol)
+        formula = phase_formula(phase, symbol)
         name = getattr(phase, 'phase_name', '')
         if callable(name):
             name = name()
@@ -876,10 +893,12 @@ def test_catalogue_thermoengine_symbols_resolve_on_the_engine():
             want_formula, want_name = expected[symbol]
             assert formula == want_formula
             assert want_name in str(name)
-        assert symbol in _TE_PURE_PHASE_POLYMORPH
     for bad in ('Co', 'Sp', 'a'):
-        with pytest.raises(Exception):
+        try:
             database.get_phase(bad)
+        except Exception:
+            continue
+        raise AssertionError(f"unexpected Berman symbol {bad}")
 
 
 @needs_magemin

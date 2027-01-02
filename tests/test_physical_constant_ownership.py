@@ -42,6 +42,25 @@ def test_codata_leaf_bits() -> None:
     assert STANDARD_ATMOSPHERE_PA == 101325.0
 
 
+def test_gas_constants_are_reexported_from_openvapour() -> None:
+    from openvapour import physical_constants as owner
+    from simulator import physical_constants
+
+    for name in ("GAS_CONSTANT", "GAS_CONSTANT_DECIMAL", "GAS_CONSTANT_10SIG", "J_PER_KJ",
+                 "PA_PER_BAR", "MELT_DISSOCIATION_PO2_MIN_BAR", "MELT_DISSOCIATION_PO2_MAX_BAR"):
+        assert getattr(physical_constants, name) is getattr(owner, name)
+
+
+def test_gas_conversion_and_oxygen_bound_bits() -> None:
+    from simulator.physical_constants import (
+        J_PER_KJ, MELT_DISSOCIATION_PO2_MAX_BAR, MELT_DISSOCIATION_PO2_MIN_BAR,
+    )
+
+    assert J_PER_KJ.hex() == "0x1.f400000000000p+9"
+    assert MELT_DISSOCIATION_PO2_MIN_BAR.hex() == "0x1.4484bfeebc2a0p-100"
+    assert MELT_DISSOCIATION_PO2_MAX_BAR.hex() == "0x1.9000000000000p+6"
+
+
 def test_state_truncations_stay_distinct_from_the_leaf() -> None:
     # Relative to the leaf: R −3.149e-7, F −2.073e-10, Stefan-Boltzmann −7.389e-8.
     assert STATE_GAS_CONSTANT.hex() == "0x1.0a100e6afcce2p+3"

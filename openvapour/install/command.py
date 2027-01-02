@@ -24,7 +24,9 @@ from .pins import artifact_for_platform, private_pin
 
 
 def _process_env(home):
-    return dict(HOME=str(home), PATH=os.pathsep.join(os.get_exec_path()), TMPDIR=gettempdir())
+    # Apple's own choice of tools: the linker of an older Xcode cannot read a newer default SDK.
+    chosen = {key: value for key, value in os.environ.items() if key in ("DEVELOPER_DIR", "SDKROOT")}
+    return dict(chosen, HOME=str(home), PATH=os.pathsep.join(os.get_exec_path()), TMPDIR=gettempdir())
 
 
 def _run(command, cwd=None, extra_env=None, *, environment):
@@ -42,7 +44,11 @@ def _environment(pin, src, te, te_pin, python, run, requirements):
     pip = [python, "-I", "-m", "pip", "--isolated", "--disable-pip-version-check",
            "install", "--no-build-isolation"]
     run([*pip, "--require-hashes", "--only-binary=:all:", "-r", requirements])
-    run([*pip, "--no-deps", "-e", te / "thermoengine"], extra_env=te_pin.build_env)
+    if te:
+        run([*pip, "--no-deps", "-e", te / "thermoengine"], extra_env=te_pin.build_env)
+    else:
+        # tinynumpy ships only source and needs the hashed setuptools above.
+        run([*pip, "--require-hashes", "-r", requirements.with_name("tinynumpy.txt")])
     if pin.editable_subdir:
         run([*pip, "--no-deps", "-e", src / pin.editable_subdir])
     site = env / "lib" / ("python" + version) / "site-packages"
@@ -51,7 +57,7 @@ def _environment(pin, src, te, te_pin, python, run, requirements):
 
 
 def _verify(key, src, exe, te):
-    python = exe if te else sys.executable
+    python = exe if te or key == "petthermotools" else sys.executable
     with TemporaryDirectory() as directory:
         env = _process_env(directory)
         if key == "alphamelts":
@@ -71,15 +77,17 @@ def _verify(key, src, exe, te):
 
 def _preflight(requirements, key, environment):
     build._ensure_platform("python -m openvapour install")
-    build.ensure_tools(False)
-    if subprocess.run(["clang", "--version"], capture_output=True).returncode:
-        raise RuntimeError("missing command-line tools; run xcode-select --install")
+    build.ensure_tools(key == "petthermotools")
     if requirements:
         if not requirements.is_file():
             raise ValueError(f"missing hashed requirements for {key}")
         python = "python" + private_pin(key)["python"]
         if not shutil.which(python):
             raise RuntimeError(f"missing {python}")
+    if key == "petthermotools":
+        return
+    if subprocess.run(["clang", "--version"], capture_output=True).returncode:
+        raise RuntimeError("missing command-line tools; run xcode-select --install")
     missing = [f for f in build.BREW_BUILD_DEPS if not build.brew_installed(f, environment)]
     if missing:
         raise RuntimeError("missing dependencies; run brew install " + " ".join(missing))
@@ -109,8 +117,8 @@ def install(key, root=None, registry=None):
         asset = artifact_for_platform(pin) if key == "alphamelts" else None
         src = target if asset else engine_install_path(lock, target, key)
         te = engine_install_path(lock, target, "thermoengine") if "thermoengine" in lock.engines else None
-        requirements = Path(__file__).with_name(key + ".txt") if te else None
-        exe = target / "env/bin/python" if te else src / (asset or pin).runtime_artifact
+        requirements = Path(__file__).with_name(key + ".txt") if te or key == "petthermotools" else None
+        exe = target / "env/bin/python" if requirements else src / (asset or pin).runtime_artifact
         refusal = f"{target} exists and is not a finished openvapour build; remove it or choose another --root"
         if target.parent.is_symlink():
             raise ValueError(refusal)
@@ -161,8 +169,11 @@ def install(key, root=None, registry=None):
                             apply_patches(pin, src, io.record)
                         if te:
                             build.build_thermoengine(lock, target, io)
+                        if key == "petthermotools":
+                            build.extract_alphamelts_py(target, io)
+                        if requirements:
                             step = "private environment"
-                            _environment(pin, src, te, lock.engines["thermoengine"], exe, io.run, requirements)
+                            _environment(pin, src, te, lock.engines.get("thermoengine"), exe, io.run, requirements)
                         else:
                             build.build_magemin(lock, target, io)
                 step = "build record"
@@ -170,7 +181,7 @@ def install(key, root=None, registry=None):
                 marker.unlink()
             step = "verify"
             version, digest = _verify(key, target, exe, te)
-            entry = Registration(key, (asset or pin).pin, "python" if te else "binary",
+            entry = Registration(key, (asset or pin).pin, "python" if requirements else "binary",
                                  exe, version, pin.patches, digest)
             step = "register"
             register(entry, registry=registry)

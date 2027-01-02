@@ -48,7 +48,6 @@ DATA = ROOT / "data"
 ELLINGHAM = ROOT / "simulator" / "chemistry" / "ellingham_thermo.py"
 NASA_MOD = ROOT / "simulator" / "vapour_rail" / "nasa_cea.py"
 SHOMATE_MOD = ROOT / "simulator" / "vapour_rail" / "shomate.py"
-CATALOG_MOD = ROOT / "simulator" / "vapour_rail" / "catalog.py"
 
 
 # ---------------------------------------------------------------------------
@@ -619,8 +618,10 @@ def test_phase_transition_breakpoints_remain_ellingham_single_home() -> None:
     """
     ellingham_src = ELLINGHAM.read_text()
     nasa_src = NASA_MOD.read_text()
+    nasa_src += (ROOT / "openvapour" / "nasa_cea.py").read_text()
     shomate_src = SHOMATE_MOD.read_text()
-    catalog_src = CATALOG_MOD.read_text()
+    shomate_src += (ROOT / "openvapour" / "shomate.py").read_text()
+    catalog_src = (ROOT / "openvapour" / "catalog.py").read_text()
 
     # Ellingham is the multiphase segment authority (phase breakpoints present).
     assert "ELLINGHAM_FIT_SEGMENTS" in ellingham_src

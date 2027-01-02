@@ -263,7 +263,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_cached_compilation_comparison_rows': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 6772,
+        "line": 6890,
         "kind": 'lru',
         "name": '_cached_compilation_comparison_rows',
         "carries_disclosure": False,
@@ -351,7 +351,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/compilation_tier.py:fit_evaluation_cache': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 7037,
+        "line": 7155,
         "kind": 'store',
         "name": 'fit_evaluation_cache',
         "carries_disclosure": False,
@@ -871,7 +871,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:engines/alphamelts/thermoengine.py:_health_cache': {
         "path": 'engines/alphamelts/thermoengine.py',
-        "line": 763,
+        "line": 707,
         "kind": 'store',
         "name": '_health_cache',
         "carries_disclosure": False,
@@ -1119,7 +1119,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/melt_backend/vaporock.py:_SESSION_BACKEND_CACHE': {
         "path": 'simulator/melt_backend/vaporock.py',
-        "line": 1296,
+        "line": 929,
         "kind": 'store',
         "name": '_SESSION_BACKEND_CACHE',
         "carries_disclosure": False,
@@ -1127,7 +1127,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/melt_backend/vaporock.py:_VAPOROCK_RUNTIME_AVAILABLE_CACHE': {
         "path": 'simulator/melt_backend/vaporock.py',
-        "line": 1233,
+        "line": 876,
         "kind": 'store',
         "name": '_VAPOROCK_RUNTIME_AVAILABLE_CACHE',
         "carries_disclosure": False,
@@ -1207,7 +1207,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/vapour_rail/catalog.py:_COMPILE_CACHE': {
         "path": 'simulator/vapour_rail/catalog.py',
-        "line": 452,
+        "line": 343,
         "kind": 'store',
         "name": '_COMPILE_CACHE',
         "carries_disclosure": False,
@@ -1215,7 +1215,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/vapour_rail/catalog.py:_THERMO_EXTRACT_PARSE_CACHE': {
         "path": 'simulator/vapour_rail/catalog.py',
-        "line": 104,
+        "line": 90,
         "kind": 'store',
         "name": '_THERMO_EXTRACT_PARSE_CACHE',
         "carries_disclosure": False,
@@ -1223,7 +1223,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/vapour_rail/catalog.py:_THERMO_OBSERVATION_CACHE': {
         "path": 'simulator/vapour_rail/catalog.py',
-        "line": 107,
+        "line": 93,
         "kind": 'store',
         "name": '_THERMO_OBSERVATION_CACHE',
         "carries_disclosure": False,
@@ -1239,15 +1239,23 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_b677_printed_ideal_gas_h298': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 4754,
+        "line": 4865,
         "kind": 'lru',
         "name": '_b677_printed_ideal_gas_h298',
         "carries_disclosure": False,
         "how": 'Boolean check of source heading, formula, JANAF table identity, and printed H−H298 zero. It does not evaluate a vapour law.',
     },
+    'lru:simulator/battery/compilation_tier.py:_janaf_vapor_rows': {
+        "path": 'simulator/battery/compilation_tier.py',
+        "line": 1045,
+        "kind": 'lru',
+        "name": '_janaf_vapor_rows',
+        "carries_disclosure": False,
+        "how": 'Printed temperature intervals of the pinned JANAF table. It does not evaluate a vapour law.',
+    },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_9_polynomial': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 2486,
+        "line": 2597,
         "kind": 'lru',
         "name": '_nasa_cea_9_polynomial',
         "carries_disclosure": False,
@@ -1255,7 +1263,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_9_record_index': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1843,
+        "line": 1954,
         "kind": 'lru',
         "name": '_nasa_cea_9_record_index',
         "carries_disclosure": False,
@@ -1263,7 +1271,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_isomer_tables': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1682,
+        "line": 1793,
         "kind": 'lru',
         "name": '_nasa_cea_janaf_isomer_tables',
         "carries_disclosure": False,
@@ -1271,7 +1279,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_source_isomer': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1737,
+        "line": 1848,
         "kind": 'lru',
         "name": '_nasa_cea_janaf_source_isomer',
         "carries_disclosure": False,

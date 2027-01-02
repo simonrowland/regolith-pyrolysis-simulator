@@ -15,13 +15,11 @@ def magemin_binary_available() -> bool:
         return False
 
 
-def thermoengine_package_available() -> bool:
+def thermoengine_registration():
+    from openvapour.engines._python import registered_python
+    from openvapour.install.verify import selected_lock
+
     try:
-        from simulator.engine_local_config import setup_thermoengine_dylib_path
-
-        setup_thermoengine_dylib_path()
-        import thermoengine  # noqa: F401
-
-        return True
-    except Exception:
-        return False
+        return registered_python("thermoengine", selected_lock("thermoengine"), None)
+    except (OSError, ValueError):
+        return None

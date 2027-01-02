@@ -361,6 +361,53 @@ def test_import_boundary_baseline_is_shrink_only() -> None:
     assert not errors, "\n".join(errors)
 
 
+def test_only_simulator_catalog_imports_unregistered_pressure_evaluator() -> None:
+    constructors = {
+        "openvapour.catalog": {"CompiledPressureEvaluator", "_compile_evaluator"},
+        "openvapour._pressure_data": {"compile_models"},
+    }
+    violations = []
+    for path in _tracked_python_files(ROOT):
+        if not path.startswith(("simulator/", "engines/", "web/", "scripts/", "tools/")):
+            continue
+        if path == "simulator/vapour_rail/catalog.py":
+            continue
+        source = (ROOT / path).read_text(encoding="utf-8")
+        if "_PhysicalPressureEvaluator" in source:
+            violations.append(path)
+        if "openvapour" not in source:
+            continue
+        tree = ast.parse(source, filename=path)
+        packages = {"openvapour"}
+        modules = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "openvapour":
+                        packages.add(alias.asname or alias.name)
+                    if alias.name in constructors and alias.asname:
+                        modules.add((alias.asname, alias.name))
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    module = f"{node.module}.{alias.name}"
+                    if module in constructors:
+                        modules.add((alias.asname or alias.name, module))
+                    if node.module in constructors and (
+                        alias.name == "*" or alias.name in constructors[node.module]
+                    ):
+                        violations.append(f"{path}:{node.lineno}")
+        for package in packages:
+            for module in constructors:
+                modules.add((package + module.removeprefix("openvapour"), module))
+        forbidden = {(alias, name) for alias, module in modules for name in constructors[module]}
+        names = {name for _, name in forbidden}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr in names:
+                if (ast.unparse(node.value), node.attr) in forbidden:
+                    violations.append(f"{path}:{node.lineno}")
+    assert not violations, f"Use simulator.vapour_rail.catalog for law registration: {violations}"
+
+
 def test_engine_cache_is_a_standard_library_leaf() -> None:
     path = ROOT / "simulator" / "engine_cache.py"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))

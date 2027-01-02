@@ -95,12 +95,12 @@ def test_alphamelts_stdout_liquid_split_scores_molar_fe_ratio(monkeypatch):
 
 
 def test_thermoengine_liquid_split_scores_molar_fe_ratio(monkeypatch):
-    from engines.alphamelts.thermoengine import ThermoEngineTransport
+    from tests.thermoengine_double import session
     from simulator.melt_backend.alphamelts import activity_from_chem_potential
 
     fixture = _load()
     liquid = dict(fixture["thermoengine_liquid_composition_wt_pct"])
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name="MELTSv1.0.2",
         activity_converter=activity_from_chem_potential,
     )

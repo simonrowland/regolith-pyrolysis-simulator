@@ -1,20 +1,18 @@
 """VapoRock replay for compare_engine_routes."""
 from contextlib import ExitStack
-from functools import partial, wraps
+from functools import wraps
 from itertools import count
 import json
 import math
-import multiprocessing
+from pathlib import Path
 import os
 import threading
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from simulator import engine_pool
-from simulator.melt_backend import vaporock
-from simulator.diagnostic_helpers import binary_pot_battery as battery
-from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
-from scripts.compare_engine_routes import ROOT, WORKER_DIED, battery_cell, emit, exact, observe, observe_warnings, timeout_clock
+from scripts.compare_trace import emit, exact, observe_warnings
+
+ROOT = Path(__file__).resolve().parents[1]
 
 # The first probe must distinguish values with identical finite species.
 VAPOROCK_POINTS = (
@@ -96,10 +94,14 @@ def replay_system(case, log):
             first = next(attempts) == 1
             if case == "pool.timeout_twice" or (case == "pool.timeout_success" and first):
                 emit(log, stalled=self.number)
-                log.with_suffix(".stall").touch()
+                ticks = log.with_suffix(".ticks")
+                offset = float(ticks.read_text()) if ticks.exists() else 0.
+                temporary = log.with_suffix(".next")
+                temporary.write_text(str(offset + float(log.with_suffix(".timeout").read_text()) + 1))
+                temporary.replace(ticks)
                 threading.Event().wait()  # The real pool must discard this process.
             if case == "pool.crash" and first:
-                if not multiprocessing.parent_process():
+                if not log.with_suffix(".pid").exists() or int(log.with_suffix(".pid").read_text()) != os.getpid():
                     raise RuntimeError("crash replay requires an isolated worker")
                 emit(log, exit=17)
                 os.write(2, b"VapoRock fatal error during native solve\n")
@@ -134,30 +136,110 @@ def replay_system(case, log):
     return System
 
 
-def install_vaporock(stack, case, log):
-    # Preload only in the process hosting System. The route still runs its own loader.
-    module = vaporock.VapoRockBackend()._import_vaporock()
-    stack.enter_context(patch.object(module, "System", replay_system(case, log)))
-    observe_warnings(stack, log)
+def instrument(case, path):
+    from openvapour.install import verify
+    from openvapour.runner import process
+
+    log = Path(path)
+    identity = verify.identity
+
+    def load(*args, **kwargs):
+        loaded = identity(*args, **kwargs)
+        import vaporock
+        vaporock.System = replay_system(case, log)
+        observe_warnings(ExitStack(), log)
+        log.with_suffix(".pid").write_text(str(os.getpid()))
+        return loaded
+
+    verify.identity = load
+    if case.startswith("pool.timeout"):
+        process.time = replay_clock(log)
 
 
-def vaporock_bootstrap(temperature_units, vapor_pressure_units, reuse_system, *, case, log):
-    install_vaporock(ExitStack(), case, log)
-    log.with_suffix(".pid").write_text(str(os.getpid()))
-    emit(log, bootstrap=[temperature_units, vapor_pressure_units, reuse_system])
-    return vaporock._bootstrap_vaporock_worker(temperature_units, vapor_pressure_units, reuse_system)
+def replay_clock(log):
+    import time
+
+    ticks = log.with_suffix(".ticks")
+    clock = SimpleNamespace(**vars(time))
+    clock.monotonic = lambda: time.monotonic() + (float(ticks.read_text()) if ticks.exists() else 0.)
+    return clock
+
+
+def launch(runner, argv, options, case, log):
+    code = argv.index("-c") + 1
+    hook = f"from scripts.compare_vaporock import instrument; instrument({case!r}, {str(log)!r}); "
+    if "runpy.run_module" not in argv[code]:
+        raise RuntimeError("could not instrument VapoRock launch")
+    argv[code] = argv[code].replace("runpy.run_module", hook + "runpy.run_module")
+    return runner(argv, **options)
+
+
+def record_frame(log, frame):
+    if "id" not in frame:
+        return
+    failure = frame.get("failure")
+    if failure:
+        frame = {**frame, "failure": {k: v for k, v in failure.items() if k != "traceback"}}
+    tables = []
+    for line in reversed(log.read_text().splitlines()):
+        event = json.loads(line)
+        if "runner_frame" in event:
+            break
+        if "rows" in event:
+            tables.append(event)
+    emit(log, runner_frame=exact(frame))
+    reply = frame.get("reply")
+    if failure and failure["evidence"]:
+        reply = failure["evidence"][-1]
+    observations = []
+    if reply and ("rows" in reply or not failure):
+        observations = [reply["reused"], reply] if "reused" in reply else [reply]
+        if "fresh" in reply:
+            observations.append(reply["fresh"])
+    if len(tables) != len(observations):
+        emit(log, wire_difference="observation count", received=len(observations))
+        return
+    for table, received in zip(reversed(tables), observations, strict=True):
+        if not isinstance(received, dict):
+            emit(log, wire_difference="missing observation")
+            continue
+        if table["rows"] is None:
+            if received.get("rows") != [] or received.get("empty_speciation_cause") != "payload_absent":
+                emit(log, wire_difference="absent table")
+            continue
+        fields = ["rows"]
+        if "activity" in table:
+            fields.extend(("axis", "activity", "lnK"))
+        for key in fields:
+            if key not in received or exact(received[key]) != table[key]:
+                emit(log, wire_difference=key, received=exact(received.get(key)))
 
 
 def run(stack, log, case):
     from engines.vaporock import VapoRockProvider
+    from openvapour.runner import process
+    from simulator import engine_pool
+    from simulator.melt_backend import vaporock
+    from simulator.melt_backend import runner_worker
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
+    from scripts.compare_engine_routes import battery_cell, observe
     from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
     from simulator.chemistry.kernel.dto import ProviderAccountView
     from simulator.vapour_rail import calibration
 
-    if case.startswith("direct."):
-        install_vaporock(stack, case, log)
-    else:
-        observe_warnings(stack, log)
+    observe_warnings(stack, log)
+    runner = process.Runner
+    decode = process.decode_line
+
+    def received(*args):
+        frame = decode(*args)
+        record_frame(log, frame)
+        return frame
+
+    stack.enter_context(patch.object(process, "decode_line", received))
+    stack.enter_context(patch.object(process, "Runner",
+                                     lambda argv, **kw: launch(runner, argv, kw, case, log)))
     if case == "pool.crash":
         stderr = stack.enter_context(log.with_suffix(".stderr").open("w+b"))
         read_output = engine_pool._read_native_output
@@ -168,13 +250,31 @@ def run(stack, log, case):
             reader_done.set()
 
         stack.enter_context(patch.object(engine_pool, "_read_native_output", reader))
-    stack.enter_context(patch.object(vaporock, "_bootstrap_vaporock_worker",
-                                     partial(vaporock_bootstrap, case=case, log=log)))
     for name in ("initialize", "equilibrate", "_call_vaporock"):
         observe(stack, vaporock.VapoRockBackend, name, log)
-    observe(stack, engine_pool.WarmEngineWorker, "call", log)
+    if not case.startswith("direct."):
+        factory = vaporock.VapoRockBackend._worker
+
+        def observed_worker(backend, index):
+            worker = factory(backend, index)
+            start = worker.start
+
+            def started(**kwargs):
+                instance = start(**kwargs)
+                emit(log, bootstrap=[backend._temperature_units, backend._vapor_pressure_units,
+                                     backend._warm_worker_enabled and backend._reuse_system])
+                return instance
+
+            worker.start = started
+            return worker
+
+        stack.enter_context(patch.object(vaporock.VapoRockBackend, "_worker", observed_worker))
+        observe(stack, runner_worker.RunnerWorker, "call", log)
     if case.startswith("pool.timeout"):
-        timeout_clock(stack, log, vaporock.VAPOROCK_WARM_CALL_TIMEOUT_S)
+        log.with_suffix(".timeout").write_text(str(vaporock.VAPOROCK_WARM_CALL_TIMEOUT_S))
+        clock = replay_clock(log)
+        for module in (engine_pool, process, runner_worker):
+            stack.enter_context(patch.object(module, "time", clock))
 
     data = vaporock_fixture("basalt", 1750)
     if case.startswith("battery."):
@@ -234,6 +334,7 @@ def run(stack, log, case):
 
 
 def exclude_worker_death_race(events, cells):
+    from scripts.compare_engine_routes import WORKER_DIED
     # Only change the recording, after the caller has consumed the original result.
     solves = (event["equilibrate"] for event in events if "equilibrate" in event)
     for solve, cell in zip(solves, cells, strict=True):
@@ -254,4 +355,6 @@ def summarize(log, case, events, result):
         exclude_worker_death_race(events, result)
     starts = sum(e.get("call") == "eval_gas_abundances" for e in events)
     cleanup = dict(system_constructions=sum(e.get("call") == "System" for e in events))
-    return dict(native_starts=starts, **cleanup)
+    frames = [[i, e["runner_frame"]] for i, e in enumerate(events) if "runner_frame" in e]
+    events[:] = [e for e in events if "runner_frame" not in e]
+    return dict(native_starts=starts, runner_frames=frames, **cleanup)

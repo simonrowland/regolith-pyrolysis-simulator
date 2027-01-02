@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from pathlib import Path
+import os
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,24 @@ class InstallationTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
         self.registry = self.root / "config" / "engines.toml"
+
+    def test_failed_make_preserves_diagnostics(self):
+        causes = ["a.c:3: error: unknown type", "ld: missing library", "Undefined symbols for arm64:",
+                  "b.c:2: error: missing header", "ld: link failed"]
+        last = "make: *** [libphaseobjc.dylib] Error 1"
+        stderr = "\n".join(["warning", *causes, "ld: another failure", last])
+        failure = subprocess.CalledProcessError(2, ["make"], stderr=stderr)
+        with patch.object(subprocess, "run", autospec=True, side_effect=failure):
+            with self.assertRaises(RuntimeError) as caught:
+                command._run(["make"], environment={})
+        self.assertEqual(str(caught.exception).splitlines(), [*causes, last])
+
+    def test_builds_see_only_the_chosen_apple_tools(self):
+        ambient = dict(DEVELOPER_DIR="/tools", SDKROOT="/sdk", PATH="/bin", CC="other", PYTHONPATH="/elsewhere")
+        with patch.dict(os.environ, ambient, clear=True):
+            env = command._process_env(self.root)
+        self.assertEqual(env.keys(), {"DEVELOPER_DIR", "SDKROOT", "HOME", "PATH", "TMPDIR"})
+        self.assertEqual((env["DEVELOPER_DIR"], env["SDKROOT"]), ("/tools", "/sdk"))
 
     def test_install_root_symlink(self):
         link = self.root / "alias"
@@ -79,6 +98,71 @@ class InstallationTests(unittest.TestCase):
             build.assert_called_once()
             self.assertEqual(verify.call_count, 2)
 
+    def test_private_petthermotools(self):
+        from openvapour.install import build, verify
+
+        key = "petthermotools"
+        lock = command.selected_lock(key)
+        pin = lock.engines[key]
+        target = engine_install_path(lock, self.root, key)
+        src = engine_install_path(lock, target, key)
+        exe = target / "env/bin/python"
+        asset = command.private_pin("alphamelts_py")
+        archive = target / Path(asset["url"]).name
+        library = archive.with_suffix("")
+        commands = []
+
+        def run(command, cwd=None, extra_env=None, *, environment):
+            commands.append(command)
+            if command[:2] == ["git", "clone"]:
+                src.mkdir(parents=True)
+            if "venv" in command:
+                exe.parent.mkdir(parents=True)
+                exe.touch(mode=0o755)
+
+        def download(url, target, io):
+            self.assertEqual((url, target), (asset["url"], archive))
+            target.write_bytes(b"archive")
+
+        def digest(path):
+            return "sha256:" + asset["sha256"] if path == archive else sha256_file(path)
+
+        with patch.object(build.platform, "system", return_value="Linux"), \
+             patch.object(command, "_run", autospec=True, side_effect=run), \
+             patch.object(build, "_download", autospec=True, side_effect=download) as fetch, \
+             patch.object(build.zipfile, "ZipFile", autospec=True) as unzip:
+            with self.assertRaisesRegex(SystemExit, "macOS arm64 only"):
+                command.install(key, self.root, self.registry)
+            fetch.assert_not_called()
+            with patch.object(command, "_preflight", autospec=True), \
+                 patch.object(verify, "checkout_matches_pin", autospec=True, return_value=True), \
+                 patch.object(command, "_verify", autospec=True, return_value=("version", "digest")):
+                with self.assertRaisesRegex(SystemExit, "archive hash mismatch"):
+                    command.install(key, self.root, self.registry)
+                unzip.assert_not_called()
+                bundle = unzip.return_value.__enter__.return_value
+                with patch.object(build, "sha256_file", side_effect=digest), \
+                     patch.object(verify, "sha256_file", side_effect=digest):
+                    bundle.namelist.return_value = [library.name + "/../../escape"]
+                    with self.assertRaisesRegex(SystemExit, "unsafe"):
+                        command.install(key, self.root, self.registry)
+                    bundle.extractall.assert_not_called()
+                    bundle.namelist.return_value = [library.name + "/meltsdynamic.py"]
+
+                    def extractall(path=None, members=None, pwd=None):
+                        self.assertEqual(path, target)
+                        library.mkdir()
+                        (library / "meltsdynamic.py").touch()
+
+                    bundle.extractall.side_effect = extractall
+                    command.install(key, self.root, self.registry)
+                    self.assertIn(["git", "-C", str(src), "checkout", "--detach", pin.pin], commands)
+                    self.assertEqual(sum("--require-hashes" in cmd for cmd in commands), 2)
+                    self.assertEqual(find_registered(key, pin.pin, registry=self.registry).executable, exe)
+                    (library / "meltsdynamic.py").write_bytes(b"replaced")
+                    with self.assertRaisesRegex(SystemExit, "not a finished"):
+                        command.install(key, self.root, self.registry)
+
     def test_reserved_destinations_fail_before_build(self):
         legacy = self.root / "engine-bin"
         with patch.object(command, "engine_install_root", autospec=True, return_value=legacy):
@@ -128,14 +212,28 @@ class InstallationTests(unittest.TestCase):
             self.assertEqual(sentinel.read_bytes(), b"keep")
             self.assertFalse(self.registry.exists())
 
+    def test_simulator_pressure_bits(self):
+        from simulator.vapour_rail import catalog
+        from tests.fixtures.openvapour.pressure import COMPILED_EXPECTED, EXPECTED, compiled_pressures, pressures
+
+        self.assertEqual(pressures(catalog), EXPECTED)
+        self.assertEqual(compiled_pressures(catalog), COMPILED_EXPECTED)
+
     def test_package_alone_and_read_only_defaults(self):
         package = Path(__file__).parents[1] / "openvapour"
         shutil.copytree(package, self.root / "openvapour")
+        fixture = Path(__file__).parent / "fixtures" / "openvapour" / "pressure.py"
         subprocess.run(
             [sys.executable, "-I", "-S", "-B", "-c", """
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
+from openvapour import antoine, nasa_cea, numeric, physical_constants, shomate, standard_state
+from openvapour import catalog, channels, gas_row, notices, vapor_pressure_common
+""" + fixture.read_text() + """
+assert pressures(catalog) == EXPECTED
+assert compiled_pressures(catalog) == COMPILED_EXPECTED
+check_pressure_resource()
 from openvapour.install.find import engine_install_root, registry_path, find_registered
 from openvapour.install.pins import load_engine_lock
 assert engine_install_root() == Path.cwd() / "repos" / "engine-bin"
@@ -146,6 +244,30 @@ assert "simulator" not in sys.modules
             cwd=self.root, env={"HOME": str(self.root), "USERPROFILE": str(self.root)}, check=True,
         )
         self.assertEqual(list(self.root.iterdir()), [self.root / "openvapour"])
+
+    def test_wheel_contains_pressure_resource(self):
+        from importlib.metadata import PackageNotFoundError, version
+        from zipfile import ZipFile
+
+        try:
+            backend = tuple(map(int, version("setuptools").split(".")[:2]))
+            if backend < (61, 0):
+                self.skipTest("Building pyproject metadata needs setuptools 61 or newer")
+            if backend < (70, 1):
+                version("wheel")
+        except PackageNotFoundError as exc:
+            self.skipTest(f"Offline wheel build unavailable: {exc}")
+
+        root = Path(__file__).parents[1]
+        shutil.copy(root / "pyproject.toml", self.root)
+        shutil.copytree(root / "openvapour", self.root / "openvapour")
+        subprocess.run(
+            [sys.executable, "-I", "-c", "from setuptools.build_meta import build_wheel; build_wheel('dist')"],
+            cwd=self.root, check=True,
+        )
+        wheel, = (self.root / "dist").glob("*.whl")
+        with ZipFile(wheel) as archive:
+            self.assertIn("openvapour/pressure_models.json", archive.namelist())
 
     def test_lock_rejects_invalid_entries(self):
         text = engine_lock_path().read_text(encoding="utf-8")

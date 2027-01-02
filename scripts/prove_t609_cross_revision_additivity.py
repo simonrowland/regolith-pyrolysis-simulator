@@ -10,7 +10,7 @@ catalog additions cannot change the historic t-609 subject.
 from __future__ import annotations
 
 import argparse
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import fields, is_dataclass
 from enum import Enum
 import hashlib
@@ -25,8 +25,6 @@ import tarfile
 import tempfile
 from typing import Any
 
-import yaml
-
 
 BASE_REVISION = "cf4a499dff2beee6741f1b4da6fa43b61b6ecaa2"
 CANDIDATE_REVISION = "c4a2213422eb30b6f2f38b68281d9662fc35926d"
@@ -37,6 +35,41 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_EVIDENCE = (
     ROOT / "validation-data" / "pin-evidence" / "t609_additivity_2026-08-11.yaml"
 )
+
+
+NASA_CLASSES = ("NasaCeaError", "NasaCeaSegmentError", "NasaCeaConventionError", "NasaCeaDomainError",
+                "ThermoState", "Nasa7Segment", "Nasa9Segment", "NasaCeaPolynomial")
+SHOMATE_CLASSES = ("ShomateError", "ShomateSegmentError", "ShomateConventionError", "ShomateDomainError",
+                   "ShomateSegment", "ShomatePolynomial")
+CHANNEL_CLASSES = ("ChannelRegistryEntry", "ReactionTermRole", "CompiledReactionTerm",
+                   "ChannelVerdictKind", "ChannelConstructionError", "ChannelEvaluationError",
+                   "_OwnerGrant", "GasChannelPotential", "ReactionThermoInputs")
+CATALOG_CLASSES = ("CatalogCompileError", "PressureObservable", "ValidationStatus",
+                   "PressureModelAvailability", "PressureEvaluation", "_ReferencePressureModel")
+THERMO_CLASS_RELOCATIONS = (
+    *(("simulator.vapour_rail.catalog", "openvapour.catalog", name) for name in CATALOG_CLASSES),
+    *(("simulator.chemistry.openvapour", "openvapour.gas_row", name)
+      for name in ("GasRowEvaluation", "GasRowReferencePressureRefusal")),
+    *(("simulator.vapour_rail.nasa_cea", "openvapour.nasa_cea", name) for name in NASA_CLASSES),
+    *(("simulator.vapour_rail.shomate", "openvapour.shomate", name) for name in SHOMATE_CLASSES),
+    *(("simulator.vapour_rail.channels", "openvapour.channels", name) for name in CHANNEL_CLASSES),
+)
+
+
+THERMO_RELOCATIONS = (
+    *THERMO_CLASS_RELOCATIONS,
+    *(("simulator.vapour_rail.catalog", "openvapour.catalog",
+       f"_compile_thermo_reference_model.<locals>._log10_from_{kind}")
+      for kind in ("composite", "reaction", "psat")),
+)
+
+
+def _evidence_type(cls: type | Callable) -> str:
+    # Historical snapshots run against isolated compilers, including pre-package ones.
+    for old, new, name in THERMO_RELOCATIONS:
+        if (cls.__module__, cls.__qualname__) == (new, name):
+            return f"{old}.{name}"
+    return f"{cls.__module__}.{cls.__qualname__}"
 
 
 class ProofFailure(RuntimeError):
@@ -57,7 +90,7 @@ def _canonical(value: Any) -> Any:
     if isinstance(value, Enum):
         cls = type(value)
         return {
-            "__enum__": f"{cls.__module__}.{cls.__qualname__}",
+            "__enum__": _evidence_type(cls),
             "value": _canonical(value.value),
         }
     if value is None or isinstance(value, (bool, int, str)):
@@ -67,7 +100,7 @@ def _canonical(value: Any) -> Any:
     if is_dataclass(value) and not isinstance(value, type):
         cls = type(value)
         return {
-            "__dataclass__": f"{cls.__module__}.{cls.__qualname__}",
+            "__dataclass__": _evidence_type(cls),
             "fields": {
                 field.name: _canonical(getattr(value, field.name))
                 for field in fields(value)
@@ -103,7 +136,7 @@ def _canonical(value: Any) -> Any:
             except ValueError:
                 closure.append({"__empty_cell__": True})
         return {
-            "__function__": f"{value.__module__}.{value.__qualname__}",
+            "__function__": _evidence_type(value),
             "defaults": _canonical(value.__defaults__),
             "kwdefaults": _canonical(value.__kwdefaults__),
             "closure": closure,
@@ -356,7 +389,7 @@ def _evaluation_or_exception(
         cls = type(exc)
         return {
             "kind": "exception",
-            "type": f"{cls.__module__}.{cls.__qualname__}",
+            "type": _evidence_type(cls),
             "args": _canonical(exc.args),
         }
     if notice_sink is not None:
@@ -495,6 +528,8 @@ def _build_snapshot(
     catalog_path: Path | None = None,
     fit_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
+    import yaml
+
     root_text = str(import_root.resolve())
     sys.path.insert(0, root_text)
 
@@ -1091,6 +1126,8 @@ def _generate_evidence(
 
 
 def _render_evidence(evidence: Mapping[str, Any]) -> str:
+    import yaml
+
     return yaml.safe_dump(
         dict(evidence),
         sort_keys=False,

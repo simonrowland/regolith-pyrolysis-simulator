@@ -147,4 +147,6 @@ include = [
 exclude = ["tests*", "docs*", "docs-private*", ".claude*"]
 
 [tool.setuptools.package-data]
-"openvapour.install" = ["engines.lock.toml", "patches/*/*.patch", "thermoengine.txt", "vaporock.txt"]
+"simulator.battery" = ["vaporock_janaf_intervals.json"]
+"openvapour" = ["pressure_models.json"]
+"openvapour.install" = ["engines.lock.toml", "patches/*/*.patch", "thermoengine.txt", "vaporock.txt", "petthermotools.txt", "tinynumpy.txt"]

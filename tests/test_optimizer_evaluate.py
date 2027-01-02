@@ -5517,7 +5517,7 @@ def test_unknown_backend_name_aborts_via_resolve_backend() -> None:
 
 
 def test_never_installed_thermoengine_aborts_optimizer_via_resolve_backend(
-    monkeypatch,
+    monkeypatch, tmp_path,
 ) -> None:
     """Never-installed ThermoEngine: initialize ImportError → study abort.
 
@@ -5525,13 +5525,9 @@ def test_never_installed_thermoengine_aborts_optimizer_via_resolve_backend(
     as EngineBugAbort without the typed-absence path, this fails. Forces
     the live RunExecutor + resolve_backend, not a FakeExecutor.
     """
-    from simulator.melt_backend.thermoengine import ThermoEngineBackend
+    from tests.thermoengine_double import empty_registry
 
-    def fail_init(self, config):
-        del config
-        raise ImportError("No module named 'thermoengine'")
-
-    monkeypatch.setattr(ThermoEngineBackend, "initialize", fail_init)
+    empty_registry(monkeypatch, tmp_path)
     profile = {
         **PROFILE,
         "run": {**PROFILE["run"], "backend_name": "thermoengine"},
@@ -5548,6 +5544,7 @@ def test_never_installed_thermoengine_aborts_optimizer_via_resolve_backend(
     assert raised.value.category is FailureCategory.BACKEND_UNAVAILABLE
     assert raised.value.category is not FailureCategory.ENGINE_BUG
     assert "ThermoEngine unavailable" in str(raised.value)
+    assert "python -m openvapour install thermoengine" in str(raised.value)
 
 
 def test_runnererror_cause_backend_unavailable_still_aborts() -> None:

@@ -165,13 +165,8 @@ def test_install_provenance_detects_engine_file_changes(
         ),
         (
             BindingIdentity("alphamelts", "MELTSv1.0.2", "alphamelts-r1", "python_api"),
-            "_pet_module",
+            "_pet_runtime",
             "alphamelts_python_api_module",
-        ),
-        (
-            BindingIdentity("thermoengine", "MELTSv1.0.2", "thermoengine-r1", "native"),
-            "_thermoengine",
-            "thermoengine_module",
         ),
         (
             BindingIdentity("magemin", "ig", "magemin-ig-r1", "subprocess"),
@@ -199,11 +194,9 @@ def test_install_provenance_records_selected_producer_artifact(
     artifact_path = tmp_path / artifact_name
     artifact_bytes = b"selected producer artifact"
     artifact_path.write_bytes(artifact_bytes)
-    selected = (
-        SimpleNamespace(__file__=str(artifact_path))
-        if backend_attribute in {"_pet_module", "_thermoengine"}
-        else artifact_path
-    )
+    selected = artifact_path
+    if backend_attribute == "_pet_runtime":
+        selected = SimpleNamespace(package=artifact_path, loader=None, registration=SimpleNamespace(datafile_fingerprint="sha256:1"))
     backend = SimpleNamespace(**{backend_attribute: selected})
 
     provenance = install_provenance(identity, runtime_backend=backend)
@@ -214,6 +207,37 @@ def test_install_provenance_records_selected_producer_artifact(
     assert admission._selected_producer_digest(identity, provenance) == (
         hashlib.sha256(artifact_bytes).hexdigest()
     )
+
+
+def test_thermoengine_provenance_tracks_the_worker_registration(tmp_path, monkeypatch):
+    from openvapour.install import find
+    from openvapour.install.verify import selected_lock, _package
+
+    identity = BindingIdentity("thermoengine", "MELTSv1.0.2", "thermoengine-r1", "native")
+    lock = selected_lock("thermoengine")
+    src = find.engine_install_path(lock, tmp_path, "thermoengine")
+    package = _package(src, lock.engines["thermoengine"]) / "__init__.py"
+    package.parent.mkdir(parents=True)
+    package.write_bytes(b"private")
+    entry = SimpleNamespace(kind="python", executable=tmp_path / "env/bin/python", datafile_fingerprint="sha256:1")
+    backend = SimpleNamespace(transport=SimpleNamespace(registration=entry))
+
+    def registered(engine, pin, *, registry=None):
+        return entry
+
+    monkeypatch.setattr(find, "find_registered", registered)
+    expected = install_provenance(identity)
+    assert expected["resolved_paths"]["thermoengine_module"] == str(package.resolve())
+    assert admission._selected_producer_digest(identity, expected) == hashlib.sha256(b"private").hexdigest()
+
+    entry = None
+    assert install_provenance(identity, runtime_backend=backend) == expected
+    backend.transport.registration.datafile_fingerprint = "sha256:2"
+    assert install_provenance(identity, runtime_backend=backend) != expected
+    backend = SimpleNamespace(_thermoengine=SimpleNamespace(__file__=str(package)))
+    absent = install_provenance(identity, runtime_backend=backend)
+    assert admission._selected_producer_digest(identity, absent) is None
+    assert absent["binding_provenance_verifiable"] is False
 
 
 def test_install_provenance_distinguishes_selected_digest_from_optional_metadata(
@@ -236,7 +260,7 @@ def test_install_provenance_distinguishes_selected_digest_from_optional_metadata
     selected_bytes = b"selected Python API module"
     selected_path.write_bytes(selected_bytes)
     backend = SimpleNamespace(
-        _pet_module=SimpleNamespace(__file__=str(selected_path))
+        _pet_runtime=SimpleNamespace(package=selected_path, loader=None, registration=SimpleNamespace(datafile_fingerprint="sha256:1"))
     )
     species_catalog = (
         Path(admission.__file__).resolve().parent.parent
@@ -264,8 +288,8 @@ def test_install_provenance_distinguishes_selected_digest_from_optional_metadata
         hashlib.sha256(selected_bytes).hexdigest()
     )
 
-    backend._pet_module = SimpleNamespace(
-        __file__=str(tmp_path / "missing-petthermotools.py")
+    backend._pet_runtime = SimpleNamespace(
+        package=tmp_path / "missing-petthermotools.py", loader=None, registration=SimpleNamespace(datafile_fingerprint="sha256:1")
     )
     unavailable = install_provenance(identity, runtime_backend=backend)
     assert unavailable["runtime_artifacts"]["alphamelts_python_api_module"][
@@ -1949,7 +1973,7 @@ def test_alphamelts_failed_initialization_does_not_keep_provider_alive(
             raise ImportError("synthetic AlphaMELTS import failure")
 
         with monkeypatch.context() as patch:
-            patch.setattr(backend, "_import_petthermotools", fail_import)
+            patch.setattr(backend, "_preload_petthermotools_payload", fail_import)
             try:
                 backend._initialize_petthermotools(
                     require_petthermotools=True
@@ -1958,7 +1982,7 @@ def test_alphamelts_failed_initialization_does_not_keep_provider_alive(
                 assert type(error) is ImportError
                 assert str(error) == (
                     "PetThermoTools Python path unavailable: "
-                    "petthermotools and meltsdynamic must both import"
+                    "petthermotools and meltsdynamic must both import: synthetic AlphaMELTS import failure"
                 )
         return backend, provider_ref
 
@@ -1967,7 +1991,7 @@ def test_alphamelts_failed_initialization_does_not_keep_provider_alive(
     assert backend._pet_import_error == (
         "ImportError",
         "PetThermoTools Python path unavailable: "
-        "petthermotools and meltsdynamic must both import",
+        "petthermotools and meltsdynamic must both import: synthetic AlphaMELTS import failure",
     )
     gc.collect()
     assert provider_ref() is None

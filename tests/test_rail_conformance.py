@@ -872,25 +872,6 @@ def drive_core_registrations():
     except AttributeError:
         pass
 
-def tolerate_missing_vaporock(action, error_prefix):
-    try:
-        action()
-    except ModuleNotFoundError as exc:
-        if not str(exc).startswith(error_prefix):
-            raise
-
-def drive_vaporock_worker_bootstrap():
-    module = real_import_module("simulator.melt_backend.vaporock")
-    tolerate_missing_vaporock(
-        lambda: module._bootstrap_vaporock_worker("C", "Pa", False),
-        "VapoRock import failed in warm worker:",
-    )
-
-def drive_vaporock_backend_import():
-    module = real_import_module("simulator.melt_backend.vaporock")
-    backend = object.__new__(module.VapoRockBackend)
-    backend._import_vaporock()
-
 drive("simulator.optimize.strategy.__getattr__", drive_strategy_exports)
 drive("simulator.optimize.__getattr__", drive_optimizer_exports)
 drive(
@@ -898,14 +879,6 @@ drive(
     drive_provider_fingerprints,
 )
 drive("simulator.core.PyrolysisSimulator._build_chemistry_kernel", drive_core_registrations)
-drive(
-    "simulator.melt_backend.vaporock._bootstrap_vaporock_worker",
-    drive_vaporock_worker_bootstrap,
-)
-drive(
-    "simulator.melt_backend.vaporock.VapoRockBackend._import_vaporock",
-    drive_vaporock_backend_import,
-)
 
 loaded_project_modules = sorted(
     name for name in sys.modules if name in project_modules
@@ -989,8 +962,6 @@ print(json.dumps({
         "simulator.optimize.strategy.__getattr__",
         "simulator.optimize.evaluate._vapor_pressure_provider_code_fingerprint",
         "simulator.core.PyrolysisSimulator._build_chemistry_kernel",
-        "simulator.melt_backend.vaporock._bootstrap_vaporock_worker",
-        "simulator.melt_backend.vaporock.VapoRockBackend._import_vaporock",
     }
     assert set(site_requests) == expected_runtime_sites, (
         "runtime driver site set changed; add a new legitimate computed site to "
@@ -1102,8 +1073,6 @@ print(json.dumps({
     # The site counts make any new computed import an explicit review point.
     allowed_dynamic_sites = {
         "simulator/core.py:PyrolysisSimulator._build_chemistry_kernel": 1,
-        "simulator/melt_backend/vaporock.py:_bootstrap_vaporock_worker": 1,
-        "simulator/melt_backend/vaporock.py:VapoRockBackend._import_vaporock": 1,
         "simulator/optimize/__init__.py:__getattr__": 1,
         "simulator/optimize/evaluate.py:_vapor_pressure_provider_code_fingerprint": 1,
         "simulator/optimize/strategy/__init__.py:__getattr__": 1,

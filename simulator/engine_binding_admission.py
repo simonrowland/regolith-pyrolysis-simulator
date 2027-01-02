@@ -2135,28 +2135,44 @@ def install_provenance(
                 launcher_path
             )
         else:
-            module = getattr(runtime_backend, "_pet_module", None)
-            if module is not None:
-                module_artifact = module_object_record(module)
-            else:
-                module_artifact = module_record("petthermotools")
-                if module_artifact.get("sha256") is None:
-                    module_artifact = module_record("PetThermoTools")
+            from openvapour.engines.petthermotools import runtime
+
+            selected = getattr(runtime_backend, "_pet_runtime", None)
+            if selected is None:
+                try:
+                    selected = runtime()
+                except (OSError, ValueError):
+                    pass
+            module_artifact = file_record(selected.package if selected else None)
             runtime_artifacts["alphamelts_python_api_module"] = module_artifact
-            runtime_artifacts["meltsdynamic_module"] = module_record("meltsdynamic")
-            resolved_paths["alphamelts_python_api_module"] = module_artifact.get(
-                "path"
-            )
+            runtime_artifacts["meltsdynamic_module"] = {
+                **file_record(selected.loader if selected else None),
+                # The compiled library beside the loader has no file entry of its own here.
+                "build_fingerprint": selected.registration.datafile_fingerprint if selected else None}
+            resolved_paths["alphamelts_python_api_module"] = module_artifact["path"]
     elif identity.engine_id == "thermoengine":
         runtime_artifacts["thermoengine_adapter"] = module_record(
             "simulator.melt_backend.thermoengine"
         )
-        module = getattr(runtime_backend, "_thermoengine", None)
-        module_artifact = (
-            module_object_record(module)
-            if module is not None
-            else module_record("thermoengine")
-        )
+        from openvapour.engines._python import registered_python
+        from openvapour.install.find import engine_install_path
+        from openvapour.install.verify import _package, selected_lock
+
+        lock = selected_lock("thermoengine")
+        transport = getattr(runtime_backend, "transport", None)
+        entry = getattr(transport, "registration", None)
+        if entry is None:
+            try:
+                entry = registered_python("thermoengine", lock, None)
+            except (OSError, ValueError):
+                pass
+        package = None
+        if entry is not None:
+            src = engine_install_path(lock, entry.executable.parents[2], "thermoengine")
+            package = _package(src, lock.engines["thermoengine"]) / "__init__.py"
+        # A rebuilt library can leave the package's files as they were.
+        module_artifact = {**file_record(package),
+                           "build_fingerprint": entry.datafile_fingerprint if entry else None}
         runtime_artifacts["thermoengine_module"] = module_artifact
         resolved_paths["thermoengine_module"] = module_artifact.get("path")
     elif identity.engine_id == "magemin":

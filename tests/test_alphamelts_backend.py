@@ -1,6 +1,4 @@
-import contextlib
 import dataclasses
-import io
 import math
 import inspect
 import os
@@ -12,12 +10,15 @@ import time
 import types
 import warnings
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
-from tests._plugins.time_isolation import patch_module_time
 import simulator.melt_backend.alphamelts as alphamelts_module
 
+from tests.petthermotools_double import preload
+from tests.thermoengine_double import install_child, session
+from openvapour.engines import thermoengine as native_te
 from simulator.engine_pool import EngineWorkerTimeout
 from engines.builtin.vapor_pressure import (
     HighUncertaintyVaporPressureFallbackWarning,
@@ -28,7 +29,6 @@ from engines.alphamelts.domain import AlphaMELTSDomainGate
 import engines.alphamelts.provider as alphamelts_provider_module
 import engines.alphamelts.thermoengine as thermoengine_module
 import simulator.config as simulator_config
-import simulator.engine_pool as engine_worker_module
 from engines.alphamelts.parser import diagnostics_to_equilibrium
 from engines.alphamelts.result import LiquidusDiagnostics
 from simulator.chemistry.kernel import ChemistryIntent
@@ -198,58 +198,15 @@ def test_petthermotools_blank_and_none_preserve_base_model_keywords() -> None:
 @pytest.mark.engine_cache_off
 @pytest.mark.parametrize('model_name', ['not-a-model', 'MELTSv1.O.2'])
 def test_petthermotools_unknown_model_refuses_before_worker_start(
-    monkeypatch,
     tmp_path: Path,
     model_name: str,
 ) -> None:
     backend = AlphaMELTSBackend(model_name=model_name)
 
-    class Context:
-        def Pipe(self, duplex: bool = True):
-            assert duplex
-            return Endpoint(), Endpoint()
-
-        def Process(
-            self, group=None, target=None, name=None, args=(),
-            kwargs=None, daemon=None,
-        ):
-            return Process()
-
-    class Endpoint:
-        def close(self):
-            pass
-
-        def poll(self, timeout=0.0):
-            return True
-
-        def recv(self):
-            return ('ok', {})
-
-    starts = []
-
-    class Process:
-        def start(self):
-            starts.append(True)
-
-        def join(self, timeout=None):
-            assert timeout == 0.25
-            pass
-
-        def is_alive(self):
-            return False
-
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-        lambda method=None: Context(),
-    )
-    with pytest.raises(AlphaMELTSConfigurationError):
-        backend._run_petthermotools_cold(
-            'equilibrate_MELTS',
-            args=(),
-            kwargs={},
-            timeout_s=1.0,
-        )
-    assert starts == []
+    with patch.object(alphamelts_module.pet, 'start', autospec=True) as start:
+        with pytest.raises(AlphaMELTSConfigurationError):
+            backend._run_petthermotools_isolated('equilibrate_MELTS')
+        start.assert_not_called()
     assert list(tmp_path.iterdir()) == []
 
 
@@ -295,8 +252,7 @@ def test_petthermotools_resolver_rejects_non_string_models(model_name) -> None:
 @pytest.mark.engine_cache_off
 def test_petthermotools_backend_uses_the_owner_resolved_code(monkeypatch) -> None:
     backend = AlphaMELTSBackend(model_name='pMELTS')
-    backend._import_petthermotools = lambda: object()
-    backend._preload_petthermotools_payload = lambda _module: None
+    backend._preload_petthermotools_payload = preload
 
     class VaporHelper:
         def initialize(self, _config):
@@ -339,8 +295,7 @@ def test_python_api_initialization_refuses_raw_model_before_runtime_import(
 ) -> None:
     backend = AlphaMELTSBackend(model_name=model_name)
     imports = []
-    backend._import_petthermotools = lambda: imports.append(True) or object()
-    backend._preload_petthermotools_payload = lambda _module: None
+    backend._preload_petthermotools_payload = lambda: imports.append(True) or preload()
 
     class VaporHelper:
         def initialize(self, _config):
@@ -379,7 +334,7 @@ def test_python_api_initialization_refuses_raw_model_before_runtime_import(
 
     assert imports == []
     assert backend._mode is None
-    assert backend._pet_available is False
+    assert backend._pet_runtime is None
 
 
 @pytest.mark.parametrize(
@@ -416,9 +371,7 @@ def test_petthermotools_model_keyword_preserves_base_payload_bytes(
     backend = AlphaMELTSBackend(model_name=model_name)
     _select_python_api_for_test(backend)
     calls = []
-    backend._require_petthermotools_runtime = lambda: types.SimpleNamespace(
-        **{api_name: lambda **kwargs: None}
-    )
+    backend._require_petthermotools_runtime = lambda: (api_name,)
     backend._to_petthermotools_liq_comp = lambda comp: comp
     backend._run_petthermotools_isolated = (
         lambda name, **kwargs: calls.append((name, kwargs)) or {}
@@ -461,121 +414,19 @@ def test_petthermotools_model_keyword_preserves_base_payload_bytes(
     ],
 )
 def test_petthermotools_cold_worker_keeps_base_model_payload_and_code(
-    monkeypatch,
     model_name,
     expected_code,
     base_model_keyword,
 ) -> None:
     backend = AlphaMELTSBackend(model_name=model_name)
     _select_python_api_for_test(backend)
-    process_calls = []
-
-    class Endpoint:
-        def close(self):
-            pass
-
-        def poll(self, timeout=0.0):
-            return True
-
-        def recv(self):
-            return ('ok', {})
-
-    class Process:
-        def __init__(
-            self, group=None, target=None, name=None, args=(),
-            kwargs=None, daemon=None,
-        ):
-            process_calls.append({
-                'target': target, 'args': args, 'kwargs': kwargs,
-                'daemon': daemon,
-            })
-
-        def start(self):
-            pass
-
-        def join(self, timeout=None):
-            pass
-
-        def is_alive(self):
-            return False
-
-    class Context:
-        def Pipe(self, duplex=True):
-            assert duplex
-            return Endpoint(), Endpoint()
-
-        def Process(
-            self, group=None, target=None, name=None, args=(),
-            kwargs=None, daemon=None,
-        ):
-            return Process(
-                group=group, target=target, name=name, args=args,
-                kwargs=kwargs, daemon=daemon,
-            )
-
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-        lambda method=None: Context(),
-    )
-    backend._run_petthermotools_cold(
-        'findLiq_MELTS', args=(), kwargs={'Model': backend._model}, timeout_s=1.0
-    )
-
-    assert process_calls[0]['args'][2] == expected_code
-    assert process_calls[0]['args'][4]['Model'] == base_model_keyword
-
-
-@pytest.mark.engine_cache_off
-def test_petthermotools_starts_a_fresh_process_for_each_solve(monkeypatch):
-    backend = AlphaMELTSBackend()
-    _select_python_api_for_test(backend)
-    processes = []
-    starts = []
-
-    class Endpoint:
-        def close(self):
-            pass
-
-        def poll(self, timeout=0.0):
-            return True
-
-        def recv(self):
-            return ('ok', {})
-
-    class Process:
-        def __init__(self, *, target, args, daemon):
-            processes.append((target, args, daemon))
-
-        def start(self):
-            starts.append(True)
-
-        def join(self, timeout=None):
-            pass
-
-        def is_alive(self):
-            return False
-
-    class Context:
-        def Pipe(self, duplex=True):
-            assert duplex
-            return Endpoint(), Endpoint()
-
-        def Process(
-            self, group=None, target=None, name=None, args=(),
-            kwargs=None, daemon=None,
-        ):
-            return Process(target=target, args=args, daemon=daemon)
-
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-        lambda method=None: Context(),
-    )
-
-    backend._run_petthermotools_isolated('equilibrate_MELTS')
-    backend._run_petthermotools_isolated('equilibrate_MELTS')
-
-    assert len(processes) == 2
-    assert len(starts) == 2
+    backend._pet_runtime = preload()
+    with patch.object(alphamelts_module.pet, 'start', autospec=True) as start:
+        start.return_value.call.return_value = {'result': {'mapping': []}}
+        backend._run_petthermotools_isolated('findLiq_MELTS', kwargs={'Model': backend._model})
+        request = start.return_value.call.call_args.args[0]
+    assert request['model_code'] == expected_code
+    assert request['kwargs']['Model'] == base_model_keyword
 
 
 @pytest.mark.engine_cache_off
@@ -616,83 +467,6 @@ def test_petthermotools_refuses_warm_worker_after_automatic_route_discovery():
         backend.initialize({'warm_worker': True})
 
 
-@pytest.mark.engine_cache_off
-def test_petthermotools_cold_worker_decodes_remote_replies(monkeypatch):
-    from engines.alphamelts.petthermo import _PetThermoToolsUnavailable
-    from simulator.engine_pool import EngineWorkerRemoteError
-
-    backend = AlphaMELTSBackend()
-    _select_python_api_for_test(backend)
-
-    def run_reply(reply):
-        class Endpoint:
-            def close(self):
-                pass
-
-            def poll(self, timeout=0.0):
-                return True
-
-            def recv(self):
-                return reply
-
-        class Process:
-            def start(self):
-                pass
-
-            def join(self, timeout=None):
-                pass
-
-            def is_alive(self):
-                return False
-
-        class Context:
-            def Pipe(self, duplex=True):
-                assert duplex
-                return Endpoint(), Endpoint()
-
-            def Process(
-                self, group=None, target=None, name=None, args=(),
-                kwargs=None, daemon=None,
-            ):
-                return Process()
-
-        monkeypatch.setattr(
-            'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-            lambda method=None: Context(),
-        )
-        return backend._run_petthermotools_cold(
-            'equilibrate_MELTS', args=(), kwargs={}, timeout_s=1.0,
-        )
-
-    with pytest.raises(
-        alphamelts_module._PetThermoToolsExternalCallFailure,
-    ) as tagged:
-        run_reply((
-            'error',
-            alphamelts_module._PetThermoToolsExternalCallFailure.__name__,
-            'RuntimeError: engine failed',
-            'tagged traceback',
-        ))
-    assert tagged.value.exception_class == 'RuntimeError'
-    assert tagged.value.message == 'engine failed'
-
-    with pytest.raises(EngineWorkerRemoteError) as untagged:
-        run_reply(('error', 'KeyError', "'local-key'", 'local traceback'))
-    assert untagged.value.exc_name == 'KeyError'
-    assert untagged.value.detail == "'local-key'"
-
-    with pytest.raises(
-        _PetThermoToolsUnavailable,
-        match='MELTSdynamic loader not found',
-    ):
-        run_reply((
-            'error',
-            _PetThermoToolsUnavailable.__name__,
-            'MELTSdynamic loader not found',
-            'unavailable traceback',
-        ))
-
-
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 @pytest.mark.parametrize(
@@ -704,19 +478,10 @@ def test_petthermotools_cold_worker_decodes_remote_replies(monkeypatch):
     ],
 )
 def test_decompression_worker_receives_owner_model_code(
-    monkeypatch,
     model_name,
     expected_code,
 ) -> None:
     backend = AlphaMELTSBackend(model_name=model_name)
-    backend._import_petthermotools = lambda: types.SimpleNamespace(
-        isothermal_decompression=object()
-    )
-
-    def preload(_module):
-        backend._pet_melts = object()
-        backend._pet_payload_preloaded = True
-
     backend._preload_petthermotools_payload = preload
     backend._initialize_petthermotools(require_petthermotools=True)
     backend._domain_gate = lambda *_args, **_kwargs: None
@@ -728,60 +493,12 @@ def test_decompression_worker_receives_owner_model_code(
         fO2_log=-9.0, liquid_fraction=1.0,
     )
 
-    process_calls = []
-
-    class Endpoint:
-        def close(self):
-            pass
-
-        def poll(self, timeout=0.0):
-            return True
-
-        def recv(self):
-            return ('ok', {})
-
-    class Process:
-        def __init__(self, *, target, args, daemon):
-            assert callable(target)
-            assert daemon is True
-            kwargs = {'target': target, 'args': args, 'daemon': daemon}
-            process_calls.append(kwargs)
-
-        def start(self):
-            pass
-
-        def join(self, timeout=None):
-            pass
-
-        def is_alive(self):
-            return False
-
-    class Context:
-        def Pipe(self, duplex=True):
-            assert duplex
-            return Endpoint(), Endpoint()
-
-        def Process(
-            self, group=None, target=None, name=None, args=(),
-            kwargs=None, daemon=None,
-        ):
-            return Process(target=target, args=args, daemon=daemon)
-
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-        lambda method=None: Context(),
-    )
-
-    backend.decompression_path(
-        1400.0, 1.0, 0.1, 0.1, composition_kg={'SiO2': 1.0}
-    )
-
-    launch = process_calls[0]['args']
-    assert launch[1] == 'isothermal_decompression'
-    assert launch[2] == expected_code
-
-
-# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
+    with patch.object(alphamelts_module.pet, 'start', autospec=True) as start:
+        start.return_value.call.return_value = {'result': {'mapping': []}}
+        backend.decompression_path(1400.0, 1.0, 0.1, 0.1, composition_kg={'SiO2': 1.0})
+        request = start.return_value.call.call_args.args[0]
+    assert request['operation'] == 'isothermal_decompression'
+    assert request['model_code'] == expected_code
 
 
 def test_alphamelts_python_failures_mark_backend_unavailable():
@@ -1048,9 +765,7 @@ def test_petthermotools_liquidus_scan_checks_absolute_fo2_per_sample():
     def backend_for_echo(solved_fO2_log):
         backend = AlphaMELTSBackend()
         _select_python_api_for_test(backend)
-        backend._pet_melts = object()
-        backend._pet_payload_preloaded = True
-        backend._pet_module = types.SimpleNamespace()
+        backend._pet_runtime = preload()
         backend._vaporock_available = True
         backend._vapor_pressures_via_vaporock_or_antoine = (
             lambda *_args, **_kwargs: ({'Na': 1.0}, 'fake_vaporock')
@@ -1131,9 +846,7 @@ def test_petthermotools_liquidus_rejects_buffer_offset_before_findliq():
     backend = AlphaMELTSBackend()
     _select_python_api_for_test(backend)
     findliq_calls = []
-    backend._require_petthermotools_runtime = lambda: types.SimpleNamespace(
-        findLiq=lambda *_args, **_kwargs: None,
-    )
+    backend._require_petthermotools_runtime = lambda: ('findLiq',)
     backend._run_petthermotools_isolated = (
         lambda operation, **_kwargs: findliq_calls.append(operation) or None
     )
@@ -1348,11 +1061,7 @@ def test_alphamelts_python_findliq_none_is_unavailable_without_bisection():
 def test_alphamelts_python_liquidus_timeout_marks_backend_unavailable():
     backend = AlphaMELTSBackend()
     _select_python_api_for_test(backend)
-    backend._pet_module = types.SimpleNamespace(
-        findLiq_MELTS=lambda **_kwargs: None
-    )
-    backend._pet_payload_preloaded = True
-    backend._pet_melts = object()
+    backend._pet_runtime = preload()
 
     def raise_timeout(*_args, **_kwargs):
         raise AlphaMELTSSubprocessContractError('timed out')
@@ -1372,9 +1081,7 @@ def test_alphamelts_python_liquidus_timeout_marks_backend_unavailable():
 def test_petthermotools_liquidus_propagates_local_composition_error():
     backend = AlphaMELTSBackend()
     _select_python_api_for_test(backend)
-    backend._require_petthermotools_runtime = lambda: types.SimpleNamespace(
-        findLiq_MELTS=lambda **_kwargs: None
-    )
+    backend._require_petthermotools_runtime = lambda: ('findLiq_MELTS',)
 
     def fail_local(_comp):
         raise KeyError('local composition conversion')
@@ -1392,9 +1099,7 @@ def test_petthermotools_liquidus_failure_notice_keeps_exception_class(
 ):
     backend = AlphaMELTSBackend()
     _select_python_api_for_test(backend)
-    backend._require_petthermotools_runtime = lambda: types.SimpleNamespace(
-        findLiq_MELTS=lambda **_kwargs: None
-    )
+    backend._require_petthermotools_runtime = lambda: ('findLiq_MELTS',)
     backend._to_petthermotools_liq_comp = lambda comp: comp
 
     def failed_call(operation, *, args=(), kwargs=None):
@@ -1410,16 +1115,6 @@ def test_petthermotools_liquidus_failure_notice_keeps_exception_class(
     assert warnings == (
         f'PetThermoTools findLiq failed ({failure_type.__name__}): engine failed',
     )
-
-
-def test_first_row_mapping_propagates_table_access_key_error():
-    class BrokenTable:
-        @property
-        def iloc(self):
-            raise KeyError('table access defect')
-
-    with pytest.raises(KeyError, match='table access defect'):
-        AlphaMELTSBackend()._first_row_mapping(BrokenTable())
 
 
 def test_activity_from_coefficients_pins_mixed_oxide_projection():
@@ -4394,135 +4089,13 @@ def test_alphamelts_subprocess_operating_floor_is_inclusive(monkeypatch):
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_alphamelts_python_native_hang_is_killed_and_marks_unavailable(
-    monkeypatch,
-):
-    events = []
-
-    class FakeConnection:
-        def poll(self, timeout):
-            events.append(('poll', timeout))
-            return False
-
-        def recv(self):
-            raise AssertionError('timed-out worker must not be read')
-
-        def close(self):
-            events.append(('close',))
-
-    class FakeProcess:
-        alive = True
-
-        def start(self):
-            events.append(('start',))
-
-        def join(self, timeout):
-            events.append(('join', timeout))
-
-        def is_alive(self):
-            return self.alive
-
-        def terminate(self):
-            events.append(('terminate',))
-
-        def kill(self):
-            events.append(('kill',))
-            self.alive = False
-
-    class FakeContext:
-        def Pipe(self, duplex):
-            assert duplex is True
-            return FakeConnection(), FakeConnection()
-
-        def Process(self, **kwargs):
-            assert kwargs['daemon'] is True
-            return FakeProcess()
-
-    backend = AlphaMELTSBackend()
-    _select_python_api_for_test(backend)
-    backend._pet_payload_preloaded = True
-    backend._pet_melts = object()
-    backend._pet_module = types.SimpleNamespace()
-    backend._timeout_s = 3.5
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-        lambda method: FakeContext() if method == 'spawn' else None,
-    )
-
-    with pytest.raises(AlphaMELTSSubprocessContractError) as excinfo:
-        backend._equilibrate_python(
-            450.0,
-            _melts_domain_composition(),
-            -9.0,
-            0.01,
-        )
-
-    assert excinfo.value.backend_failure_reason_code == ALPHAMELTS_REASON_TIMEOUT
-    assert excinfo.value.backend_failure_category == 'not_converged'
-    assert backend.is_available() is False
-    assert ('poll', 3.5) in events
-    assert [event[0] for event in events][-5:] == [
-        'join', 'terminate', 'join', 'kill', 'join',
-    ]
-
-
-# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
-@pytest.mark.engine_cache_off
-def test_alphamelts_python_worker_start_failure_closes_pipes(monkeypatch):
-    events = []
-
-    class FakeConnection:
-        def close(self):
-            events.append('close')
-
-    class FakeProcess:
-        def start(self):
-            raise OSError('spawn unavailable')
-
-    class FakeContext:
-        def Pipe(self, duplex):
-            assert duplex is True
-            return FakeConnection(), FakeConnection()
-
-        def Process(self, **kwargs):
-            assert kwargs['daemon'] is True
-            return FakeProcess()
-
-    backend = AlphaMELTSBackend()
-    _select_python_api_for_test(backend)
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-        lambda method: FakeContext() if method == 'spawn' else None,
-    )
-
-    with pytest.raises(AlphaMELTSSubprocessContractError) as excinfo:
-        backend._run_petthermotools_isolated('equilibrate_MELTS')
-
-    assert excinfo.value.backend_failure_reason_code == (
-        ALPHAMELTS_REASON_SUBPROCESS_DIED
-    )
-    assert events == ['close', 'close']
-
-
-# engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
-@pytest.mark.engine_cache_off
-def test_alphamelts_python_worker_revalidates_timeout_before_spawn(
-    monkeypatch,
-):
+def test_alphamelts_python_worker_revalidates_timeout_before_spawn():
     backend = AlphaMELTSBackend()
     backend._timeout_s = math.inf
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.multiprocessing.get_context',
-        lambda _method: (_ for _ in ()).throw(
-            AssertionError('invalid timeout must refuse before worker spawn')
-        ),
-    )
-
-    with pytest.raises(
-        AlphaMELTSConfigurationError,
-        match='timeout_s.*finite and positive',
-    ):
-        backend._run_petthermotools_isolated('equilibrate_MELTS')
+    with patch.object(alphamelts_module.pet, 'start', autospec=True) as start:
+        with pytest.raises(AlphaMELTSConfigurationError, match='timeout_s.*finite and positive'):
+            backend._run_petthermotools_isolated('equilibrate_MELTS')
+        start.assert_not_called()
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
@@ -4811,46 +4384,18 @@ def test_alphamelts_capabilities_surface_engine_version(monkeypatch):
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_alphamelts_initialize_requires_petthermotools_payload(monkeypatch):
+def test_alphamelts_initialize_requires_petthermotools_payload(monkeypatch, tmp_path):
     backend = AlphaMELTSBackend()
-    fake_ptt = types.SimpleNamespace(__version__='0.test')
+    from tests.thermoengine_double import empty_registry
 
-    def fake_import(name):
-        if name in {'petthermotools', 'PetThermoTools'}:
-            return fake_ptt
-        if name == 'meltsdynamic':
-            raise ImportError('no meltsdynamic')
-        raise AssertionError(name)
-
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.importlib.import_module',
-        fake_import,
-    )
-
+    empty_registry(monkeypatch, tmp_path)
     with pytest.raises(ImportError, match='PetThermoTools Python path unavailable'):
         backend.initialize({'mode': 'python_api'})
 
 
-def test_alphamelts_petthermotools_loader_is_not_constructed_in_process():
-    backend = AlphaMELTSBackend()
-    calls = []
-
-    def fake_loader(model_code):
-        calls.append(model_code)
-        return object()
-
-    backend._preload_petthermotools_payload(
-        types.SimpleNamespace(MELTSdynamic=fake_loader)
-    )
-
-    assert calls == []
-    assert backend._pet_melts is fake_loader
-    assert backend._pet_payload_preloaded is True
-
-
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_alphamelts_require_petthermotools_does_not_use_subprocess(monkeypatch):
+def test_alphamelts_require_petthermotools_does_not_use_subprocess(monkeypatch, tmp_path):
     backend = AlphaMELTSBackend()
     monkeypatch.setattr(
         backend,
@@ -4858,18 +4403,9 @@ def test_alphamelts_require_petthermotools_does_not_use_subprocess(monkeypatch):
         lambda _engine_root: Path('/tmp/fake-alphamelts'),
     )
 
-    def fake_import(name):
-        if name in {'petthermotools', 'PetThermoTools'}:
-            return types.SimpleNamespace(__version__='0.test')
-        if name == 'meltsdynamic':
-            raise ImportError('no meltsdynamic')
-        raise AssertionError(name)
+    from tests.thermoengine_double import empty_registry
 
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.importlib.import_module',
-        fake_import,
-    )
-
+    empty_registry(monkeypatch, tmp_path)
     with pytest.raises(ImportError, match='PetThermoTools Python path unavailable'):
         backend.initialize({'require_petthermotools': True})
     assert backend._mode is None
@@ -5309,25 +4845,27 @@ def test_alphamelts_results_carry_backend_and_engine_provenance():
     assert result.engine_version == 'alphamelts fake-v1'
 
 
+def _smoke_double(calls, failures):
+    def smoke(self, timeout):
+        calls.append(timeout)
+        if len(calls) <= failures:
+            raise EngineWorkerTimeout('smoke', timeout, phase='job')
+    return smoke
+
+
 # engine_cache_off: the smoke child is a real Python process, the engine is not.
 @pytest.mark.engine_cache_off
 def test_smoke_failure_names_the_published_exception_path(monkeypatch):
-    real_run = subprocess.run
-    code = (
-        'from engines.alphamelts.thermoengine import ThermoEngineNotConvergedError\n'
-        "raise ThermoEngineNotConvergedError('no solution')"
-    )
-    monkeypatch.setattr(
-        'engines.alphamelts.thermoengine.subprocess.run',
-        lambda args, **kwargs: real_run(
-            [args[0], '-c', code], **{**kwargs, 'timeout': 60.0}
-        ),
-    )
+    install_child(monkeypatch, """
+def fail(self, **kwargs):
+    raise native.ThermoEngineNotConvergedError('no solution')
+native.ThermoEngineSession._equilibrate_in_process = fail
+""")
     transport = ThermoEngineTransport(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
-    assert transport.health_check(timeout_s=1.0) == (
+    assert transport.health_check(timeout_s=10.0) == (
         False,
         'ThermoEngine smoke equilibrium failed: '
         'engines.alphamelts.thermoengine.ThermoEngineNotConvergedError: no solution',
@@ -5341,14 +4879,10 @@ def test_thermoengine_health_failure_is_scoped_to_transport_lifecycle(
 ):
     calls = []
 
-    def fake_run(args, **kwargs):
-        calls.append(args)
-        if len(calls) == 1:
-            raise subprocess.TimeoutExpired(args, kwargs['timeout'])
-        return subprocess.CompletedProcess(args, 0, stdout='ok\n', stderr='')
+    fake_run = _smoke_double(calls, failures=1)
 
     monkeypatch.setattr(
-        'engines.alphamelts.thermoengine.subprocess.run',
+        ThermoEngineTransport, '_smoke',
         fake_run,
     )
     first = ThermoEngineTransport(
@@ -5388,11 +4922,10 @@ def test_thermoengine_health_failure_is_scoped_to_transport_lifecycle(
 def test_smoke_timeout_reason_is_derived_from_token_not_absence(monkeypatch):
     """DEFECT 1: a TimeoutExpired smoke wall is unfinished, not missing."""
 
-    def fake_run(args, **kwargs):
-        raise subprocess.TimeoutExpired(args, kwargs['timeout'])
+    fake_run = _smoke_double([], failures=1)
 
     monkeypatch.setattr(
-        'engines.alphamelts.thermoengine.subprocess.run',
+        ThermoEngineTransport, '_smoke',
         fake_run,
     )
     transport = ThermoEngineTransport(
@@ -5420,13 +4953,12 @@ def test_initialize_smoke_timeout_raises_typed_timeout_not_import_error(
 ):
     """DEFECT 1: initialize must not wrap a timeout as transport-unavailable."""
 
-    def fake_run(args, **kwargs):
-        raise subprocess.TimeoutExpired(args, kwargs['timeout'])
+    fake_run = _smoke_double([], failures=1)
 
     monkeypatch.setattr(ThermoEngineTransport, 'initialize', lambda self: True)
     monkeypatch.setattr(ThermoEngineTransport, 'close', lambda self: None)
     monkeypatch.setattr(
-        'engines.alphamelts.thermoengine.subprocess.run',
+        ThermoEngineTransport, '_smoke',
         fake_run,
     )
     backend = ThermoEngineBackend()
@@ -5483,12 +5015,10 @@ def test_health_timeout_default_is_contention_robust_and_overridable(
     assert transport.health_timeout_s == THERMOENGINE_HEALTH_TIMEOUT_S
     seen: list[float] = []
 
-    def fake_run(args, **kwargs):
-        seen.append(float(kwargs['timeout']))
-        raise subprocess.TimeoutExpired(args, kwargs['timeout'])
+    fake_run = _smoke_double(seen, failures=2)
 
     monkeypatch.setattr(
-        'engines.alphamelts.thermoengine.subprocess.run',
+        ThermoEngineTransport, '_smoke',
         fake_run,
     )
     transport.health_check()
@@ -5582,13 +5112,13 @@ def test_thermoengine_transport_requires_explicit_nonblank_model_name():
         )
 
 
-def test_thermoengine_transport_rejects_unpickleable_worker_converter():
+def test_thermoengine_transport_rejects_unsupported_worker_converter():
     transport = ThermoEngineTransport(
         model_name='MELTSv1.0.2',
         activity_converter=lambda _mu, _mu0, _temperature_K: 1.0,
     )
 
-    with pytest.raises(TypeError, match='activity_converter must be pickleable'):
+    with pytest.raises(TypeError, match='activity_converter must be activity_from_chem_potential'):
         transport.initialize()
 
 
@@ -5596,7 +5126,7 @@ def test_thermoengine_debug_log_appends_pre_solve_input(tmp_path):
     log_path = tmp_path / 'thermoengine-diagnostics.log'
 
     with log_path.open('a', encoding='utf-8') as errlog:
-        thermoengine_module._append_solve_input_line(
+        native_te._append_solve_input_line(
             errlog,
             worker_id=4123,
             temperature_C=1400.0,
@@ -5621,13 +5151,13 @@ def test_thermoengine_worker_registers_faulthandler_to_debug_log(
 ):
     registrations = []
     monkeypatch.setattr(
-        thermoengine_module.faulthandler,
+        native_te.faulthandler,
         'register',
         lambda signum, **kwargs: registrations.append((signum, kwargs)),
     )
     log_path = tmp_path / 'nested' / 'diagnostics.log'
 
-    errlog = thermoengine_module._register_worker_fault_handler(log_path, 12)
+    errlog = native_te._register_worker_fault_handler(log_path, 12)
     try:
         assert registrations == [(12, {
             'file': errlog,
@@ -5636,121 +5166,6 @@ def test_thermoengine_worker_registers_faulthandler_to_debug_log(
         assert log_path.exists()
     finally:
         errlog.close()
-
-
-def test_thermoengine_timeout_dumps_then_kills_worker(monkeypatch):
-    events = []
-
-    class FakeProcess:
-        pid = 4123
-        alive = True
-
-        def is_alive(self):
-            return self.alive
-
-        def kill(self):
-            events.append('kill')
-            self.alive = False
-
-        def join(self, timeout):
-            events.append(('join', timeout))
-
-    class FakeConnection:
-        def send(self, value):
-            events.append(('send', value))
-
-        def poll(self, timeout):
-            events.append(('poll', timeout))
-            return False
-
-        def close(self):
-            events.append('close')
-
-    monkeypatch.setattr(
-        engine_worker_module.os,
-        'kill',
-        lambda pid, signum: events.append(('diagnostic_signal', pid, signum)),
-    )
-    patch_module_time(
-        monkeypatch,
-        engine_worker_module,
-        sleep=lambda seconds: events.append(('grace', seconds)),
-    )
-    transport = ThermoEngineTransport(
-        model_name='MELTSv1.0.2',
-        activity_converter=activity_from_chem_potential,
-        equilibrate_timeout_s=2.0,
-        watchdog_grace_s=0.125,
-        diagnostic_signal=12,
-    )
-    transport._worker_process = FakeProcess()
-    transport._worker_connection = FakeConnection()
-
-    with pytest.raises(TimeoutError, match='hard timeout of 2s'):
-        transport.equilibrate(
-            temperature_C=1400.0,
-            pressure_bar=1.0,
-            comp_wt={'SiO2': 50.0},
-            fO2_log=-9.0,
-        )
-
-    order = [event if isinstance(event, str) else event[0] for event in events]
-    assert order[-5:] == ['diagnostic_signal', 'grace', 'kill', 'join', 'close']
-    assert transport._worker_process is None
-    assert transport._worker_connection is None
-
-
-def test_thermoengine_transport_close_is_idempotent(monkeypatch):
-    events = []
-
-    class FakeProcess:
-        alive = True
-        pid = 424242
-
-        def is_alive(self):
-            return self.alive
-
-        def join(self, timeout):
-            events.append(('join', timeout))
-            self.alive = False
-
-        def terminate(self):
-            events.append(('terminate',))
-
-        def kill(self):
-            events.append(('kill',))
-
-    class FakeConnection:
-        def send(self, value):
-            events.append(('send', value))
-
-        def close(self):
-            events.append(('close',))
-
-    monkeypatch.setattr(
-        engine_worker_module.os,
-        'killpg',
-        lambda pid, signum: events.append(('killpg', pid, signum)),
-    )
-
-    transport = ThermoEngineTransport(
-        model_name='MELTSv1.0.2',
-        activity_converter=activity_from_chem_potential,
-    )
-    transport._worker_process = FakeProcess()
-    transport._worker_connection = FakeConnection()
-
-    transport.close()
-    transport.close()
-
-    assert events == [
-        ('send', None),
-        ('close',),
-        ('join', 1.0),
-        ('killpg', 424242, signal.SIGKILL),
-    ]
-    assert transport._worker_process is None
-    assert transport._worker_connection is None
 
 
 def test_thermoengine_backend_close_clears_availability():
@@ -5861,117 +5276,6 @@ def test_thermoengine_intrinsic_out_of_domain_returns_clean_result():
     assert result.fO2_log is None
 
 
-def test_thermoengine_transport_broken_pipe_closes_worker(monkeypatch):
-    events = []
-
-    class FakeProcess:
-        alive = True
-        pid = 424242
-
-        def is_alive(self):
-            return self.alive
-
-        def join(self, timeout):
-            events.append(('join', timeout))
-            self.alive = False
-
-        def terminate(self):
-            events.append(('terminate',))
-
-        def kill(self):
-            events.append(('kill',))
-
-    class BrokenConnection:
-        def send(self, _value):
-            raise BrokenPipeError('worker pipe closed')
-
-        def close(self):
-            events.append(('close',))
-
-    monkeypatch.setattr(
-        engine_worker_module.os,
-        'killpg',
-        lambda pid, signum: events.append(('killpg', pid, signum)),
-    )
-
-    transport = ThermoEngineTransport(
-        model_name='MELTSv1.0.2',
-        activity_converter=activity_from_chem_potential,
-    )
-    transport._worker_process = FakeProcess()
-    transport._worker_connection = BrokenConnection()
-
-    with pytest.raises(RuntimeError, match='worker exited without a result'):
-        transport.equilibrate(
-            temperature_C=1200.0,
-            pressure_bar=1.0,
-            comp_wt={'SiO2': 50.0},
-        )
-
-    assert events == [
-        ('killpg', 424242, signal.SIGKILL),
-        ('join', 0.1),
-        ('join', 1.0),
-        ('close',),
-    ]
-    assert transport._worker_process is None
-    assert transport._worker_connection is None
-
-
-def test_thermoengine_transport_pipe_close_failure_still_joins_worker(monkeypatch):
-    events = []
-
-    class FakeProcess:
-        alive = True
-        pid = 424242
-
-        def is_alive(self):
-            return self.alive
-
-        def join(self, timeout):
-            events.append(('join', timeout))
-            self.alive = False
-
-        def terminate(self):
-            events.append(('terminate',))
-
-        def kill(self):
-            events.append(('kill',))
-
-    class FailingCloseConnection:
-        def send(self, value):
-            events.append(('send', value))
-
-        def close(self):
-            events.append(('close',))
-            raise RuntimeError('pipe close failure')
-
-    monkeypatch.setattr(
-        engine_worker_module.os,
-        'killpg',
-        lambda pid, signum: events.append(('killpg', pid, signum)),
-    )
-
-    transport = ThermoEngineTransport(
-        model_name='MELTSv1.0.2',
-        activity_converter=activity_from_chem_potential,
-    )
-    transport._worker_process = FakeProcess()
-    transport._worker_connection = FailingCloseConnection()
-
-    with pytest.raises(RuntimeError, match='pipe close failure'):
-        transport.close()
-
-    assert events == [
-        ('send', None),
-        ('close',),
-        ('join', 1.0),
-        ('killpg', 424242, signal.SIGKILL),
-    ]
-    assert transport._worker_process is None
-    assert transport._worker_connection is None
-
-
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
 @pytest.mark.parametrize(
@@ -5985,63 +5289,22 @@ def test_thermoengine_transport_pipe_close_failure_still_joins_worker(monkeypatc
 def test_thermoengine_health_smoke_requires_solved_absolute_fo2(
     monkeypatch, solved_fO2_log, expected_ok, echo_tolerance,
 ):
-    class FakeTransport:
-        def __init__(self, **_kwargs):
-            pass
-
-        def _initialize_in_process(self):
-            pass
-
-        def _equilibrate_in_process(self, **_kwargs):
-            return ThermoEnginePayload(
-                phases_present=('Liquid',),
-                phase_masses_kg={'Liquid': 1.0},
-                solved_fO2_log=solved_fO2_log,
-            )
-
-    executed_scripts = []
-
-    def fake_run(args, **kwargs):
-        executed_scripts.append(args[-1])
-        stdout = io.StringIO()
-        try:
-            with contextlib.redirect_stdout(stdout):
-                exec(args[-1], {})
-        except Exception as exc:  # noqa: BLE001 - emulate child process boundary
-            return subprocess.CompletedProcess(
-                args,
-                1,
-                stdout=stdout.getvalue(),
-                stderr=f'{type(exc).__name__}: {exc}\n',
-            )
-        return subprocess.CompletedProcess(
-            args, 0, stdout=stdout.getvalue(), stderr='',
-        )
-
-    monkeypatch.setattr(
-        thermoengine_module, 'ThermoEngineTransport', FakeTransport,
+    install_child(monkeypatch, f"""
+def solve(self, **kwargs):
+    assert kwargs['fO2_log'] == -9.0 and kwargs['temperature_C'] == 1200.
+    assert self._activity_converter(2., 3., 1500.) == 1.
+    return native.ThermoEnginePayload(
+        phases_present=('Liquid',), phase_masses_kg={{'Liquid': 1.0}},
+        solved_fO2_log={solved_fO2_log!r},
     )
-    monkeypatch.setattr(
-        thermoengine_module, '_FO2_ECHO_TOLERANCE', echo_tolerance,
-    )
-    monkeypatch.setattr(
-        'engines.alphamelts.thermoengine.subprocess.run',
-        fake_run,
-    )
+native.ThermoEngineSession._equilibrate_in_process = solve
+""")
+    monkeypatch.setattr(thermoengine_module, '_FO2_ECHO_TOLERANCE', echo_tolerance)
     transport = ThermoEngineTransport(
-        model_name='MELTSv1.0.2',
-        activity_converter=activity_from_chem_potential,
+        model_name='MELTSv1.0.2', activity_converter=activity_from_chem_potential,
     )
-
-    ok, reason = transport.health_check(timeout_s=1.0)
-
+    ok, reason = transport.health_check(timeout_s=10.0)
     assert ok is expected_ok
-    guard = next(
-        line.strip()
-        for line in executed_scripts[0].splitlines()
-        if 'payload.solved_fO2_log' in line and '>=' in line
-    )
-    assert guard.endswith(f'>= {echo_tolerance!r}')
     if expected_ok:
         assert reason == 'ThermoEngine smoke equilibrium completed'
     else:
@@ -6874,7 +6137,7 @@ def test_thermoengine_activity_extractor_uses_mu_minus_mu0():
             assert mol == [[1.0]]
             return [-1000.0]
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -6897,14 +6160,7 @@ def test_thermoengine_equilibrate_refuses_in_process_fallback(monkeypatch):
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
-    monkeypatch.setattr(
-        transport,
-        '_equilibrate_in_process',
-        lambda **_kwargs: (_ for _ in ()).throw(
-            AssertionError('in-process fallback called')
-        ),
-    )
-
+    assert not hasattr(transport, '_equilibrate_in_process')
     with pytest.raises(ThermoEngineIsolationError, match='isolated worker'):
         transport.equilibrate(
             temperature_C=1200.0,
@@ -6992,7 +6248,7 @@ def test_thermoengine_private_in_process_equilibrate_parses_payload(monkeypatch)
             self.version = version
             return self.melts
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -7012,11 +6268,6 @@ def test_thermoengine_private_in_process_equilibrate_parses_payload(monkeypatch)
             expected_components),
     )
 
-    def fail_run(*_args, **_kwargs):
-        raise AssertionError('public equilibrate must not spawn subprocess')
-
-    monkeypatch.setattr('engines.alphamelts.thermoengine.subprocess.run', fail_run)
-
     result = transport._equilibrate_in_process(
         temperature_C=1200.0,
         pressure_bar=1.0,
@@ -7024,6 +6275,7 @@ def test_thermoengine_private_in_process_equilibrate_parses_payload(monkeypatch)
         warnings=('input-warning',),
     )
 
+    result = thermoengine_module._payload(vars(result))
     assert fake_equilibrate.version == '1.0.2'
     assert fake_equilibrate.melts.bulk_wt == {'SiO2': 50.0}
     assert result.phases_present == ('Spinel', 'Quartz')
@@ -7087,7 +6339,7 @@ def test_thermoengine_private_in_process_equilibrate_parses_payload(monkeypatch)
 
 
 def test_thermoengine_extras_fail_loud_on_malformed_present_value():
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -7952,7 +7204,7 @@ def test_untyped_close_then_next_probe_is_not_attempted():
 
 
 def test_thermoengine_solution_mu_recovers_before_finite_validation(monkeypatch):
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -7989,7 +7241,7 @@ def test_thermoengine_adapter_version_is_part_of_cache_identity():
 
 
 def test_thermoengine_formula_canonicalizes_native_signed_zero():
-    assert ThermoEngineTransport._canonical_formula(
+    assert native_te.ThermoEngineSession._canonical_formula(
         'Mg1.00Fe-0.00SiO4'
     ) == 'Mg1.00Fe0.00SiO4'
 
@@ -8008,7 +7260,7 @@ def test_thermoengine_native_model_gets_call_namespace_and_balanced_cleanup():
         melts=native,
         get_list_of_phases_in_assemblage=lambda root: ('Augite',),
     )
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8030,7 +7282,7 @@ def test_thermoengine_native_model_gets_call_namespace_and_balanced_cleanup():
 def test_thermoengine_operation_cleanup_runs_when_payload_build_raises(
     monkeypatch,
 ):
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8059,7 +7311,7 @@ def test_thermoengine_operation_cleanup_runs_when_payload_build_raises(
 
 
 def test_thermoengine_operation_cleanup_failure_is_fail_closed(monkeypatch):
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8131,7 +7383,7 @@ def test_thermoengine_retained_solution_mu_reads_owned_native_vectors():
             valueForKey_=lambda key: state if key == 'equilibrateState' else None,
         ),
     )
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8411,7 +7663,7 @@ def test_thermoengine_private_solver_imposes_absolute_fo2_with_python_fake(
             return model
 
     fake_equilibrate = FakeEquilibrate()
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8483,7 +7735,7 @@ def test_thermoengine_imposed_fo2_seeds_feo_only_bulk_with_positive_kress91(
         def MELTSmodel(self, *, version):
             return FakeModel()
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8566,7 +7818,7 @@ def test_thermoengine_fe_free_intrinsic_solve_keeps_activities_with_typed_none(
             return {}
 
     melts = FakeMelts()
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8689,7 +7941,7 @@ def test_thermoengine_backend_rejects_untyped_missing_intrinsic_fo2():
 
 
 def test_thermoengine_pinned_fo2_request_on_fe_free_composition_still_refuses():
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8715,7 +7967,7 @@ def test_thermoengine_echo_clamps_roundoff_negative_fe2o3_to_zero_limit():
         def get_composition_of_phase(self, _root, _phase, _basis):
             return {'SiO2': 83.0, 'FeO': 17.0, 'Fe2O3': -3.1e-14}
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8738,7 +7990,7 @@ def test_thermoengine_echo_rejects_negative_fe2o3_beyond_roundoff_tolerance():
         def get_composition_of_phase(self, _root, _phase, _basis):
             return {'SiO2': 83.0, 'FeO': 17.0, 'Fe2O3': -2.0e-12}
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8754,7 +8006,7 @@ def test_thermoengine_echo_rejects_negative_fe2o3_beyond_roundoff_tolerance():
 
 
 def test_thermoengine_imposed_fo2_fails_loud_on_buffered_region(monkeypatch):
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -8797,7 +8049,7 @@ def test_thermoengine_imposed_fo2_fails_loud_on_buffered_region(monkeypatch):
 
 def test_thermoengine_imposed_fo2_rejects_nonmonotonic_samples():
     with pytest.raises(ValueError, match='non-monotonic/buffered fO2 region'):
-        ThermoEngineTransport._validate_fO2_order((
+        native_te.ThermoEngineSession._validate_fO2_order((
             (0.1, -9.0, None, None),
             (0.5, -8.0, None, None),
             (0.9, -8.5, None, None),
@@ -8819,7 +8071,7 @@ def test_thermoengine_imposed_fo2_rejects_narrow_target_plateau(monkeypatch):
         def MELTSmodel(self, *, version):
             return FakeModel()
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
@@ -9519,11 +8771,8 @@ def test_decompression_path_calls_verified_petthermotools_api():
         }
 
     _select_python_api_for_test(backend)
-    backend._pet_module = types.SimpleNamespace(
-        isothermal_decompression=object())
+    backend._pet_runtime = preload()
     backend._run_petthermotools_isolated = fake_decompression
-    backend._pet_payload_preloaded = True
-    backend._pet_melts = object()
     backend._redox_buffer = 'QFM'
     backend._fo2_offset = -1.5
 
@@ -9557,11 +8806,7 @@ def test_decompression_path_calls_verified_petthermotools_api():
 def test_decompression_timeout_marks_python_backend_unavailable():
     backend = AlphaMELTSBackend()
     _select_python_api_for_test(backend)
-    backend._pet_module = types.SimpleNamespace(
-        isothermal_decompression=object()
-    )
-    backend._pet_payload_preloaded = True
-    backend._pet_melts = object()
+    backend._pet_runtime = preload()
 
     def raise_timeout(*_args, **_kwargs):
         raise AlphaMELTSSubprocessContractError('timed out')
@@ -9912,9 +9157,7 @@ def test_alphamelts_accepts_applied_thermoengine_absolute_fo2(monkeypatch):
 def test_alphamelts_python_requires_solved_fo2_echo():
     backend = AlphaMELTSBackend()
     _select_python_api_for_test(backend)
-    backend._pet_melts = object()
-    backend._pet_payload_preloaded = True
-    backend._pet_module = types.SimpleNamespace()
+    backend._pet_runtime = preload()
     backend._run_petthermotools_isolated = lambda *_args, **_kwargs: ({
             'Conditions': {'mass': 100.0},
             'liquid1': {'SiO2': 50.0},
@@ -9936,9 +9179,7 @@ def test_alphamelts_python_requires_solved_fo2_echo():
 def test_alphamelts_python_preserves_solved_fo2_and_scales_physical_batches():
     backend = AlphaMELTSBackend()
     _select_python_api_for_test(backend)
-    backend._pet_melts = object()
-    backend._pet_payload_preloaded = True
-    backend._pet_module = types.SimpleNamespace()
+    backend._pet_runtime = preload()
     backend._run_petthermotools_isolated = lambda *_args, **_kwargs: ({
             'Conditions': {'mass': 100.0, 'P_bar': 1.0, 'fO2_log': -8.0},
             'liquid1': {'SiO2': 50.0, 'Al2O3': 15.0, 'FeO': 10.0},
@@ -11344,7 +10585,7 @@ def test_imposed_fo2_failed_status_reaches_typed_not_converged(monkeypatch):
         def equilibrate_tp(self, *_args, **_kwargs):
             return [('failed', 1400.0, 0.1, None)]
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11416,10 +10657,13 @@ def test_imposed_fo2_failed_status_reaches_typed_not_converged(monkeypatch):
                 'row-local nonconvergence must keep the handle'
             )
 
-    transport._worker = Worker()
+    adapter = ThermoEngineTransport(
+        model_name='MELTSv1.0.2', activity_converter=activity_from_chem_potential,
+    )
+    adapter._worker = Worker()
     backend = ThermoEngineBackend()
     backend._mode = 'thermoengine'
-    backend._thermoengine_transport = transport
+    backend._thermoengine_transport = adapter
     result = backend.find_liquidus_solidus(
         composition_mol=provider_tests._basalt_species_mol(),
         fO2_log=-9.0,
@@ -11433,7 +10677,7 @@ def test_imposed_fo2_failed_status_reaches_typed_not_converged(monkeypatch):
         'ThermoEngine equilibrium status: failed' in warning
         for warning in result.warnings
     )
-    assert backend._thermoengine_transport is transport
+    assert backend._thermoengine_transport is adapter
     assert backend.transport_close_count() == 0
 
 
@@ -11468,7 +10712,7 @@ def test_echo_conversion_remote_failure_reaches_liquidus_as_not_converged(
         def wt_to_mol_oxide(self, _values):
             raise RuntimeError('review-external-wt-to-mol-failure')
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11502,10 +10746,13 @@ def test_echo_conversion_remote_failure_reaches_liquidus_as_not_converged(
                 'row-local nonconvergence must keep the handle'
             )
 
-    transport._worker = Worker()
+    adapter = ThermoEngineTransport(
+        model_name='MELTSv1.0.2', activity_converter=activity_from_chem_potential,
+    )
+    adapter._worker = Worker()
     backend = ThermoEngineBackend()
     backend._mode = 'thermoengine'
-    backend._thermoengine_transport = transport
+    backend._thermoengine_transport = adapter
     result = backend.find_liquidus_solidus(
         composition_mol=provider_tests._basalt_species_mol(),
         fO2_log=-9.0,
@@ -11520,7 +10767,7 @@ def test_echo_conversion_remote_failure_reaches_liquidus_as_not_converged(
         'RuntimeError: review-external-wt-to-mol-failure' in warning
         for warning in result.warnings
     )
-    assert backend._thermoengine_transport is transport
+    assert backend._thermoengine_transport is adapter
     assert backend.transport_close_count() == 0
 
 
@@ -11587,7 +10834,7 @@ def test_unconstrained_native_library_failure_is_typed(
             self._maybe('get_phase_names')
             return ('Liquid',)
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11624,12 +10871,11 @@ def test_unconstrained_native_library_failure_is_typed(
 def test_native_call_preserves_declared_failure():
     from engines.alphamelts.thermoengine import (
         ThermoEngineNotConvergedError,
-        _thermoengine_native_call,
     )
 
     original = ThermoEngineNotConvergedError('already typed')
     with pytest.raises(ThermoEngineNotConvergedError) as captured:
-        _thermoengine_native_call(
+        native_te.native_call(
             lambda: (_ for _ in ()).throw(original)
         )
     assert captured.value is original
@@ -11638,7 +10884,7 @@ def test_native_call_preserves_declared_failure():
 def test_thermoengine_model_constructor_failure_is_typed():
     from engines.alphamelts.thermoengine import ThermoEngineNotConvergedError
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11670,7 +10916,7 @@ def test_operation_parent_absence_propagates():
         dictionaryOfPhasesInSystem={'Augite': phase_wrapper},
     )
     model = types.SimpleNamespace(melts=native)
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11686,7 +10932,7 @@ def test_operation_parent_absence_propagates():
 def test_retained_solution_failures_are_typed():
     from engines.alphamelts.thermoengine import ThermoEngineNotConvergedError
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11725,7 +10971,7 @@ def test_retained_solution_failures_are_typed():
 def test_echo_and_activity_library_failures_are_typed():
     from engines.alphamelts.thermoengine import ThermoEngineNotConvergedError
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11766,39 +11012,10 @@ def test_echo_and_activity_library_failures_are_typed():
         )
 
 
-def test_cold_worker_missing_loader_is_typed_absence(monkeypatch):
-    import simulator.melt_backend.alphamelts as alphamelts_module
-
-    monkeypatch.setattr(
-        alphamelts_module.importlib,
-        'import_module',
-        lambda _name: types.SimpleNamespace(),
-    )
-    sent = []
-
-    class Connection:
-        def send(self, message):
-            sent.append(message)
-
-        def close(self):
-            return None
-
-    alphamelts_module._run_petthermotools_worker(
-        Connection(),
-        'equilibrate_MELTS',
-        1,
-        (),
-        {},
-    )
-    assert sent[0][0] == 'error'
-    assert sent[0][1] == '_PetThermoToolsUnavailable'
-    assert 'MELTSdynamic loader not found' in sent[0][2]
-
-
 def test_chemical_potential_library_failure_and_missing_components_are_typed():
     from engines.alphamelts.thermoengine import ThermoEngineNotConvergedError
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11886,7 +11103,7 @@ def test_redox_state_library_failure_is_typed():
         def get_composition_of_phase(self, _root, _phase, _basis):
             return {'Fe2O3': 1.0}
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11916,7 +11133,7 @@ def test_gibbs_energy_library_failure_is_typed():
         def gibbs_energy(self, *_args, **_kwargs):
             raise RuntimeError('gibbs failed')
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=lambda *_args: 1.0,
     )
@@ -11936,11 +11153,14 @@ def test_gibbs_energy_library_failure_is_typed():
 def test_thermoengine_activity_matches_native_morita_and_pure_limits():
     import numpy as np
 
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )
-    transport._initialize_in_process()
+    from simulator.engine_local_config import _load_thermoengine_phaseobjc_library
+
+    _load_thermoengine_phaseobjc_library()
+    transport._initialize_native()
     phase = transport._liq_phase
     names = tuple(str(name) for name in phase.endmember_names)
     temperature_K = 1823.0
@@ -11994,7 +11214,7 @@ def test_thermoengine_activity_matches_native_morita_and_pure_limits():
 def test_thermoengine_activity_rejects_invalid_endmember_fractions(
     fraction, error_type, message
 ):
-    transport = ThermoEngineTransport(
+    transport = session(
         model_name='MELTSv1.0.2',
         activity_converter=activity_from_chem_potential,
     )

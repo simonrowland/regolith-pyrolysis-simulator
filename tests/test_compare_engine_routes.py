@@ -236,18 +236,25 @@ def assert_alphamelts(data):
         assert returned(data[case], "owner") == [owner] * data[case]["native_starts"]
     shutdown = data["pet.shutdown"]
     assert returned(shutdown, "sent") == returned(shutdown, "native_reply") != []
-    assert returned(shutdown, "lifecycle") == ["join", "terminate", "join"]
-    assert returned(shutdown, "child_exit") == [None, -signal.SIGTERM]
+    assert returned(shutdown, "lifecycle") == ["close"]
+    assert returned(shutdown, "child_exit") == [-signal.SIGKILL]
     assert shutdown["result"] == data["pet.base"]["result"][:1]
     assert returned(data["pet.liquidus"], "child") == ["findLiq_MELTS"]
     assert returned(data["pet.fallback_liquidus"], "child") == ["findLiq"]
     assert returned(data["pet.decompression"], "child") == ["isothermal_decompression"]
+    for case in ("pet.fallback_liquidus", "pet.decompression"):
+        assert returned(data[case], "imported") == ["petthermotools", "meltsdynamic"] * 2
+    assert returned(data["pet.missing"], "imported") == ["petthermotools", "meltsdynamic"]
+    assert returned(data["pet.missing"], "in_child") == [True, True]
+    assert returned(data["pet.missing"], "chained") == ["StartupError"]
     refusal = dict(data["pet.decompression"]["result"]["map"])
     assert refusal["error"] == "_PetThermoToolsExternalCallFailure"
     assert refusal["external"] == "Warning"
     assert refusal["detail"] == alpha.DECOMPRESSION_WARNING
     assert refusal["available"] is False
-    assert returned(data["pet.timeout"], "lifecycle") == ["join", "terminate", "join", "kill", "join"]
+    assert returned(data["pet.timeout"], "lifecycle") == ["close"]
+    assert returned(data["pet.timeout"], "child_exit") == [-signal.SIGKILL]
+    assert returned(shutdown, "reaped") == returned(data["pet.timeout"], "reaped") == [True]
     assert returned(data["pet.timeout"], "ready") == [False]
     assert dict(data["pet.exception"]["result"]["map"])["external"] == "TypeError"
     assert dict(data["pet.missing"]["result"]["map"])["error"] == "ImportError"
@@ -347,7 +354,7 @@ def assert_thermoengine(data):
         cell = dict(received["map"])
         assert raw["refusal_reason"] == cell["refusal_reason"]
         published = trace["result"]
-        assert raw["arm"] == published["arm"] == thermo.battery.ARM_QUALIFICATION
+        assert raw["arm"] == published["arm"] == routes.battery.ARM_QUALIFICATION
         assert dict(published["notices"][0]["map"])["kind"] == "melts_domain_gate"
         assert raw["engine_status"] == cell["engine_status"] == published["engine_status"]
         if outcome == "success":
@@ -358,7 +365,7 @@ def assert_thermoengine(data):
             assert raw["status"] == published["status"] == "refusal"
             assert raw["engine_status"] == "ThermoEngineOutOfDomainError"
             assert raw["refusal_reason"] == engine_cache.REFUSAL_FO2_NONMONOTONIC_BUFFERED
-            assert published["refusal_reason"] == thermo.battery.REFUSAL_GATE_REFUSED_IN_ADAPTER
+            assert published["refusal_reason"] == routes.battery.REFUSAL_GATE_REFUSED_IN_ADAPTER
             assert published["engine_reason"] == raw["engine_reason"]
     smoke = thermo.fixture("smoke")
     expected = [v for k, v in smoke["calls"] if k == "equilibrate_tp"]
@@ -389,6 +396,11 @@ def assert_thermoengine(data):
     absent = data["backend.missing_artifact"]
     assert returned(absent, "missing_artifact") and not returned(absent, "loaded")
     assert "ThermoEngine dylibs missing" in dict(absent["result"]["map"])["message"]
+    for trace in (missing, absent):
+        (_, frame), = trace["runner_frames"]
+        failure = dict(dict(frame["map"])["startup_failure"]["map"])
+        assert failure["type"] == "ImportError"
+        assert returned(trace, "category") == ["unavailable"]
     reuse = data["backend.reuse"]
     assert len(returned(reuse, "health_check")) == 2
     assert len(returned(reuse, "probe")) == len(returned(reuse, "_equilibrate_in_process")) == 1
@@ -445,6 +457,7 @@ def assert_thermoengine(data):
 def assert_vaporock(data):
     for trace in data.values():
         assert trace["worker_ended"]
+        assert not returned(trace, "wire_difference")
         for event in trace["events"]:
             if event.get("call") == "eval_gas_abundances":
                 assert len(event["args"]["tuple"]) == 2
@@ -472,6 +485,10 @@ def assert_vaporock(data):
     shape = fixture["shape"]
     kwargs = shape.pop("kwargs")
     assert returned(full, "shape") == [shape]
+    (_, frame), = full["runner_frames"]
+    received = dict(dict(frame["map"])["reply"]["map"])
+    for name in ("rows", "axis", "activity", "lnK"):
+        assert received[name] == routes.exact(fixture[name])
     evaluation, = [e for e in full["events"] if e.get("call") == "eval_gas_abundances"]
     assert list(dict(evaluation["kwargs"]["map"])) == kwargs
     composition, = [e for e in full["events"] if e.get("call") == "set_melt_comp"]
@@ -570,10 +587,36 @@ def assert_vaporock(data):
             assert last == returned(fresh, "equilibrate")[0]
 
 
-def ignore_latch(resource, request, _errlog):
-    if resource["system_construct_count"] == len(vr.VAPOROCK_POINTS) - 1:
-        resource["reuse_latched_fresh"] = False
-    return vaporock._handle_vaporock_request(resource, request, _errlog)
+def mutate_child(change):
+    from functools import partial
+    from openvapour.runner import process
+
+    serve = process.serve
+
+    def modified(bootstrap, **options):
+        def start():
+            ready, session = bootstrap()
+            construct = session.construct
+
+            def changed_system():
+                if change == "vr_system":
+                    construct()
+                system = construct()
+                if change == "vr_P":
+                    system.eval_gas_abundances = partial(system.eval_gas_abundances, P=1e-10)
+                return system
+
+            session.construct = changed_system
+
+            def call(request):
+                if change == "vr_latch" and session.count == 5:
+                    session.mismatch = None
+                return session(request)
+
+            return ready, call
+        serve(start, **options)
+
+    process.serve = modified
 
 
 def flip_last_bit(value):
@@ -581,8 +624,9 @@ def flip_last_bit(value):
     return struct.unpack(">d", struct.pack(">Q", bits ^ 1))[0]
 
 
-def changed_worker(model_name, activity_converter, *, case, log, change):
-    transport, identity = thermo.bootstrap(model_name, activity_converter, case=case, log=log)
+def changed_worker(transport, change):
+    from functools import wraps
+    from scripts import compare_thermoengine as thermo
     if change == "te_target":
         solve = transport._solve_imposed_fO2
         # Pin to the first captured echo so the same trial stream is consumed.
@@ -594,7 +638,7 @@ def changed_worker(model_name, activity_converter, *, case, log, change):
             return solve(**kwargs)
 
         transport._solve_imposed_fO2 = ignore_target
-        return transport, identity
+        return
 
     duplicate = change == "te_extra"
     if duplicate:
@@ -637,12 +681,44 @@ def changed_worker(model_name, activity_converter, *, case, log, change):
         return model
 
     transport._new_melts_model = changed_model
-    return transport, identity
 
 
 def change_thermoengine(change, monkeypatch):
     if change in ("te_sentinel", "te_extra", "te_target"):
-        monkeypatch.setattr(thermo, "bootstrap", partial(changed_worker, change=change))
+        import inspect
+
+        launch = thermo.launch
+        source = inspect.getsource(changed_worker) + f"""
+from openvapour.runner import process
+serve = process.serve
+def modified(bootstrap, **options):
+    cls = bootstrap.__globals__['ThermoEngineSession']
+    initialize = cls._initialize_native
+    def changed(self):
+        initialize(self)
+        changed_worker(self, {change!r})
+    cls._initialize_native = changed
+    serve(bootstrap, **options)
+process.serve = modified
+"""
+
+        def mutated(runner, argv, options, case, log):
+            if argv[-2] == "0":
+                code = argv.index("-c") + 1
+                argv[code] = argv[code].replace("runpy.run_module", f"exec({source!r}); runpy.run_module")
+            return launch(runner, argv, options, case, log)
+
+        monkeypatch.setattr(thermo, "launch", mutated)
+        if change == "te_target":
+            fixed, = next(value for name, value in thermo.fixture("target")["calls"] if name == "redox_state")
+            prepare = te._prepare
+
+            def changed_seed(request, masses, oxides):
+                if request.get("fO2_log") == thermo.fixture("target")["oxygen"]:
+                    request = dict(request, fO2_log=fixed)
+                return prepare(request, masses, oxides)
+
+            monkeypatch.setattr(te, "_prepare", changed_seed)
         return
     equilibrate = te.ThermoEngineTransport.equilibrate
 
@@ -666,37 +742,47 @@ def change_thermoengine(change, monkeypatch):
 
 
 def change_vaporock(change, monkeypatch):
-    if change == "vr_latch":
-        monkeypatch.setattr(vaporock, "_handle_vaporock_request", ignore_latch)
-    elif change == "vr_system":
-        construct = vaporock._construct_system
+    if change in ("vr_latch", "vr_system", "vr_P"):
+        import inspect
 
-        def extra_system(system_cls, *, resource=None):
-            construct(system_cls, resource=resource)
-            return construct(system_cls, resource=resource)
+        launch = vr.launch
+        source = inspect.getsource(mutate_child) + f"\nmutate_child({change!r})"
 
-        monkeypatch.setattr(vaporock, "_construct_system", extra_system)
-    elif change == "vr_P":
-        evaluate = vaporock._call_system_eval_gas_abundances
+        def mutated(runner, argv, *args):
+            code = argv.index("-c") + 1
+            argv[code] = argv[code].replace("runpy.run_module", f"exec({source!r}); runpy.run_module")
+            return launch(runner, argv, *args)
 
-        @wraps(evaluate)
-        def explicit_pressure(system, **kwargs):
-            system.eval_gas_abundances = partial(system.eval_gas_abundances, P=1e-10)
-            return evaluate(system, **kwargs)
+        monkeypatch.setattr(vr, "launch", mutated)
+    elif change in ("vr_axis", "vr_probe"):
+        from openvapour.runner import process
+        decode = process.decode_line
 
-        monkeypatch.setattr(vaporock, "_call_system_eval_gas_abundances", explicit_pressure)
+        def drop_observation(*args):
+            frame = decode(*args)
+            if change == "vr_probe":
+                frame.get("reply", {}).pop("fresh", None)
+            elif "reply" in frame:
+                reply = frame["reply"]
+                index = reply["axis"].index("CoO")
+                reply["axis"].pop(index)
+                reply["activity"].pop(index)
+            return frame
+
+        monkeypatch.setattr(process, "decode_line", drop_observation)
     elif change in ("vr_row", "vr_zero"):
-        flatten = vaporock._flatten_log10_bar
+        project = vaporock._vaporock_worker_payload
 
-        def changed_rows(raw):
-            rows = flatten(raw)
+        def changed_rows(reply, **kwargs):
+            rows = reply["rows"]
             if change == "vr_row":
-                return rows[1:]
-            index = rows.index(("Ni(g)", float("-inf")))
-            rows[index] = ("Ni(g)", 0.0)
-            return rows
+                rows.pop(0)
+            else:
+                index = rows.index(["Ni(g)", {"nonfinite": "-inf"}])
+                rows[index][1] = 0.0
+            return project(reply, **kwargs)
 
-        monkeypatch.setattr(vaporock, "_flatten_log10_bar", changed_rows)
+        monkeypatch.setattr(vaporock, "_vaporock_worker_payload", changed_rows)
     elif change == "vr_pressure":
         convert = vaporock.VapoRockBackend._log10_bar_pressures_to_pa
 
@@ -781,6 +867,8 @@ def no_slot(timeout_s):
     ("te_target", "args.tuple[0].Fe"),
     ("te_notice", "equilibrate.warnings"),
     ("te_key", "engine_cache_key.bytes"),
+    ("vr_axis", "wire_difference"),
+    ("vr_probe", "wire_difference"),
     ("vr_row", "_call_vaporock.O"),
     ("vr_pressure", "_call_vaporock.Na.f64"),
     ("vr_zero", "_call_vaporock.Ni.f64"),
@@ -821,6 +909,10 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
                 "am_notice": "backend.banner", "am_sign": "backend.buffer"}.get(change, "backend.base")
     elif change.startswith("te_"):
         engine = "thermoengine"
+    elif change == "vr_probe":
+        case = "pool.reuse"
+    elif change == "vr_axis":
+        case = "direct.full"
     elif change.startswith("vr_crash_"):
         case = "pool.crash"
     elif engine == "vaporock" and change != "vr_key":
@@ -920,6 +1012,13 @@ def test_detects_production_change(change, location, tmp_path, monkeypatch, caps
     assert routes.compare(before, after) == 1
     output = capsys.readouterr().out
     assert case in output and location in output and " != " in output
+    if change in ("vr_axis", "vr_probe"):
+        base = json.loads(before.read_text())
+        assert base[case]["result"] == json.loads(after.read_text())[case]["result"]
+        del base[case]["runner_frames"]
+        routes.dump(before, base)
+        assert routes.compare(before, after) == 1
+        assert "wire_difference" in capsys.readouterr().out
     if change == "evidence":
         assert "<fingerprint>" in output and "evidence-unavailable" in output
     if change == "am_reason":

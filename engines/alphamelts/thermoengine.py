@@ -7,26 +7,20 @@ emits a ledger transition.
 
 from __future__ import annotations
 
-import faulthandler
-import hashlib
-import json
 import math
 import os
-import pickle
 import re
-import signal
-import subprocess
 import sys
 import tempfile
 import time
-import traceback
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from enum import Enum
-from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional
 
+from openvapour.engines import thermoengine as native
+from openvapour.runner.failures import NativeError, ProtocolError
+from openvapour.runner.messages import evidence_number
 from openvapour.engines.thermoengine import (
     REASON_BY_REFUSAL_CAUSE as REASON_BY_REFUSAL_CAUSE,
     STATUS_BY_REFUSAL_CAUSE,
@@ -36,23 +30,22 @@ from openvapour.engines.thermoengine import (
     ThermoEngineOutOfDomainError,
     ThermoEnginePayload,
     ThermoEngineRefusalCause,
-    ThermoEngineSession,
+    ThermoEngineFO2OmittedError,
     refusal_reason as refusal_reason,
-    native_call,
-    phase_formula,
     _FO2_ECHO_TOLERANCE,
 )
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.engine_local_config import (
     cache_version_for,
-    _load_thermoengine_phaseobjc_library,
     warn_legacy_once,
 )
 from simulator.engine_pool import (
     EngineWorkerRemoteError,
     EngineWorkerTimeout,
-    WarmEngineWorker,
 )
+from simulator.melt_backend.runner_worker import RunnerWorker
+from simulator.physical_constants import GAS_CONSTANT
+from simulator.accounting.exceptions import AccountingError
 from engines.alphamelts.petthermo import (
     _PetThermoToolsExternalCallFailure,
     _PetThermoToolsUnavailable,
@@ -73,19 +66,6 @@ class ThermoEngineIsolationError(RuntimeError):
 
     backend_failure_category = 'refused'
     backend_status_reason = 'thermoengine_isolation_required'
-    backend_failure_reason_code = backend_status_reason
-
-
-class ThermoEngineFO2OmittedError(ValueError):
-    """Solved fO2 was omitted without a typed proven-undefined reason.
-
-    Row-local: the child returned a payload (failed assemblage or
-    unexplained missing echo). The parent transport handle is still
-    the live adapter. Not evidence the adapter is missing.
-    """
-
-    backend_failure_category = 'not_converged'
-    backend_status_reason = 'thermoengine_fo2_omitted'
     backend_failure_reason_code = backend_status_reason
 
 
@@ -508,9 +488,6 @@ def thermoengine_failure_disposition_from_exception(
     raise exc
 
 
-_thermoengine_native_call = partial(native_call, DECLARED_THERMOENGINE_FAILURE_TYPES)
-
-
 THERMOENGINE_WARM_CALL_TIMEOUT_S = 3.0
 _DEFAULT_EQUILIBRATE_TIMEOUT_S = THERMOENGINE_WARM_CALL_TIMEOUT_S
 # Smoke health-check is a COLD subprocess: spawn + import thermoengine +
@@ -590,7 +567,8 @@ _TE_PURE_PHASE_POLYMORPH = {
 _MELTS_QUARTZ_ADJUSTMENT_J = -1291.0
 
 
-_thermoengine_phase_formula = partial(phase_formula, PurePhaseAccessError)
+def _thermoengine_phase_formula(phase, symbol):
+    return native.phase_formula(phase, symbol, access_error=PurePhaseAccessError)
 
 
 def _quartz_provenance(database: str, *, applied: Optional[bool]) -> tuple[str, str]:
@@ -625,113 +603,81 @@ def thermoengine_diagnostic_log_path(
     return directory / 'thermoengine-diagnostics.log'
 
 
-def _register_worker_fault_handler(
-    error_log_path: str | os.PathLike[str],
-    diagnostic_signal: int,
-) -> Any:
-    path = Path(error_log_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    errlog = path.open('a', encoding='utf-8', buffering=1)
-    try:
-        faulthandler.register(
-            diagnostic_signal,
-            file=errlog,
-            all_threads=True,
-        )
-    except BaseException:
-        errlog.close()
-        raise
-    return errlog
-
-
-def _append_solve_input_line(
-    errlog: Any,
-    *,
-    worker_id: int,
-    temperature_C: float,
-    pressure_bar: float,
-    comp_wt: Mapping[str, float],
-    fO2_log: Optional[float],
-) -> None:
-    normalized_comp = {
-        str(oxide): float(value)
-        for oxide, value in sorted(comp_wt.items())
-    }
-    encoded_comp = json.dumps(
-        normalized_comp,
-        sort_keys=True,
-        separators=(',', ':'),
-    ).encode('utf-8')
-    comp_hash = hashlib.sha256(encoded_comp).hexdigest()[:16]
-    timestamp = datetime.now(timezone.utc).isoformat(
-        timespec='milliseconds').replace('+00:00', 'Z')
-    fO2_value = 'intrinsic' if fO2_log is None else f'{float(fO2_log):g}'
-    errlog.write(
-        f'worker_id={worker_id} | comp_sha256={comp_hash} | '
-        f'T_C={float(temperature_C):g} | P_bar={float(pressure_bar):g} | '
-        f'fO2_log={fO2_value} | timestamp={timestamp}\n'
+def _kress_seed(bulk_wt, target_fO2_log, temperature_C, pressure_bar) -> float:
+    from simulator.fe_redox import (
+        kress91_split,
+        melt_mol_fractions_for_kress91,
     )
-    errlog.flush()
-
-
-def _bootstrap_thermoengine_worker(
-    model_name: str,
-    activity_converter: ActivityConverter,
-) -> tuple['ThermoEngineTransport', str]:
-    transport = ThermoEngineTransport(
-        model_name=model_name,
-        activity_converter=activity_converter,
+    seed = kress91_split(
+        fO2_log=target_fO2_log,
+        mol_fractions=melt_mol_fractions_for_kress91(bulk_wt),
+        T_K=temperature_C + 273.15,
+        pressure_bar=pressure_bar,
     )
-    transport._initialize_in_process()
-    return transport, transport.engine_version
+    return float(seed['fe3'])
 
 
-def _handle_thermoengine_request(
-    transport: 'ThermoEngineTransport',
-    kwargs: Mapping[str, Any],
-    errlog: Any,
-) -> 'ThermoEnginePayload':
-    if errlog is not None:
-        _append_solve_input_line(
-            errlog,
-            worker_id=os.getpid(),
-            temperature_C=kwargs['temperature_C'],
-            pressure_bar=kwargs['pressure_bar'],
-            comp_wt=kwargs['comp_wt'],
-            fO2_log=kwargs['fO2_log'],
+def _molar_mass_g_per_mol(name: str) -> float:
+    return resolve_species_formula(name, None).molar_mass_kg_per_mol() * 1000.0
+
+
+def _remote_error(exc):
+    error = exc.__cause__ if isinstance(exc.__cause__, NativeError) else exc
+    if isinstance(error, NativeError):
+        remote = EngineWorkerRemoteError(
+            error.native_type, error.message, error.traceback, error.disposition,
         )
-    return transport._equilibrate_in_process(**kwargs)
+        remote.details = _decode_numbers(error.details)
+        remote.evidence = _decode_numbers(error.evidence)
+        return remote
+    return EngineWorkerRemoteError(type(exc).__name__, str(exc), '')
 
 
-def _handle_thermoengine_worker_request(
-    transport: 'ThermoEngineTransport',
-    request: Any,
-    errlog: Any,
-) -> Any:
-    """Worker entry point: dispatch pure-phase queries, else equilibrate.
-
-    Requests carrying ``request_kind == 'pure_phase'`` are answered by the
-    worker's initialized Berman database via ``get_phase`` — a read-only
-    standard-state property lookup, never an equilibration. Every other
-    request shape falls through to the legacy equilibrate handler unchanged
-    (legacy callers send bare equilibrate kwargs with no ``request_kind``).
-    """
-    if isinstance(request, Mapping) and request.get('request_kind') == 'pure_phase':
-        return transport._pure_phase_properties_in_process(
-            symbol=str(request['symbol']),
-            temperature_K=float(request['temperature_K']),
-            pressure_bar=float(request['pressure_bar']),
-        )
-    # request_kind is reserved for the branch above; equilibrate payloads omit it.
-    return _handle_thermoengine_request(transport, request, errlog)
+def _decode_numbers(value):
+    if isinstance(value, dict):
+        if 'nonfinite' in value:
+            return float(value['nonfinite'])
+        return {k: _decode_numbers(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_decode_numbers(v) for v in value]
+    if isinstance(value, bool):
+        raise ProtocolError('unexpected boolean in ThermoEngine result')
+    return value
 
 
-class ThermoEngineTransport(ThermoEngineSession):
+def _payload(reply):
+    if type(reply['solver_converged']) not in (bool, type(None)):
+        raise ProtocolError('expected boolean solver_converged')
+    reply = {k: v if k == 'solver_converged' else _decode_numbers(v) for k, v in reply.items()}
+    for phase, potentials in reply['chem_potentials'].items():
+        if potentials['source_basis'] == 'specific_gibbs_energy_J_g':
+            mass = _molar_mass_g_per_mol(potentials['formula'])
+            potentials['components'][phase] *= mass
+            potentials.update(units='J/mol', molar_mass_g_mol=mass)
+    for key in ('phases_present', 'warnings'):
+        reply[key] = tuple(reply[key])
+    return ThermoEnginePayload(**reply)
+
+
+def _prepare(request, masses, oxides):
+    if request.get('request_kind') == 'pure_phase':
+        return request
+    seed = None
+    target = request['fO2_log']
+    if target is not None and math.isfinite(target):
+        bulk = native.positive_bulk(request['comp_wt'], oxides)
+        if 'FeO' in bulk or 'Fe2O3' in bulk:
+            seed = evidence_number(_kress_seed(
+                bulk, float(target), float(request['temperature_C']),
+                native.pressure_mpa_for(request['pressure_bar']) * 10.0,
+            ))
+    return dict(request, seed=seed, masses=masses,
+                fO2_log=None if target is None else evidence_number(target),
+                comp_wt={k: evidence_number(v) for k, v in request['comp_wt'].items()})
+
+
+class ThermoEngineTransport:
     """ENKI ThermoEngine MELTS transport for one AlphaMELTS backend."""
-
-    _native_call = staticmethod(_thermoengine_native_call)
-    _phase_formula = staticmethod(_thermoengine_phase_formula)
-    _unknown_symbol_error = PurePhaseUnknownSymbolError
 
     def __init__(
         self,
@@ -742,10 +688,9 @@ class ThermoEngineTransport(ThermoEngineSession):
         health_timeout_s: float = _DEFAULT_HEALTH_TIMEOUT_S,
         diagnostic_log_dir: str | os.PathLike[str] | None = None,
         watchdog_grace_s: float = _DEFAULT_WATCHDOG_GRACE_S,
-        diagnostic_signal: int = signal.SIGUSR1,
     ) -> None:
-        super().__init__(model_name)
-        # The private runner will receive the gas constant for the shared converter.
+        self._model_name = str(model_name)
+        self._melts_version, self._liq_model = native.model_versions(self._model_name)
         self._activity_converter = activity_converter
         self._equilibrate_timeout_s = max(
             1.0, float(equilibrate_timeout_s))
@@ -758,38 +703,65 @@ class ThermoEngineTransport(ThermoEngineSession):
         self._diagnostic_log_path = thermoengine_diagnostic_log_path(
             diagnostic_log_dir)
         self._watchdog_grace_s = max(0.0, float(watchdog_grace_s))
-        self._diagnostic_signal = int(diagnostic_signal)
         self.engine_version = 'thermoengine unavailable'
         self._health_cache: dict[str, tuple[bool, str, float]] = {}
-        self._worker = WarmEngineWorker(
-            name='ThermoEngine equilibrium',
-            bootstrap=_bootstrap_thermoengine_worker,
-            handler=_handle_thermoengine_worker_request,
-            bootstrap_args=(self._model_name, self._activity_converter),
-            startup_timeout_s=30.0,
-            call_timeout_s=self._equilibrate_timeout_s,
-            diagnostic_log_path=self._diagnostic_log_path,
-            diagnostic_signal=self._diagnostic_signal,
+        self._worker = self._new_worker()
+
+    def _new_worker(self, *, smoke=False):
+        from simulator.fe_redox import KRESS91_MOL_FRACTION_OXIDES
+
+        oxides = (*KRESS91_MOL_FRACTION_OXIDES, 'FeO', 'Fe2O3')
+        masses = {}
+
+        def launch(**options):
+            # The slot imposes the effective call deadline, including longer overrides.
+            options['call_timeout_s'] = sys.float_info.max
+            if options['deadline'] is None:
+                options['deadline'] = time.monotonic() + options['startup_timeout_s']
+            runner = native.start(model_name=self._model_name, smoke=smoke, **options)
+            inputs = runner.call(dict(request_kind='inputs', gas_constant=GAS_CONSTANT),
+                                 deadline=options['deadline'])
+            if not set(oxides).issubset(inputs['oxides']):
+                raise ProtocolError('ThermoEngine lacks required Kress91 oxides')
+            masses.clear()
+            for name in (*inputs['endmembers'], *oxides):
+                try:
+                    masses[name] = _molar_mass_g_per_mol(name)
+                except AccountingError:
+                    # Only a positive weight requires proof of its formula.
+                    continue
+            if not smoke:
+                self.registration = getattr(runner, "registration", None)
+                self.engine_version = self._cache_version()
+            return runner
+
+        return RunnerWorker(
+            name='ThermoEngine equilibrium', engine='thermoengine', start=launch,
+            prepare=lambda request: _prepare(request, masses, oxides),
+            project=self._project, remote_error=_remote_error,
+            startup_timeout_s=30.0, call_timeout_s=self._equilibrate_timeout_s,
+            diagnostic_log_path=None if smoke else self._diagnostic_log_path,
             watchdog_grace_s=self._watchdog_grace_s,
         )
 
     def initialize(self) -> bool:
+        from simulator.melt_backend.alphamelts import activity_from_chem_potential
+
         self.close()
-        _load_thermoengine_phaseobjc_library()
+        if self._activity_converter is not activity_from_chem_potential:
+            raise TypeError('ThermoEngine activity_converter must be activity_from_chem_potential')
         try:
-            pickle.dumps(self._activity_converter)
-        except (AttributeError, pickle.PickleError, TypeError) as exc:
-            raise TypeError(
-                'ThermoEngine activity_converter must be pickleable for the '
-                'spawned native-solver worker'
-            ) from exc
-        try:
-            self.engine_version = str(self._worker.start())
+            self._worker.start()
         except EngineWorkerRemoteError as exc:
+            if exc.exc_name in ('ModuleNotFoundError', 'ImportError'):
+                raise ImportError(exc.detail) from exc
             raise RuntimeError(
                 f'ThermoEngine initialization failed: {exc.detail}\n'
                 f'{exc.remote_traceback}'
             ) from exc
+        except BaseException:
+            self.close()
+            raise
         return True
 
     @property
@@ -805,17 +777,11 @@ class ThermoEngineTransport(ThermoEngineSession):
         """Well-known append log harvested after a worker timeout."""
         return self._diagnostic_log_path
 
-    def _dump_then_kill_worker(self) -> None:
-        """Request a native traceback, allow it to flush, then hard-kill."""
-        self._worker._discard_current(diagnostic=True)
-
     def close(self) -> None:
         """Idempotently stop the native worker and close both pipe ends."""
         self._worker.close()
 
-    def _initialize_in_process(self) -> bool:
-        _load_thermoengine_phaseobjc_library()
-        self._initialize_native()
+    def _cache_version(self) -> str:
         config_version = cache_version_for('thermoengine')
         if config_version is not None:
             native_identity = config_version
@@ -829,8 +795,7 @@ class ThermoEngineTransport(ThermoEngineSession):
                 'engines.local.toml absent; using legacy ThermoEngine '
                 'release identity for cache comparison',
             )
-        self.engine_version = _thermoengine_cache_identity(native_identity)
-        return True
+        return _thermoengine_cache_identity(native_identity)
 
     def clear_health_cache(self) -> None:
         self._health_cache.clear()
@@ -860,102 +825,74 @@ class ThermoEngineTransport(ThermoEngineSession):
             if ok or (now - cached_at) < ttl:
                 return ok, message
 
-        target_fO2_log = -9.0
-        # SC-92 boundary note (2026-07-24 sweep, lens B): this generated
-        # program constructs a spawn-capable transport at module level
-        # WITHOUT a __main__ guard. That is safe ONLY because (a) it runs
-        # via `python -c` — a -c program has no importable __main__ file
-        # for multiprocessing spawn-prepare to re-execute — and (b) it
-        # uses _initialize_in_process(), never initialize(), so no
-        # WarmEngineWorker spawns inside the probe. If you ever switch
-        # this probe to initialize()/the warm pool, or materialize it as
-        # a script file, add the guard or you re-open the recursive-spawn
-        # class (sweep-corpus SC-92; f1fb933).
-        code = f"""
-from engines.alphamelts.thermoengine import ThermoEngineTransport
-
-def activity_from_mu(_mu, _mu0, _temperature_K):
-    return 1.0
-
-transport = ThermoEngineTransport(
-    model_name={self._model_name!r},
-    activity_converter=activity_from_mu,
-)
-transport._initialize_in_process()
-payload = transport._equilibrate_in_process(
-    temperature_C=1200.0,
-    pressure_bar=1.0,
-    fO2_log={target_fO2_log!r},
-    comp_wt={{
-        'SiO2': 49.0,
-        'TiO2': 1.5,
-        'Al2O3': 14.0,
-        'FeO': 10.0,
-        'Fe2O3': 1.0,
-        'MgO': 9.0,
-        'CaO': 11.0,
-        'Na2O': 2.5,
-        'K2O': 0.8,
-        'Cr2O3': 0.2,
-        'MnO': 0.2,
-        'P2O5': 0.3,
-    }},
-)
-if (
-    payload.solved_fO2_log is None
-    or abs(float(payload.solved_fO2_log) - {target_fO2_log!r}) >= {_FO2_ECHO_TOLERANCE!r}
-):
-    raise RuntimeError(
-        'ThermoEngine smoke equilibrium did not solve at requested absolute fO2: '
-        f'requested={{{target_fO2_log!r}:g}}, '
-        f'solved={{payload.solved_fO2_log!r}}'
-    )
-positive_phase_mass_kg = sum(
-    float(value)
-    for value in payload.phase_masses_kg.values()
-    if float(value) > 0.0
-)
-if not payload.phases_present or positive_phase_mass_kg <= 0.0:
-    raise RuntimeError(
-        'ThermoEngine smoke equilibrium returned no positive phase masses'
-    )
-print('ok')
-"""
         try:
-            result = subprocess.run(
-                [sys.executable, '-c', code],
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
-        except subprocess.TimeoutExpired:
-            health = (
-                False,
-                _timeout_message(
-                    ThermoEngineTimeoutCause.SMOKE_EQUILIBRIUM_TIMEOUT,
-                    timeout_s=timeout,
-                ),
-            )
-        except OSError as exc:
-            health = (False, f'ThermoEngine smoke equilibrium failed: {exc}')
+            self._smoke(timeout)
+        except EngineWorkerTimeout:
+            health = (False, _timeout_message(
+                ThermoEngineTimeoutCause.SMOKE_EQUILIBRIUM_TIMEOUT, timeout_s=timeout,
+            ))
+        except (EngineWorkerRemoteError, OSError, RuntimeError, ValueError) as exc:
+            detail = str(exc)
+            if isinstance(exc, EngineWorkerRemoteError) and exc.remote_traceback:
+                detail = exc.remote_traceback.strip().splitlines()[-1]
+                if detail.startswith(f'{exc.exc_name}:') and exc.exc_name.startswith('ThermoEngine'):
+                    detail = 'engines.alphamelts.thermoengine.' + detail
+                detail = detail.replace(
+                    '__main__.ThermoEngine', 'engines.alphamelts.thermoengine.ThermoEngine',
+                ).replace('openvapour.engines.thermoengine.', 'engines.alphamelts.thermoengine.')
+            health = (False, 'ThermoEngine smoke equilibrium failed'
+                      + (f': {detail}' if detail else ''))
         else:
-            if result.returncode == 0:
-                health = (True, 'ThermoEngine smoke equilibrium completed')
-            else:
-                detail = (result.stderr or result.stdout or '').strip()
-                if detail:
-                    # Published text: keep naming the classes by the simulator's path.
-                    detail = detail.splitlines()[-1].replace(
-                        'openvapour.engines.thermoengine.',
-                        'engines.alphamelts.thermoengine.',
-                    )
-                health = (
-                    False,
-                    'ThermoEngine smoke equilibrium failed'
-                    + (f': {detail}' if detail else ''),
-                )
+            health = (True, 'ThermoEngine smoke equilibrium completed')
         self._health_cache[cache_key] = (health[0], health[1], now)
         return health
+
+    def _smoke(self, timeout):
+        worker = self._new_worker(smoke=True)
+        worker.startup_timeout_s = worker.call_timeout_s = timeout
+        deadline = time.monotonic() + timeout
+        target_fO2_log = -9.0
+        try:
+            worker.start(deadline=deadline)
+            payload = worker.call(dict(
+                temperature_C=1200.0,
+                pressure_bar=1.0,
+                fO2_log=target_fO2_log,
+                comp_wt={
+                    'SiO2': 49.0,
+                    'TiO2': 1.5,
+                    'Al2O3': 14.0,
+                    'FeO': 10.0,
+                    'Fe2O3': 1.0,
+                    'MgO': 9.0,
+                    'CaO': 11.0,
+                    'Na2O': 2.5,
+                    'K2O': 0.8,
+                    'Cr2O3': 0.2,
+                    'MnO': 0.2,
+                    'P2O5': 0.3,
+                },
+            ), deadline=deadline)
+            if (
+                payload.solved_fO2_log is None
+                or abs(float(payload.solved_fO2_log) - target_fO2_log) >= _FO2_ECHO_TOLERANCE
+            ):
+                raise RuntimeError(
+                    'RuntimeError: ThermoEngine smoke equilibrium did not solve at requested absolute fO2: '
+                    f'requested={target_fO2_log:g}, '
+                    f'solved={payload.solved_fO2_log!r}'
+                )
+            positive_phase_mass_kg = sum(
+                float(value)
+                for value in payload.phase_masses_kg.values()
+                if float(value) > 0.0
+            )
+            if not payload.phases_present or positive_phase_mass_kg <= 0.0:
+                raise RuntimeError(
+                    'RuntimeError: ThermoEngine smoke equilibrium returned no positive phase masses'
+                )
+        finally:
+            worker.close()
 
     def equilibrate(
         self,
@@ -987,27 +924,45 @@ print('ok')
                 kwargs, timeout_s=max(0.001, float(call_timeout_s))
             )
         except EngineWorkerRemoteError as exc:
-            exc_name = exc.exc_name
-            detail = exc.detail
-            child_traceback = exc.remote_traceback
-        # Exact child type name only. Unknown names become RuntimeError
-        # and then close (untyped). Do not substring-match the detail
-        # to choose the type. ThermoEngineOutOfDomainError reconstructs
-        # its cause from the closed token set; an unknown cause raises.
+            remote = exc
+        exc_name = remote.exc_name
+        detail = remote.detail
+        child_traceback = remote.remote_traceback
+        metadata = getattr(remote, 'details', None)
+        if metadata and metadata.keys() == {'metadata_dropped'}:
+            metadata = None
         if exc_name == 'ThermoEngineOutOfDomainError':
-            raise reconstruct_thermoengine_out_of_domain_error(detail)
-        exception_type = {
-            'ImportError': ImportError,
-            'TimeoutError': TimeoutError,
-            'ValueError': ValueError,
-            'ThermoEngineNonFiniteField': ThermoEngineNonFiniteField,
-            'ThermoEngineFO2UndefinedError': ThermoEngineFO2UndefinedError,
-            'ThermoEngineFO2OmittedError': ThermoEngineFO2OmittedError,
-            'ThermoEngineNotConvergedError': ThermoEngineNotConvergedError,
-        }.get(exc_name, RuntimeError)
-        raise exception_type(
-            f'ThermoEngine equilibrium failed: {detail}\n{child_traceback}'
-        )
+            # The published exception has always exposed the precision of its message.
+            error = reconstruct_thermoengine_out_of_domain_error(detail)
+            if metadata is not None:
+                if detail != str(ThermoEngineOutOfDomainError(
+                    metadata['cause'], requested=metadata['requested'], solved=metadata['solved'],
+                )):
+                    raise ProtocolError('inconsistent ThermoEngine refusal details')
+        else:
+            exception_type = {
+                'ImportError': ImportError,
+                'ModuleNotFoundError': ImportError,
+                'TimeoutError': TimeoutError,
+                'ValueError': ValueError,
+                'ThermoEngineNonFiniteField': ThermoEngineNonFiniteField,
+                'ThermoEngineFO2UndefinedError': ThermoEngineFO2UndefinedError,
+                'ThermoEngineFO2OmittedError': ThermoEngineFO2OmittedError,
+                'ThermoEngineNotConvergedError': ThermoEngineNotConvergedError,
+            }.get(exc_name, RuntimeError)
+            error = exception_type(
+                f'ThermoEngine equilibrium failed: {detail}\n{child_traceback}'
+            )
+        if metadata:
+            if metadata['status'] != getattr(error, 'backend_failure_category', None):
+                raise ProtocolError('inconsistent ThermoEngine failure status')
+            error.details = metadata
+            for note in metadata['notes']:
+                error.add_note(note)
+        error.remote_traceback = child_traceback
+        error.evidence = getattr(remote, 'evidence', [])
+        error.failure_disposition = remote.failure_disposition
+        raise error
 
     def pure_phase_properties(
         self,
@@ -1054,16 +1009,19 @@ print('ok')
                 f'{exc.remote_traceback}'
             ) from exc
 
-    def _pure_phase_properties_in_process(
-        self,
-        *,
-        symbol: str,
-        temperature_K: float,
-        pressure_bar: float,
-    ) -> PurePhaseProperties:
-        formula, values, correction = self._pure_phase_values(
-            symbol=symbol, temperature_K=temperature_K, pressure_bar=pressure_bar,
-        )
+    def _project(self, request, reply):
+        if isinstance(reply, NativeError):
+            return None
+        if request.get('request_kind') != 'pure_phase':
+            return _payload(reply)
+        symbol = request['symbol']
+        temperature_K = request['temperature_K']
+        pressure_bar = request['pressure_bar']
+        formula, values, correction = reply['formula'], reply['values'], reply['correction']
+        if type(correction) not in (bool, type(None)):
+            raise ProtocolError('expected boolean quartz correction')
+        if any(type(v) not in (float, int) for v in values.values()):
+            raise ProtocolError('expected numeric pure-phase properties')
         database = (
             f'Berman 1988 MELTS {self._melts_version} '
             f'(liq_mod {self._liq_model}; calib=True)'
@@ -1089,43 +1047,6 @@ print('ok')
             warnings=tuple(warnings),
             **values,
         )
-
-    @property
-    def _worker_process(self):
-        return self._worker.process
-
-    @_worker_process.setter
-    def _worker_process(self, value):
-        self._worker.process = value
-
-    @property
-    def _worker_connection(self):
-        return self._worker.connection
-
-    @_worker_connection.setter
-    def _worker_connection(self, value):
-        self._worker.connection = value
-
-    @staticmethod
-    def _kress_seed(bulk_wt, target_fO2_log, temperature_C, pressure_bar) -> float:
-        # The private runner will receive the seed for the MELTS-filtered bulk.
-        from simulator.fe_redox import (
-            kress91_split,
-            melt_mol_fractions_for_kress91,
-        )
-
-        seed = kress91_split(
-            fO2_log=target_fO2_log,
-            mol_fractions=melt_mol_fractions_for_kress91(bulk_wt),
-            T_K=temperature_C + 273.15,
-            pressure_bar=pressure_bar,
-        )
-        return float(seed['fe3'])
-
-    @staticmethod
-    def _molar_mass_g_per_mol(name: str) -> float:
-        # The private runner will receive formula masses in g/mol by species.
-        return resolve_species_formula(name, None).molar_mass_kg_per_mol() * 1000.0
 
 
 def equilibrate_via_thermoengine(

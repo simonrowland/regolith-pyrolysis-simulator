@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import math
 import os
 import re
 import subprocess
 import tempfile
+import threading
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, ROUND_FLOOR
@@ -106,6 +108,8 @@ from simulator.chemistry.ellingham_thermo import (
 )
 from simulator.physical_constants import PA_PER_BAR
 from simulator.state_types import StateTag
+from openvapour.engines import vaporock
+from openvapour.runner.failures import MissingProgram, NativeError, RunnerError
 
 # ``-> [coeff ]Formula(token)``. Coeff defaults to 1 (``TiO2(rutile,s)``).
 _PRODUCT_RE = re.compile(
@@ -983,76 +987,182 @@ def _janaf_row_contains(temperature: float, row: object) -> bool:
     return temperature > float(row["T_min"]) and temperature <= float(row["T_max"])
 
 
-def _installed_janaf_vapor_csv() -> Path | None:
-    """JANAF vapor CSV beside ``vaporock.equil``, without importing that package.
+def _registered_vaporock() -> tuple[Path, Path] | None:
+    """(checkout, JANAF CSV path) of the registered install, or None."""
 
-    Importing ``vaporock`` constructs ThermoEngine. The editable finder already
-    on ``sys.meta_path`` names the package directory whose ``equil.py`` the
-    engine loads, and the CSV sits next to that module.
-    """
+    from openvapour.install.find import engine_install_path, find_registered
+    from openvapour.install.pins import load_engine_lock
 
-    import sys
-
-    for entry in sys.meta_path:
-        module = sys.modules.get(getattr(entry, "__module__", "") or "")
-        mapping = getattr(module, "MAPPING", None)
-        if not isinstance(mapping, dict):
-            continue
-        root = mapping.get("vaporock")
-        if not root:
-            continue
-        path = Path(root) / "data" / "JANAF-vapor-data-full.csv"
-        if path.is_file():
-            return path
-    try:
-        import importlib.util
-
-        spec = importlib.util.find_spec("vaporock.equil")
-    except Exception:  # noqa: BLE001 - optional engine import boundary
-        spec = None
-    origin = getattr(spec, "origin", None)
-    if not origin:
+    lock = load_engine_lock()
+    pin = lock.engines["vaporock"]
+    entry = find_registered("vaporock", pin.pin)
+    if entry is None or entry.kind != "python":
         return None
-    path = Path(origin).resolve().parent / "data" / "JANAF-vapor-data-full.csv"
-    return path if path.is_file() else None
+    checkout = engine_install_path(lock, entry.executable.parents[2], "vaporock")
+    package = checkout / (pin.editable_subdir or "vaporock") / "vaporock"
+    return checkout, package / "data" / "JANAF-vapor-data-full.csv"
 
 
-def _janaf_vapor_rows() -> dict[str, tuple[dict[str, str], ...]]:
-    """Installed vapor-table rows keyed by species name. Empty if unreadable."""
+def _installed_janaf_vapor_csv() -> Path | None:
+    registered = _registered_vaporock()
+    return registered[1] if registered else None
 
-    cached = getattr(_janaf_vapor_rows, "_rows", None)
-    if cached is not None:
-        return cached
+
+_JANAF_INTERVALS = Path(__file__).with_name("vaporock_janaf_intervals.json")
+
+
+def _janaf_source() -> dict:
+    from openvapour.install.pins import load_engine_lock
+
+    vaporock = load_engine_lock().engines["vaporock"]
+    return {"pin": vaporock.pin, "patches": list(vaporock.patches)}
+
+
+def _registered_janaf_intervals() -> dict:
     path = _installed_janaf_vapor_csv()
-    grouped: dict[str, list[dict[str, str]]] = defaultdict(list)
-    if path is not None:
-        with path.open(newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle):
-                grouped[row["species_name"]].append(dict(row))
-    cached = {name: tuple(rows) for name, rows in grouped.items()}
-    setattr(_janaf_vapor_rows, "_rows", cached)
-    return cached
+    if path is None:
+        raise RuntimeError("No registered private VapoRock for the current pin")
+    source = path.read_bytes()
+    intervals = defaultdict(list)
+    for row in csv.DictReader(io.StringIO(source.decode("utf-8"), newline="")):
+        intervals[row["species_name"]].append(
+            {"T_min": row["T_min"], "T_max": row["T_max"]}
+        )
+    return {
+        **_janaf_source(),
+        "sha256": hashlib.sha256(source).hexdigest(),
+        "intervals": dict(intervals),
+    }
+
+
+def _write_janaf_intervals() -> None:
+    """Regenerate from the pinned, patched JANAF-vapor-data-full.csv."""
+    text = json.dumps(_registered_janaf_intervals(), indent=2, sort_keys=True)
+    _JANAF_INTERVALS.write_text(text + "\n", encoding="utf-8")
+
+
+@lru_cache(maxsize=1)
+def _janaf_vapor_rows() -> dict[str, list[dict[str, str]]]:
+    table = json.loads(_JANAF_INTERVALS.read_text(encoding="utf-8"))
+    if {key: table[key] for key in ("pin", "patches")} != _janaf_source():
+        raise RuntimeError(f"{_JANAF_INTERVALS.name} describes another VapoRock; regenerate it")
+    return table["intervals"]
+
+
+def _janaf_selection(
+    temperature: float, rows: Sequence[Mapping[str, float | str]]
+) -> tuple[bool, int | None]:
+    """Return coverage and the row index if unambiguous."""
+    hits = [i for i, row in enumerate(rows) if _janaf_row_contains(temperature, row)]
+    return bool(hits), hits[0] if len(hits) == 1 else None
 
 
 def vaporock_gas_has_one_coefficient_row(
     species_name: str,
     temperatures_K: Iterable[Decimal],
 ) -> bool:
-    """True when one temperature sits in exactly one installed coefficient row.
+    """Use the pinned intervals so migration needs no installed engine."""
+    rows = _janaf_vapor_rows().get(species_name, ())
+    return any(_janaf_selection(float(t), rows)[1] is not None for t in temperatures_K)
 
-    Species absent from the loaded table is false. The caller leaves those
-    rows unmapped so they keep the missing-basis refusal.
-    """
 
-    rows = _janaf_vapor_rows().get(species_name)
-    if not rows:
-        return False
-    for temperature_K in temperatures_K:
-        temperature = float(temperature_K)
-        hits = sum(1 for row in rows if _janaf_row_contains(temperature, row))
-        if hits == 1:
-            return True
-    return False
+_JANAF_RUNNER_LOCK = threading.Lock()
+
+
+def _janaf_runner():
+    """The one kept VapoRock runner for JANAF scoring in this process."""
+
+    runner = getattr(_janaf_runner, "_runner", None)
+    if runner is not None and getattr(runner, "is_alive", lambda: True)():
+        return runner
+    with _JANAF_RUNNER_LOCK:
+        runner = getattr(_janaf_runner, "_runner", None)
+        if runner is not None and getattr(runner, "is_alive", lambda: True)():
+            return runner
+        if runner is not None:
+            setattr(_janaf_runner, "_runner", None)
+            runner.close()
+        runner = vaporock.start()
+        setattr(_janaf_runner, "_runner", runner)
+        return runner
+
+
+def _janaf_call(runner, request: dict) -> dict:
+    with _JANAF_RUNNER_LOCK:
+        return runner.call(request)
+
+
+def _janaf_number(value) -> float:
+    if isinstance(value, dict):
+        return float(value["nonfinite"])
+    return float(value)
+
+
+def _janaf_species_rows(
+    runner, species_name: str
+) -> tuple[tuple[dict[str, float], ...] | None, object]:
+    """(Coefficient rows as plain dicts or None when absent, module path)."""
+
+    reply = _janaf_call(runner, {"janaf": {"species": species_name}})
+    if reply.get("status") == "absent":
+        return None, reply.get("module")
+    if reply.get("status") != "present":
+        raise ValueError(f"unexpected JANAF rows reply: {reply!r}")
+    columns = reply["columns"]
+    rows = []
+    for values in reply["rows"]:
+        if len(values) != len(columns):
+            raise ValueError(f"unexpected JANAF row width: {values!r}")
+        rows.append(
+            {name: _janaf_number(value) for name, value in zip(columns, values)}
+        )
+    return tuple(rows), reply.get("module")
+
+
+def _janaf_evaluation(
+    runner,
+    species_name: str,
+    row_number: int,
+    temperature: float,
+    fields: tuple[str, ...] = ("S", "dH"),
+) -> dict[str, float]:
+    """Requested S/dH values from VapoRock's own JANAF methods."""
+
+    reply = _janaf_call(
+        runner,
+        {
+            "janaf": {
+                "species": species_name,
+                "row": row_number,
+                "temperature_K": float(temperature),
+                "fields": list(fields),
+            }
+        },
+    )
+    if reply.get("status") != "present":
+        raise ValueError(f"unexpected JANAF evaluation reply: {reply!r}")
+    return {field: _janaf_number(reply[field]) for field in fields}
+
+
+def _janaf_unavailable_refusal(
+    exc: BaseException,
+    quantity: Quantity,
+    origin: str,
+    call_evidence: str,
+) -> ThermoAttempt:
+    detail = (
+        f"{exc}. Run python -m openvapour install vaporock"
+        if isinstance(exc, MissingProgram)
+        else str(exc)
+    )
+    return _refuse(
+        RefusalReason.ATTEMPTED_UNAVAILABLE,
+        "vaporock-janaf-unavailable",
+        quantity=quantity,
+        origin=origin,
+        extra={"engine": Engine.VAPOROCK.value, "detail": detail},
+        call_evidence=call_evidence,
+    )
 
 
 def formula_is_ellingham_oxide_product(formula: str) -> bool:
@@ -1345,16 +1455,16 @@ def _element_reference_refusal(
     return None, tuple(notices)
 
 
-def _vaporock_gas_provenance(equil_module) -> str:
-    """Identify the loaded JANAF table and checkout once per process."""
+def _vaporock_gas_provenance(module_path) -> str:
+    """Identify the child's JANAF table and checkout, once per module path."""
+    path = Path(module_path).resolve()
     cached = getattr(_vaporock_gas_provenance, "_identity", None)
-    if cached is None:
-        module_path = Path(equil_module.__file__).resolve()
+    if cached is None or cached[0] != str(path):
         table_path = (
-            module_path.parent / "data" / "JANAF-vapor-data-full.csv"
+            path.parent / "data" / "JANAF-vapor-data-full.csv"
         ).resolve(strict=True)
         table_sha256 = hashlib.sha256(table_path.read_bytes()).hexdigest()
-        checkout = module_path.parents[2]
+        checkout = path.parents[2]
         git_sha = subprocess.run(
             ["git", "-C", str(checkout), "rev-parse", "HEAD"],
             check=True,
@@ -1371,12 +1481,13 @@ def _vaporock_gas_provenance(equil_module) -> str:
                 timeout=10,
             ).stdout.strip()
         )
-        cached = (
+        identity = (
             f"janaf_csv_path={table_path}:janaf_csv_sha256={table_sha256}:"
             f"vaporock_git_sha={git_sha}:vaporock_git_dirty={str(dirty).lower()}"
         )
+        cached = (str(path), identity)
         setattr(_vaporock_gas_provenance, "_identity", cached)
-    return cached
+    return cached[1]
 
 
 def _refuse(
@@ -4928,7 +5039,21 @@ def _shomate_row_key(row) -> tuple[float, ...]:
     return tuple(float(row[name]) for name in _SHOMATE_COEF_FIELDS)
 
 
-def _classify_shomate_enthalpy_form(vapor, row, table_id: str) -> str:
+_JANAF_EVALUATOR_ERRORS = frozenset(
+    {
+        "ArithmeticError",
+        "FloatingPointError",
+        "OverflowError",
+        "TypeError",
+        "ValueError",
+        "ZeroDivisionError",
+    }
+)
+
+
+def _classify_shomate_enthalpy_form(
+    runner, species_name: str, row_number: int, row, table_id: str
+) -> str:
     """``subtract_H``, ``through_F``, or ``unverified`` for one coefficient row.
 
     NIST Shomate, t = T/1000, with Cp and S in J/(mol·K) and H−H298 in kJ/mol:
@@ -4976,9 +5101,15 @@ def _classify_shomate_enthalpy_form(vapor, row, table_id: str) -> str:
             continue
         saw = True
         try:
-            raw = float(vapor._janaf_dH(node, row))
-            through = as_decimal(str(raw))
+            raw = _janaf_evaluation(
+                runner, species_name, row_number, node, fields=("dH",)
+            )["dH"]
+            through = as_decimal(str(float(raw)))
             subtract = as_decimal(str(float(raw - h_coef)))
+        except NativeError as exc:
+            if exc.native_type in _JANAF_EVALUATOR_ERRORS:
+                return "unverified"
+            raise
         except (TypeError, ValueError, ArithmeticError, OverflowError):
             return "unverified"
         if (
@@ -4995,7 +5126,9 @@ def _classify_shomate_enthalpy_form(vapor, row, table_id: str) -> str:
     return "through_F"
 
 
-def _shomate_enthalpy_form(vapor, row, table_id: str) -> str:
+def _shomate_enthalpy_form(
+    runner, species_name: str, row_number: int, row, table_id: str
+) -> str:
     """Cached row convention. The cache key is the coefficient row, not T."""
 
     cache = getattr(_shomate_enthalpy_form, "_cache", None)
@@ -5008,7 +5141,9 @@ def _shomate_enthalpy_form(vapor, row, table_id: str) -> str:
         return "unverified"
     form = cache.get(key)
     if form is None:
-        form = _classify_shomate_enthalpy_form(vapor, row, table_id)
+        form = _classify_shomate_enthalpy_form(
+            runner, species_name, row_number, row, table_id
+        )
         cache[key] = form
     return form
 
@@ -5239,35 +5374,25 @@ def _vaporock_gas_attempt(
             extra={"engine": Engine.VAPOROCK.value, "charge": str(charge.value)},
         )
 
+    formula = identity.species.formula
+    species_name = formula if formula.endswith("(g)") else f"{formula}(g)"
     try:
-        vapor = getattr(_vaporock_gas_attempt, "_janaf_vapor", None)
-        if vapor is None:
-            from vaporock.equil import Vapor
-
-            vapor = Vapor(database="JANAF")
-            setattr(_vaporock_gas_attempt, "_janaf_vapor", vapor)
-        import vaporock.equil as vaporock_equil
-
-        provenance = _vaporock_gas_provenance(vaporock_equil)
-    except Exception as exc:  # noqa: BLE001 - optional engine import boundary
-        return _refuse(
-            RefusalReason.ATTEMPTED_UNAVAILABLE,
-            "vaporock-janaf-unavailable",
-            quantity=quantity,
-            origin=origin,
-            extra={"engine": Engine.VAPOROCK.value, "detail": str(exc)},
+        runner = _janaf_runner()
+        species_rows, module_path = _janaf_species_rows(runner, species_name)
+        provenance = _vaporock_gas_provenance(module_path)
+    except Exception as exc:  # noqa: BLE001 - optional engine runner boundary
+        return _janaf_unavailable_refusal(
+            exc,
+            quantity,
+            origin,
             call_evidence="vaporock-janaf-provenance-unavailable",
         )
 
-    formula = identity.species.formula
-    species_name = formula if formula.endswith("(g)") else f"{formula}(g)"
     call_evidence = (
         f"vaporock-janaf-implementation-fidelity:{species_name}:"
         f"T={temperature_K}:{provenance}"
     )
-    try:
-        rows = vapor.vapor_coefs.loc[species_name]
-    except KeyError:
+    if species_rows is None:
         return _refuse(
             RefusalReason.OUTSIDE_SUPPORTED_SPECIES,
             "vaporock-species-not-in-janaf-table",
@@ -5276,25 +5401,9 @@ def _vaporock_gas_attempt(
             extra={"engine": Engine.VAPOROCK.value, "species": species_name},
             call_evidence=call_evidence,
         )
-    except Exception as exc:  # noqa: BLE001 - optional engine data boundary
-        return _refuse(
-            RefusalReason.ATTEMPTED_UNAVAILABLE,
-            "vaporock-janaf-unavailable",
-            quantity=quantity,
-            origin=origin,
-            extra={"engine": Engine.VAPOROCK.value, "detail": str(exc)},
-            call_evidence=call_evidence,
-        )
 
-    table_rows = (
-        (rows,)
-        if getattr(rows, "ndim", 1) == 1
-        else tuple(rows.iloc[index] for index in range(len(rows)))
-    )
     temperature = float(temperature_K)
-    matching_rows = tuple(
-        row for row in table_rows if _janaf_row_contains(temperature, row)
-    )
+    covered, row_number = _janaf_selection(temperature, species_rows)
     # Containing-row selection is not an answer. One basis gate runs before
     # either branch returns a number, and its axes depend on the quantity.
     # Do not continue a Shomate row: Cr(g)
@@ -5304,7 +5413,7 @@ def _vaporock_gas_attempt(
 
     table_formula = formula[:-3] if formula.endswith("(g)") else formula
     table_ids = _janaf_gas_table_ids().get(table_formula, ())
-    coefficient_interval = "inside" if matching_rows else "outside"
+    coefficient_interval = "inside" if covered else "outside"
     if len(table_ids) != 1:
         # No Shomate number without the one gas table the basis gate names.
         if not table_ids:
@@ -5317,7 +5426,7 @@ def _vaporock_gas_attempt(
                     "engine": Engine.VAPOROCK.value,
                     "species": species_name,
                     "coefficient_interval": coefficient_interval,
-                    "branch": "shomate" if matching_rows else "table",
+                    "branch": "shomate" if covered else "table",
                 },
                 call_evidence=call_evidence,
             )
@@ -5330,7 +5439,7 @@ def _vaporock_gas_attempt(
                 "engine": Engine.VAPOROCK.value,
                 "species": species_name,
                 "coefficient_interval": coefficient_interval,
-                "branch": "shomate" if matching_rows else "table",
+                "branch": "shomate" if covered else "table",
             },
             call_evidence=call_evidence,
         )
@@ -5347,7 +5456,7 @@ def _vaporock_gas_attempt(
     )
     if basis_refusal is not None:
         return basis_refusal
-    if not matching_rows:
+    if not covered:
         attempt = _vaporock_tabulated_gas_attempt(
             formula,
             quantity,
@@ -5371,7 +5480,7 @@ def _vaporock_gas_attempt(
             ),
             _phase_resolution=phase_resolution,
         )
-    if len(matching_rows) != 1:
+    if row_number is None:
         return _refuse(
             RefusalReason.IDENTITY_INCOMPLETE,
             "vaporock-janaf-interval-ambiguous",
@@ -5385,7 +5494,7 @@ def _vaporock_gas_attempt(
             },
             call_evidence=call_evidence,
         )
-    row = matching_rows[0]
+    row = species_rows[row_number]
 
     # Cp uses the selected row. S uses VapoRock's 1 bar fit, then
     # `_apply_printed_entropy_shift` moves it onto the printed pressure.
@@ -5404,14 +5513,23 @@ def _vaporock_gas_attempt(
             + row["D"] * t**3
             + row["E"] / t**2
         )
-        raw_s = vapor._janaf_S(temperature, row)
-        raw_through = vapor._janaf_dH(temperature, row)
+        evaluation = _janaf_evaluation(
+            runner, species_name, row_number, temperature
+        )
+        raw_s = evaluation["S"]
+        raw_through = evaluation["dH"]
         raw_subtract = raw_through - row["H"]
         heat_capacity = as_decimal(str(float(raw_cp)))
         entropy = as_decimal(str(float(raw_s)))
         enthalpy_through = as_decimal(str(float(raw_through)))
         enthalpy_subtract = as_decimal(str(float(raw_subtract)))
-        form = _shomate_enthalpy_form(vapor, row, table_id)
+        form = _shomate_enthalpy_form(
+            runner, species_name, row_number, row, table_id
+        )
+    except RunnerError as exc:
+        return _janaf_unavailable_refusal(
+            exc, quantity, origin, call_evidence=call_evidence
+        )
     except Exception as exc:  # noqa: BLE001 - optional engine evaluator boundary
         return _refuse(
             RefusalReason.ATTEMPTED_UNAVAILABLE,

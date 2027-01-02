@@ -42,7 +42,7 @@ from simulator.melt_backend.pure_phase import (
     PurePhaseProperties,
     PurePhaseUnknownSymbolError,
 )
-from tests.engine_availability import thermoengine_package_available
+from tests.engine_availability import thermoengine_registration
 
 # --- availability guards (true skipif, resolved at collection) -------------
 
@@ -57,8 +57,8 @@ needs_magemin_binary = pytest.mark.skipif(
 
 
 needs_thermoengine = pytest.mark.skipif(
-    not thermoengine_package_available(),
-    reason="ThermoEngine dylibs/package unavailable on this machine",
+    thermoengine_registration() is None,
+    reason="ThermoEngine private Python is not registered",
 )
 
 

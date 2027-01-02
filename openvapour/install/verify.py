@@ -29,7 +29,15 @@ def _solve(key, module):
     # "cool" from nodes-tecap2-full and "basalt" from nodes-vapcap2-full
     wt = dict(TiO2=1.5, Al2O3=14., FeO=10., MgO=9., CaO=11., Na2O=2.5,
               K2O=.8, Cr2O3=.2, MnO=.2)
-    if key == "thermoengine":
+    if key == "petthermotools":
+        result, _ = module.equilibrate_MELTS(
+            Model="MELTSv1.0.2", P_bar=1., T_C=1400.,
+            comp=[50., 1.5, 14., 1., .2, 10., .2, 9., 0., 0., 11., 2.5, .8, .3, 0., 0., 0., 0., 0.],
+        )
+        _check(result["Conditions"].iloc[0]["temperature"], 1400.)
+        if not result["liquid1_prop"].iloc[0]["mass"] > 0:
+            raise ValueError("no liquid from PetThermoTools")
+    elif key == "thermoengine":
         melts = module.equilibrate.MELTSmodel(version="1.0.2")
         melts.set_bulk_composition(dict(wt, SiO2=49., Fe2O3=1., P2O5=.3))
         status, _, _, root = melts.equilibrate_tp(1200., .1, initialize=True)[-1]
@@ -122,6 +130,10 @@ def _digests(target, paths):
         yield path.relative_to(target).as_posix(), sha256_file(path)
 
 
+def _package(src, pin):
+    return src / ("src" if pin.key == "petthermotools" else pin.editable_subdir or pin.key) / pin.key
+
+
 def build_record(lock, target, exe, requirements):
     """Bind the selected sources and patches to the shipped runtime files."""
     inputs = {}
@@ -139,8 +151,17 @@ def build_record(lock, target, exe, requirements):
             files.update(src / name for name in pin.artifacts)
             if requirements:
                 inputs[key]["private"] = private_pin(key)
-                package = src / (pin.editable_subdir or key) / key
+                package = _package(src, pin)
                 files.update(p for p in package.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    if "petthermotools" in lock.engines:
+        asset = inputs["alphamelts_py"] = private_pin("alphamelts_py")
+        inputs["tinynumpy"] = sha256_file(requirements.with_name("tinynumpy.txt"))
+        archive = target / Path(asset["url"]).name
+        if sha256_file(archive) != "sha256:" + asset["sha256"]:
+            raise ValueError("wrong alphaMELTS Python archive")
+        directory = archive.with_suffix("")
+        files.add(directory / "meltsdynamic.py")
+        files.update(p for p in directory.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
     if requirements:
         inputs["requirements"] = sha256_file(requirements)
     outputs = dict(_digests(target, files))
@@ -151,7 +172,10 @@ def _load_thermoengine(src, pin):
     libraries = [real_path(src / name) for name in pin.artifacts]
     for path in reversed(libraries):
         path.relative_to(src)
-        ctypes.CDLL(str(path))
+        try:
+            ctypes.CDLL(str(path))
+        except OSError as exc:
+            raise ImportError(f"ThermoEngine library could not be loaded from {path}: {exc}") from exc
     import thermoengine
     from thermoengine import equilibrate
     if not real_path(Path(equilibrate.__file__)).is_relative_to(src):
@@ -165,16 +189,39 @@ def _load_thermoengine(src, pin):
     return thermoengine
 
 
+PETTHERMOTOOLS_OPERATIONS = ("equilibrate_MELTS", "findLiq_MELTS", "findLiq", "isothermal_decompression")
+
+
+def petthermotools_api(module):
+    return ",".join(name for name in PETTHERMOTOOLS_OPERATIONS if callable(getattr(module, name, None)))
+
+
+def alphamelts_py_directory(target):
+    return target / Path(private_pin("alphamelts_py")["url"]).stem
+
+
 def identity(key, target, exe, *, solve=False):
     """Return READY fields from actual engine files. Runners omit the smoke solve."""
     target, exe = real_path(target), real_path(exe)
     record = target / RECORD
     outputs = json.loads(record.read_bytes())["outputs"]
+    lock = selected_lock(key)
+    if "thermoengine" in lock.engines:
+        src = engine_install_path(lock, target, "thermoengine")
+        for name in lock.engines["thermoengine"].artifacts:
+            path = src / name
+            if not path.is_file() and not path.is_symlink():
+                raise ImportError(f"ThermoEngine dylibs missing: {path}")
+    if key == "petthermotools":
+        library = alphamelts_py_directory(target)
+        for name in outputs:
+            path = target / name
+            if path.is_relative_to(library) and not path.is_file() and not path.is_symlink():
+                raise ImportError(f"alphaMELTS Python payload missing: {path}")
     digests = list(_digests(target, [target / name for name in outputs]))
     if exe.relative_to(target).as_posix() not in outputs or dict(digests) != outputs:
         raise ValueError("engine files differ from the build record")
     digests.append((RECORD, sha256_file(record)))
-    lock = selected_lock(key)
     versions = []
     for name, pin in lock.engines.items():
         if name in ("magemin", "alphamelts"):
@@ -191,11 +238,20 @@ def identity(key, target, exe, *, solve=False):
             if name == "thermoengine":
                 module = _load_thermoengine(src, pin)
                 model = "MELTSv1.0.2/Berman"
+            elif name == "petthermotools":
+                sys.path.insert(0, str(library))
+                import meltsdynamic
+                if real_path(Path(meltsdynamic.__file__)) != library / "meltsdynamic.py":
+                    raise ValueError("wrong meltsdynamic import path")
+                import petthermotools as module
+                if not callable(getattr(meltsdynamic, "MELTSdynamic", None)):
+                    raise ImportError("MELTSdynamic loader not found")
+                model = f"{library.name} api={petthermotools_api(module)}"
             else:
                 import vaporock as module
                 model = "v1.0/JANAF"
             package = real_path(Path(module.__file__)).parent
-            if package != src / (pin.editable_subdir or name) / name:
+            if package != _package(src, pin):
                 raise ValueError(f"wrong {name} import path {package}")
             version = importlib.metadata.version(name)
             if version != private["version"]:

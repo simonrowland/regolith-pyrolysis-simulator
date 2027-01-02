@@ -6,11 +6,8 @@ Adapter around VapoRock for equilibrium vapor speciation over silicate melts.
 
 Canonical upstream package metadata uses package/import name ``vaporock``
 and exposes ``vaporock.System().set_melt_comp(...)`` plus
-``eval_gas_abundances(T, logfO2, P=1e-10, ...)``.  This project does not
-declare a ``[vapor]`` extra; VapoRock is provisioned by
-``install-engines.py`` as a sibling editable clone (installed
-distribution 1.0.0). The historical GitLab v0.1 source tag is not an
-installable pin after the upstream ``src/`` restructure.
+``eval_gas_abundances(T, logfO2, P=1e-10, ...)``. The registered private Python
+is provisioned with ``python -m openvapour install vaporock``.
 
 VapoRock combines the MELTS thermodynamic model with JANAF tables to
 compute equilibrium gas partial pressures for ~34 vapor species in the
@@ -57,9 +54,7 @@ reports ``silicate_melt=False`` and exposes the extra capability key
 recognise this adapter as a vapor-pressure provider rather than a
 melt-phase solver.
 
-The library is imported lazily inside ``initialize()`` — the simulator
-must remain importable and the test suite must run without VapoRock
-installed.
+Only the private runner loads the library. Initialization waits for READY.
 
 Authority posture
 -----------------
@@ -108,7 +103,6 @@ returns bare oxide names.
 from __future__ import annotations
 
 import enum
-import importlib
 import inspect
 import math
 import os
@@ -127,13 +121,12 @@ from engines.engine_commissioning import (
     vaporock_temperature_notice,
 )
 from openvapour.engines.vaporock import oxide_activities
-from simulator.engine_local_config import _load_thermoengine_phaseobjc_library
+from simulator.melt_backend.vaporock_worker import vaporock_worker
 from simulator.engine_pool import (
     EngineWorkerDied,
     EngineWorkerPool,
     EngineWorkerRemoteError,
     EngineWorkerTimeout,
-    WarmEngineWorker,
 )
 from simulator.melt_backend.base import (
     CLEANED_MELT_ACCOUNT,
@@ -187,12 +180,6 @@ VAPOROCK_PROBE_10000K_SUM_P_BAR = 8.323344495585738e5
 
 VAPOROCK_WARM_CALL_TIMEOUT_S = 60.0
 VAPOROCK_WORKER_STARTUP_TIMEOUT_S = 60.0
-# DESIGN-REV5 §5.5: while reuse_system is admitted, the warm worker
-# compares reused-System output against a fresh System for the first N
-# reuse hits. Any mismatch latches fresh-per-request for the rest of the
-# worker lifetime. Absolute tolerance is on log10(bar) values (decades).
-VAPOROCK_REUSE_EQUIVALENCE_PROBE_LIMIT = 20
-VAPOROCK_REUSE_EQUIVALENCE_ATOL_LOG10 = 1e-6
 
 # Hollow-success class: the adapter emptied the Pa dict. The *cause* is
 # a closed token; the human string is derived from it. Do not invent a
@@ -356,15 +343,6 @@ _VAPOROCK_GAS_PARENT_OXIDE: Mapping[str, str] = {
 # passed directly to ``project_melt_to_oxide_projection`` rather than via a
 # private alias that just rebinds the same list.
 
-# Verified 2026-05-15: the installed VapoRock package exposes the
-# lowercase ``vaporock`` module name; the uppercase ``VapoRock`` probe
-# is retained for the historical pre-rename installs documented in the
-# project README. Drop the uppercase fallback if it is ever observed to
-# resolve to a stale install in CI.
-_IMPORT_CANDIDATES = (
-    'vaporock',
-    'VapoRock',
-)
 _VAPOROCK_CANDIDATE_ENTRYPOINTS = (
     'calc_vapor_pressures',
     'calc_vapor',
@@ -568,19 +546,13 @@ class VapoRockCallError(RuntimeError):
 
 def _vaporock_equilibrium_entrypoints(
     module: Any,
-) -> tuple[list[tuple[str, Any]], Any]:
+) -> list[tuple[str, Any]]:
     candidates = []
     for name in _VAPOROCK_CANDIDATE_ENTRYPOINTS:
         fn = getattr(module, name, None)
         if callable(fn):
             candidates.append((name, fn))
-    system_cls = getattr(module, 'System', None)
-    if callable(system_cls) and all(
-        callable(getattr(system_cls, name, None))
-        for name in ('set_melt_comp', 'eval_gas_abundances')
-    ):
-        return candidates, system_cls
-    return candidates, None
+    return candidates
 
 
 def _vaporock_incompatible_api_error(
@@ -777,36 +749,6 @@ def _serialize_cause_payload(
     return payload
 
 
-def _serialize_log10_bar_pressures(
-    raw: Any,
-) -> tuple[Dict[str, float], Dict[str, Any]]:
-    """Flatten upstream log10(bar) output to a plain ``species → float`` dict.
-
-    Used inside the warm worker so the pipe only carries pickle-safe
-    primitives (pandas DataFrames do not need to cross the process
-    boundary). An empty dict always travels with ``empty_speciation_cause``.
-    Unreadable / absent payloads do not claim a zero-row table.
-    """
-    if raw is None:
-        return {}, _serialize_cause_payload(EmptySpeciationCause.PAYLOAD_ABSENT)
-    try:
-        items = _flatten_log10_bar(raw)
-    except VapoRockCallError as exc:
-        payload = _serialize_cause_payload(
-            EmptySpeciationCause.TABLE_UNREADABLE
-        )
-        payload.update({
-            'engine_exception': exc.external_exception,
-            'engine_exception_message': exc.external_message,
-        })
-        return {}, payload
-    if items is None:
-        return {}, _serialize_cause_payload(
-            EmptySpeciationCause.TABLE_UNREADABLE
-        )
-    return _serialize_log10_bar_items(items)
-
-
 def _serialize_log10_bar_items(
     items: Sequence[tuple[Any, Any]],
 ) -> tuple[Dict[str, float], Dict[str, Any]]:
@@ -878,85 +820,6 @@ def vaporock_speciation_is_live(
     return saw_positive_finite
 
 
-def _log10_bar_maps_equivalent(
-    left: Mapping[str, float],
-    right: Mapping[str, float],
-    *,
-    atol: float = VAPOROCK_REUSE_EQUIVALENCE_ATOL_LOG10,
-) -> bool:
-    """True iff two log10(bar) maps match species-for-species within *atol*.
-
-    Used by the warm-worker reuse probe (DESIGN-REV5 §5.5). Missing keys,
-    extra keys, non-finite values, or any |Δlog10| > atol are mismatches.
-    """
-    left_keys = set(left)
-    right_keys = set(right)
-    if left_keys != right_keys:
-        return False
-    for species in left_keys:
-        try:
-            a = float(left[species])
-            b = float(right[species])
-        except (TypeError, ValueError):
-            return False
-        if not (math.isfinite(a) and math.isfinite(b)):
-            return False
-        if abs(a - b) > float(atol):
-            return False
-    return True
-
-
-def _call_system_eval_gas_abundances(
-    system: Any,
-    *,
-    composition_wt_pct: Mapping[str, float],
-    temperature_K: float,
-    fO2_log: float,
-    include_oxide_activities: bool = False,
-) -> Any:
-    """Resolve and call VapoRock's System equilibrium methods."""
-    composition = dict(composition_wt_pct)
-    temperature = float(temperature_K)
-    log_fO2 = float(fO2_log)
-    try:
-        set_melt_comp = getattr(system, 'set_melt_comp')
-        eval_gas_abundances = getattr(system, 'eval_gas_abundances')
-        set_melt_comp(composition)
-        # Installed System.eval_gas_abundances(T, logfO2, P=1e-10, ...) uses P
-        # in _calc_liquid_chempot. This helper calls (T, logfO2) only, so
-        # upstream stays at its default. Passing P is a golden-affecting
-        # change and is not done here.
-        if include_oxide_activities:
-            full_output = eval_gas_abundances(
-                temperature, log_fO2, full_output=True
-            )
-            if not isinstance(full_output, tuple) or len(full_output) != 3:
-                raise VapoRockCallError(
-                    'VapoRockIncompatibleAPI',
-                    'System.eval_gas_abundances(full_output=True) did not '
-                    'return (logP, lnK, ln_activity)',
-                )
-            logP, _lnK, ln_activity = full_output
-            try:
-                oxide_activity = oxide_activities(
-                    system.vapor.rxn_coefs.columns, ln_activity, composition,
-                )
-            except VapoRockCallError:
-                raise
-            except Exception as exc:
-                raise VapoRockCallError(
-                    'VapoRockIncompatibleAPI',
-                    f'could not map VapoRock full-output oxide activities: {exc}',
-                ) from exc
-            return logP, oxide_activity
-        logP = eval_gas_abundances(temperature, log_fO2)
-    except Exception as exc:
-        if isinstance(exc, VapoRockCallError):
-            raise
-        raise VapoRockCallError(exc) from exc
-    return logP
-
-
 def _vaporock_worker_payload(
     reply: Mapping[str, Any],
     *,
@@ -1010,241 +873,11 @@ def _vaporock_worker_payload(
     return payload
 
 
-def _construct_system(
-    system_cls: Any,
-    *,
-    resource: Optional[dict[str, Any]] = None,
-) -> Any:
-    """Construct a new System, optionally recording the worker count."""
-    try:
-        system = system_cls()
-    except Exception as exc:
-        raise VapoRockCallError(exc) from exc
-    if resource is not None:
-        resource['system_construct_count'] = (
-            int(resource.get('system_construct_count') or 0) + 1
-        )
-    return system
-
-
-def _latch_reuse_fresh(
-    resource: dict[str, Any],
-    *,
-    reason: str,
-    detail: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Permanently disable System reuse for this worker (DESIGN-REV5 §5.5).
-
-    Clears the stored System so subsequent requests cannot accidentally
-    re-use a residue-carrying instance. Returns the status-bearing
-    diagnostic payload fragment.
-    """
-    resource['reuse_latched_fresh'] = True
-    resource['system'] = None
-    diagnostic: dict[str, Any] = {
-        'reuse_latched_fresh': True,
-        'reason': str(reason),
-    }
-    if detail:
-        diagnostic['detail'] = dict(detail)
-    resource['reuse_mismatch_diagnostic'] = diagnostic
-    return diagnostic
-
-
-def _bootstrap_vaporock_worker(
-    temperature_units: str,
-    vapor_pressure_units: str,
-    reuse_system: bool,
-) -> tuple[dict[str, Any], str]:
-    """Import VapoRock inside the killable child; own the System lifecycle.
-
-    Fresh ``System`` per request is the default (``reuse_system=False``).
-    Reuse is enabled from the boolean ``reuse_system`` config at bootstrap;
-    this function records no proof artifact and does not cover temperature
-    × fO2 × composition space. When the flag is True, the handler compares
-    reused-vs-fresh on the first
-    ``VAPOROCK_REUSE_EQUIVALENCE_PROBE_LIMIT`` reuse hits and latches
-    fresh-per-request on any mismatch. Hits after that prefix are reused
-    without comparison. The integer 20 is a probe budget, not a grid proof.
-    """
-    try:
-        _load_thermoengine_phaseobjc_library()
-    except (ImportError, OSError) as exc:
-        raise VapoRockCallError(exc) from exc
-    module = None
-    errors: list[str] = []
-    for module_name in _IMPORT_CANDIDATES:
-        try:
-            module = importlib.import_module(module_name)
-            break
-        except OSError as exc:
-            raise VapoRockCallError(exc) from exc
-        except ImportError as exc:
-            errors.append(f'{module_name}: {type(exc).__name__}: {exc}')
-    if module is None:
-        raise ModuleNotFoundError(
-            'VapoRock import failed in warm worker: ' + '; '.join(errors)
-        )
-    _, system_cls = _vaporock_equilibrium_entrypoints(module)
-    if system_cls is None:
-        raise VapoRockCallError(
-            'VapoRockIncompatibleAPI',
-            'VapoRock warm worker has no System entry point',
-        )
-    resource: dict[str, Any] = {
-        'module': module,
-        'system_cls': system_cls,
-        'system': None,
-        'temperature_units': str(temperature_units),
-        'vapor_pressure_units': str(vapor_pressure_units),
-        # Bootstrap intent; may be overridden by reuse_latched_fresh.
-        'reuse_system': bool(reuse_system),
-        'system_construct_count': 0,
-        # §5.5 in-worker equivalence probe state.
-        'reuse_equivalence_checks_done': 0,
-        'reuse_latched_fresh': False,
-        'reuse_mismatch_diagnostic': None,
-    }
-    return resource, 'vaporock-ready'
-
-
-def _handle_vaporock_request(
-    resource: dict[str, Any],
-    request: Mapping[str, Any],
-    _errlog: Any,
-) -> dict[str, Any]:
-    """Evaluate one VapoRock request inside the warm worker.
-
-    Default: construct a fresh ``System`` every call. When
-    ``reuse_system`` is True and reuse has not been latched off, the
-    worker keeps a single mutable System and re-calls ``set_melt_comp``.
-
-    DESIGN-REV5 §5.5 hard condition: while reuse is active, the first
-    ``VAPOROCK_REUSE_EQUIVALENCE_PROBE_LIMIT`` reuse hits also evaluate a
-    fresh System on the same inputs; any mismatch beyond tolerance latches
-    fresh-per-request for the remainder of the worker lifetime and emits a
-    status-bearing diagnostic on the response.
-    """
-    composition_wt_pct = dict(request['composition_wt_pct'])
-    temperature_K = float(request['temperature_K'])
-    fO2_log = float(request['fO2_log'])
-    include_oxide_activities = request.get('include_oxide_activities') is True
-    system_cls = resource.get('system_cls')
-    if system_cls is None:
-        raise VapoRockCallError(
-            'VapoRockIncompatibleAPI',
-            'VapoRock warm worker has no System entry point',
-        )
-
-    latched = bool(resource.get('reuse_latched_fresh'))
-    want_reuse = bool(resource.get('reuse_system')) and not latched
-    stored = resource.get('system') if want_reuse else None
-    reuse_mismatch: dict[str, Any] | None = None
-    reuse_mode: str
-
-    def evaluate(system: Any) -> tuple[Dict[str, float], Dict[str, Any], Any]:
-        raw = _call_system_eval_gas_abundances(
-            system,
-            composition_wt_pct=composition_wt_pct,
-            temperature_K=temperature_K,
-            fO2_log=fO2_log,
-            include_oxide_activities=include_oxide_activities,
-        )
-        if include_oxide_activities:
-            raw_logP, oxide_activity = raw
-        else:
-            raw_logP, oxide_activity = raw, None
-        logP, stats = _serialize_log10_bar_pressures(raw_logP)
-        return logP, stats, oxide_activity
-
-    if stored is not None:
-        # Actual reuse path — optionally probe against a fresh System.
-        checks_done = int(resource.get('reuse_equivalence_checks_done') or 0)
-        probe = checks_done < int(VAPOROCK_REUSE_EQUIVALENCE_PROBE_LIMIT)
-        reused_log, reused_stats, reused_activity = evaluate(stored)
-        if probe:
-            fresh_system = _construct_system(system_cls, resource=resource)
-            fresh_log, fresh_stats, fresh_activity = evaluate(fresh_system)
-            resource['reuse_equivalence_checks_done'] = checks_done + 1
-            if not _log10_bar_maps_equivalent(reused_log, fresh_log):
-                # Null hypothesis: if latch is absent, residue-carrying
-                # reuse continues silently. Latch + return the fresh map.
-                reuse_mismatch = _latch_reuse_fresh(
-                    resource,
-                    reason='reused_vs_fresh_mismatch',
-                    detail={
-                        'probe_index': checks_done + 1,
-                        'temperature_K': temperature_K,
-                        'fO2_log': fO2_log,
-                        'atol_log10': VAPOROCK_REUSE_EQUIVALENCE_ATOL_LOG10,
-                        'reused_species': sorted(reused_log),
-                        'fresh_species': sorted(fresh_log),
-                    },
-                )
-                log10_bar = fresh_log
-                spec_stats = fresh_stats
-                oxide_activity = fresh_activity
-                reuse_mode = 'fresh_latched'
-            else:
-                # Probe passed: keep the stored System as the reuse target.
-                # (fresh_system is discarded — construct count still rose.)
-                log10_bar = reused_log
-                spec_stats = reused_stats
-                oxide_activity = reused_activity
-                reuse_mode = 'reused_probed'
-        else:
-            log10_bar = reused_log
-            spec_stats = reused_stats
-            oxide_activity = reused_activity
-            reuse_mode = 'reused'
-    else:
-        system = _construct_system(system_cls, resource=resource)
-        if want_reuse:
-            resource['system'] = system
-        log10_bar, spec_stats, oxide_activity = evaluate(system)
-        reuse_mode = 'fresh_latched' if latched else (
-            'fresh_seed' if want_reuse else 'fresh'
-        )
-
-    payload: dict[str, Any] = {
-        'log10_bar': log10_bar,
-        **spec_stats,
-        'path': 'system',
-        'system_construct_count': int(
-            resource.get('system_construct_count') or 0
-        ),
-        'reuse_mode': reuse_mode,
-        'reuse_latched_fresh': bool(resource.get('reuse_latched_fresh')),
-    }
-    if include_oxide_activities:
-        payload['oxide_activity'] = dict(oxide_activity or {})
-        payload['oxide_activity_standard_state'] = (
-            _VAPOROCK_OXIDE_ACTIVITY_STANDARD_STATE
-        )
-    if reuse_mismatch is not None:
-        payload['reuse_mismatch'] = reuse_mismatch
-    elif resource.get('reuse_mismatch_diagnostic') is not None:
-        # Surface the latched diagnostic on later calls too so the parent
-        # can keep status-bearing provenance without re-probing.
-        payload['reuse_mismatch'] = dict(resource['reuse_mismatch_diagnostic'])
-    return payload
-
-
 _VAPOROCK_RUNTIME_AVAILABLE_CACHE: bool | None = None
 
 
 def vaporock_runtime_available() -> bool:
-    """Return the same adapter availability signal runtime fallback uses.
-
-    This pays one adapter initialisation per process and performs no
-    equilibrium solve. Force-builtin optimizer runs short-circuit before this
-    probe, while live VapoRock runs initialise the adapter during execution
-    anyway, so the probe adds no net cost on the VapoRock path.
-
-    Availability probes always disable the warm pool: spawning an isolated
-    worker just to check importability is wasteful, and unit tests that
-    monkeypatch the import only affect the parent process.
-    """
+    """Probe READY once after success, retrying failed probes."""
     global _VAPOROCK_RUNTIME_AVAILABLE_CACHE
     if _VAPOROCK_RUNTIME_AVAILABLE_CACHE is True:
         return True
@@ -1411,11 +1044,12 @@ class VapoRockBackend(MeltBackend):
     """
 
     name = 'vaporock'
+    _vaporock: Optional[Any] = None  # Explicit legacy function injection only.
 
     def __init__(self) -> None:
         self._available: bool = False
-        self._vaporock: Optional[Any] = None
         self._config: Dict[str, Any] = {}
+        self._missing_installation = ''
         self._startup_failure_disposition: Optional[str] = None
         self._database_path: Optional[str] = None
         self._temperature_units: str = VAPOROCK_DEFAULT_TEMPERATURE_UNITS
@@ -1429,12 +1063,6 @@ class VapoRockBackend(MeltBackend):
         self._last_empty_speciation_reason: Optional[str] = None
         self._last_empty_speciation_error: Optional[Dict[str, str]] = None
         self._last_silent_zero_notes: List[Dict[str, Any]] = []
-        # Warm pool (DESIGN-REV5 §5.5 / VR-5). Opt-in: calibration runners
-        # and live warm-path tests pass warm_worker=True. Default off so
-        # the diagnostic shadow and corpus harnesses do not spawn a pool
-        # per simulator instance. Spawn children do not see parent
-        # monkeypatches — fake-import unit tests must also keep the
-        # in-process path (warm_worker=False).
         self._warm_worker_enabled: bool = False
         self._reuse_system: bool = False
         self._warm_pool: Optional[EngineWorkerPool] = None
@@ -1449,31 +1077,12 @@ class VapoRockBackend(MeltBackend):
     # ------------------------------------------------------------------
 
     def initialize(self, config: dict) -> bool:
-        """
-        Lazy-import VapoRock and stash configuration.
-
-        Returns True only if the upstream library imports cleanly and exposes
-        a supported equilibrium entry point.
-
-        A missing library is a normal "not available" outcome: this
-        method returns False and records ``_last_error``. Non-numeric or
-        non-finite ``warm_pool_size`` follows the same False/_last_error
-        refusal as the timeout options rather than letting ``int()``
-        raise ValueError/OverflowError.
-
-        This method is not a total exception shield. ``close()`` runs
-        first, and warm-pool startup can still raise after a valid
-        pool size.
-
-        When ``warm_worker`` is True the import is owned by an isolated
-        warm worker and the parent keeps only a thin transport. Default
-        is False (in-process import) so diagnostic shadows and unit tests
-        stay lightweight; calibration runners opt in explicitly.
-        """
+        """Verify the private engine and optionally retain a pool."""
         self.close()
         self._available = False
         self._warnings = []
         self._last_error = None
+        self._missing_installation = ''
         self._startup_failure_disposition = None
         self._config = dict(config or {})
 
@@ -1590,53 +1199,38 @@ class VapoRockBackend(MeltBackend):
             return False
         self._worker_startup_timeout_s = startup_timeout
 
-        if self._warm_worker_enabled:
-            return self._initialize_warm_pool()
+        if self._vaporock is not None:
+            if not _vaporock_equilibrium_entrypoints(self._vaporock):
+                self._last_error = str(_vaporock_incompatible_api_error())
+                self._warnings.append(self._last_error)
+                return False
+            self._available = True
+            return True
+        return self._initialize_workers()
 
-        module = self._import_vaporock()
-        if module is None:
-            return False
-        candidate_functions, system_cls = (
-            _vaporock_equilibrium_entrypoints(module)
-        )
-        if not candidate_functions and system_cls is None:
-            self._last_error = str(_vaporock_incompatible_api_error())
-            self._warnings.append(self._last_error)
-            return False
-        self._vaporock = module
-        self._available = True
-        return True
-
-    def _initialize_warm_pool(self) -> bool:
-        """Start the isolated warm pool that owns the VapoRock import."""
-        diagnostic_path = Path(
-            tempfile.gettempdir(),
-            'regolith-pyrolysis-simulator',
-            'vaporock-diagnostics.log',
+    def _worker(self, index: int):
+        return vaporock_worker(
+            name=f'VapoRock warm pool slot {index}',
+            reuse_system=self._warm_worker_enabled and self._reuse_system,
+            startup_timeout_s=self._worker_startup_timeout_s,
+            call_timeout_s=self._warm_call_timeout_s,
+            diagnostic_log_path=Path(
+                tempfile.gettempdir(), 'regolith-pyrolysis-simulator',
+                f'vaporock-diagnostics-{index}.log',
+            ),
+            project=_vaporock_worker_payload,
         )
 
-        def worker_factory(index: int) -> WarmEngineWorker:
-            return WarmEngineWorker(
-                name=f'VapoRock warm pool slot {index}',
-                bootstrap=_bootstrap_vaporock_worker,
-                handler=_handle_vaporock_request,
-                bootstrap_args=(
-                    self._temperature_units,
-                    self._vapor_pressure_units,
-                    self._reuse_system,
-                ),
-                startup_timeout_s=self._worker_startup_timeout_s,
-                call_timeout_s=self._warm_call_timeout_s,
-                diagnostic_log_path=diagnostic_path.with_name(
-                    f'{diagnostic_path.stem}-{index}{diagnostic_path.suffix}'
-                ),
-            )
-
+    def _initialize_workers(self) -> bool:
+        prefix = ('VapoRock warm pool failed to initialize: ' if self._warm_worker_enabled
+                  else 'VapoRock import failed: ')
         try:
-            self._warm_pool = EngineWorkerPool(
-                worker_factory,
-                size=self._warm_pool_size,
-            )
+            if self._warm_worker_enabled:
+                self._warm_pool = EngineWorkerPool(self._worker, size=self._warm_pool_size)
+            else:
+                probe = self._worker(0)
+                probe.start()
+                probe.close()
         except EngineWorkerRemoteError as exc:
             if exc.exc_name not in {
                 'ImportError',
@@ -1649,9 +1243,14 @@ class VapoRockBackend(MeltBackend):
                 if exc.exc_name == 'VapoRockCallError'
                 else f'{exc.exc_name}: {exc.detail}'
             )
-            self._last_error = (
-                'VapoRock warm pool failed to initialize: ' + failure
-            )
+            if not self._warm_worker_enabled and failure.startswith('VapoRockIncompatibleAPI:'):
+                failure = str(_vaporock_incompatible_api_error())
+            self._last_error = prefix + failure
+            if exc.exc_name == 'ModuleNotFoundError':
+                self._missing_installation = exc.detail
+                if not self._warm_worker_enabled:
+                    warnings.warn('VapoRock not available; vapor-melt backend disabled. '
+                                  + exc.detail, stacklevel=2)
             self._warnings.append(self._last_error)
             self._warm_pool = None
             self._startup_failure_disposition = exc.failure_disposition
@@ -1662,24 +1261,17 @@ class VapoRockBackend(MeltBackend):
                 if isinstance(exc.__cause__, BaseException)
                 else exc
             )
-            self._last_error = (
-                'VapoRock warm pool failed to initialize: '
-                f'{type(named).__name__}: {named}'
-            )
+            self._last_error = f'{prefix}{type(named).__name__}: {named}'
             self._warnings.append(self._last_error)
             self._warm_pool = None
             self._startup_failure_disposition = 'worker_died'
             return False
         except EngineWorkerTimeout as exc:
-            self._last_error = (
-                'VapoRock warm pool failed to initialize: '
-                f'{type(exc).__name__}: {exc}'
-            )
+            self._last_error = f'{prefix}{type(exc).__name__}: {exc}'
             self._warnings.append(self._last_error)
             self._warm_pool = None
             self._startup_failure_disposition = 'timeout'
             return False
-        self._vaporock = None  # import lives in the child only
         self._available = True
         return True
 
@@ -1692,7 +1284,6 @@ class VapoRockBackend(MeltBackend):
                 pass
             self._warm_pool = None
         self._available = False
-        self._vaporock = None
 
     def is_available(self) -> bool:
         return self._available
@@ -1815,15 +1406,13 @@ class VapoRockBackend(MeltBackend):
             _MELT_MODEL_ID,
         )
 
-        if not self._available or (
-            self._warm_pool is None and self._vaporock is None
-        ):
+        def unavailable(hint, disposition):
             return EquilibriumResult(
                 temperature_C=temperature_C,
                 pressure_bar=pressure_bar,
                 fO2_log=fO2_log,
                 status='unavailable',
-                warnings=['VapoRock backend not initialized'],
+                warnings=['VapoRock backend not initialized' + hint],
                 diagnostics={
                     **melt_envelope_diagnostics,
                     'backend_status_reason': (
@@ -1831,15 +1420,16 @@ class VapoRockBackend(MeltBackend):
                     ),
                     **(
                         {
-                            'backend_failure_disposition': (
-                                self._startup_failure_disposition
-                            )
+                            'backend_failure_disposition': disposition
                         }
-                        if self._startup_failure_disposition is not None
+                        if disposition is not None
                         else {}
                     ),
                 },
             )
+
+        if not self._available:
+            return unavailable(_installation_hint(self), self._startup_failure_disposition)
 
         prior_warnings: List[str] = []
 
@@ -2148,6 +1738,12 @@ class VapoRockBackend(MeltBackend):
             else:
                 vaporock_full_speciation_Pa = vaporock_output
                 oxide_activity = {}
+        except EngineWorkerRemoteError as exc:
+            from openvapour.runner.failures import MissingProgram
+
+            if not isinstance(exc.__cause__, MissingProgram):
+                raise
+            return unavailable(' ' + exc.detail, exc.failure_disposition)
         except VapoRockCallError as exc:
             # VapoRock is present but the call did not produce a usable result.
             external_type = exc.external_exception
@@ -2335,41 +1931,6 @@ class VapoRockBackend(MeltBackend):
     # Library boundary
     # ------------------------------------------------------------------
 
-    def _import_vaporock(self) -> Optional[Any]:
-        """
-        Lazy import of the upstream VapoRock library.
-
-        Returns None if the import fails (the caller treats this as
-        "backend not available"). Exceptions raised by
-        ``import_module`` on the ``_IMPORT_CANDIDATES`` loop in this
-        method are caught and converted to that None/_last_error
-        outcome. This method does not wrap ``warnings.warn``.
-        """
-        try:
-            _load_thermoengine_phaseobjc_library()
-        except ImportError as exc:
-            self._last_error = (
-                'ThermoEngine Objective-C library unavailable: ' + str(exc)
-            )
-            return None
-        errors: List[str] = []
-        for module_name in _IMPORT_CANDIDATES:
-            try:
-                return importlib.import_module(module_name)
-            except (ImportError, OSError) as exc:
-                errors.append(f'{module_name}: {type(exc).__name__}: {exc}')
-
-        self._last_error = (
-            'VapoRock import failed: ' + '; '.join(errors)
-        )
-        # Single-line stderr-style notification, but routed through
-        # warnings so test harnesses can suppress it.
-        warnings.warn(
-            'VapoRock not available; vapor-melt backend disabled',
-            stacklevel=2,
-        )
-        return None
-
     def _clear_empty_speciation(self) -> None:
         self._last_empty_speciation_cause = None
         self._last_empty_speciation_stats = None
@@ -2397,35 +1958,7 @@ class VapoRockBackend(MeltBackend):
         fO2_log: float,
         include_oxide_activities: bool = False,
     ) -> Any:
-        """
-        Invoke the upstream VapoRock equilibrium entry point.
-
-        When a warm pool is active the isolated worker owns the import and
-        ``System`` lifecycle (fresh System per request unless
-        ``reuse_system`` was admitted).  The in-process path remains for
-        availability probes, fake-import unit tests, and historical
-        top-level candidate functions.
-
-        Returns a finished ``species → Pa`` dict regardless of which
-        entry point answered: the loosely-typed candidate-function
-        results go through ``_normalize_vapor_pressures`` (which applies
-        the explicitly-declared ``vapor_pressure_units``), and the
-        ``System.eval_gas_abundances`` path goes through
-        ``_log10_bar_pressures_to_pa`` (log10(bar), unambiguous).  Both
-        unit conversions happen here so ``equilibrate`` never
-        double-scales an already-Pa result.
-
-        Verified 2026-05-15 against the installed VapoRock build: none
-        of the four legacy top-level functions are present; the
-        canonical entry point is ``System.eval_gas_abundances`` (see
-        the second half of this method).  The candidate-name loop is
-        retained as a defensive fallback for historical 0.1.x installs
-        that exposed top-level functions instead of the ``System``
-        class. On a build that exposes only ``System``, the loop does
-        not run. If a candidate function is present and returns bare
-        oxide keys, ``_normalize_vapor_pressures`` keeps those keys
-        (they are not collision-free).
-        """
+        """Use the private System unless a legacy function was injected."""
         self._last_pressure_authority_warning = None
         self._clear_empty_speciation()
         temperature_K = (
@@ -2434,7 +1967,7 @@ class VapoRockBackend(MeltBackend):
             else float(temperature) + 273.15
         )
 
-        if self._warm_pool is not None:
+        if self._warm_pool is not None or self._vaporock is None:
             return self._call_vaporock_via_pool(
                 composition_wt_pct=composition_wt_pct,
                 temperature_K=temperature_K,
@@ -2442,12 +1975,7 @@ class VapoRockBackend(MeltBackend):
                 include_oxide_activities=include_oxide_activities,
             )
 
-        module = self._vaporock
-        if module is None:
-            raise RuntimeError('VapoRock module is not loaded')
-        candidate_functions, system_cls = (
-            _vaporock_equilibrium_entrypoints(module)
-        )
+        candidate_functions = _vaporock_equilibrium_entrypoints(self._vaporock)
         last_attr_error: Optional[Exception] = None
         for _name, fn in (() if include_oxide_activities else candidate_functions):
             candidate_kwargs = {
@@ -2517,42 +2045,6 @@ class VapoRockBackend(MeltBackend):
             )
             return vapor_pressures
 
-        if system_cls is not None:
-            # Fresh System per request (in-process path). Reuse is an
-            # opt-in warm-worker flag with a finite reused-vs-fresh
-            # prefix probe, not a proven admitted-grid equivalence.
-            system = _construct_system(system_cls)
-            system_output = _call_system_eval_gas_abundances(
-                system,
-                composition_wt_pct=composition_wt_pct,
-                temperature_K=temperature_K,
-                fO2_log=fO2_log,
-                include_oxide_activities=include_oxide_activities,
-            )
-            self._last_pressure_authority_warning = (
-                'This adapter calls System.eval_gas_abundances without '
-                'the optional P argument, so upstream evaluates liquid '
-                'chemical potentials at its default P (installed '
-                'source: P=1e-10 bar) rather than the requested '
-                'pressure_bar. The vapor result is non-authoritative '
-                'for pressure-sensitive transport.'
-            )
-            # log10(bar) result is unit-unambiguous; convert directly
-            # without the declared-unit dict path.
-            if include_oxide_activities:
-                logP, oxide_activity = system_output
-                pressures = self._log10_bar_pressures_to_pa(
-                    logP, composition_wt_pct=composition_wt_pct
-                )
-                return (
-                    pressures,
-                    oxide_activity,
-                    _VAPOROCK_OXIDE_ACTIVITY_STANDARD_STATE,
-                )
-            return self._log10_bar_pressures_to_pa(
-                system_output, composition_wt_pct=composition_wt_pct
-            )
-
         error = _vaporock_incompatible_api_error(last_attr_error)
         if last_attr_error is not None:
             raise error from last_attr_error
@@ -2566,12 +2058,8 @@ class VapoRockBackend(MeltBackend):
         fO2_log: float,
         include_oxide_activities: bool = False,
     ) -> Any:
-        """Dispatch one request through the warm pool (fresh System default)."""
+        """Run one request with a retained pool or a one-shot runner."""
         pool = self._warm_pool
-        if pool is None:
-            raise RuntimeError('VapoRock warm pool is not initialised')
-        # pressure_bar is intentionally NOT sent: diagnostic-only; worker
-        # never passes total P to eval_gas_abundances.
         request = {
             'composition_wt_pct': dict(composition_wt_pct),
             'temperature_K': float(temperature_K),
@@ -2579,11 +2067,15 @@ class VapoRockBackend(MeltBackend):
         }
         if include_oxide_activities:
             request['include_oxide_activities'] = True
-        future = pool.submit(
-            request, timeout_s=self._warm_call_timeout_s
-        )
         try:
-            payload = future.result()
+            if pool is None:
+                worker = self._worker(0)
+                try:
+                    payload = worker.call(request)
+                finally:
+                    worker.close()
+            else:
+                payload = pool.submit(request, timeout_s=self._warm_call_timeout_s).result()
         except EngineWorkerRemoteError as exc:
             if exc.exc_name != 'VapoRockCallError':
                 if exc.failure_disposition is not None:
@@ -2672,6 +2164,8 @@ class VapoRockBackend(MeltBackend):
         pressures = self._log10_bar_pressures_to_pa(
             log10_bar,
             composition_wt_pct=composition_wt_pct,
+            # The direct path counted every native row even on Pa underflow.
+            native_stats=_stats_from_payload(payload) if pool is None else None,
             proven_empty_species=payload.get(
                 'proven_empty_inventory_species'
             ),
@@ -2860,6 +2354,7 @@ class VapoRockBackend(MeltBackend):
         *,
         composition_wt_pct: Optional[Mapping[str, float]] = None,
         proven_empty_species: Optional[Sequence[Any]] = None,
+        native_stats: Optional[Mapping[str, int]] = None,
     ) -> Dict[str, float]:
         """
         Convert VapoRock System log10(bar) output to simulator Pa.
@@ -2913,7 +2408,7 @@ class VapoRockBackend(MeltBackend):
                 )
             return {}
 
-        stats = _speciation_value_stats(items)
+        stats = native_stats or _speciation_value_stats(items)
         pressures: Dict[str, float] = {}
         neginf_species: List[Any] = []
         for species, log10_bar in items:
@@ -2979,3 +2474,8 @@ class VapoRockBackend(MeltBackend):
         if had_gas_marker and stripped in _OXIDE_COLLIDING_GAS_SPECIES:
             return stripped + _GAS_NAMESPACE_SUFFIX
         return stripped
+
+
+def _installation_hint(backend):
+    detail = getattr(backend, '_missing_installation', '')
+    return f' {detail}' if detail else ''

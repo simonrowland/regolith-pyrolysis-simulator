@@ -24,6 +24,7 @@ INPUT_CLASS_SPECIMENS = (
     ("exact", "data/literature/lab_parameter_vocabulary.yaml"),
     ("code", "simulator/accounting/exceptions.py"),
     ("code", "simulator/accounting/formulas.py"),
+    ("code", "openvapour/physical_constants.py"),
     ("code", "simulator/physical_constants.py"),
     ("code", "simulator/reference_data/janaf.py"),
     ("code", "simulator/state_types.py"),

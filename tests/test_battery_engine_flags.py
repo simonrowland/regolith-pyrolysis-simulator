@@ -73,12 +73,8 @@ def _install_fake_vaporock(monkeypatch):
             "SiO": float(composition.get("SiO2", 0.0)) * 1e-9,
         }
 
-    def fake_import_module(name):
-        if name == "vaporock":
-            return types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures)
-        raise ImportError(name)
-
-    monkeypatch.setattr(vaporock_module.importlib, "import_module", fake_import_module)
+    monkeypatch.setattr(VapoRockBackend, "_vaporock",
+                        types.SimpleNamespace(calc_vapor_pressures=calc_vapor_pressures))
 
 
 def _vaporock_handle() -> EngineHandle:

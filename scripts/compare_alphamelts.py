@@ -9,10 +9,8 @@ the provider directly.
 """
 from contextlib import ExitStack
 from functools import partial, wraps
-from importlib import metadata
 import json
-import multiprocessing
-from multiprocessing.connection import Connection, wait
+import time
 from pathlib import Path
 import select
 import selectors
@@ -271,15 +269,11 @@ def executable(stack, log, case):
 
 
 def payload(message):
-    import pandas as pd
-
     def serialize(value):
-        if isinstance(value, pd.DataFrame):
-            def axis(index):
-                return (type(index).__name__, str(index.dtype), index.names, index.tolist())
-
-            return dict(frame=type(value).__name__, columns=axis(value.columns),
-                        index=axis(value.index), dtypes=list(map(str, value.dtypes)),
+        if isinstance(value, am.pet.Table):
+            return dict(columns=value.columns, index=value.index, rows=list(map(tuple, value.rows)))
+        if hasattr(value, "itertuples"):
+            return dict(columns=list(value.columns), index=list(value.index),
                         rows=list(value.itertuples(index=False, name=None)))
         if isinstance(value, dict):
             return {k: serialize(v) for k, v in value.items()}
@@ -291,8 +285,14 @@ def payload(message):
     return exact(serialize(message[:3] if message[0] == "error" else message))
 
 
-def pet_imports(stack, log, case, child=False, solve=None):
+def pet_worker(case, log, probing):
+    import atexit
+    import pandas as pd
+    from openvapour.install import verify
+    from openvapour.runner.process import serve
+
     upper = case == "pet.provider"
+    imports = []
 
     def loader(owner, code):
         emit(log, call="MELTSdynamic", code=code, owner=owner)
@@ -309,47 +309,6 @@ def pet_imports(stack, log, case, child=False, solve=None):
         unavailable(q, index, Model=Model, P_bar=P_bar, T_initial_C=T_initial_C, comp=comp,
                     fO2_buffer=fO2_buffer, fO2_offset=fO2_offset, Affinity=Affinity)
 
-    module = NS(__version__=PET_VERSION, equilibrate_MELTS=solve, findLiq=find_liq,
-                isothermal_decompression=unavailable)
-    if case != "pet.fallback_liquidus":
-        module.findLiq_MELTS = unavailable
-    loaders = {owner: partial(loader, owner) for owner in ("package", "meltsdynamic")}
-    if upper:
-        module.MELTSdynamic = loaders["package"]
-    if not child:
-        preload = am.AlphaMELTSBackend._preload_petthermotools_payload
-
-        @wraps(preload)
-        def preloaded(self, module):
-            preload(self, module)
-            selected = next(owner for owner, fn in loaders.items() if self._pet_melts is fn)
-            emit(log, preload=selected, available=self._pet_payload_preloaded)
-
-        stack.enter_context(patch.object(am.AlphaMELTSBackend, "_preload_petthermotools_payload", preloaded))
-
-    def imported(name, package=None):
-        emit(log, imported=name, in_child=child)
-        if name == "meltsdynamic":
-            if case == "pet.missing":
-                raise ImportError(name)
-            return NS(MELTSdynamic=loaders["meltsdynamic"])
-        if name == ("PetThermoTools" if upper else "petthermotools"):
-            return module
-        raise ImportError(name)
-
-    def version(distribution_name):
-        emit(log, metadata_lookup=distribution_name)
-        return metadata.version(distribution_name)
-
-    observed = NS(version=version, PackageNotFoundError=metadata.PackageNotFoundError)
-    stack.enter_context(patch.object(am, "importlib", NS(import_module=imported, metadata=observed)))
-
-
-def pet_worker(connection, operation, model_code, args, kwargs, *, case, log, stalled):
-    import pandas as pd
-
-    emit(log, child=operation, model=model_code, args=exact(args), kwargs=exact(kwargs))
-
     def solve(Model=None, P_bar=None, T_C=None, comp=None, fO2_buffer=None, fO2_offset=None,
               Suppress=None, Suppress_except=None, trail=None, melts=None):
         emit(log, call="equilibrate_MELTS", inputs=exact(dict(
@@ -362,7 +321,7 @@ def pet_worker(connection, operation, model_code, args, kwargs, *, case, log, st
             raise TypeError(message)
         if case == "pet.timeout":
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
-            stalled.set()
+            log.with_suffix(".stalled").touch()
             signal.pause()
 
         def restore(obj):
@@ -373,75 +332,190 @@ def pet_worker(connection, operation, model_code, args, kwargs, *, case, log, st
                 return frame.astype(dict(zip(frame.columns, obj["types"], strict=True)))
             return obj
 
-        return tuple(json.loads(json.dumps(fixture(case)["ptt"]), object_hook=restore))
-
-    send = connection.send
-
-    def sent(obj):
-        emit(log, sent=payload(obj))
-        send(obj)
-
-    with ExitStack() as stack:
-        pet_imports(stack, log, case, True, solve)
-        connection.send = sent
-        am._run_petthermotools_worker(connection, operation, model_code, args, kwargs)
+        result = tuple(json.loads(json.dumps(fixture(case)["ptt"]), object_hook=restore))
+        emit(log, sent=payload(("ok", result)))
         if case == "pet.shutdown":
-            signal.pause()
+            atexit.register(signal.pause)
+        return result
+
+    module = NS(__version__=PET_VERSION, equilibrate_MELTS=solve, findLiq=find_liq,
+                isothermal_decompression=unavailable)
+    if case != "pet.fallback_liquidus":
+        module.findLiq_MELTS = unavailable
+    loaders = {owner: partial(loader, owner) for owner in ("package", "meltsdynamic")}
+    if upper:
+        module.MELTSdynamic = loaders["package"]
+
+    def imported(name, package=None):
+        if probing:
+            emit(log, imported=name, in_child=True)
+        else:
+            imports.append(name)
+        if name == "meltsdynamic":
+            if case == "pet.missing":
+                raise ImportError(name)
+            return NS(MELTSdynamic=loaders[name])
+        if name == ("PetThermoTools" if upper else "petthermotools"):
+            return module
+        raise ImportError(name)
+
+    def identity(key, target, exe, *, solve=False):
+        assert key == "petthermotools" and not solve
+        return f"test api={verify.petthermotools_api(module)} {PET_VERSION}", "fixture"
+
+    def bootstrap():
+        ready, handle = am.pet._bootstrap()
+        if probing:
+            emit(log, preload="package" if upper else "meltsdynamic", available=True)
+
+        def observed(request):
+            emit(log, child=request["operation"], model=request["model_code"],
+                 args=exact(tuple(request["args"])), kwargs=exact(request["kwargs"]))
+            for name in imports:
+                emit(log, imported=name, in_child=True)
+            try:
+                return handle(request)
+            except am.pet.ExternalCallFailure as exc:
+                emit(log, sent=payload(("error", am._PetThermoToolsExternalCallFailure.__name__, str(exc))))
+                raise
+
+        return ready, observed
+
+    verify.identity = identity
+    am.pet.import_module = imported
+    serve(bootstrap)
 
 
 def pet(stack, log, case):
-    pet_imports(stack, log, case)
-    context = multiprocessing.get_context("spawn")
-    stalled = context.Event()
-    worker = partial(pet_worker, case=case, log=log, stalled=stalled)
-    stack.enter_context(patch.object(am, "_run_petthermotools_worker", worker))
-    poll, recv = Connection.poll, Connection.recv
-    process = context.Process
+    from openvapour.install.verify import PETTHERMOTOOLS_OPERATIONS
+    from openvapour.runner.failures import NativeError, RunnerTimeout
+    from openvapour.runner.process import Runner
 
-    def deadline(self, timeout=0.0):
-        # Virtual time stays at zero until a reply or a native stall.
+    probing = True
+
+    def runtime():
+        methods = list(PETTHERMOTOOLS_OPERATIONS)
+        if case == "pet.fallback_liquidus":
+            methods.remove("findLiq_MELTS")
+        entry = NS(version=f"test api={','.join(methods)} {PET_VERSION}", datafile_fingerprint="fixture")
+        return am.pet.Runtime(PET_VERSION, tuple(methods), Path(__file__), Path(__file__), entry)
+
+    def start(entry, timeout_s, deadline):
+        nonlocal probing
+        code = ("from scripts.compare_alphamelts import pet_worker, Path; "
+                f"pet_worker({case!r}, Path({str(log)!r}), {probing!r})")
+        runner = Runner([sys.executable, "-c", code], engine_version=entry.version,
+                        datafile_fingerprint=entry.datafile_fingerprint, deadline=deadline,
+                        startup_timeout_s=timeout_s, call_timeout_s=timeout_s)
+        if probing:
+            probing = False
+            return runner
+        call, close = runner.call, runner.close
         if case == "pet.timeout":
-            if not stalled.wait(60):
-                raise RuntimeError("PetThermoTools double never stalled")
-            elapsed = timeout
+            transfer = runner._transfer
+
+            def stalled(until, line=None):
+                if line is None:
+                    while not log.with_suffix(".stalled").exists():
+                        if time.monotonic() >= until:
+                            raise RuntimeError("PetThermoTools double never stalled")
+                        time.sleep(.01)
+                    until = time.monotonic()
+                return transfer(until, line)
+
+            runner._transfer = stalled
+
+        def observed(request, *, deadline=None):
+            try:
+                reply = call(request, deadline=deadline)
+            except RunnerTimeout:
+                emit(log, poll_timeout=exact(timeout_s), elapsed=exact(timeout_s), ready=False)
+                raise
+            except NativeError as exc:
+                emit(log, poll_timeout=exact(timeout_s), elapsed=exact(0.), ready=True)
+                emit(log, native_reply=payload(("error", am._PetThermoToolsExternalCallFailure.__name__,
+                                                exc.message)))
+                raise
+            emit(log, poll_timeout=exact(timeout_s), elapsed=exact(0.), ready=True)
+            emit(log, native_reply=payload(("ok", am.pet.unpack(reply["result"]))))
+            return reply
+
+        def closed(*, deadline=None, signal_only=False):
+            cleaned = close(deadline=deadline, signal_only=signal_only)
+            emit(log, lifecycle="close", reaped=cleaned)
+            if case in ("pet.timeout", "pet.shutdown"):
+                emit(log, child_exit=runner.process.returncode)
+            return cleaned
+
+        runner.call, runner.close = observed, closed
+        return runner
+
+    stack.enter_context(patch.object(am.pet, "runtime", runtime))
+    stack.enter_context(patch.object(am.pet, "start", start))
+
+
+def comparable_events(case, record):
+    events = record["events"]
+    # The old recorder also captured pandas class, axis names and dtypes.
+    def table_values(value):
+        if isinstance(value, list):
+            return [table_values(v) for v in value]
+        if not isinstance(value, dict):
+            return value
+        if value.keys() == {"map"}:
+            fields = dict(value["map"])
+            if fields.keys() == {"frame", "columns", "index", "dtypes", "rows"} and fields["frame"] == "DataFrame":
+                return {"map": [["columns", fields["columns"]["tuple"][3]],
+                                ["index", fields["index"]["tuple"][3]], ["rows", fields["rows"]]]}
+        return {k: table_values(v) for k, v in value.items()}
+
+    upper = case == "pet.provider"
+    preload = [dict(imported="petthermotools", in_child=False),
+               dict(imported="PetThermoTools" if upper else "meltsdynamic", in_child=False)]
+    if case != "pet.missing":
+        preload.append(dict(preload="package" if upper else "meltsdynamic", available=True))
+
+    def lifecycle(name, **kwargs):
+        return dict(lifecycle=name, args=exact(()), kwargs=exact(kwargs))
+
+    join = lifecycle("join", timeout=.25)
+    old = [join, dict(child_exit=0)]
+    new = [dict(lifecycle="close", reaped=True)]
+    if case in ("pet.timeout", "pet.shutdown"):
+        old = [join, dict(child_exit=None), lifecycle("terminate"), join]
+        if case == "pet.timeout":
+            old += [dict(child_exit=None), lifecycle("kill"), lifecycle("join", timeout=1.),
+                    dict(child_exit=-signal.SIGKILL)]
         else:
-            if not poll(self, 60):
-                raise RuntimeError("PetThermoTools double did not answer")
-            elapsed = 0.
-        ready = poll(self, timeout - elapsed)
-        emit(log, poll_timeout=exact(timeout), elapsed=exact(elapsed), ready=ready)
-        return ready
-
-    def received(self):
-        message = recv(self)
-        emit(log, native_reply=payload(message))
-        return message
-
-    def lifecycle(name):
-        original = getattr(process, name)
-
-        @wraps(original)
-        def call(self, *args, **kwargs):
-            emit(log, lifecycle=name, args=exact(args), kwargs=exact(kwargs))
-            result = original(self, *args, **kwargs)
-            if name == "join":
-                # Let production close and join first. Only ordinary interpreter
-                # teardown gets extra wall time outside the virtual clock.
-                if case not in ("pet.timeout", "pet.shutdown") and self.is_alive():
-                    original(self, timeout=60)
-                    if self.is_alive():
-                        raise RuntimeError("PetThermoTools child did not exit")
-                emit(log, child_exit=self.exitcode)
-            elif name == "kill" or (name == "terminate" and case == "pet.shutdown"):
-                if not wait([self.sentinel], 60):
-                    raise RuntimeError("PetThermoTools child survived signal")
-            return result
-        return call
-
-    for name in ("join", "terminate", "kill"):
-        stack.enter_context(patch.object(process, name, lifecycle(name)))
-    stack.enter_context(patch.object(Connection, "poll", deadline))
-    stack.enter_context(patch.object(Connection, "recv", received))
+            old += [dict(child_exit=-signal.SIGTERM)]
+        new += [dict(child_exit=-signal.SIGKILL)]
+    legacy_preload = False
+    i = 0
+    while i < len(events):
+        event = events[i]
+        if events[i:i + len(old)] == old:
+            yield from new
+            i += len(old)
+            continue
+        if not legacy_preload and events[i:i + len(preload)] == preload:
+            legacy_preload = True
+            yield from (dict(e, in_child=True) for e in preload[:2])
+            yield from preload[2:]
+            i += len(preload)
+            continue
+        if (legacy_preload and case == "pet.missing" and event.get("raised") == "initialize"
+                and event.get("message") == am._PET_UNAVAILABLE and event["chained"] is None):
+            event = dict(event, message=am._PET_UNAVAILABLE + ": meltsdynamic", chained="StartupError")
+            for pair in record["result"]["map"]:
+                if pair == ["chained", None]:
+                    pair[1] = "StartupError"
+        if event.keys() in ({"sent"}, {"native_reply"}):
+            event = table_values(event)
+        yield event
+        if (legacy_preload and case in ("pet.fallback_liquidus", "pet.decompression")
+                and event == dict(imported="petthermotools", in_child=True)):
+            yield dict(imported="meltsdynamic", in_child=True)
+        i += 1
 
 
 def failure(exc):
@@ -457,8 +531,6 @@ def instrument(stack, log, case):
     stack.enter_context(patch.object(am, "_regolith_diagnostics_root", lambda: log.parent))
     without_vaporock(stack)
     if case.startswith("pet."):
-        # Keep pandas loaded across temporary native imports and IPC unpickling.
-        __import__("pandas")
         pet(stack, log, case)
     else:
         executable(stack, log, case)

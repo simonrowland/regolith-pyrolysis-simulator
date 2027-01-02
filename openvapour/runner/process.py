@@ -102,17 +102,17 @@ class Runner:
     def __init__(
         self, argv, *, engine_version, datafile_fingerprint,
         startup_timeout_s=30.0, call_timeout_s=60.0, deadline=None,
-        max_line_bytes=MAX_LINE_BYTES,
+        max_line_bytes=MAX_LINE_BYTES, on_launch=None, stderr_fd=None, watchdog_grace_s=0.,
     ):
         until = _deadline(startup_timeout_s, deadline)
         expected = ready(engine_version, datafile_fingerprint)
         _check_limit(max_line_bytes)
         self._limit = max_line_bytes
         self._call_timeout = call_timeout_s
+        self._watchdog_grace = watchdog_grace_s
         self._busy = threading.Lock()
         self._state = threading.Lock()
         self._closed = False
-        self._group_ok = None
         self._number = 0
         self._stderr = bytearray()
         self._drain = threading.Thread(target=self._drain_stderr, daemon=True)
@@ -122,8 +122,8 @@ class Runner:
                 raise RunnerTimeout("startup deadline expired")
             try:
                 self._process = subprocess.Popen(
-                    argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    bufsize=0, start_new_session=True,
+                    argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE if stderr_fd is None else stderr_fd, bufsize=0,
                 )
             except FileNotFoundError as exc:
                 raise MissingProgram(str(exc)) from exc
@@ -132,9 +132,12 @@ class Runner:
                     raise
                 raise StartupError(str(exc)) from exc
             _live.add(self)
-            self._drain.start()
+            if self._process.stderr is not None:
+                self._drain.start()
             for stream in (self._process.stdin, self._process.stdout):
                 os.set_blocking(stream.fileno(), False)
+            if on_launch is not None:
+                on_launch(self)
             identity = self._transfer(until)
             if "startup_failure" in identity:
                 cause = NativeError(identity["startup_failure"])
@@ -149,10 +152,17 @@ class Runner:
         except NativeError:
             raise
         except BaseException as exc:
+            deadline = time.monotonic() + 2.2
+            if stage == "call" and isinstance(exc, RunnerTimeout) and self._watchdog_grace:
+                try:
+                    self._process.send_signal(signal.SIGUSR1)
+                    self._process.wait(timeout=min(self._watchdog_grace, 2.2))
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
             # After a deadline signal first. A healthy idle child would leave on
             # closed stdin, and its clean exit would look like a death.
             cleaned = self._process is None or self._close(
-                time.monotonic() + 2.2, grace=not isinstance(exc, RunnerTimeout))
+                deadline, grace=not isinstance(exc, RunnerTimeout))
             code = self._process.returncode if self._process else None
             error = exc
             if isinstance(exc, (EOFError, BrokenPipeError)) or (
@@ -209,7 +219,9 @@ class Runner:
                         else:
                             chunk = os.read(stream.fileno(), min(65536, self._limit - len(buf)))
                             if not chunk:
-                                raise EOFError("incomplete runner reply")
+                                if buf:
+                                    raise EOFError("incomplete runner reply")
+                                raise EOFError
                     except BlockingIOError:
                         continue
                 if time.monotonic() >= until:
@@ -244,46 +256,51 @@ class Runner:
         finally:
             self._busy.release()
 
-    def close(self) -> bool:
-        """Discard this stream. An interrupted close can resume until cleanup finishes."""
-        return self._close(time.monotonic() + 2.2)
+    @property
+    def process(self):
+        return self._process
+
+    def is_alive(self):
+        return self._process.poll() is None and not self._closed
+
+    def close(self, *, deadline=None, signal_only=False) -> bool:
+        """Discard this stream. Reap the child before propagating an interrupt."""
+        until = _deadline(2.2, deadline)
+        try:
+            return self._close(until, signal_only=signal_only, grace=not self._closed)
+        except (KeyboardInterrupt, SystemExit):
+            self._close(until, grace=False)
+            raise
 
     def _close(self, deadline, signal_only=False, grace=True):
         def remaining():
             return max(0, deadline - time.monotonic())
 
+        # Before the lock: a call that holds it stops at its next poll.
+        self._closed = True
         if not self._state.acquire(timeout=0 if signal_only else remaining()):
             return False
         try:
-            self._closed = True
             process = self._process
-            if self._group_ok is None and process.returncode is None:
+            if process.returncode is None:
                 if grace and not signal_only:
-                    # Wait briefly for EOF without releasing the leader PID.
                     process.stdin.close()
                     pipe = select.poll()
                     pipe.register(process.stdout, select.POLLIN)
                     pipe.poll(min(200, int(remaining() * 1000)))
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass  # macOS returns EPERM for a zombie-only group.
-                except OSError:
-                    self._group_ok = False
-                # Commit the signal outcome before any interruptible reap.
-                if self._group_ok is None:
-                    self._group_ok = True
+                process.kill()
             process.stdin.close()
             if signal_only:
-                return
+                return False
             process.wait(timeout=remaining())
             if self._drain.ident is not None:
                 self._drain.join(timeout=remaining())
             process.stdout.close()
-            process.stderr.close()
+            if process.stderr is not None:
+                process.stderr.close()
             _live.discard(self)
-            return self._group_ok is not False and not self._drain.is_alive()
-        except subprocess.TimeoutExpired:
+            return not self._drain.is_alive()
+        except (subprocess.TimeoutExpired, OSError):
             return False
         finally:
             self._state.release()

@@ -156,7 +156,7 @@ def _frames(stdout: str) -> list[dict]:
 def _unexpected_stderr_lines(stderr: str) -> list[str]:
     allowed = (
         "VapoRock not available; vapor-melt backend disabled",
-        "module = self._import_vaporock()",
+        "return self._initialize_workers()",
     )
     return [
         line for line in stderr.splitlines()

@@ -371,6 +371,7 @@ def test_checked_in_draft_fixtures_match_repaired_condensed_semantics(fixture) -
 def test_no_runtime_spreadsheet_refit_in_evaluator_or_ingest() -> None:
     """Null-hypothesis: production code paths do not curve-fit Antoine rows."""
     nasa_src = (ROOT / "simulator" / "vapour_rail" / "nasa_cea.py").read_text()
+    nasa_src += (ROOT / "openvapour" / "nasa_cea.py").read_text()
     ingest_src = INGEST_PATH.read_text()
     # Evaluator is pure polynomial evaluation.
     assert "curve_fit" not in nasa_src

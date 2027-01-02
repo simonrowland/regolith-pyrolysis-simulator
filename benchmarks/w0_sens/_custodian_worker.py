@@ -41,9 +41,7 @@ detected per evaluation, not only per build.
 That second assertion is load-bearing because the repository's own
 ``simulator.engine_local_config.setup_thermoengine_dylib_path`` PREPENDS
 the pristine staged dylib directory to ``DYLD_FALLBACK_LIBRARY_PATH``
-(``simulator/engine_local_config.py:1048-1050``) and is called by
-``ThermoEngineTransport._initialize_in_process``
-(``engines/alphamelts/thermoengine.py:1113``). Left alone it would let the
+when loading the Objective-C library. Left alone it would let the
 PRISTINE ``libphaseobjc`` win resolution and the screen would compute the
 unpatched model while believing it perturbed. ``evaluate-corpus`` therefore
 replaces that helper, inside this ephemeral worker process only, with a
@@ -358,19 +356,10 @@ def _cmd_synthetic_chem_potential(spec: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _patched_build_transport(prefix_lib: Path) -> Any:
-    """The pinned ThermoEngine adapter, bound to exactly this build prefix.
-
-    Reuses ``ThermoEngineTransport._initialize_in_process`` (the pinned
-    adapter path) but substitutes the repository's dylib-path helper with a
-    verify-only guard: the production helper PREPENDS the pristine staged
-    dylib directory (``simulator/engine_local_config.py:1048-1050``), which
-    would let the unpatched ``libphaseobjc`` win resolution and make the
-    perturbation numerically silent. The parent has already scoped this
-    process's ``DYLD_FALLBACK_LIBRARY_PATH`` to one prefix; the guard proves
-    that and mutates nothing.
-    """
-    import engines.alphamelts.thermoengine as thermoengine_module
+def _patched_build_session(prefix_lib: Path) -> Any:
+    """Use the patched library already pinned by the parent process."""
+    from engines.alphamelts.thermoengine import _kress_seed, _molar_mass_g_per_mol
+    from openvapour.engines.thermoengine import ThermoEngineSession
     import simulator.engine_local_config as engine_local_config
     from simulator.melt_backend.alphamelts import activity_from_chem_potential
 
@@ -384,12 +373,13 @@ def _patched_build_transport(prefix_lib: Path) -> Any:
         return prefix_lib
 
     engine_local_config.setup_thermoengine_dylib_path = _pinned_dylib_dir
-    transport = thermoengine_module.ThermoEngineTransport(
-        model_name=MELTS_MODEL,
-        activity_converter=activity_from_chem_potential,
-    )
-    transport._initialize_in_process()
-    return transport
+    engine_local_config._load_thermoengine_phaseobjc_library()
+    session = ThermoEngineSession(MELTS_MODEL)
+    session._activity_converter = activity_from_chem_potential
+    session._molar_mass_g_per_mol = _molar_mass_g_per_mol
+    session._kress_seed = _kress_seed
+    session._initialize_native()
+    return session
 
 
 def _cmd_evaluate_corpus(spec: Mapping[str, Any]) -> dict[str, Any]:
@@ -409,13 +399,14 @@ def _cmd_evaluate_corpus(spec: Mapping[str, Any]) -> dict[str, Any]:
         classify_engine_exception,
     )
     from engines.alphamelts.domain import canonical_melt_oxide_activity_name
+    from engines.alphamelts.thermoengine import _payload
 
     prefix_lib = assert_build_prefix_resolves(str(spec["prefix_lib"]))
     param_name = str(spec["param_name"])
     expected_value_J = float(spec["expected_value_J"])
-    transport = _patched_build_transport(prefix_lib)
+    session = _patched_build_session(prefix_lib)
     assert_build_prefix_resolves(str(spec["prefix_lib"]))
-    names, _units, values = _capture_vector(transport._liq_phase)
+    names, _units, values = _capture_vector(session._liq_phase)
     slot, readback = _assert_substitution_live(
         names, values, param_name, expected_value_J
     )
@@ -434,13 +425,13 @@ def _cmd_evaluate_corpus(spec: Mapping[str, Any]) -> dict[str, Any]:
         key = (str(point["composition_id"]), temperature_K, fO2_log)
         if key not in cache:
             try:
-                payload = transport._equilibrate_in_process(
+                payload = session._equilibrate_in_process(
                     temperature_C=temperature_K - 273.15,
                     pressure_bar=float(point.get("pressure_bar", 1.0)),
                     comp_wt=composition,
                     fO2_log=fO2_log,
                 )
-                cache[key] = ("ok", payload)
+                cache[key] = ("ok", _payload(vars(payload)))
             except Exception as exc:  # engine refusals are data, not aborts
                 status, reason = classify_engine_exception(exc)
                 cache[key] = ("error", (status, reason))

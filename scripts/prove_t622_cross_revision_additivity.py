@@ -288,6 +288,9 @@ def _main() -> int:
         evidence_revision=EVIDENCE_REVISION,
         expected_class_a_keys=EXPECTED_CLASS_A_KEYS,
     )
+    evidence["source_digests"]["candidate_openvapour_compiler_sha256"] = shared._sha256_file(
+        args.candidate_root / "openvapour" / "catalog.py"
+    )
     evidence["proof_id"] = "t622_cross_revision_additivity_2026-08-12"
     evidence["generated_by"] = "scripts/prove_t622_cross_revision_additivity.py"
     evidence["method"]["candidate_revision"] = CANDIDATE_REVISION

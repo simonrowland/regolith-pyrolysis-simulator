@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import tomllib
 from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
@@ -16,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from openvapour.install.pins import load_engine_lock
+from simulator.battery import compilation_tier
 from simulator.battery.compilation_tier import (
     _iter_compilation_series_cells,
     predict_thermo_attempt,
@@ -50,6 +53,7 @@ from simulator.battery.migrate import (
 )
 from simulator.battery.records import State, Value
 from simulator.state_types import StateTag
+from simulator.yaml_cache import load_cached_safe_yaml
 
 from tests.battery.test_migrate import (
     _copy_compilation_record,
@@ -176,6 +180,68 @@ def _assert_cell_matches_reader(
         if point_temperature == Decimal(temperature)
     )
     assert _cell_at(observation, temperature).value.point == magnitude
+
+
+def test_janaf_intervals_belong_to_the_locked_vaporock(monkeypatch) -> None:
+    table = json.loads(compilation_tier._JANAF_INTERVALS.read_text(encoding="utf-8"))
+    vaporock = load_engine_lock().engines["vaporock"]
+    assert (table["pin"], table["patches"]) == (vaporock.pin, list(vaporock.patches))
+    assert len(bytes.fromhex(table["sha256"])) == 32
+
+    load = compilation_tier._janaf_vapor_rows.__wrapped__
+    assert load() == table["intervals"]
+    for other in ({"pin": "0" * 40}, {"patches": []}):
+        source = {"pin": vaporock.pin, "patches": list(vaporock.patches), **other}
+        monkeypatch.setattr(compilation_tier, "_janaf_source", lambda: source)
+        with pytest.raises(RuntimeError, match="another VapoRock"):
+            load()
+
+
+def test_janaf_intervals_ship_with_the_package() -> None:
+    data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["setuptools"]["package-data"]
+    assert compilation_tier._JANAF_INTERVALS.name in data["simulator.battery"]
+
+
+def test_janaf_intervals_match_registered_vaporock() -> None:
+    if compilation_tier._installed_janaf_vapor_csv() is None:
+        pytest.skip("No registered private VapoRock for the current pin")
+    table = json.loads(compilation_tier._JANAF_INTERVALS.read_text(encoding="utf-8"))
+    assert table == compilation_tier._registered_janaf_intervals()
+
+
+@pytest.mark.parametrize(
+    ("source", "records"),
+    [
+        (B677, ("table-0096", "table-0008")),
+        (B592, ("table-006-0018", "table-006-0003")),
+    ],
+)
+def test_gas_basis_matches_stored_rows_without_engine(
+    tmp_path: Path, monkeypatch, source: str, records: tuple[str, ...]
+) -> None:
+    monkeypatch.setattr(compilation_tier, "_registered_vaporock", lambda: None)
+    root = _write_min_tree(tmp_path)
+    for record in records:
+        _copy_compilation_record(root, source, f"{record}.json")
+    result = migrate(root, write=False)
+    path = REPO_ROOT / "data/literature/observations-v2" / f"compilations-{source}.yaml"
+    stored = load_cached_safe_yaml(path.read_bytes())["observations"]
+
+    prefixes = tuple(f"{source}:{r}:" for r in records)
+
+    def bases(rows):
+        return {
+            row["observation_id"]: {
+                field: row["identity"].get(field)
+                for field in ("per", "standard_pressure_Pa", "subtype")
+            }
+            for row in rows
+            if row["observation_id"].startswith(prefixes)
+        }
+
+    expected = bases(stored)
+    assert all(any(key.startswith(prefix) for key in expected) for prefix in prefixes)
+    assert bases(to_plain(obs) for obs in result.observations.values()) == expected
 
 
 def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None:
