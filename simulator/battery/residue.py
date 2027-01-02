@@ -1940,6 +1940,7 @@ def _make_residue_pressure_model(
     missing_channels_reason: str,
     caller: str,
     floor_inversion_diagnostics: dict[str, dict[str, object]] | None = None,
+    analytical_core: Any | None = None,
 ) -> Callable[[Mapping[str, float], float], Mapping[str, float]]:
     """Build the engine pressure closure shared by the residue cohorts."""
     if engine == "openimcc":
@@ -2054,7 +2055,8 @@ def _make_residue_pressure_model(
         from simulator.chemistry.offgas_fo2 import OffgasFO2Unavailable, _oxygen_atom_partial_pressure_bar
         from simulator.vapour_rail.nasa_cea import NasaCeaError
 
-        analytical_core = _new_internal_analytical_core()
+        if analytical_core is None:
+            analytical_core = _new_internal_analytical_core()
         accepted_diagnostics_by_logp: dict[
             float, tuple[dict[str, object], ...]
         ] = {}
@@ -4947,8 +4949,16 @@ def _predict_mass_loss_fraction_after_duration(
     metadata: dict[str, str] = {}
 
     upper_flags: set[str] = set()
+    analytical_core = None
 
     def segment_pressure_model(at_K, *, unity_arm=False):
+        # The adapter reseeds the ledger and melt for every trial. Share the
+        # configured providers across segments, keeping diagnostics local.
+        nonlocal analytical_core
+        if engine == "internal-analytical" and analytical_core is None:
+            from simulator.diagnostic_helpers.binary_pot_battery import _new_internal_analytical_core
+
+            analytical_core = _new_internal_analytical_core()
         # An extrapolation on the comparison trajectory must not change
         # authority or eligibility for the literature point.
         return _make_residue_pressure_model(
@@ -4958,6 +4968,7 @@ def _predict_mass_loss_fraction_after_duration(
             engine_flags=upper_flags if unity_arm else flags,
             missing_channels_reason="residue_pressure_channels_missing",
             caller="Mass-loss residue prediction",
+            analytical_core=analytical_core,
         )
 
     # Only parents without a configured channel trigger the scorer's refusal.
