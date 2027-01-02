@@ -89,10 +89,11 @@ observations:
         table: '1'
         note: row=M07; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -103,6 +104,33 @@ observations:
     note: row=M07; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -249,10 +277,11 @@ observations:
         table: '1'
         note: row=M08; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -263,6 +292,33 @@ observations:
     note: row=M08; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -409,10 +465,11 @@ observations:
         table: '1'
         note: row=M09; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -423,6 +480,33 @@ observations:
     note: row=M09; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -569,10 +653,11 @@ observations:
         table: '1'
         note: row=M04; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -583,6 +668,33 @@ observations:
     note: row=M04; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -729,10 +841,11 @@ observations:
         table: '1'
         note: row=M05; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -743,6 +856,33 @@ observations:
     note: row=M05; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -889,10 +1029,11 @@ observations:
         table: '1'
         note: row=M06; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -903,6 +1044,33 @@ observations:
     note: row=M06; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -1049,10 +1217,11 @@ observations:
         table: '1'
         note: row=M01; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -1063,6 +1232,33 @@ observations:
     note: row=M01; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -1209,10 +1405,11 @@ observations:
         table: '1'
         note: row=M02; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -1223,6 +1420,33 @@ observations:
     note: row=M02; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -1369,10 +1593,11 @@ observations:
         table: '1'
         note: row=M03; column=Sample mass-loss fraction (%)
   notices:
-  - kind: input_omitted
+  - kind: engine_model_caveat
     affected_quantities:
     - mass_loss_fraction
-    reason: The printed approximately 1 ppm O2 in flowing Ar is omitted; the model imposes no external oxygen potential.
+    reason: The printed approximately 1 ppm O2 in flowing Ar sets the far-field partial pressure. The melt oxygen balance
+      determines surface oxygen.
     origin: lu_2024_table1_mass_loss
   source_id: lu-2024-mgsio3-levitation
   locator:
@@ -1383,6 +1608,33 @@ observations:
     note: row=M03; column=Sample mass-loss fraction (%)
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     starting_composition:
       state:
         tag: value
@@ -1524,6 +1776,33 @@ observations:
     note: row=M07
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -1767,6 +2046,33 @@ observations:
     note: row=M07
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -2010,6 +2316,33 @@ observations:
     note: row=M07
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -2253,6 +2586,33 @@ observations:
     note: row=M08
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -2496,6 +2856,33 @@ observations:
     note: row=M08
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -2739,6 +3126,33 @@ observations:
     note: row=M08
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -2982,6 +3396,33 @@ observations:
     note: row=M09
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -3225,6 +3666,33 @@ observations:
     note: row=M09
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -3468,6 +3936,33 @@ observations:
     note: row=M09
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -3711,6 +4206,33 @@ observations:
     note: row=M04
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -3954,6 +4476,33 @@ observations:
     note: row=M04
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -4197,6 +4746,33 @@ observations:
     note: row=M04
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -4440,6 +5016,33 @@ observations:
     note: row=M05
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -4683,6 +5286,33 @@ observations:
     note: row=M05
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -4926,6 +5556,33 @@ observations:
     note: row=M05
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -5169,6 +5826,33 @@ observations:
     note: row=M06
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -5412,6 +6096,33 @@ observations:
     note: row=M06
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -5655,6 +6366,33 @@ observations:
     note: row=M06
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -5898,6 +6636,33 @@ observations:
     note: row=M01
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -6141,6 +6906,33 @@ observations:
     note: row=M01
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -6384,6 +7176,33 @@ observations:
     note: row=M01
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -6627,6 +7446,33 @@ observations:
     note: row=M02
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -6870,6 +7716,33 @@ observations:
     note: row=M02
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -7113,6 +7986,33 @@ observations:
     note: row=M02
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -7356,6 +8256,33 @@ observations:
     note: row=M03
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -7599,6 +8526,33 @@ observations:
     note: row=M03
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value
@@ -7842,6 +8796,33 @@ observations:
     note: row=M03
   read_from: pdf:lu-2024-mgsio3-levitation
   point_conditions:
+    gas_velocity_m_s:
+      state:
+        tag: value
+        value: '13'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    nozzle_diameter_mm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
+    oxygen_ppm:
+      state:
+        tag: value
+        value: '1'
+      locator:
+        page: 2
+        published_page: 1194
+        pdf_page_index: 1
+        section: Methods
     temperature_K:
       state:
         tag: value

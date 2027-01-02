@@ -1213,6 +1213,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 1–1
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 1–1
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1305,6 +1316,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 1–2
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 1–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1397,6 +1419,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 1–4
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 1–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1489,6 +1522,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 1–5
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 1–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1581,6 +1625,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 1–10
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 1–10
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1673,6 +1728,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 1–11
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '376'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 1–11
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1765,6 +1831,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 1–12
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 1–12
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1857,6 +1934,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–1
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–1
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -1949,6 +2037,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–2
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2041,6 +2160,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–3
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–3
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–3
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2133,6 +2283,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–4
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2225,6 +2406,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–5
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2317,6 +2529,49 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–6
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            published_page: 52
+            pdf_page_index: 2
+            table: '1'
+            row: 2–7 and 2–11
+            note: gas mix from the same printed condition, run not listed in Table 1. Both basalt, 2000 °C, 20 s, IW+3.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value:
+              kind: interval
+              interval_low: '374'
+              interval_high: '376'
+          locator:
+            page: 12
+            published_page: 61
+            pdf_page_index: 11
+            note: Range for all basalt and loess experiments. Use midpoint 375.
+        atmosphere:
+          state:
+            tag: value
+            value: 60.90% 95 vol% Ar + 5 vol% CO2; 39.10% 95 vol% Ar + 5 vol% CO
+          locator:
+            page: 3
+            published_page: 52
+            pdf_page_index: 2
+            table: '1'
+            row: 2–7 and 2–11
+            note: gas mix from the same printed condition, run not listed in Table 1. Both basalt, 2000 °C, 20 s, IW+3.
         duration_s:
           state:
             tag: value
@@ -2398,6 +2653,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–7
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–7
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–7
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2490,6 +2776,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–12
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–12
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–12
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2582,6 +2899,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–8
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–8
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–8
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2674,6 +3022,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–9
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–9
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–9
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2766,6 +3145,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 2–11
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–11
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 2–11
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2858,6 +3268,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–1
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–1
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–1
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -2950,6 +3391,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–2
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3042,6 +3514,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–4
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3134,6 +3637,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–5
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '374'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3226,6 +3760,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–7
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–7
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–7
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3318,6 +3883,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–8
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–8
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–8
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3410,6 +4006,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–9
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–9
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '376'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–9
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3502,6 +4129,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–10
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–10
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 3–10
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3594,6 +4252,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 3–12
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.00081'
+              - - CO
+                - '0.04919'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 3–12
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 3–12
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3686,6 +4375,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–1
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.00081'
+              - - CO
+                - '0.04919'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–1
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–1
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3778,6 +4498,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–2
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.00081'
+              - - CO
+                - '0.04919'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3870,6 +4621,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–4
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.031135'
+              - - CO
+                - '0.018865'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -3962,6 +4744,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–5
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.031135'
+              - - CO
+                - '0.018865'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '374'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4054,6 +4867,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–6
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.031135'
+              - - CO
+                - '0.018865'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–6
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 4
+            pdf_page_index: 3
+            published_page: 53
+            table: '1'
+            row: 4–6
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4146,6 +4990,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–7
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 4–7
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4238,6 +5093,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–8
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 4–8
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4330,6 +5196,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 4–9
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 3
+            pdf_page_index: 2
+            published_page: 52
+            table: '1'
+            row: 4–9
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4422,6 +5299,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 5–1
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–1
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4514,6 +5402,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 5–5
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4606,6 +5505,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–2
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4698,6 +5608,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–3
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–3
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4790,6 +5711,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–4
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–4
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4882,6 +5814,17 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–5
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–5
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -4974,6 +5917,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–6
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–6
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–6
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -5066,6 +6040,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–7
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–7
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–7
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -5158,6 +6163,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–8
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.03045'
+              - - CO
+                - '0.01955'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–8
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–8
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -5250,6 +6286,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 5–3
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–3
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–3
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -5342,6 +6409,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 6–10
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–10
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 6–10
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -5434,6 +6532,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 5–2
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–2
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -5526,6 +6655,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 5–9
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–9
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–9
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
@@ -5618,6 +6778,37 @@ context:
               containing this supplementary table.
             table: S1
             row: 5–10
+        gas_composition:
+          state:
+            tag: value
+            value:
+              basis: gas
+              amount_basis: mole_fraction
+              components:
+              - - Ar
+                - '0.95'
+              - - CO2
+                - '0.000765'
+              - - CO
+                - '0.049235'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–10
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
+        gas_flow_rate_cm3_min:
+          state:
+            tag: value
+            value: '375'
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 55
+            table: '2'
+            row: 5–10
+            note: Printed target condition or value; temperature conversion is Celsius to kelvin only.
         duration_s:
           state:
             tag: value
