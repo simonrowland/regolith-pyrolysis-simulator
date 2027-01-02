@@ -412,8 +412,16 @@ def test_missing_internal_vapor_authority_status_stays_unknown_for_scoring() -> 
             return None
 
         def _refresh_vapor_pressures_from_kernel(
-            self, equilibrium, *, observation_pO2_bar
-        ):
+            self,
+            equilibrium,
+            *,
+            include_diagnostic_shadows: bool = True,
+            observation_pO2_bar: float | None = None,
+            residue_pressure: bool = False,
+        ) -> None:
+            # A plain observation keeps the shadows and is no residue request.
+            assert include_diagnostic_shadows is True
+            assert residue_pressure is False
             equilibrium.vapor_pressures_Pa = {"SiO": 1.0}
             equilibrium.vapor_pressures_source = {
                 "SiO": "builtin_authoritative:test"

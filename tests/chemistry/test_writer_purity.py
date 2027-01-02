@@ -73,6 +73,14 @@ _SEED_LOAD_EXTERNAL_CONTEXTS = (
     # pattern as the whitelisted _record_stage0_* siblings above.
     ("simulator/core.py", "_record_stage0_volatilization_transitions"),
     ("simulator/core.py", "_seed_atom_ledger"),
+    # The residue pressure adapter seeds the new private ledger it creates on
+    # every call, before the kernel is built. It loads the validated molar
+    # inventory directly because _load_ledger_account drops trace parents
+    # below the feed loader's absolute kg cutoff.
+    (
+        "simulator/diagnostic_helpers/binary_pot_battery.py",
+        "_internal_analytical_vapor_pressure_adapter",
+    ),
 )
 
 
