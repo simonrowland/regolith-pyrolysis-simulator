@@ -248,6 +248,89 @@ def test_richter_r11_residue_rail_routes_the_printed_endpoint(monkeypatch) -> No
     )
 
 
+def test_richter_shared_core_matches_fresh_segments_after_joint_arm_failure(
+    mass_loss_rows, monkeypatch,
+):
+    import json
+
+    from simulator.battery import residue
+    from simulator.diagnostic_helpers import binary_pot_battery as battery
+    from simulator.engine_cache import _without_engine_cache
+
+    row, experiment, *_ = mass_loss_rows
+    source = load_yaml(LITERATURE / "extracts" / f"{row.source_id}.yaml")
+    hot, cool = 2073.15, 1573.15
+    segments = ((hot, 1.0), (cool, 1.0), (hot, 1.0))
+    monkeypatch.setattr(residue, "_mass_loss_thermal_segments", lambda *args: (hot, 0.0, segments))
+    make_model = residue._make_residue_pressure_model
+    fluxes = residue._finite_step_fluxes
+    evaluate = battery._internal_analytical_vapor_pressure_adapter
+
+    def hex_map(values):
+        return {name: value.hex() for name, value in values.items()}
+
+    def run(*, fresh):
+        cores = []
+        accepted = []
+        evaluations = []
+
+        def model(*args, **kwargs):
+            if fresh:
+                kwargs["analytical_core"] = battery._new_internal_analytical_core()
+            cores.append(kwargs["analytical_core"])
+            return make_model(*args, **kwargs)
+
+        def capture(*args, **kwargs):
+            accepted.append((kwargs["temperature_K"], hex_map(kwargs["pressures_Pa"])))
+            # Fail the joint arm after it has solved its hot step.
+            if len(accepted) == 2:
+                raise residue.ResidueInventoryRefusal("diagnostic_failure", "joint arm")
+            return fluxes(*args, **kwargs)
+
+        def adapter(*args, **kwargs):
+            result = evaluate(*args, **kwargs)
+            # Root trials and pressure-law probes too: cache admission reads
+            # the diagnostics of each evaluation before the next overwrites them.
+            # repr keeps every float digit and freezes this evaluation's state.
+            evaluations.append((
+                kwargs["core"] is cores[-1], kwargs["temperature_C"], repr(result),
+            ))
+            return result
+
+        monkeypatch.setattr(battery, "_internal_analytical_vapor_pressure_adapter", adapter)
+        monkeypatch.setattr(residue, "_make_residue_pressure_model", model)
+        monkeypatch.setattr(residue, "_finite_step_fluxes", capture)
+        with _without_engine_cache():
+            result = residue.predict_mass_loss_fraction(
+                Engine.INTERNAL_ANALYTICAL.value, experiment, temperature_K=hot,
+                source_document=source, observation=row,
+            )
+        metadata = result.engine_metadata
+        # Reported hot step, refused joint step, then the reported cool and hot
+        # steps. Coefficients from independent donors require a completed unity
+        # arm, which takes the whole path once more.
+        unity = any("donors" in record for record in json.loads(metadata["alpha_by_channel"]))
+        temperatures = [t for t, _ in accepted]
+        assert temperatures == [hot, hot, cool, hot] + [hot, cool, hot] * unity
+        assert ("alpha_one_upper_bound" in metadata) is unity
+        assert len({id(core) for core in cores}) == (len(cores) if fresh else 1)
+        # The core handed to the model is the one that solved every evaluation.
+        assert evaluations and all(own_core for own_core, *_ in evaluations)
+        refusal = json.loads(metadata["mass_loss_bound"])["joint_arm_refusal_non_gating"]
+        assert refusal == {"reason": "diagnostic_failure", "detail": "joint arm"}
+        trajectory = [
+            (point["mass_loss_fraction"].hex(), hex_map(point["residue_wt_pct"]))
+            for point in json.loads(metadata["trajectory"])
+        ]
+        return (
+            evaluations, accepted, result.mass_loss_fraction.hex(), trajectory,
+            result.engine_flags, metadata["law_disclosures"],
+            metadata.get("alpha_one_upper_bound"),
+        )
+
+    assert run(fresh=False) == run(fresh=True)
+
+
 def test_richter_r11_integrator_uses_starting_glass_and_printed_hold(
     monkeypatch,
 ) -> None:

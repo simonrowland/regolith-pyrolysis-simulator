@@ -2115,7 +2115,7 @@ def _make_residue_pressure_model(
                 pressures["O2"] = pO2_bar * PA_PER_BAR
             if "O" in required and "O" not in pressures:
                 try:
-                    # This model has one temperature, even across oxygen trials.
+                    # Local to this one fixed-temperature pressure model, never shared across models.
                     if dissociation is None:
                         dissociation = _oxygen_dissociation_constants(temperature_K, oxygen_extract)
                     pressures["O"] = _oxygen_atom_partial_pressure_bar(
