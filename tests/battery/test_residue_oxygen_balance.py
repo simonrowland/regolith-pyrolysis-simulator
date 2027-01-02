@@ -935,6 +935,69 @@ def test_residue_integrator_retains_floor_steps_and_time_fraction() -> None:
     assert result.pO2_balance_floor_pO2_bar == pytest.approx(1.0e-30)
 
 
+def test_trace_loss_at_far_field_oxygen_keeps_its_coproduct() -> None:
+    from simulator.battery.residue import ResidueChannel, integrate_residue_inventory
+
+    # At x = -5 the O2 pressure equals the 1 Pa far field exactly, and the
+    # next binary64 x overshoots the trace demand. Fe exceeds it by two ulps.
+    channels = (
+        ResidueChannel("Fe", "Fe", "FeO", 0.01, COMMON_UNITY_SOURCE),
+        ResidueChannel("O2", "O2", None, 1.0, COMMON_UNITY_SOURCE),
+    )
+    starting = {"FeO": 1.0e-3}
+
+    def pressure(_inventory, x):
+        return {"O2": 1e5 * 10**x, "Fe": (1 + 4.5e-16) * 10 ** (-0.5 * (x + 5))}
+
+    result = integrate_residue_inventory(
+        starting, channels, pressure, temperature_K=1473.15, duration_s=60.0,
+        area_evolution_m2=(1.0e-4,), background_pressure_Pa=1.0,
+    )
+    assert result.pO2_bar_by_step == (1e-5,)
+    assert 0 < result.evaporated_mol["Fe"] < 1e-21
+    # FeO -> Fe + 1/2 O2
+    assert result.evaporated_mol["O2"] == pytest.approx(result.evaporated_mol["Fe"] / 2, rel=1e-12, abs=0.0)
+    assert result.atom_closure_mol["O"] == pytest.approx(0.0, abs=1e-30)
+
+
+@pytest.mark.parametrize("rate_kg_s", [1e-12, 1e-16])
+def test_missing_oxygen_outflow_still_refuses_a_real_imbalance(monkeypatch, rate_kg_s) -> None:
+    import simulator.battery.residue as residue
+
+    # A debit above the root's own allowance must not turn into O2 silently.
+    # The smaller rate asks for 1e-13 mol, still 1e-9 of the gross O2 flux.
+    monkeypatch.setattr(residue, "_finite_step_fluxes", lambda *_a, **_k: {"Fe": rate_kg_s})
+    channels = (
+        residue.ResidueChannel("Fe", "Fe", "FeO", 0.01, COMMON_UNITY_SOURCE),
+        residue.ResidueChannel("O2", "O2", None, 1.0, COMMON_UNITY_SOURCE),
+    )
+    with pytest.raises(residue.ResidueInventoryRefusal) as refused:
+        residue.integrate_residue_inventory(
+            {"FeO": 1.0e-3}, channels,
+            lambda _i, x: {"O2": 1e5 * 10**x, "Fe": (1 + 4.5e-16) * 10 ** (-0.5 * (x + 5))},
+            temperature_K=1473.15, duration_s=60.0,
+            area_evolution_m2=(1.0e-4,), background_pressure_Pa=1.0,
+        )
+    assert refused.value.reason == "finite_step_oxygen_partition_missing"
+
+
+def test_disabled_oxygen_channel_cannot_carry_the_coproduct(monkeypatch) -> None:
+    import simulator.battery.residue as residue
+
+    solve = residue._solve_vacuum_oxygen_balance
+
+    def without_oxygen(*args, **kwargs):
+        # The solver leaves inactive channels out of its fluxes.
+        balance = solve(*args, **kwargs)
+        fluxes = {k: v for k, v in balance.channel_fluxes_mol_m2_s.items() if k != "O2"}
+        return replace(balance, channel_fluxes_mol_m2_s=fluxes)
+
+    monkeypatch.setattr(residue, "_solve_vacuum_oxygen_balance", without_oxygen)
+    with pytest.raises(residue.ResidueInventoryRefusal) as refused:
+        test_trace_loss_at_far_field_oxygen_keeps_its_coproduct()
+    assert refused.value.reason == "finite_step_oxygen_partition_missing"
+
+
 def test_buffered_residue_keeps_printed_fo2_and_accounts_reservoir_exchange() -> None:
     from simulator.battery.residue import ResidueChannel, integrate_residue_inventory
 

@@ -42,3 +42,5 @@ class _VacuumOxygenBalance:
     parent_oxygen_demand_flux_mol_m2_s: float
     relative_residual: float
     alpha_sources: Mapping[str, str]
+    # Oxygen remainder accepted at an interior root; zero at a boundary.
+    closure_allowance_mol_m2_s: float = 0.0
