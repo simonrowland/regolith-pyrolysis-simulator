@@ -190,9 +190,9 @@ Pure-MgO congruent vaporization is a third boundary condition: co-evolved Mg and
 self-consistently. Its agreement validates the JANAF reaction basis, but does not justify substituting
 far-field overhead O₂ for a buffered melt's oxygen chemical potential.
 <!-- impl: §2.3 -> engines/builtin/vapor_pressure.py BuiltinVaporPressureProvider.dispatch:3938 — SiO mass-action multiplier -->
-<!-- impl: §2.3 -> simulator/vapour_rail/channels.py _pO2_evaluation_notice:850 — O2 evaluator-band extrapolation notice -->
-<!-- impl: §2.3 -> simulator/physical_constants.py MELT_DISSOCIATION_PO2_MIN_BAR:49 — lower O2 evaluator-band edge -->
-<!-- impl: §2.3 -> simulator/physical_constants.py MELT_DISSOCIATION_PO2_MAX_BAR:50 — upper O2 evaluator-band edge -->
+<!-- impl: §2.3 -> openvapour/channels.py _pO2_evaluation_notice:838 — O2 evaluator-band extrapolation notice -->
+<!-- impl: §2.3 -> openvapour/physical_constants.py MELT_DISSOCIATION_PO2_MIN_BAR:28 — lower O2 evaluator-band edge -->
+<!-- impl: §2.3 -> openvapour/physical_constants.py MELT_DISSOCIATION_PO2_MAX_BAR:29 — upper O2 evaluator-band edge -->
 <!-- impl: §2.3 -> engines/builtin/_common.py resolve_transport_pO2_bar:344 — transport pO2 request and floor -->
 <!-- impl: §2.3 -> simulator/environment.py DEFAULT_VACUUM_FLOOR_BAR:11 — default vacuum floor -->
 <!-- impl: §2.3 -> simulator/environment.py MOON_VACUUM_FLOOR_BAR:12 — lunar vacuum floor -->
